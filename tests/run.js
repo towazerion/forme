@@ -10214,6 +10214,11 @@ test('0.10.304 : « Annuler » une série se dit « Undo », la barre des pério
   expect([/data-action="set-undo"[^\n]*\$\{undoWord\(\)\}/.test(src), /\.mv-span\.portion-mode, \.minibar \{ flex-wrap: wrap; \}/.test(css), /\.mv-span\.portion-mode button \{[^}]*white-space: nowrap; \}/.test(css), css.includes('minmax(max(42px, 2.4rem), 1fr)')], [true, false, true, true]);
 });
 
+test('0.10.305 : chaque point de couleur reste avec sa valeur (protéines, glucides, lipides), boutons par deux sur une ligne avec un texte agrandi', () => {
+  const h = T.macroLine({ pr: 28, cc: 95, ff: 18 }), css = css285();
+  expect([(h.match(/<span class="mac"><i class="mdot [pcf]"><\/i>[^<]+<\/span>/g) || []).length, /<span/.test(T.macroLine({ pr: 28 })), /span > span\.mac \{ display: inline-block; white-space: nowrap;/.test(css), /\.outcomes button > \.ic \{ display: none; \}/.test(css)], [3, false, true, true]);
+});
+
 // v0.10.186 : un test asynchrone qui ne finit jamais (minuteur bloqué) faisait sortir Node en silence avec le code 0, sans résumé : la publication passait quand même
 let ended = false, running = '';
 process.on('exit', (code) => { if (!ended && code === 0) { console.log(`\n  ✗ tests interrompus : « ${running} » n'a jamais fini\n`); process.exitCode = 1; } });

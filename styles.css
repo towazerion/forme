@@ -4417,4 +4417,8 @@ html.dark .sum-actions { background: rgba(30, 32, 40, .96); }
 @media (max-width: 14em) { .mv-span.portion-mode { flex-direction: column; border-radius: 22px; } .mv-span.portion-mode button { font-size: 0.8125rem; } }
 /* v0.10.304 · trois défis (sans compte) : le dernier prend toute la largeur, sur une ligne, au lieu de laisser un trou. */
 .ch-tpl:not(.compact) > .ch-tile:last-child:nth-child(odd) { grid-column: 1 / -1; min-height: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 12px; align-items: center; }
-.ch-tpl:not(.compact) > .ch-tile:last-child:nth-child(odd) .ic { grid-row: 1 / 3; margin: 0; }
+.ch-tpl:not(.compact) > .ch-tile:last-child:nth-child(odd) .ic { grid-row: 1 / 3; margin: 0; }/* v0.10.305 · texte à 150 % : les boutons par deux gardent leur texte sur une ligne, centré à côté de son icône. */
+@media (max-width: 18em) { .outcomes button { padding-inline: 6px; font-size: 0.75rem; } .outcomes button > .ic { display: none; } .grid2 > .tinted.with-ic, .cl-two > .tinted { padding-inline: 8px; gap: 6px; font-size: 0.8125rem; } }
+/* v0.10.305 · chaque point de couleur va avec sa valeur : 12 px entre deux, jamais coupés. */
+span > span.mac { display: inline-block; white-space: nowrap; margin: 0 4px; font-size: inherit; } .mac .mdot, #pv-p .mac .mdot { margin-left: 0; }
+@media (max-width: 18em) { .variants.rescue button { font-size: 0.75rem; gap: 6px; padding-inline: 4px; } }

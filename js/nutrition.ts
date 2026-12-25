@@ -231,7 +231,7 @@ export function portionNums() {
 }
 /** « 25 g de protéines », ou les 3 macros quand on les connaît. */
 export const macroLine = ({ pr, cc, ff }) => (cc == null ? tr('{n} g de protéines', { n: pr })
-  : `<i class="mdot p"></i>${tr('{n} g prot.', { n: pr })} <i class="mdot c"></i>${tr('{n} g gluc.', { n: cc })} <i class="mdot f"></i>${tr('{n} g lip.', { n: ff })}`);
+  : `<span class="mac"><i class="mdot p"></i>${tr('{n} g prot.', { n: pr })}</span> <span class="mac"><i class="mdot c"></i>${tr('{n} g gluc.', { n: cc })}</span> <span class="mac"><i class="mdot f"></i>${tr('{n} g lip.', { n: ff })}</span>`);
 export function portionHTML() {
   const P = UI.portion, N = portionNums(), { kc } = N, u = P.unit || 'g', byG = P.mode === 'g' && P.g;
   const per100 = P.g ? Math.round((P.kcal / P.g) * 100) : 0;
