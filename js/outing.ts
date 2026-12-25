@@ -1,9 +1,9 @@
 import { mamaStop } from './mama.ts';
 import { busySess } from './pace.ts';
 import { LOC, tr } from './i18n.ts';
-import { cdRaw, paceTxt, say, sayDur } from './cardio.ts';
-import { afterActivity } from './circuits.ts';
-import { $, DU, S, SPORT, UI, actsOf, distT, dk, esc, fmtDur, metKcalNet, save, uid, weightStatus, distK, num } from './core.ts';
+import { cdRaw, paceTxt, say, sayDur, outHint } from './cardio.ts';
+import { afterActivity, countsTxt } from './circuits.ts';
+import { $, DU, S, SPORT, UI, actsOf, distT, esc, fmtDur, metKcalNet, save, uid, weightStatus, distK, num, dk, MI } from './core.ts';
 import { GPS, gpsAble, gpsStart, gpsStop, gpsTxt } from './gps.ts';
 import { lumi } from './home.ts';
 import { render } from './render.ts';
@@ -30,7 +30,7 @@ export function openOuting() {
   if (busySess()) return;
   $('#sheet-title').textContent = tr('Sortie libre');
   $('#sheet-body').innerHTML = `<p class="small muted center" style="margin:2px 0 10px">${tr('Tu pars, l\'app compte. Rien à préparer.')}</p>
-    ${OUT_ACTS.map(([k, l]) => `<button class="food-row mob-row" data-action="out-go" data-k="${k}"><span class="learn-ic">${ic(SPORT[k].icon)}</span><span class="grow"><b>${tr(l)}</b>${k === 'bike' ? `<br><span class="small muted">${tr('électrique : la dépense affichée sera trop haute')}</span>` : ''}</span>${ic('play')}</button>`).join('')}
+    ${OUT_ACTS.map(([k, l]) => `<button class="food-row mob-row" data-action="out-go" data-k="${k}"><span class="learn-ic">${ic(SPORT[k].icon)}</span><span class="grow"><b>${tr(l)}</b>${k === 'bike' ? `<br><span class="small muted">${tr('électrique : la dépense affichée sera trop haute')}</span>` : outHint(k) ? `<br><span class="small muted">${esc(outHint(k))}</span>` : ''}</span>${ic('play')}</button>`).join('')}
     ${gpsAble('run') ? `<label class="switch-row cd-gps-sw"><span><b>${tr('Mesurer la distance')}</b><small>${tr('Avec le GPS, écran allumé. Le trajet n\'est ni gardé ni envoyé.')}</small></span><input type="checkbox" class="switch" data-setting="gps" ${S.settings.gps ? 'checked' : ''}></label>` : ''}
     <button class="plain block" data-action="sheet-close">${tr('Fermer')}</button>`;
   showSheet();
@@ -66,9 +66,14 @@ const gps = () => { const o = O(); if (o && S.settings.gps && GPS.id == null && 
 /** Un kilomètre (ou un mile) de plus : le tour est noté et dit. */
 function lap(n: number) {
   const o = O(); if (!o) return;
-  const t = Math.round(cdRaw(o)), prev = (o.laps || []).reduce((a, x) => a + x, 0), s = Math.max(1, t - prev);
-  o.laps = [...(o.laps || []), s]; save(); draw();
-  say(`${tr(DU() === 'mi' ? 'Mile {n}' : 'Kilomètre {n}', { n })}, ${sayDur(s)}`);
+  const s = lapAdd(o, n); save(); draw();
+  say(`${tr(DU() === 'mi' ? 'Mile {n}' : 'Kilomètre {n}', { n })}${s ? `, ${sayDur(s)}` : ''}`);
+}
+/** Note les tours jusqu'au n-ième. v0.10.288 : après une perte de signal, plusieurs kilomètres arrivent d'un coup. Un seul était noté, avec tout le temps (« 2 km : 18:36, 3 km : 0:08 ») :
+    le temps se partage d'après la distance, le bout du kilomètre suivant compris. Rend la durée du tour s'il est seul, sinon 0. */
+export function lapAdd(o, n: number) {
+  const L = o.laps || [], t = cdRaw(o) - L.reduce((a, x) => a + x, 0), k = Math.max(1, n - L.length), s = Math.max(1, Math.round(t / Math.max(k, (o.km || 0) / (DU() === 'mi' ? MI : 1) - L.length)));
+  o.laps = [...L, ...Array(k).fill(s)]; return k > 1 ? 0 : s;
 }
 function outTick() {
   const o = O(); if (!o) return;
@@ -98,22 +103,30 @@ export function hideOuting() {
 export function endOuting() {
   const o = O(); if (!o) return null;
   gpsStop();
-  const sec = cdRaw(o), km = o.km > 0.02 ? Math.round(o.km * 100) / 100 : 0, before = streak();
+  const at = Date.now(), sec = cdRaw(o, at), km = o.km > 0.02 ? Math.round(o.km * 100) / 100 : 0, before = streak();
   S.outing = null;
   if (sec < 60) { save(); return null; }
   // le jour du départ, comme une séance commencée avant minuit
   const k = dk(new Date(o.run.t0)), min = Math.max(1, Math.round(sec / 60)), kcal = metKcalNet(outMet(o.act, sec, km), weightStatus().now || S.settings.plan?.[0]?.kg || 70, min);
   const rec = { id: uid(), sport: o.act, name: SPORT[o.act].name, min, int: 'mid', kcal, at: Date.now(), own: true, out: true, ...(km ? { km } : {}) };
   S.activities = { ...(S.activities || {}), [k]: [...actsOf(k), rec] };
-  save();
+  save(); lastRec = { id: rec.id, k, sec, o, at, before: before.n };
   return { rec, sec, before };
 }
-let lastRec: { id: string; k: string; sec: number } | null = null;
+let lastRec: { id: string; k: string; sec: number; o: any; at: number; before: number } | null = null;
+/** v0.10.288 · « Terminer » est à côté de « Pause » : un appui par erreur fermait la sortie pour de bon. On la reprend là où elle en était, sans compter le temps passé sur l'écran de fin. */
+export function moreOuting(now = Date.now()) {
+  const L = lastRec; if (!L || S.outing) return false;
+  S.activities = { ...(S.activities || {}), [L.k]: actsOf(L.k).filter((a) => a.id !== L.id) };
+  const r = L.o.run; S.outing = { ...L.o, seen: now, run: { ...r, paused: (r.paused || 0) + now - (r.pause || L.at), pause: null } };
+  lastRec = null; save(); return true;
+}
 export const ACTIONS_OUT: Record<string, (el: any) => any> = {
   'out-open': () => openOuting(),
   'out-go': (el) => { closeSheet(); startOuting(el.dataset.k); },
   'out-pause': () => { const o = O(); if (!o) return; const r = o.run; if (r.pause) { r.paused += Date.now() - r.pause; r.pause = null; } else r.pause = Date.now(); buzz(10); save(); draw(); },
   'out-still': () => { const o = O(); closeSheet(); if (!o || !outMay(o)) return; o.run.pause = null; o.seen = Date.now(); save(); draw(); },
+  'out-more': () => { const el = $('#flow'); if (!el || !moreOuting()) return; el.className = 'flow e1'; keepAwake(true); draw(); clearInterval(tick); tick = setInterval(outTick, 500); gps(); buzz(10); render(); globalThis.dispatchEvent?.(new Event('forme:sheet')); },
   'out-quit': () => {
     const o = O(); if (!o) return hideOuting();
     openChoices(tr('Arrêter la sortie ?'), [{ action: 'out-end', html: `<b>${tr('Terminer et enregistrer')}</b>` }, { action: 'out-drop', html: `<b style="color:var(--red-ink)">${tr('Abandonner')}</b><span class="small muted">${tr('Rien n\'est enregistré')}</span>` }]);
@@ -124,13 +137,13 @@ export const ACTIONS_OUT: Record<string, (el: any) => any> = {
     const el = $('#flow');
     if (!r || !el) { hideOuting(); render(); return; }
     const { rec, sec } = r, pace = rec.km ? paceTxt(rec.sport, sec, rec.km) : '';
-    el.className = 'flow end'; endAt = Date.now(); lastRec = { id: rec.id, sec, k: Object.keys(S.activities || {}).find((d) => actsOf(d).some((x) => x.id === rec.id)) || dk() };
-    el.innerHTML = `<div class="flow-body"><div class="flow-fin">${lumi('cheer', 110, 'bob')}<h2>${tr('C\'est fait !')}</h2><p class="sub">${[fmtDur(sec), rec.km ? distT(rec.km) : '', pace, `${rec.kcal} kcal`].filter(Boolean).map(esc).join(' · ')}</p>${!rec.km ? `<label class="field cd-km"><span>${tr('Distance (facultatif)')}</span><input id="out-km" type="number" inputmode="decimal" step="0.1" min="0" max="300" placeholder="${DU()}"></label>` : ''}</div></div><div class="flow-ctrl one"><button class="primary big block" data-action="out-close">${tr('Terminer')}</button></div>`;
+    el.className = 'flow end'; endAt = Date.now(); const cnt = countsTxt(rec.min, lastRec!.k);
+    el.innerHTML = `<div class="flow-body"><div class="flow-fin">${lumi('cheer', 110, 'bob')}<h2>${tr('C\'est fait !')}</h2><p class="sub">${[fmtDur(sec), rec.km ? distT(rec.km) : '', pace, `${rec.kcal} kcal`].filter(Boolean).map(esc).join(' · ')}</p>${cnt ? `<p class="small muted" style="margin-top:8px">${cnt}</p>` : ''}${!rec.km ? `<label class="field cd-km"><span>${tr('Distance (facultatif)')}</span><input id="out-km" type="number" inputmode="decimal" step="0.1" min="0" max="300" placeholder="${DU()}"></label>` : ''}</div></div><div class="flow-ctrl one"><button class="primary big block" data-action="out-close">${tr('Terminer')}</button><button class="plain block" data-action="out-more">${tr('Continuer la sortie')}</button></div>`;
     buzz([60, 60, 160]); beep(880, 0.12); setTimeout(() => beep(1175, 0.25), 130);
-    render(); afterActivity(r.before.n);
+    render();   // amis, série et défis : quand l'écran de fin se ferme (la sortie peut encore continuer)
   },
   'out-close': () => {
     if (Date.now() - endAt <= 500) return;
     const v = distK(num(($('#out-km') as HTMLInputElement | null)?.value)); if (v > 0 && v < 500 && lastRec) { const a = actsOf(lastRec.k).find((x) => x.id === lastRec.id); if (a) { a.km = Math.round(v * 100) / 100; a.kcal = metKcalNet(outMet(a.sport, lastRec.sec, a.km), weightStatus().now || S.settings.plan?.[0]?.kg || 70, a.min); save(); render(); } }
-    hideOuting(); },   // double appui sur « Terminer » : l'écran de fin reste
+    hideOuting(); if (lastRec) afterActivity(lastRec.before); lastRec = null; },   // double appui sur « Terminer » : l'écran de fin reste
 };

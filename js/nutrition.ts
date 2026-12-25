@@ -294,6 +294,7 @@ export function activityHTML() {
   const A = UI.act, kc = actKcal(A), own = A.own != null;
   const hasCardio = S.templates.some((t) => t.cardio && t.rotation);
   return `<div class="act-sheet">
+    ${A.past ? `<label class="field" style="margin-bottom:10px"><span>${tr('Date')}</span><input type="date" id="act-day" value="${esc(A.day)}" min="2000-01-01" max="${dk()}"></label>` : ''}
     ${A.home ? actCountNote(A) : ''}
     ${hasCardio && !A.home ? `<p class="small muted act-cardio-note">${ic('info')}${tr('Tes séances cardio du programme sont déjà comptées dans ton objectif : note ici seulement le sport en plus.')}</p>` : ''}
     <div class="act-grid" role="group" aria-label="${tr('Activité')}">${SPORTS.map(([k, name, , icon]) => `<button class="act-sport ${A.sport === k ? 'on' : ''}" data-action="act-sport" data-s="${k}" aria-pressed="${A.sport === k}">${ic(icon)}<span>${esc(tr(String(name)))}</span></button>`).join('')}</div>
@@ -308,37 +309,42 @@ export function activityHTML() {
     <div class="seg mini portion-mode daily-seg" role="group" aria-label="${tr('Intensité')}">${Object.entries<any>(INTENSITY).map(([k, x]) => `<button class="${A.int === k ? 'on' : ''}" data-action="act-int" data-v="${k}">${tr(x.name)}</button>`).join('')}</div>
     <label class="switch-row" style="margin-top:12px"><span><b>${tr('J\'ai le chiffre de ma montre')}</b><small>${tr('Les montres comptent souvent large : si tu hésites, garde l\'estimation')}</small></span><input type="checkbox" class="switch" id="act-own-on" ${own ? 'checked' : ''}></label>
     ${own ? `<label class="field" style="margin-top:6px"><span>${tr('Calories dépensées (activité seule)')}</span><input id="act-own" type="number" inputmode="numeric" min="0" max="3000" value="${A.own || ''}" placeholder="kcal"></label>` : ''}
-    <div class="act-total"><b id="act-k">${kc}</b><small>${tr('kcal en plus aujourd\'hui')}</small></div>
+    <div class="act-total"><b id="act-k">${kc}</b><small>${tr(dayKcalTxt(A))}</small></div>
     <button class="primary block big" data-action="act-ok">${A.id ? tr('Enregistrer') : tr('Ajouter · {k} kcal', { k: `<span id="act-k2">${kc}</span>` })}</button>
     ${A.id ? `<button class="plain block danger-text" data-action="act-del" style="margin-top:6px">${tr('Supprimer cette activité')}</button>` : `<button class="plain block" data-action="sheet-close" style="margin-top:6px">${tr('Fermer')}</button>`}
   </div>`;
 }
 /** Fiche ouverte depuis « Autre séance » : dit si l'activité compte comme une séance de la semaine. */
 export function actCountNote(A) {
-  const sessDay = S.sessions.some((s) => s.date === fday());   // séance déjà faite ce jour-là : l'activité ne compte pas en plus
-  const ok = A.sport !== 'work' && A.min >= ACT_MIN && !sessDay, taken = actSlotTaken(fday());
+  const d0 = A.day || fday(), sessDay = S.sessions.some((s) => s.date === d0);   // séance déjà faite ce jour-là : l'activité ne compte pas en plus
+  const ok = A.sport !== 'work' && A.min >= ACT_MIN && !sessDay, taken = actSlotTaken(d0);
   return `<p class="small act-count ${ok && !taken ? 'yes' : ''}" id="act-count">${ic(ok && !taken ? 'check' : 'info')}<span>${sessDay
-    ? tr('Ta séance du jour est déjà faite : cette activité ajoute des calories et des points de sport.') : !ok
+    ? tr(A.past ? 'Une séance est déjà notée ce jour-là : cette activité ajoute des calories et des points de sport.' : 'Ta séance du jour est déjà faite : cette activité ajoute des calories et des points de sport.') : !ok
     ? tr('À partir de {n} min, elle compte comme une séance de ta semaine.', { n: ACT_MIN })
     : taken ? tr('Ton activité de la semaine est déjà comptée comme séance : celle-ci ajoute des calories et des points de sport.')
     : tr(actAllCount() ? 'Compte comme une séance de ta semaine.' : 'Compte comme une séance de ta semaine (une activité par semaine, la muscu reste le cœur du programme).')}</span></p>`;
 }
-export function openActivity(a = null, home = false, day = fday()) {
+export function openActivity(a = null, home = false, day = fday(), past = false) {
   const last = [...Object.keys(S.activities || {})].sort().reverse().map((d) => actsOf(d).at(-1)).find(Boolean);
   // v0.10.245 : sortie, circuit ou défi : les calories sont une estimation de l'app, elles suivent la durée (avant : prises pour le chiffre d'une montre)
   const est = !!a && (a.out || a.circ) && a.min > 0 && a.kcal > 0 && !a.watch;
   UI.act = a ? { id: a.id, sport: a.sport, min: a.min, int: a.int || 'mid', own: a.own && !est ? a.kcal : null, ...(est ? { est: { sport: a.sport, min: a.min, kcal: a.kcal, int: a.int || 'mid' } } : {}) }
     : { sport: home ? (last?.sport && last.sport !== 'work' ? last.sport : 'walk') : last?.sport || 'run', min: home ? Math.max(30, last?.min || 30) : last?.min || 45, int: 'mid', own: null };   // reprend le dernier sport noté
   if (home) UI.act.home = true;
+  if (past) UI.act.past = true;
   UI.act.day = day;   // v0.10.146 : enregistrée sur le jour affiché, même après minuit
   $('#sheet-title').textContent = tr(a ? 'Modifier l\'activité' : 'Noter un sport');
   $('#sheet-body').innerHTML = activityHTML();
   showSheet();
 }
+/** v0.10.288 · Autre jour choisi : seuls les textes changent. Redessiner la feuille à chaque touche coupait la saisie (« 17 » devenait le 1er). */
+export function refreshActDay() { const n = $('#act-count'), s = $('.act-total small'); if (n) n.outerHTML = actCountNote(UI.act); if (s) s.textContent = tr(dayKcalTxt(UI.act)); }
+const dayKcalTxt = (A) => ((A.day || fday()) === dk() ? 'kcal en plus aujourd\'hui' : 'kcal en plus ce jour-là');
 export const refreshActivity = () => { const y = $('#sheet-body')?.scrollTop; $('#sheet-body').innerHTML = activityHTML(); if (y) $('#sheet-body').scrollTop = y; };
 /** Enregistre l'activité du jour affiché, puis met à jour l'objectif du jour. */
 export function saveActivity() {
-  const A = UI.act, kc = actKcal(A), k = A.day || fday();
+  const A = UI.act, kc = actKcal(A), k = A.day || fday(), typed: any = A.past ? $('#act-day')?.value : null;
+  if (typeof typed === 'string' && typed !== k) { toast(tr('Choisis une date passée')); return; }   // date vide ou à venir : le jour gardé ne serait pas celui qu'on lit
   if (!(A.min > 0) && A.own == null) { toast(tr('Indique une durée')); return; }
   if (!kc) { toast(tr('Indique les calories')); return; }
   S.activities = S.activities || {};
@@ -351,7 +357,8 @@ export function saveActivity() {
   closeSheet(); save(); render();
   if (cloudUser()) { cloudPushSummary(); cloudPushScores(); }
   const st = streak(), counted = weekLog(k).some((w) => (w.acts || []).includes(k));
-  if (A.home && counted) toast(tr('{x} : séance {a}/{b} de la semaine', { x: tr(rec.name), a: st.week, b: st.goal }));
+  if (A.past) toast(tr('{x}, le {d} : c\'est noté', { x: tr(rec.name), d: fmtDate(k, { day: 'numeric', month: 'long' }) }));
+  else if (A.home && counted) toast(tr('{x} : séance {a}/{b} de la semaine', { x: tr(rec.name), a: st.week, b: st.goal }));
   else toast(tr('{x} : objectif du jour {k} kcal', { x: tr(rec.name), k: nf(kcalGoalOf(k)) }));
   if (counted) setTimeout(() => streakAfter(before.n), 2600);   // laisse le temps de lire le premier message
   checkChallenges();   // v0.10.171 : un défi cardio atteint par un sport qui ne compte pas comme séance est fêté aussi   // laisse le temps de lire le premier message

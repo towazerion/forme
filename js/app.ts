@@ -27,6 +27,7 @@ import './session.ts';
 import './cardio.ts';
 import './gps.ts';   // v0.10.213
 import './flow.ts';   // v0.10.206 : lecteur à blocs minutés
+import './flowback.ts';   // v0.10.288 : circuit, mobilité ou défi laissé en route
 import './mobility.ts';
 import './cycle.ts';
 import './feel.ts';

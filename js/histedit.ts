@@ -33,8 +33,11 @@ const fromPlan = (x): EdItem => ({ name: x.name, bw: !!x.bw, sets: Array.from({ 
 /** Choix de départ d'une séance passée : une séance du programme (ses exercices et ses charges) ou une feuille vide. */
 export function openPast() {
   const tpls = turnFirst(S.templates).filter((t) => !t.cardio && t.exercises?.length);
-  openChoices(tr('Quelle séance as-tu faite ?'), [...tpls.map((t) => ({ action: 'he-new', data: { tpl: t.id }, html: `<b>${esc(tr(t.name))}</b><span class="small muted">${tr(pl(t.exercises.length) ? '{n} exercices' : '{n} exercice', { n: t.exercises.length })}</span>` })),
-    { action: 'he-new', data: {}, html: `<b>${ic('plus', 'cd-ic-in')}${tr('Une autre séance')}</b><span class="small muted">${tr('tu ajoutes les exercices un par un')}</span>` }]);
+  // v0.10.288 : qui marche ou court ne trouvait ici que sa muscu ; une marche d'hier se note comme un sport, au jour choisi (en tête avec « Surtout du cardio »)
+  const sport = { action: 'act-past', data: {}, html: `<b>${ic('steps', 'cd-ic-in')}${tr('Une marche, une course, un sport')}</b><span class="small muted">${tr('la durée suffit')}</span>` }, first = S.settings.profile?.cardio === 'main';
+  openChoices(tr('Quelle séance as-tu faite ?'), [...(first ? [sport] : []), ...tpls.map((t) => ({ action: 'he-new', data: { tpl: t.id }, html: `<b>${esc(tr(t.name))}</b><span class="small muted">${tr(pl(t.exercises.length) ? '{n} exercices' : '{n} exercice', { n: t.exercises.length })}</span>` })),
+    { action: 'he-new', data: {}, html: `<b>${ic('plus', 'cd-ic-in')}${tr('Une autre séance')}</b><span class="small muted">${tr('tu ajoutes les exercices un par un')}</span>` },
+    ...(first ? [] : [sport])]);
 }
 export function editNew(tplId?: string) {
   const t = S.templates.find((x) => x.id === tplId);

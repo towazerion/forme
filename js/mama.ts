@@ -116,6 +116,8 @@ export function mamaHold(k = dk()) {
   const I = postInfo(k);
   return !!(I && (!I.birth || I.stage === 'rest'));
 }
+/** v0.10.288 · Une grossesse ou une naissance depuis moins d'un an, même si le suivi a changé de mode. */
+export const mamaLately = (k = dk()) => { const u = cyc().preg?.until; return !!postInfo(k) || (!!u && daysBetween(u, k) < 365); };
 /** v0.10.236 · après une naissance : pas encore tout repris (sans la date, on fait comme si c'était récent), ou encore au repos. */
 export const postEarly = (k = dk()) => { const I = postInfo(k); return !!(I && (!I.birth || I.stage !== 'done')); };
 export const postRest = (k = dk()) => { const I = postInfo(k); return !!(I && (!I.birth || I.stage === 'rest')); };
@@ -196,8 +198,8 @@ export const MAMA_FLAGS = [
   { c: 'V', re: /^hip thrust (barre|machine)$/i, preg: 14,
     txt: 'Pas de barre ni de ceinture sur le ventre : prends la version sans charge.' },
 ];
-/** v0.10.280 · Douleur au bassin notée depuis moins de deux semaines : ni fentes, ni appui sur une jambe, ni jambes écartées. */
-const pelvisOn = (k = dk()) => { for (let i = 0; i < 14; i++) if ((cyLogOf(addDays(k, -i))?.sym || []).includes('pelvis')) return true; return false; };
+/** v0.10.280 · Douleur au bassin notée depuis moins de deux semaines : ni fentes, ni appui sur une jambe, ni jambes écartées (v0.10.288 : ni sauts, ni course). */
+export const pelvisOn = (k = dk()) => { for (let i = 0; i < 14; i++) if ((cyLogOf(addDays(k, -i))?.sym || []).includes('pelvis')) return true; return false; };
 const ONE_LEG = /fente|bulgare|step-up|une jambe|pistol|sumo|abduct|adduct|kickback (?:poulie|fessier|élastique)|marche latérale|copenhague/i;
 const PELVIS = { c: 'L', swap: true, txt: 'Douleur au bassin notée : les deux pieds au sol et des mouvements serrés. Parles-en à ta sage-femme, une ceinture ou un ou une kiné peut t\'aider.' };
 /** Dernier trimestre : une série de moins, comme la carte le conseille. */
@@ -205,7 +207,7 @@ export const mamaLate = (k = dk()) => { const G: any = pregInfo(k); return !!G &
 /** Repère actif pour un exercice selon la grossesse ou le post-partum (ou null). */
 export function mamaFlag(name, k = dk(), G = pregInfo(k), I = postInfo(k)) {
   const lib = LIB[catalogOf(name)?.name];   // v0.10.205 : repères écrits dans la fiche ; sinon, d'après le nom
-  if ((G || I) && (catalogOf(name)?.pattern === 'lunge' || ONE_LEG.test(name)) && pelvisOn(k)) return PELVIS;
+  if ((G || I) && (catalogOf(name)?.pattern === 'lunge' || ONE_LEG.test(name) || (lib ? (lib.f || '').includes('J') : MAMA_FLAGS.some((f) => f.c === 'J' && f.re.test(name)))) && pelvisOn(k)) return PELVIS;
   let soft = null;   // un simple conseil laisse la place à un remplacement, s'il y en a un aussi
   for (const f of MAMA_FLAGS) {
     if (lib ? !(lib.f || '').includes(f.c) : !f.re.test(name)) continue;

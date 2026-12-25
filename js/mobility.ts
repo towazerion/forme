@@ -6,7 +6,7 @@ import { fmtSec } from './cardio.ts';
 import { $, S, addDays, capacityOf, dk, esc, groupOf, save, uid, nextTemplate } from './core.ts';
 import { moveSvg } from './demo.ts';
 import { flowSay, flowSec, openFlow } from './flow.ts';
-import type { FlowBlock } from './flow.ts';
+import type { FlowBack, FlowBlock } from './flow.ts';
 import { pregInfo, postRest, postEarly, lost, mamaStop } from './mama.ts';
 import { MOVES, ROUTINES } from './mobdata.ts';
 import type { Routine } from './mobdata.ts';
@@ -105,19 +105,19 @@ export function openRoutine(id: string) {
     <button class="plain block" data-action="mob-list">${tr('Toutes les routines')}</button>`;
   showSheet();
 }
-export function startRoutine(id: string) {
+/** Note une routine faite (elle ne compte pas comme une séance). */
+export function logRoutine(id: string, sec: number, k = dk()) { const min = Math.max(1, Math.round(sec / 60)); S.mob = S.mob || {}; (S.mob[k] ||= []).push({ id: uid(), r: id, min }); save(); return min; }
+export function startRoutine(id: string, from: FlowBack | null = null) {
   if (mamaStop()) return;   // v0.10.275 : « aucune séance » vaut aussi pour la mobilité et le minuteur
   const r = ROUTINES.find((x) => x.id === id); if (!r) return;
   const blocks = routineBlocks(routineMoves(r).mv);
   const inS = inSess() && S.active.kind !== 'cardio' && S.active.items?.length > 0 && !S.active.items.some((x) => x.setsDone || x.outcome);   // avant la première série
-  openFlow({ keep: true, title: tr(r.name), blocks, ...(inS ? { endBtn: tr('Passer au premier exercice') } : {}), done: ({ full, sec }) => {
+  openFlow({ keep: true, back: { k: 'mob', id }, title: tr(r.name), blocks, ...(inS ? { endBtn: tr('Passer au premier exercice') } : {}), done: ({ full, sec }) => {
     if (!full) return;
     if (inS && S.active) { (S.active as any).warmed = true; setTimeout(() => render(), 0); }
-    const min = Math.max(1, Math.round(sec / 60)), k = dk();
-    S.mob = S.mob || {}; (S.mob[k] ||= []).push({ id: uid(), r: r.id, min });
-    save(); if (!inSess()) render();
+    const min = logRoutine(r.id, sec); if (!inSess()) render();
     return `${tr(r.name)} · ${min} min`;
-  } });
+  } }, from);
 }
 
 /* ---------- Minuteur d'intervalles ---------- */

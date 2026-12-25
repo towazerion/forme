@@ -4,7 +4,7 @@ import { meetOn, usualMin } from './meet.ts';
 import { calm } from './duo.ts';
 import { ACTIONS } from './main.ts';
 import { weekFriendsRow, teamEnd } from './after.ts';
-import { cardioGroups, trackOf } from './cardio.ts';
+import { cardioGroups, trackOf, cdName } from './cardio.ts';
 import { CIRCUITS, circuitMoves } from './circuits.ts';
 import { GOALS, profileOf, buildProgram } from './plan.ts';
 import { foodNoted, foodLow } from './foodlog.ts';
@@ -119,7 +119,7 @@ function play(n: number, today: string): { d: string; t: any }[] {
   } finally { S.sessions = keep; }
   return out;
 }
-const upHTML = () => { const L = upcoming(); return L.length < 2 ? '' : `<div class="section-label" style="margin:18px 0 6px">${tr('À venir')}</div><div class="up-list">${L.map((x) => { const w = x.d === dk() ? tr('Aujourd\'hui') : x.d === addDays(dk(), 1) ? tr('Demain') : `${fromKey(x.d).toLocaleDateString(LOC(), { weekday: 'long' })} ${dayN(x.d)}`; return `<div class="up-row"><span>${esc(w[0].toUpperCase() + w.slice(1))}</span><b>${esc(tr(x.t.name))}${meetOn(x.d) ? `<small>${meetOn(x.d)}</small>` : ''}</b></div>`; }).join('')}</div>
+const upHTML = () => { const L = upcoming(); return L.length < 2 ? '' : `<div class="section-label" style="margin:18px 0 6px">${tr('À venir')}</div><div class="up-list">${L.map((x) => { const w = x.d === dk() ? tr('Aujourd\'hui') : x.d === addDays(dk(), 1) ? tr('Demain') : `${fromKey(x.d).toLocaleDateString(LOC(), { weekday: 'long' })} ${dayN(x.d)}`; return `<div class="up-row"><span>${esc(w[0].toUpperCase() + w.slice(1))}</span><b>${esc(tr(cdName(x.t, x.d)))}${meetOn(x.d) ? `<small>${meetOn(x.d)}</small>` : ''}</b></div>`; }).join('')}</div>
     <p class="small muted" style="margin-top:6px">${tr('Si tu suis l\'app. Une séance manquée décale la suite.')}</p>`; };
 const dayAb = (d) => { const n = new Date(2024, 0, 7 + d).toLocaleDateString(LOC(), { weekday: 'short' }).replace('.', ''); return n; };
 const dayList = (L) => [...L].sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7)).map(dayAb).join(', ');

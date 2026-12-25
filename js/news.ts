@@ -6,8 +6,13 @@ import { ic, showSheet } from './ui.ts';
    Une pastille sur l'avatar tant qu'on ne l'a pas ouvert (seulement si on a déjà utilisé l'app), jamais de fenêtre qui s'impose.
    n : numéro de la dernière livraison de nouveautés ; à augmenter quand on ajoute une ligne en tête de liste.
    a : le bouton qui y mène [data-action, attributs]. */
-export const NEWS_N = 11;
+export const NEWS_N = 12;
 export const NEWS: { ic: string; t: string; d: string; a: [string, Record<string, string>?] }[] = [
+  { ic: 'clock', t: 'Mon rythme', d: 'Le nombre et la durée de tes séances : ton programme s\'adapte d\'un geste, tes charges suivent.', a: ['rhythm-open'] },
+  { ic: 'chat', t: 'Tes amis te répondent', d: 'Leur mot arrive sur l\'accueil, avec un bouton pour répondre. Un défi d\'équipe annonce son résultat.', a: ['am-tab', { k: 'feed' }] },
+  { ic: 'plus', t: 'Ta séance, à ta main', d: 'Dans Détails : une série de plus ou de moins, un exercice à retirer. Machine prise ? Fais le suivant et reviens.', a: ['goto', { tab: 'home' }] },
+  { ic: 'dumbbell', t: 'Tes séances à toi restent', d: 'Refaire ton programme ne les efface plus, et l\'ancien programme se reprend d\'un geste.', a: ['prog-go'] },
+  { ic: 'food', t: 'Un mot suffit', d: '« café », « chips », « cassoulet » : l\'aliment courant, avec sa vraie portion.', a: ['meal-add'] },
   { ic: 'users', t: 'À toi de jouer', d: 'Dans Amis : répondre, féliciter, faire signe. Une à trois choses à faire, chacune en un geste.', a: ['am-tab', { k: 'feed' }] },
   { ic: 'flame', t: 'Vos semaines à deux', d: 'La série continue après 10 semaines, et une semaine manquée par mois ne la coupe plus.', a: ['am-tab', { k: 'challenges' }] },
   { ic: 'calendar', t: 'Se donner rendez-vous', d: 'Depuis la fiche d\'un ami : la séance, le jour et l\'heure.', a: ['am-tab', { k: 'feed' }] },

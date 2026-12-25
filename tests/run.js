@@ -1449,7 +1449,7 @@ test('progression : 2 séances « Bien » valident un palier, « Facile » tout 
   const h1 = T.nextStage(c, 'hard'); expect([h1.kind, h1.stage, h1.bad], ['retry', 2, 1]);
   const h2 = T.nextStage({ ...c, bad: 1 }, 'hard'); expect([h2.kind, h2.stage], ['down', 1]);
   expect(T.nextStage(c, 'easy', false).kind, 'retry', 'arrêtée avant la fin : on refait');
-  expect(T.nextStage({ track: 'walk', stage: 4, top: 4 }, 'easy').kind, 'top', 'le temps par séance borne le parcours');
+  expect(T.nextStage({ track: 'walk', stage: 4, top: 4 }, 'easy').kind, 'cap', 'le temps par séance borne le parcours');
 });
 test('programme : cardio en complément, réparti entre les séances de muscu', () => {
   const p = prof({ goal: 'fat', cardio: 'add', cardioAct: 'walk', cardioLv: 1, cardioDays: 2, days: 3 });
@@ -9533,6 +9533,189 @@ test('un nombre reste avec son unité (v0.10.287) : « repos 120 s » dans l\'é
 test('texte à 200 % (v0.10.287) : sauvegarde, étapes, « Depuis », compte et défis passent à la ligne au lieu d\'être coupés', () => {
   const css = css285(), at = css.lastIndexOf('@media (max-width: 18em)'), b = css.slice(at); for (const r of ['.bk-acts { flex-wrap: wrap; }', '.mama-stages, .cy-life .grid2', '> [data-action="mama-learn"])', '.grid3:has(> [data-action="reset"])', '.feel-chips { grid-template-columns: repeat(2, minmax(0, 1fr)); }', '.acc-line > .mini { flex: 1 1 100%; }', '.fr-row:has(> .ch-ic) { flex-wrap: wrap; }', '.am-lb-row .am-bar { display: none; }', '.bell-n, .am-seg-n { min-width: 1.7em; height: 1.7em;', '.notif-bell .bell-n { top: -3px; right: -6px; font-size: .5rem; }', '.am-foot .am-said { order: 1; flex: 1 1 100%; }']) if (!b.includes(r)) throw new Error(r);
   expect(/@media \(min-width: 18em\) and \(max-width: 21\.9em\) \{\s*\.outcomes button/.test(css), true, 'les réglages de 320 px ne touchent pas le texte agrandi :');
+});
+console.log('\nCardio, sorties, circuits et mobilité (0.10.288)');
+const cd288 = (cardio, x = {}) => ({ id: 'c1', name: T.trackOf(cardio.track).name, rotation: true, exercises: [], cardio: { ok: 0, bad: 0, ...cardio }, ...x });
+const sheet288 = (fn) => { let h = ''; box278((b) => { fn(); h = b['#sheet-body']?.innerHTML || ''; }); return h; };
+const run288 = (cardio, feel, sec = null) => {   // une séance guidée jouée d'un coup : sec secondes faites, ou jusqu'au bout
+  T.S.templates = [cd288(cardio)]; T.S.active = null; T.startCardio(T.S.templates[0]); T.cdGo(); const a = T.S.active, tot = T.blocksSec(a.blocks);
+  a.run.t0 = Date.now() - (sec ?? tot) * 1000; T.cdStop(sec != null); a.feel = feel; T.finishCardio(); const s = T.UI.summary; return s;
+};
+test('changer d\'activité (v0.10.288) : la course commence « de zéro », jamais 35 min d\'un coup ; revenir en arrière rend le palier', () => {
+  T.S.settings.profile = prof({ cardio: 'main', cardioAct: 'walk', cardioLv: 0, minutes: 30, days: 3, age: 38 }); T.UI.cdWas = undefined; T.S.sessions = [];
+  const t = cd288({ track: 'walk', stage: 3, ok: 1, top: 3 }); T.S.templates = [t]; T.UI.editTpl = 'c1';
+  act('cd-act', { v: 'run' }); expect([t.cardio.track, t.cardio.stage, t.name], ['run0', 0, 'Course : de zéro à 30 min'], 'marche de 30 min vers la course :');
+  act('cd-act', { v: 'walk' }); expect([t.cardio.track, t.cardio.stage, t.cardio.ok, t.cardio.top], ['walk', 3, 1, 3], 'retour à la marche :');
+  // l'activité change, le temps choisi par séance reste la limite (30 min : 35 au plus)
+  act('cd-act', { v: 'ellip' }); expect([t.cardio.stage, t.cardio.top], [3, 3]);
+  // sauts : même départ que le programme
+  act('cd-act', { v: 'rope' }); expect([t.cardio.track, t.cardio.stage], ['rope', 0]);
+  // de « De zéro » à la suite : la même durée d'affilée, et le fractionné par le début (avant : 60 min de course, ou 6 × 4 min rapides)
+  expect([13, 9, 0].map((s) => [T.placeOn({ track: 'run0', stage: s }, 'run'), T.placeOn({ track: 'run0', stage: s }, 'run-int')]), [[2, 0], [0, 0], [0, 0]]);
+  T.S.settings.profile.cardioLv = 2; T.S.settings.profile.minutes = 60; expect([T.placeOn({ track: 'bike', stage: 8 }, 'run'), T.placeOn({ track: 'bike-int', stage: 8 }, 'run-int')], [2, 0], 'cycliste endurant, première course :'); T.S.settings.profile.cardioLv = 0; T.S.settings.profile.minutes = 30;
+  expect([T.placeOn({ track: 'run', stage: 2 }, 'run0'), T.placeOn({ track: 'run', stage: 0 }, 'run0'), T.placeOn({ track: 'walk', stage: 9 }, 'bike')], [13, 10, 8]);
+  // « Fractionné » essayé avant « Endurance » : c'est le palier d'origine qui compte
+  T.UI.cdWas = undefined; t.cardio = { track: 'run0', stage: 13, ok: 0, bad: 0 }; act('cd-track', { v: 'run-int' }); expect(t.cardio.stage, 0); act('cd-track', { v: 'run' }); expect(t.cardio.stage, 2); act('cd-track', { v: 'run0' }); expect(t.cardio.stage, 13);
+  // déjà couru ici : la course reprend où elle en était
+  T.S.settings.profile.minutes = 45; T.UI.cdWas = undefined; T.S.sessions = [{ id: 's', date: day(3), name: 'Course', duration: 1800, results: [], cardio: { track: 'run', act: 'run', stage: 1, up: true } }]; t.cardio = { track: 'walk', stage: 3, ok: 0, bad: 0 }; t.name = 'Marche rapide';
+  act('cd-act', { v: 'run' }); expect([t.cardio.track, t.cardio.stage], ['run', 2]); T.UI.editTpl = null; T.UI.cdWas = undefined;
+});
+test('haut du parcours (v0.10.288) : la durée choisie n\'est pas le bout du parcours, ni un badge', () => {
+  T.S.settings.profile = prof({ cardio: 'main', cardioAct: 'run', cardioLv: 2, minutes: 30, days: 4, age: 70 }); T.S.sessions = [];
+  const s = run288({ track: 'run', stage: 1, top: 1 }, 'easy'), h = T.cardioSummaryView(s, false);
+  expect([s.nx.kind, /Tout en haut/.test(h), /data-action="rhythm-open"/.test(h) === T.formeProg(), T.BADGES.find((b) => b.id === 'ctop').v()], ['cap', false, true, 0]);
+  T.S.templates[0].cardio.top = 4; expect([/rhythm-open/.test(T.cardioSummaryView(s, false)), /La prochaine fois/.test(T.cardioSummaryView(s, false))], [false, true], 'plus de temps vient d\'être donné :');
+  // programme à soi : « Mon rythme » n'a pas de durée, c'est le palier de la séance qui se monte
+  T.S.settings.profile = { ...T.S.settings.profile, own: true }; expect([T.formeProg(), /Mon programme/.test(T.nextStageTxt('run', s.nx)), /rhythm-open/.test(T.cardioSummaryView({ ...s, nx: { ...s.nx, stage: 4 } }, false))], [false, true, false]);
+  const z = run288({ track: 'run', stage: 8, top: 8 }, 'easy'); expect([z.nx.kind, /Tout en haut/.test(T.cardioSummaryView(z, false)), T.BADGES.find((b) => b.id === 'ctop').v()], ['top', true, 1], 'le vrai bout :');
+});
+test('« De zéro à 30 min » fini (v0.10.288) : on passe à l\'endurance d\'un appui, à la même durée, et un programme refait ne renvoie pas au début', () => {
+  T.S.settings.profile = prof({ cardio: 'main', cardioAct: 'run', cardioLv: 0, minutes: 45, days: 4 }); T.S.sessions = [];
+  const s = run288({ track: 'run0', stage: 13, top: 13 }, 'easy'), h = T.cardioSummaryView(s, false); expect([s.nx.kind, /data-action="cd-on"/.test(h)], ['top', true]);
+  T.S.templates.push({ ...cd288({ track: 'run0', stage: 13 }), id: 'c2', name: 'Ma course' }); const undo = annuler279(() => T.ACTIONS['cd-on']());
+  expect([T.S.templates.map((t) => [t.name, t.cardio.track, T.stageTxt(t.cardio.track, t.cardio.stage)]), /cd-on/.test(T.cardioSummaryView(T.UI.summary, false))], [[['Course : endurance', 'run', '30 min de course facile'], ['Ma course', 'run', '30 min de course facile']], false]);
+  const nx = T.keepStages(T.buildProgram(T.profileOf())).filter((t) => t.cardio); expect([nx.length > 0, nx.every((t) => t.cardio.track === 'run' && t.cardio.stage === 2 && t.name === 'Course : endurance')], [true, true], 'programme refait :');
+  undo(); expect(T.S.templates.map((t) => [t.name, t.cardio.track, t.cardio.stage]), [['Course : de zéro à 30 min', 'run0', 13], ['Ma course', 'run0', 13]], 'Annuler :'); T.UI.summary = null;
+});
+test('séance guidée (v0.10.288) : app fermée en route, on le demande ; « Terminer » par erreur se rattrape', () => {
+  T.S.settings.profile = prof({ cardio: 'main', cardioAct: 'walk', minutes: 30 }); const go = () => { T.S.templates = [cd288({ track: 'walk', stage: 0 })]; T.S.active = null; T.startCardio(T.S.templates[0]); T.cdGo(); return T.S.active; }, min = 60e3, now = Date.now();
+  let a = go(); a.run.t0 = now - 200 * min; a.seen = a.run.t0 + 5 * min; T.cardioTick();   // rouverte 3 h après
+  expect([a.ended, a.late, /data-action="cd-cut"/.test(T.cardioView())], [true, a.seen, true]);
+  T.ACTIONS['cd-cut'](); expect([Math.round(T.cdRaw(a) / 60), a.early, T.cdFull(a), a.late], [5, true, false, undefined]);
+  // vue jusqu'au bout, ou revue juste après la fin (téléphone dans la poche) : rien à demander
+  a = go(); a.run.t0 = now - 200 * min; a.seen = a.run.t0 + 19 * min; T.cardioTick(); expect([a.ended, a.late], [true, undefined]);
+  a = go(); a.run.t0 = now - 25 * min; a.seen = a.run.t0 + min; T.cardioTick(); expect([a.ended, a.late], [true, undefined]);
+  // reprise : le temps passé sur l'écran de fin ne compte pas
+  a = go(); a.run.t0 = now - 10 * min; T.cdStop(true); a.run.pause -= 3 * min; a.feel = 'ok'; expect(/data-action="cd-again"/.test(T.cardioView()), true); T.ACTIONS['cd-again'](); expect([a.ended, a.feel, a.run.pause, Math.round(T.cdRaw(a) / 60)], [false, null, null, 7]);
+  a.run.t0 -= 30 * min; T.cdStop(false); expect(/data-action="cd-again"/.test(T.cardioView()), false, 'finie : rien à reprendre'); T.S.active = null;
+});
+test('enceinte (v0.10.288) : « tu dois pouvoir parler » et « quelques mots seulement » ne vont pas ensemble ; la sortie dit la même chose que le programme', () => {
+  const keep = T.S.cycle; T.S.settings.profile = prof({ sex: 'f', age: 31, cardio: 'main', cardioAct: 'bike', cardioLv: 2 }); T.S.sessions = [];
+  try {
+    const C = { track: 'bike-int', stage: 4, ok: 1, bad: 0, top: 8 }; expect([T.cdPlan(C).why, T.outHint('run')], [null, '']);
+    T.S.cycle = { on: true, asked: true, mode: 'preg', periods: [], log: {}, preg: { due: T.addDays(today, 150), since: day(100) } };
+    const p = T.cdPlan(C); expect([p.why, p.c.track, T.stageMinutes('bike', p.c.stage)], ['calm', 'bike', 40]);
+    T.S.templates = [cd288(C)]; T.startCardio(T.S.templates[0]); const a = T.S.active, h = T.cardioView(); expect([a.name, a.blocks.some((b) => b.i === 2), /Quelques mots seulement/.test(h), /à la place du fractionné/.test(h)], ['Vélo : endurance', false, false, true]);
+    expect(T.nextStage({ ...C, stage: a.stage }, 'easy', true, a).kind, 'keep'); T.S.active = null; expect(T.outHint('run'), '', '2e trimestre :');
+    T.S.sessions = [{ id: 'v', date: day(25), results: [], cardio: { track: 'bike-int', act: 'bike', stage: 4 } }]; expect(T.stageMinutes('bike', T.cdPlan(C).c.stage), 30, 'après trois semaines sans vélo, allégé aussi :'); T.S.sessions = [];
+    T.S.cycle.preg.due = T.addDays(today, 40); expect([/préfère la marche/.test(T.outHint('run')), T.outHint('bike'), T.outHint('walk')], [true, '', ''], '3e trimestre :');
+    T.S.cycle = { on: false }; T.S.care = { zones: [{ z: 'knee', s: day(1), e: null }], sick: null, after: 0 }; expect([/genou/.test(T.outHint('run')), T.outHint('bike')], [true, '']);
+    T.S.templates = [cd288({ track: 'run', stage: 3 })]; { const h = sheet288(() => T.openOther()); expect([/Marche rapide/.test(h), /Course : endurance/.test(h)], [true, false], '« Quelle séance ? » :'); }
+    expect(/tu ménages le genou/.test(sheet288(() => T.openOuting())), true, 'dit dans la liste des sorties :');
+    // une séance avec des accélérations ne promet pas ce qu'elle ne montre pas : la légende se limite à ses intensités
+    T.S.care = undefined; expect([/Intense/.test(T.effortLegend(T.trackBlocks('walk', 0))), /Intense/.test(T.effortLegend(T.trackBlocks('run-int', 0)))], [false, true]);
+  } finally { T.S.cycle = keep; T.S.care = undefined; T.S.active = null; }
+});
+test('sortie (v0.10.288) : « Terminer » par erreur se reprend, les kilomètres restent justes après une perte de GPS', () => {
+  const now = Date.now(), min = 60e3; T.S.weights = [{ date: today, kg: 70 }]; T.S.activities = {}; T.S.outing = { act: 'run', km: 2, laps: [300, 300], seen: now, run: { t0: now - 10 * min, paused: 0, pause: null } };
+  const r = T.endOuting(); expect([T.S.outing, Object.values(T.S.activities).flat().length], [null, 1]);
+  expect([T.moreOuting(Date.now() + 5 * min), Object.values(T.S.activities).flat().length, T.S.outing.km, T.S.outing.laps, Math.round(T.cdRaw(T.S.outing, Date.now() + 5 * min) / 60)], [true, 0, 2, [300, 300], 10], 'les 5 min sur l\'écran de fin ne comptent pas :');
+  expect([T.moreOuting(), !!r], [false, true]);
+  // trois kilomètres arrivent d'un coup : trois tours, le temps partagé (avant : « 2 km : 18:36 », puis « 3 km : 0:08 »)
+  const o = { act: 'run', km: 4.9, laps: [360], run: { t0: now - 26 * min - 30000, paused: 0, pause: now } }; expect([T.lapAdd(o, 4), o.laps], [0, [360, 315, 315, 315]]); o.km = 5.001; o.run.pause = now + 0.6 * min; expect([T.lapAdd(o, 5) > 300, o.laps.length], [true, 5], 'le kilomètre suivant garde son temps :');
+  // signal perdu : le dire, au lieu d'une allure qui s'effondre
+  const g = { ...T.GPS }, a = { km: 1.57, run: { t0: now - 25 * min, paused: 0, pause: null } }; Object.assign(T.GPS, { id: 1, state: 'ok', last: {}, at: now - 15 * min }); expect([/GPS perdu/.test(T.gpsTxt(a, 'run')), /\/km/.test(T.gpsTxt(a, 'run'))], [true, false]); T.GPS.last = null; expect(/Recherche du GPS/.test(T.gpsTxt(a, 'run')), true, 'app rouverte, rien à rattraper :'); T.GPS.at = now; expect(/\/km/.test(T.gpsTxt(a, 'run')), true); a.run.pause = now; T.GPS.at = 0; expect(/GPS perdu/.test(T.gpsTxt(a, 'run')), false, 'en pause :'); Object.assign(T.GPS, g); T.S.outing = null;
+});
+test('cette activité compte-t-elle ? (v0.10.288) : la même phrase après une sortie et un circuit', () => {
+  T.S.settings.profile = prof({ cardio: 'none', days: 4 }); T.S.sessions = [{ id: 'x', date: T.addDays(T.weekStart(today), -20), results: [] }]; T.S.activities = { [today]: [{ id: 'a', sport: 'run', min: 12, kcal: 100 }] };
+  expect(/À partir de 20 min/.test(T.countsTxt(12)), true); T.S.activities[today][0].min = 30; expect(T.countsTxt(30), 'Compte comme une séance de ta semaine.');
+  // lundi et mardi d'une semaine passée : la place de la semaine est prise par le premier jour
+  const lun = T.addDays(T.weekStart(today), -7), mar = T.addDays(lun, 1); T.S.activities = { [lun]: [{ id: 'a', sport: 'walk', min: 25, kcal: 80 }], [mar]: [{ id: 'b', sport: 'run', min: 30, kcal: 300 }] }; expect([/déjà comptée/.test(T.countsTxt(30, mar)), T.countsTxt(25, lun)], [true, 'Compte comme une séance de ta semaine.']);
+  T.S.sessions.push({ id: 'y', date: today, results: [] }); expect(T.countsTxt(12), '', 'séance déjà faite :'); T.S.sessions.pop(); T.S.care = { zones: [], sick: { k: 'light', s: today }, after: 0 }; expect(T.countsTxt(12), '', 'malade :'); T.S.care = undefined;
+});
+test('circuit laissé en route (v0.10.288) : retrouvé à la réouverture, repris ou noté ; un téléphone endormi met en pause', () => {
+  const min = 60e3; T.S.settings.profile = prof({ cardio: 'none', level: 'mid', equip: 'body' }); T.S.weights = [{ date: today, kg: 70 }]; T.S.activities = {}; T.S.mob = {}; T.S.active = null; T.flowForget(); T.FL.o = null;
+  const at = (n) => { let i = 0, s = 0; while (s + T.FL.o.blocks[i].s <= n) s += T.FL.o.blocks[i++].s; Object.assign(T.FL, { i, sec: s, t0: Date.now() - (n - s) * 1000, last: Date.now() }); T.ACTIONS['flow-pause'](); };
+  T.startCircuit('full', false); const all = T.flowSec(T.FL.o.blocks); expect([T.flowLeft().i, T.flowLeft().sec], [0, 0], 'notée dès le départ :'); T.flowTick(T.FL.t0 + 11e3); expect([T.flowLeft().i, T.flowLeft().sec], [1, 10], 'puis à chaque bloc :'); at(900); const b = T.flowLeft(); expect([b.k, b.id, b.sec + b.p, b.all], ['ci', 'full', 900, all], 'la trace :');
+  // app fermée : le lecteur disparaît, la trace reste
+  T.FL.o = null; T.FL.pause = 0; expect(T.askFlow(), true); T.ACTIONS['fb-go'](); const dist = Math.abs(T.FL.sec + (Date.now() - T.FL.t0) / 1000 - 900); expect([T.FL.o?.title, dist <= 60, T.FL.o.blocks[T.FL.i].k], ['Corps entier', true, 'rest'], 'reprise :');
+  T.closeFlow(); T.startCircuit('full', false); at(900); T.FL.o = null; T.FL.pause = 0; T.askFlow(); T.ACTIONS['fb-note'](); expect([T.actsOf(today).map((a) => [a.circ, a.min]), T.flowLeft()], [[['full', 15]], null], 'noté :');
+  // une trace d'hier se note hier, sans proposer de reprendre ; une minute à peine, ou illisible : rien
+  const put = (x) => localStorage.setItem(T.FLOW_KEY, JSON.stringify({ k: 'mob', id: T.ROUTINES[0].id, title: 'x', i: 2, sec: 200, p: 10, all: 400, at: Date.now() - 26 * 60 * min, ...x }));
+  const k = T.dk(new Date(Date.now() - 26 * 60 * min)); put({}); expect(T.askFlow(), true); T.ACTIONS['fb-note'](); expect([T.S.mob[k]?.length, T.S.mob[k][0].min, T.S.mob[today]], [1, 4, undefined], 'hier :');
+  put({ sec: 20, p: 5 }); expect([T.askFlow(), T.flowLeft()], [false, null]); put({ sec: 'x' }); expect(T.askFlow(), false); put({ id: 'inconnue' }); expect(T.askFlow(), false);
+  put({}); T.askFlow(); T.askFlow(); expect(T.flowLeft(), null, 'demandé deux fois, pas trois :');
+  // téléphone endormi une heure à la 2e minute : en pause là où on l'a laissé, rien n'est noté
+  T.S.activities = {}; T.startCircuit('full', false); const n0 = Date.now(); T.FL.last = n0; T.flowTick(n0 + 60 * min); expect([T.FL.pause, T.FL.end, T.actsOf(today).length], [n0, null, 0]);
+  T.closeFlow(); T.startTimer({ w: 720, r: 0, n: 1, m: 'amrap' }, 'x'); T.FL.last = n0; T.flowTick(n0 + 60 * min); expect(T.FL.end != null, true, 'le minuteur, lui, continue :'); T.closeFlow(); T.flowForget();
+  T.startCircuit('full', false); T.ACTIONS['flow-quit'](); expect(T.flowLeft(), null, 'arrêté soi-même : pas de trace'); T.closeFlow(); T.S.activities = {}; T.S.mob = {};
+});
+test('séance oubliée (v0.10.288) : une marche d\'hier se note au jour choisi', () => {
+  T.S.settings.profile = prof({ cardio: 'main', cardioAct: 'walk', days: 3 }); T.S.activities = {}; T.S.sessions = []; T.S.weights = [{ date: today, kg: 70 }];
+  const h = sheet288(() => T.openPast()); expect([/data-action="act-past"/.test(h), h.indexOf('act-past') < h.indexOf('he-new')], [true, true], 'en tête avec « Surtout du cardio » :');
+  T.ACTIONS['act-past'](); expect([T.UI.act.day, /id="act-day"/.test(T.activityHTML())], [day(1), true]); T.UI.act.day = day(4); T.UI.act.sport = 'walk'; T.UI.act.min = 40; T.saveActivity(); expect([T.actsOf(day(4)).map((a) => [a.sport, a.min]), T.actsOf(today).length], [[['walk', 40]], 0]);
+  // et une course notée à la main compte dans « Ce mois-ci »
+  T.S.activities = { [today]: [{ id: 'r', sport: 'run', name: 'Course à pied', min: 30, kcal: 300 }, { id: 'y', sport: 'yoga', name: 'Yoga', min: 60, kcal: 100 }] }; expect(/1 séance de cardio/.test(T.cardioCard()), true); T.S.activities = {}; T.UI.act = null;
+});
+
+console.log('\nCardio, relecture santé et effort (0.10.288)');
+test('changer d\'activité, relecture (v0.10.288) : ni fractionné intense pour un débutant, ni palier d\'il y a deux ans, ni séance plus longue', () => {
+  const set = (cardio, p = {}, sess = []) => { T.S.settings.profile = prof({ cardio: 'main', cardioAct: 'run', cardioLv: 0, minutes: 30, days: 3, ...p }); T.S.sessions = sess; T.UI.cdWas = undefined; T.UI.editTpl = 'c1'; T.S.templates = [cd288(cardio)]; return () => { const c = T.S.templates[0].cardio; return [c.track, c.stage]; }; };
+  const was = (track, stage, ago, x = {}) => [{ id: 's', date: day(ago), results: [], cardio: { track, act: T.trackOf(track).act, stage, ...x } }];
+  // « De zéro » (3 × 5 min) vers le vélo donnait 7 × 4 min intenses, le palier le plus dur
+  let c = set({ track: 'run0', stage: 5, top: 13 }); act('cd-act', { v: 'bike' }); expect(c(), ['bike', 2]); act('cd-track', { v: 'bike-int' }); expect(c(), ['bike-int', 0]);
+  c = set({ track: 'rope', stage: 9 }); act('cd-act', { v: 'bike' }); expect(c(), ['bike', 1], '26 min de corde, 25 min de vélo, pas une heure :');
+  // premier fractionné : au plus le départ du programme ; articulations à ménager : pas de fractionné, sauf la marche
+  c = set({ track: 'bike', stage: 8 }, { minutes: 60 }); act('cd-track', { v: 'bike-int' }); expect(c(), ['bike-int', 4]);
+  c = set({ track: 'walk', stage: 9 }, { minutes: 60, age: 70 }); act('cd-track', { v: 'walk-int' }); expect(c(), ['walk-int', 1]); T.UI.cdWas = undefined; act('cd-act', { v: 'ellip' }); expect(c()[0], 'ellip', '70 ans :');
+  // une heure de course il y a deux ans : on repasse par « de zéro » ; il y a cinquante jours : le départ d'un nouveau parcours ; la semaine passée : la durée choisie reste la limite
+  c = set({ track: 'walk', stage: 3, top: 3 }, {}, was('run', 8, 700)); act('cd-act', { v: 'run' }); expect(c(), ['run0', 0]);
+  c = set({ track: 'walk', stage: 3, top: 3 }, { minutes: 60, cardioLv: 1 }, was('run', 8, 50)); act('cd-act', { v: 'run' }); expect(c(), ['run', 2]);
+  c = set({ track: 'walk', stage: 3, top: 3 }, {}, was('run', 8, 5)); act('cd-act', { v: 'run' }); expect(c(), ['run', 1]);
+  c = set({ track: 'walk', stage: 3, top: 3 }, { minutes: 45 }, was('bike', 4, 5, { next: 'down' })); act('cd-act', { v: 'bike' }); expect(c(), ['bike', 3], 'redescendu d\'un palier la dernière fois :');
+  // séances raccourcies : le palier à retrouver est celui de la marche, pas celui de la course
+  c = set({ track: 'walk', stage: 3, top: 3, hi: { s: 9, at: day(3) } }, { cardioLv: 2 }, was('run', 1, 30)); act('cd-act', { v: 'run' }); expect([...c(), T.S.templates[0].cardio.hi], ['run', 1, undefined]); act('cd-act', { v: 'walk' }); expect(T.S.templates[0].cardio.hi?.s, 9, 'revenue à la marche :');
+  T.UI.editTpl = null; T.UI.cdWas = undefined;
+});
+test('programme refait, relecture (v0.10.288) : « Je reprends à zéro » repart de zéro après des mois sans courir', () => {
+  const at = (sess, cardio = { track: 'run', stage: 6, top: 7 }) => { T.S.settings.profile = prof({ cardio: 'main', cardioAct: 'run', cardioLv: 0, minutes: 60, days: 4 }); T.S.templates = [cd288(cardio)]; T.S.sessions = sess; return T.keepStages(T.buildProgram(T.profileOf())).filter((t) => t.cardio).map((t) => [t.cardio.track, t.cardio.stage])[0]; };
+  const r = (track, ago, next) => ({ id: `${track}${ago}`, date: day(ago), results: [], cardio: { track, act: 'run', stage: 6, next } });
+  expect(at([r('run', 180, 'again')]), ['run0', 0], 'jamais passé par « de zéro » :'); expect(at([r('run', 4, 'again')]), ['run0', 0], 'il court, mais choisit de repartir de zéro :'); expect(at([r('run0', 200, 'top'), r('run', 60, 'again')]), ['run0', 0], 'deux mois sans courir :');
+  expect(at([r('run0', 90, 'top'), r('run', 4, 'again')]), ['run', 6], 'il court encore :');
+  // l'aperçu et le programme créé disent le même palier
+  T.S.settings.profile = prof({ cardio: 'main', cardioAct: 'run', cardioLv: 0, minutes: 60, days: 4 }); const p = { ...T.profileOf(), minutes: 30 }; expect(T.keepStages(T.buildProgram(p), p).find((t) => t.cardio).cardio.stage, 1);
+});
+test('grossesse et après, relecture (v0.10.288) : bassin douloureux, corde, premières semaines, retour du fractionné', () => {
+  const keep = T.S.cycle; T.S.settings.profile = prof({ sex: 'f', age: 31, cardio: 'main', cardioAct: 'run', cardioLv: 2 }); T.S.sessions = [];
+  const preg = (sa, sym = []) => { T.S.cycle = { on: true, asked: true, mode: 'preg', periods: [], log: { [day(1)]: { sym } }, preg: { due: T.addDays(today, 287 - sa * 7), term: 287, since: day(20) } }; }, why = (track, stage = 3) => { const p = T.cdPlan({ track, stage }); return [p.why, p.c.track]; };
+  try {
+    preg(18); expect([why('run'), why('rope'), why('bike'), T.outHint('run')], [[null, 'run'], ['preg', 'walk'], [null, 'bike'], ''], '18 SA, la corde s\'arrête comme les sauts en muscu :'); preg(10); expect(why('rope'), [null, 'rope']);
+    preg(10, ['pelvis']); expect([why('run'), why('rope'), why('run-int'), why('bike'), /préfère la marche/.test(T.outHint('run'))], [['preg', 'walk'], ['preg', 'walk'], ['preg', 'walk'], [null, 'bike'], true], 'bassin douloureux :');
+    T.S.settings.profile.equip = 'body'; T.S.settings.profile.level = 'adv'; const mv = T.circuitMoves(T.CIRCUITS.find((c) => c.id === 'hiit'), false).x; expect([mv.length > 0, mv.some((n) => /sauté|^Burpees$/.test(n))], [true, false], 'circuit sans sauts :');
+    T.S.templates = [cd288({ track: 'run', stage: 3 })]; T.startCardio(T.S.templates[0]); let h = T.cardioView(); expect([/Douleur au bassin notée/.test(h), /3e trimestre/.test(h)], [true, false]); T.S.active = null; preg(30); expect(/3e trimestre/.test(T.mamaCdTxt('preg', 'run')), true); expect(/pas de sauts/.test(T.mamaCdTxt('preg', 'rope')), true);
+    // dix jours après une naissance : la marche de l'accueil, quel que soit le sport
+    const post = (n, x = {}) => { T.S.cycle = { on: true, asked: true, mode: 'post', periods: [], log: {}, post: { birth: day(n), since: day(n), ...x } }; }; post(10);
+    expect(['bike', 'bike-int', 'walk', 'row'].map((k) => { const p = T.cdPlan({ track: k, stage: 6 }); return [p.why, p.c.track, p.c.stage]; }), Array(4).fill(['post', 'walk', 0])); expect([/premières semaines/.test(T.mamaCdTxt('post', 'bike')), T.outHint('walk'), T.outHint('bike')], [true, '', '']); post(60, { ok: true, okAt: day(5) }); expect([why('bike'), why('bike-int')], [[null, 'bike'], ['calm', 'bike']]);
+    // treize semaines : des mois de vélo régulier à la place du fractionné ; il ne revient pas d'un coup au palier d'avant
+    post(91, { ok: true, okAt: day(40) }); const s = (track, ago) => ({ id: track + ago, date: day(ago), results: [], cardio: { track, act: 'bike', stage: 8 } }); T.S.sessions = [s('bike-int', 330), s('bike', 20), s('bike', 3)]; const C = { track: 'bike-int', stage: 8, ok: 0, bad: 0 };
+    expect([T.cdPlan(C).c.stage, T.cdPlan({ track: 'bike', stage: 6 }).c.stage], [5, 6]); T.S.sessions.push(s('bike-int', 2)); expect(T.cdPlan(C).c.stage, 8, 'refait depuis :'); T.S.sessions = [s('bike-int', 330), s('bike', 3)]; T.S.cycle = { on: true, asked: true, mode: 'natural', periods: [], log: {}, preg: { until: day(30) } }; expect(T.cdPlan(C).c.stage, 5, 'suivi repassé en règles :'); T.S.cycle = { on: false }; expect(T.cdPlan(C).c.stage, 8, 'hors grossesse, comme avant :');
+    // l'effort régulier fait chaque semaine n'est pas pris pour une coupure
+    post(60, { ok: true, okAt: day(5) }); T.S.sessions = [s('bike-int', 330), s('bike', 3)]; expect(T.stageMinutes('bike', T.cdPlan(C).c.stage), 50);
+  } finally { T.S.cycle = keep; T.S.active = null; }
+});
+test('le même nom partout, relecture (v0.10.288) : « À venir » et « prochaine » disent la marche qui remplace la course', () => {
+  T.S.settings.profile = prof({ cardio: 'main', cardioAct: 'run', cardioLv: 2, days: 3 }); const t = cd288({ track: 'run', stage: 3 }); T.S.templates = [t]; expect(T.cdName(t), 'Course : endurance');
+  T.S.care = { zones: [{ z: 'knee', s: day(1), e: T.addDays(today, 3) }], sick: null, after: 0 }; expect([T.cdName(t), T.cdName(t, T.addDays(today, 6)), T.cdName({ name: 'Renfo' }), T.cdName(undefined)], ['Marche rapide', 'Course : endurance', 'Renfo', undefined]);
+  expect(run288({ track: 'run', stage: 3 }, 'ok').next, 'Marche rapide');
+  T.S.sessions = []; T.S.templates = [cd288({ track: 'run', stage: 3 })]; expect(/<b>Marche rapide/.test(sheet288(() => T.ACTIONS['days-open']())), true, '« À venir » :');
+  // après une séance de muscu aussi
+  T.S.templates = [{ id: 'm', name: 'Renfo', rotation: true, exercises: [ex({ id: 'e1' })] }, cd288({ track: 'run', stage: 3 })]; T.S.sessions = []; T.startSession('m'); for (const it of T.S.active.items) Object.assign(it, { outcome: 'done', setsDone: it.sets }); T.finishSession(); expect(T.UI.summary.next, 'Marche rapide', 'récap de muscu :'); T.UI.summary = null; T.S.care = undefined;
+  const keep = T.S.cycle; try { T.S.sessions = []; T.S.templates = [cd288({ track: 'rope', stage: 3 })]; T.S.settings.profile.sex = 'f'; T.S.cycle = { on: true, asked: true, mode: 'preg', periods: [], log: {}, preg: { due: T.addDays(today, 287 - 20 * 7), term: 287, since: day(20) } }; const h = T.VIEWS.home(); expect([/pas de sauts/.test(h), /Marche rapide/.test(h)], [true, true], 'accueil, corde enceinte :'); } finally { T.S.cycle = keep; }
+});
+test('circuit endormi avant minuit, date tapée au clavier, relecture (v0.10.288)', () => {
+  const min = 60e3; T.S.settings.profile = prof({ cardio: 'none', level: 'mid', equip: 'body' }); T.S.activities = {}; T.S.active = null; T.flowForget(); T.startCircuit('full', false); const n0 = Date.now() - 5 * 60 * min; T.FL.last = n0; T.flowTick(); expect(T.flowLeft().at, n0, 'le dernier passage, pas le réveil :'); T.closeFlow(); T.flowForget();
+  // choisir un autre jour ne redessine que les textes : la saisie n'est pas coupée
+  T.ACTIONS['act-past'](); box278((b, mk) => { mk('#act-count'); mk('.act-total small'); mk('#sheet-body').innerHTML = 'garde'; T.UI.act.day = today; T.refreshActDay(); expect([b['#sheet-body'].innerHTML, /aujourd'hui/.test(b['.act-total small'].textContent), /act-count/.test(b['#act-count'].outerHTML)], ['garde', true, true]); });
+  // la date lue n'est pas celle qui est gardée (à venir, ou effacée) : on ne note rien
+  T.UI.act.day = day(1); box278((b, mk) => { mk('#act-day').value = T.addDays(today, 5); T.saveActivity(); }); expect(T.actsOf(day(1)).length, 0); box278((b, mk) => { mk('#act-day').value = day(1); T.saveActivity(); }); expect(T.actsOf(day(1)).length, 1); T.S.activities = {}; T.UI.act = null;
+});
+
+test('circuit laissé en route, relecture (v0.10.288) : une zone ménagée ou une alerte depuis, on ne propose que de noter', () => {
+  T.S.settings.profile = prof({ sex: 'f', cardio: 'none', level: 'mid', equip: 'body' }); T.S.weights = [{ date: today, kg: 60 }]; T.S.activities = {}; T.S.active = null; T.flowForget();
+  const seen = () => { let r = null, h = ''; box278((b) => { r = T.askFlow(); h = b['#sheet-body']?.innerHTML || ''; }); return [r, /fb-go/.test(h), /fb-note/.test(h)]; };
+  const leave = () => { T.startCircuit('full', false); const o = T.FL.o; let i = 0, s = 0; while (s + o.blocks[i].s <= 500) s += o.blocks[i++].s; Object.assign(T.FL, { i, sec: s, t0: Date.now() - (500 - s) * 1000, last: Date.now() }); T.ACTIONS['flow-pause'](); T.FL.o = null; T.FL.pause = 0; };
+  leave(); expect(seen(), [true, true, true]); T.flowForget(); leave(); T.S.care = { zones: [{ z: 'wrist', s: today, e: null }, { z: 'knee', s: today, e: null }], sick: null, after: 0 }; expect(seen(), [true, false, true], 'poignet et genou :'); T.S.care = undefined; T.flowForget();
+  const keep = T.S.cycle; try { T.S.cycle = { on: true, asked: true, mode: 'preg', periods: [], log: {}, preg: { due: T.addDays(today, 250), term: 287, since: day(10) } }; leave(); expect(seen(), [true, true, true], 'enceinte :'); T.flowForget(); leave(); T.S.cycle.log[today] = { sym: ['bleed'] }; expect([!!T.mamaAlert(), ...seen()], [true, true, false, true], 'signe d\'alerte :'); } finally { T.S.cycle = keep; T.flowForget(); T.S.activities = {}; }
 });
 
 // v0.10.186 : un test asynchrone qui ne finit jamais (minuteur bloqué) faisait sortir Node en silence avec le code 0, sans résumé : la publication passait quand même

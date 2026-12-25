@@ -7,7 +7,7 @@ import { DU, MI, S, distT, save } from './core.ts';
    suivant, si c'est plausible à la vitesse du sport.
    Module ES : il importe ce qu'il utilise des autres fichiers de js/ (point d'entrée : js/app.ts). */
 
-export const GPS: { id: number | null; last: GpsAt | null; state: '' | 'wait' | 'ok' | 'weak' | 'denied'; unit: number; saved: number; on: any } = { id: null, last: null, state: '', unit: 0, saved: 0, on: null };
+export const GPS: { id: number | null; last: GpsAt | null; state: '' | 'wait' | 'ok' | 'weak' | 'denied'; unit: number; saved: number; at: number; on: any } = { id: null, last: null, state: '', unit: 0, saved: 0, at: 0, on: null };   // at : dernier point précis (v0.10.288)
 /** Vitesse la plus haute crue pour chaque sport (m/s) : au-delà, c'est un saut du GPS ou un trajet en voiture. */
 const VMAX = { walk: 3.5, run: 8, bike: 22 };
 export const gpsAble = (act: string) => act in VMAX && typeof navigator !== 'undefined' && !!navigator.geolocation;
@@ -52,13 +52,13 @@ export function gpsRest(st: GpsAt | null) {
 /** src : ce qui avance (séance cardio ou sortie libre), ou null quand c'est fini · onUnit : un kilomètre ou un mile de plus. */
 export function gpsStart(act: string, src = () => (S.active?.kind === 'cardio' && !S.active.ended && (!S.active.run || cdPos(S.active) < blocksSec(S.active.blocks)) ? S.active : null), onUnit = (n: number) => say(tr(DU() === 'mi' ? 'Mile {n}' : 'Kilomètre {n}', { n }))) {
   if (GPS.id != null || !gpsAble(act)) return;
-  GPS.last = null; GPS.state = 'wait'; GPS.unit = Math.floor((src()?.km || 0) / (DU() === 'mi' ? MI : 1));
+  GPS.last = null; GPS.state = 'wait'; GPS.at = Date.now(); GPS.unit = Math.floor((src()?.km || 0) / (DU() === 'mi' ? MI : 1));
   GPS.id = navigator.geolocation.watchPosition((pos) => {
     const a = src();
     if (!a) return gpsStop();
     GPS.on = a;
     const c = pos.coords, p = { la: c.latitude, lo: c.longitude, t: pos.timestamp || Date.now(), acc: c.accuracy };
-    GPS.state = p.acc > ACC_MAX ? 'weak' : 'ok';
+    GPS.state = p.acc > ACC_MAX ? 'weak' : 'ok'; if (GPS.state === 'ok') GPS.at = Date.now();
     if (!a.run || a.run.pause) { a.km = (a.km || 0) + gpsRest(GPS.last) / 1000; GPS.last = null; return; }   // en pause, on ne compte rien
     const r = gpsStep(GPS.last, p, act); GPS.last = r.st;
     if (!r.m) return;
@@ -74,6 +74,8 @@ export function gpsStop() { if (GPS.on && GPS.last && !GPS.on.ended) GPS.on.km =
 export function gpsTxt(a, act: string) {
   if (GPS.state === 'denied') return tr('Position refusée : tu pourras taper la distance à la fin.');
   if (!a.km) return tr(GPS.state === 'weak' ? 'Signal GPS faible, il se précise dehors…' : 'Recherche du GPS…');
+  // v0.10.288 : signal perdu depuis 45 s : l'allure s'effondrait à l'écran (16 min au kilomètre) au lieu de le dire. App rouverte ou pause : sans point de départ, rien ne se rattrape
+  if (GPS.id != null && a.run && !a.run.pause && Date.now() - GPS.at > 45000) return `${distT(Math.round(a.km * 100) / 100)} · ${tr(GPS.last ? 'GPS perdu, ça se rattrape' : 'Recherche du GPS…')}`;
   const p = a.km >= 0.1 ? paceTxt(act, cdRaw(a), a.km) : '';
   return `${distT(Math.round(a.km * 100) / 100)}${p ? ` · ${p}` : ''}`;
 }

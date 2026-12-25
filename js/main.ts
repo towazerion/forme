@@ -14,7 +14,7 @@ import { bestNow, repsNow, setTxt } from './live.ts';
 import { LANGS, getLang, loadEN, nf, own, pl, tr } from './i18n.ts';
 import { AFTER, TABS, TAB_ORDER, VIEWS } from './consts.ts';
 import { ACTIONS_AMIS, addSessionPhoto, sumPhotoFeed, sumPhotoPick } from './amis.ts';
-import { CARDIO, CARDIO_LV, CARDIO_MODES, TRACKS, cardioPlan, cardioTemplate, cdGo, cdPause, cdRaw, cdSkip, cdStop, clampStage, finishCardio, setTrack, stageLabel, stageMinutes, stageTxt, startStage, timelineHTML, tplDuration, trackBlocks, trackOf, sameTrack, cardioSplit } from './cardio.ts';
+import { CARDIO, CARDIO_LV, CARDIO_MODES, cardioPlan, cardioTemplate, cdGo, cdPause, cdRaw, cdSkip, cdStop, clampStage, finishCardio, setTrack, stageLabel, stageMinutes, stageTxt, startStage, timelineHTML, tplDuration, trackBlocks, trackOf, sameTrack, cardioSplit, cdResume, cdCut, runOn, trackFor, cdName } from './cardio.ts';
 import { ACTIONS_CARDS_LAZY, cardChange, openCard } from './cardsLazy.ts';
 import { ACTIONS_CARE, careLoad } from './care.ts';
 import { CLOUD, CloudError, cloudMsg, cloudOn, cloudPushScores, cloudPushSummary, cloudState, cloudUser, dropLost, resetOnline } from './cloud.ts';
@@ -29,13 +29,14 @@ import { ambient, mountLumi } from './fx.ts';
 import { SLOTS, lumi, mealListHTML, slotNow } from './home.ts';
 import { keepOldRank, levelKeep, oldRankBadge, onlineLevel } from './level.ts';
 import { ACTIONS_MAMA, mamaChange, mamaFlag, mamaEnter, mamaBoot, mamaFresh, mamaHold, mamaLeave, mamaSetDate, postOf, pregOf, mamaAlertHero, mamaRestHero, mamaNoGoal, mamaSoft, setNursing } from './mama.ts';
-import { actKcal, addMeal, addMeals, lookupBarcode, openActivity, openCustomMeal, openMealSheet, openPortion, openScanner, openSlot, openSnacks, portionGrams, refreshActivity, refreshPortion, saveActivity, typePortionGrams, portionNums } from './nutrition.ts';
+import { actKcal, addMeal, addMeals, lookupBarcode, openActivity, openCustomMeal, openMealSheet, openPortion, openScanner, openSlot, openSnacks, portionGrams, refreshActDay, refreshActivity, refreshPortion, saveActivity, typePortionGrams, portionNums } from './nutrition.ts';
 import { ACTIONS_PERIOD } from './period.ts';
 import { swapRank, DAILY, EQUIPS, GOALS, LEVELS, advisedNutrition, applyPlan, cueOf, kcalWhy, nutritionFor, profileOf, recompChoiceHTML, setBands, setEquip, tplMinutes, weightGoalFor, noteOf, minHealthyKg, kcalFloor, myOwn } from './plan.ts';
 import { ACTIONS_OBPLAN, floorTxt, goalFloor, goalMonths, goalReset, mineConvert, mineHTML, mineOk, minePick, mineRead, mineTemplates, obExRows, obSteps, obTemplates, readTarget } from './obplan.ts';
 import { gpsStop } from './gps.ts';
 import { ACTIONS_MT } from './mealtext.ts';
 import { ACTIONS_OUT, showOuting } from './outing.ts';
+import { ACTIONS_BACK, askFlow } from './flowback.ts';
 import { ACTIONS_NEWS, NEWS_N } from './news.ts';
 import { ACTIONS_LIFTS } from './lifts.ts';
 import { ACTIONS_CIRC } from './circuits.ts';
@@ -531,6 +532,7 @@ export const ACTIONS = {
     setTimeout(() => document.querySelector(el.dataset.h ? '.plan-hand' : '.plan-card')?.scrollIntoView({ behavior: smooth(), block: 'start' }), 120);
   },
   'act-other': () => { UI.foodDay = null; openActivity(null, true); },
+  'act-past': () => openActivity(null, true, addDays(dk(), -1), true),   // v0.10.288 : un sport d'un jour passé
   // v0.9.35 · mode avancé : séance libre et retouches pendant la séance (js/session.ts)
   'free-start': () => { closeSheet(); startFree(); },
   // v0.9.39 : réglages de machine, gardés par exercice et montrés à chaque séance
@@ -1069,11 +1071,19 @@ export const ACTIONS = {
   'cd-pause': () => cdPause(),
   'cd-skip': () => cdSkip(),
   'cd-stop': () => { closeSheet(); cdStop(true); },
+  'cd-again': () => { buzz(8); cdResume(); },
+  'cd-cut': () => { buzz(8); cdCut(); },
+  // v0.10.288 : « De zéro à 30 min » fini, on enchaîne sur la course d'endurance (le même parcours revenait sans fin)
+  'cd-on': () => {
+    const s = UI.summary, r = runOn(); if (!r.n) return;
+    const tell = () => { if (UI.summary?.track === 'run0') UI.summary.next = cdName(nextTemplate()); save(); render(); };
+    if (s) s.moved = tr('La prochaine fois : {t}', { t: stageTxt('run', r.at) }); buzz(12); tell();
+    toast(tr('Place à « Course : endurance »'), () => { r.undo(); if (UI.summary === s && s) delete s.moved; tell(); });
+  },
   'cd-feel': (b) => { S.active.feel = b.dataset.f; buzz(8); save(); render(); },
   // Édition d'une séance cardio
   'cd-act': (b) => { const t = tplById(UI.editTpl), act = b.dataset.v; if (!t?.cardio || trackOf(t.cardio.track).act === act) return;
-    const same = trackOf(t.cardio.track).type, key = Object.keys(TRACKS).find((k) => TRACKS[k].act === act && TRACKS[k].type === same && k !== 'run0') || act;
-    setTrack(t, key); buzz(8); save(); render(); },
+    setTrack(t, trackFor(act, t)); buzz(8); save(); render(); },
   'cd-track': (b) => { const t = tplById(UI.editTpl); if (!t?.cardio) return; setTrack(t, b.dataset.v); buzz(8); save(); render(); },
   'cd-stage': (b) => { const c = tplById(UI.editTpl)?.cardio; if (!c) return; c.stage = clampStage(c.track, c.stage + +b.dataset.d); c.ok = 0; c.bad = 0; if (c.top != null && c.stage > c.top) c.top = c.stage; buzz(8); save(); render(); },
   'summary-close': () => { UI.summary = null; UI.tab = 'home'; render(true, 'zoom'); },
@@ -1143,7 +1153,7 @@ export const ACTIONS = {
   'rep-adj': (el) => { const i = +el.dataset.i, it = S.active.items[i], v = Math.max(0, Math.min(Math.max(100, it.reps + 20), repsNow(it, i) + +el.dataset.d)); UI.rep = { id: S.active.id, i, k: it.setsDone, n: it.name, v }; buzz(6); render(); srSay(`${v} reps`); },
   'timer-stop': () => { stopTimer(); if (document.activeElement === document.body || (document.activeElement as HTMLElement)?.closest?.('#timerbar')) (document.querySelector('#view [data-action="set-done"]') as HTMLElement | null)?.focus?.({ preventScroll: true }); },
 
-  'edit-tpl': (el) => { UI.editTpl = el.dataset.id || null; UI.openX = null; render(true, UI.editTpl ? 'fwd' : 'back'); },
+  'edit-tpl': (el) => { UI.editTpl = el.dataset.id || null; UI.openX = null; UI.cdWas = undefined; render(true, UI.editTpl ? 'fwd' : 'back'); },
   't-add': () => openChoices(tr('Nouvelle séance'), [...Object.entries<any>(MODELS).map(([n, list]) => ({ action: 't-model', data: { m: n }, html: `<b>${esc(tr(n))}</b>${PPL[n] ? `<span class="small muted">${tr(PPL[n])}</span>` : ''}<span class="mrow">${[...new Set<any>(list.map(groupOf))].map((g) => muscleBadge(g, 22)).join('')}</span>` })),
     { action: 't-cardio', html: `<b>${ic('heart', 'cd-ic-in')}${tr('Séance cardio')}</b><span class="small muted">${tr('Marche, course, vélo, elliptique, rameur ou corde, par paliers')}</span>` },
     { action: 't-model', data: { m: '' }, html: `<b>${tr('Séance vide')}</b><span class="small muted">${tr('Tu choisis tes exercices un par un')}</span>` }]),
@@ -1513,7 +1523,7 @@ export function boot() {
   oldRankBadge();
   mamaBoot();   // v0.10.231 : supplément d'allaitement après un an (js/mama.ts)
   // défis, liens (social.ts) ; amis en ligne, compte (friends.ts) ; onglet Amis (amis.ts)
-  Object.assign(ACTIONS, ACTIONS_FIND, ACTIONS_OTHER, ACTIONS_RHYTHM, ACTIONS_MOVES, ACTIONS_MEET, ACTIONS_AWAY, ACTIONS_PACE, ACTIONS_REST, ACTIONS_STEPS, ACTIONS_CYCLE, ACTIONS_MAMA, ACTIONS_OBPLAN, ACTIONS_FLOW, ACTIONS_MOB, ACTIONS_PROG, ACTIONS_HIST, ACTIONS_REC, ACTIONS_WATER, ACTIONS_TOOLS, ACTIONS_LEARN, ACTIONS_CIRC, ACTIONS_SKILL, ACTIONS_LIFTS, ACTIONS_OUT, ACTIONS_NEWS, ACTIONS_MT, ACTIONS_DAY, ACTIONS_FOODLOG);
+  Object.assign(ACTIONS, ACTIONS_FIND, ACTIONS_OTHER, ACTIONS_RHYTHM, ACTIONS_MOVES, ACTIONS_MEET, ACTIONS_AWAY, ACTIONS_PACE, ACTIONS_REST, ACTIONS_STEPS, ACTIONS_CYCLE, ACTIONS_MAMA, ACTIONS_OBPLAN, ACTIONS_FLOW, ACTIONS_BACK, ACTIONS_MOB, ACTIONS_PROG, ACTIONS_HIST, ACTIONS_REC, ACTIONS_WATER, ACTIONS_TOOLS, ACTIONS_LEARN, ACTIONS_CIRC, ACTIONS_SKILL, ACTIONS_LIFTS, ACTIONS_OUT, ACTIONS_NEWS, ACTIONS_MT, ACTIONS_DAY, ACTIONS_FOODLOG);
   ACTIONS['scan-refresh'] = () => { const c = UI.portion?.code; if (c) lookupBarcode(c, true); };
   const CSV_MAX = 20e6, BACKUP_MAX = 100e6;   // historique CSV : 20 Mo ; sauvegarde (photos comprises, une par mois pendant des années) : 100 Mo
   const ONCE = new Set(['ob-end', 'ob-skip', 'set-done', 'celeb-close', 'finish', 'meal-copy', 'day-copy', 'meal-custom', 'act-add', 'x-pick', 'portion-ok', 'sheet-ok', 'amrap-ok', 'meal-add', 'mt-add', 'finish-light', 'share-send', 'food', 'cd-skip', 'cd-pause', 'ob-next', 'ob-back', 'set-undo', 'meal-quick', 'set-add', 'sx-del']);   // v0.10.109 : finish-light aussi (double toucher)
@@ -1558,6 +1568,7 @@ export function boot() {
     const t = ev.target;
     // v0.10.201 : poids visé tapé dans le plan : calories et rythme recalculés (un peu après, pour ne pas avaler l'appui qui a fermé le clavier)
     if (t.id === 'ob-target' && UI.obP && obSteps(UI.obP)[UI.ob || 0] === 'plan') { setTimeout(() => { if (UI.obP && document.activeElement?.id !== 'ob-target' && $('#ob-target')) { obRead(UI.obP); renderOnboard(true); } }, 250); return; }
+    if (t.id === 'act-day' && UI.act) { const v = t.value; if (/^\d{4}-\d\d-\d\d$/.test(v) && v >= '2000-01-01' && v <= dk()) { UI.act.day = v; refreshActDay(); } return; }
     if (t.id === 'act-own-on' && UI.act) { UI.act.own = t.checked ? actKcal(UI.act) : null; refreshActivity(); if (t.checked) $('#act-own')?.select(); return; }
     if (t.dataset.xid) {
       const x = S.templates.flatMap((tp) => tp.exercises).find((e) => e.id === t.dataset.xid);
@@ -1761,6 +1772,7 @@ export function boot() {
   setSheetExit(() => ACTIONS['sheet-close']());   // tirer la feuille vers le bas suit le même chemin que « Fermer »
   if (S.active) { keepAwake(true); restoreRest(); }
   if (S.outing && S.onboarded) showOuting();   // v0.10.214 : l'app fermée pendant une sortie la retrouve
+  else if (S.onboarded && !$('#gate') && $('#sheet').hidden) askFlow();   // v0.10.288 : un circuit laissé en route aussi
   loadPhotos().then(() => { if (PHOTOS.length && UI.tab === 'progress' && !inSess()) render(); });
   // Demande au navigateur de ne pas effacer les données de l'app pour faire de la place.
   navigator.storage?.persist?.().catch(() => {});

@@ -1,7 +1,7 @@
 import { careLoad } from './care.ts';
 import { mamaHold, mamaSoft } from './mama.ts';
 import { nf, tr } from './i18n.ts';
-import { cardioKcalAvg, cardioPlan, cardioSplit, cardioTemplate, interleave } from './cardio.ts';
+import { cardioKcalAvg, cardioPlan, cardioSplit, cardioTemplate, interleave, topStage, trackOf } from './cardio.ts';
 import { LIB } from './library.ts';
 import { CATALOG, E, autoPick, JOINT, S, addDays, barOf, barW, capacityOf, catalogOf, daysBetween, dec, dk, equipSet, exerciseSetup, fits, fold, fromKg, groupOf, incU, lvOf, metKcalNet, norm, round1, save, setKcal, setPerWeek, uid, weekStart, weightStatus, nearLoad, alignLoads, timed, hasBench, upOk } from './core.ts';
 import { cycleRedFlag } from './cycle.ts';
@@ -796,8 +796,11 @@ export function altFor(g, pattern, allow, taken) {
   return (fit.length ? fit : all).sort((a, b) => +(b[6] === pattern) - +(a[6] === pattern) || lvOf(a) - lvOf(b))[0]?.[0];
 }
 /** Parcours cardio déjà commencés : on garde le palier atteint (s'il est plus loin). Sert aussi à l'aperçu de « Refaire mon programme ». */
-export function keepStages(next) {
+export function keepStages(next, p = profileOf()) {
   const was = new Map<any, any>(S.templates.filter((t) => t.cardio).map((t) => [t.cardio.track, t.cardio]));
+  // v0.10.288 : « De zéro à 30 min » déjà fini (js/cardio.ts › runOn) : un programme refait ne renvoie pas au tout début, sauf après six semaines sans courir (« Je reprends à zéro » doit repartir de zéro)
+  const ran = (s) => !!s.cardio && trackOf(s.cardio.track).act === 'run' && daysBetween(s.date, dk()) <= 42;
+  if (was.has('run') && !was.has('run0') && S.sessions.some((s) => s.cardio?.track === 'run0' && s.cardio.next === 'top') && S.sessions.some(ran)) for (const t of next) if (t.cardio?.track === 'run0') { if (t.name === trackOf('run0').name) t.name = trackOf('run').name; t.cardio = { track: 'run', stage: 0, ok: 0, bad: 0, top: topStage('run', p) }; }
   for (const t of next) if (t.cardio && was.has(t.cardio.track)) {
     // v0.10.282 : séances raccourcies puis rallongées (60 → 30 → 60 min) : le palier d'avant revient, s'il a six semaines au plus et que la personne est restée au dernier palier permis (hi)
     const o = was.get(t.cardio.track), hi = o.hi && o.stage === o.top && daysBetween(o.hi.at, dk()) <= 42 ? o.hi : null, s = Math.max(o.stage, hi?.s || 0), top = t.cardio.top ?? s;

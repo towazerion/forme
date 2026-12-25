@@ -6,7 +6,7 @@ import { isStack, stepsTxt } from './steps.ts';
 import { demoThumb, moveTxt } from './demo.ts';
 import { nf, own, pl, tr } from './i18n.ts';
 import { sumPhotoHTML, sumPhotoChip } from './amis.ts';
-import { cardioGroups, cardioSummaryView, cardioView, isCardio, startCardio } from './cardio.ts';
+import { cardioGroups, cardioSummaryView, cardioView, isCardio, startCardio, cdName } from './cardio.ts';
 import { careAdjust, careHint, careNote, careZones, recovLeft, careLoad } from './care.ts';
 import { bornAt, sessOf, timed, $, MUSCLES, S, U, UI, addDays, barOf, barW, bodySvg, capacityOf, catalogOf, daysBetween, dk, esc, fmtDate, fold, fromKg, groupOf, kg, muscleBadge, nearLoads, newExercise, nextTemplate, norm, platesFor, platesHTML, plateTxt, round1, round2, save, stagnation, summarySession, tplById, uid, variantOf, warmupSets, weekStart, dumbTxt, nearLoad, upOk, topW, repsAt } from './core.ts';
 import { cycleGentle } from './cycle.ts';
@@ -994,7 +994,7 @@ export function finishSession(light = false) {
   const stage = mamaHold() ? null : levelUpApply(); if (stage) save();   // v0.9.58 : débutant → intermédiaire → confirmé (js/plan.ts)
   const badges = earnedBadges().filter((id) => !badgesBefore.includes(id));
   UI.sumAll = false;
-  UI.summary = { id: a.id, hide: [...(a.mamaSw || []), ...(a.care || [])].map((x) => x?.to).filter(Boolean), free: !!a.free, added, tpl: a.tplId, name: a.name, date: a.date, changes, records, strength, badges, results, rests: restChanges(a), duration: sessionDuration(a), next: nextTemplate()?.name, lvBefore, lvAfter, lvAgain };
+  UI.summary = { id: a.id, hide: [...(a.mamaSw || []), ...(a.care || [])].map((x) => x?.to).filter(Boolean), free: !!a.free, added, tpl: a.tplId, name: a.name, date: a.date, changes, records, strength, badges, results, rests: restChanges(a), duration: sessionDuration(a), next: cdName(nextTemplate()), lvBefore, lvAfter, lvAgain };
   onlineAfterSession(S.sessions[S.sessions.length - 1]);   // amis, défis en ligne (js/friends.ts)
   if (promo) onlineLevel();
   if ((!promo || levelEarly()) && records.length) { buzz([60, 60, 60, 60, 120]); beep(880, 0.12); setTimeout(() => beep(1175, 0.12), 130); setTimeout(() => beep(1568, 0.3), 260); }

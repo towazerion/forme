@@ -25,7 +25,7 @@ import type { State, UiState } from './types.ts';
 
 export const KEY = 'forme.v3';
 /** Version de l'app, affichée en bas du Profil : majeure.mineure.correctif (à monter à chaque mise en ligne ; la construction en tire la VERSION du service worker). */
-export const APP_VERSION = '0.10.287';
+export const APP_VERSION = '0.10.288';
 export const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 
 /** Premier élément qui correspond (typé comme un champ : value, checked, dataset… sont disponibles). */
@@ -998,7 +998,7 @@ export function hydrate(d) {
 
 /** Avant d'effacer : la donnée principale et toutes ses copies partent (sinon save() recopierait l'ancienne en secours). */
 export function forgetLocal() {
-  try { for (const k of [KEY, BAK, BAK_DAY, KEY + '.avant', KEY + '.avant.at', KEY + '.avant.why', KEY + '.corrupt']) localStorage.removeItem(k); } catch (e) { /* rien */ }
+  try { for (const k of [KEY, BAK, BAK_DAY, KEY + '.avant', KEY + '.avant.at', KEY + '.avant.why', KEY + '.corrupt', KEY + '.flow']) localStorage.removeItem(k); } catch (e) { /* rien */ }
 }
 /** v0.9.69 · la copie d'avant une reprise de sauvegarde ne reste que 14 jours : chaque copie complète prend de la place sur le téléphone. */
 export function dropOldCopies(now = Date.now()) {

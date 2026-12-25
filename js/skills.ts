@@ -6,7 +6,7 @@ import { afterActivity, moveBad } from './circuits.ts';
 import { $, S, UI, actsOf, addDays, capacityOf, daysBetween, dk, equipSet, esc, fmtDate, metKcalNet, save, timed, uid, weightStatus } from './core.ts';
 import { demoSvg } from './demo.ts';
 import { openFlow } from './flow.ts';
-import type { FlowBlock } from './flow.ts';
+import type { FlowBack, FlowBlock } from './flow.ts';
 import { postInfo, pregInfo, mamaStop } from './mama.ts';
 import { holdBlocks, routineBlocks, routineMoves } from './mobility.ts';
 import { cueOf, profileOf } from './plan.ts';
@@ -205,20 +205,24 @@ function testDone(r: SkillRun, v: number) {
   if (o.move > 0) toast(tr('{a} : acquis. Place à : {b}', { a: short(before), b: short(moveOf(r)) }));
   else if (o.move < 0) toast(tr('On construit d\'abord la force avec : {b}', { b: short(moveOf(r)) }));
 }
-function startSkill(r: SkillRun) {
+/** Note une séance de défi : une de plus avant le prochain test, et une petite activité ce jour-là. */
+export function logSkill(r: SkillRun, sec: number, k = dk()) {
+  const K = skillOf(r.id), min = Math.max(1, Math.round(sec / 60)), kcal = metKcalNet(K.flex ? 2.3 : 3.5, weightStatus().now || S.settings.plan?.[0]?.kg || 70, min);
+  r.n = (r.n || 0) + 1; r.last = k; S.activities = S.activities || {};
+  S.activities[k] = [...actsOf(k), { id: uid(), sport: 'cardio', name: K.name, min, int: 'easy', kcal, at: k === dk() ? Date.now() : undefined, own: true, circ: `sk-${K.id}` }];
+  save(); return min;
+}
+export function startSkill(r: SkillRun, from: FlowBack | null = null) {
   if (mamaStop()) return;
   const K = skillOf(r.id); closeSheet();
-  openFlow({ title: tr(K.name), blocks: skillBlocks(r), done: ({ full, sec }) => {
+  openFlow({ back: { k: 'sk', id: r.id }, title: tr(K.name), blocks: skillBlocks(r), done: ({ full, sec }) => {
     if (!full) return;
     r = runOf(r.id) || r;
-    const before = streak(), min = Math.max(1, Math.round(sec / 60)), kcal = metKcalNet(K.flex ? 2.3 : 3.5, weightStatus().now || S.settings.plan?.[0]?.kg || 70, min), k = dk();
-    r.n = (r.n || 0) + 1; r.last = k; UI.skFeel = r.id;
-    S.activities = S.activities || {};
-    S.activities[k] = [...actsOf(k), { id: uid(), sport: 'cardio', name: K.name, min, int: 'easy', kcal, at: Date.now(), own: true, circ: `sk-${K.id}` }];
-    save(); if (!inSess()) render();
+    const before = streak(); logSkill(r, sec); UI.skFeel = r.id;
+    if (!inSess()) render();
     afterActivity(before.n);
     return tr(r.n >= RETEST ? 'La prochaine fois : nouveau test' : 'Séance {a} sur {b} avant le prochain test', { a: r.n, b: RETEST });
-  }, after: () => { if (UI.skFeel !== r.id || K.flex) return; openFeel(r); } });
+  }, after: () => { if (UI.skFeel !== r.id || K.flex) return; openFeel(r); } }, from);
 }
 function openFeel(r: SkillRun) {
   UI.skFeel = null;

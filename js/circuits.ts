@@ -1,15 +1,15 @@
 import { inSess } from './pace.ts';
 import { pl, tr } from './i18n.ts';
-import { careLoad } from './care.ts';
+import { careLoad, sickOn } from './care.ts';
 import { cloudPushScores, cloudPushSummary, cloudUser } from './cloud.ts';
-import { $, JOINT, S, UI, actsOf, capacityOf, catalogOf, dk, equipSet, esc, lvOf, metKcalNet, save, timed, uid, weightStatus } from './core.ts';
+import { $, JOINT, S, UI, actsOf, capacityOf, catalogOf, dk, equipSet, esc, lvOf, metKcalNet, save, timed, uid, weightStatus, weekStart } from './core.ts';
 import { demoSvg } from './demo.ts';
 import { openFlow } from './flow.ts';
-import type { FlowBlock } from './flow.ts';
-import { mamaFlag, mamaNote, pregInfo, postRest, postEarly, mamaStop, lost } from './mama.ts';
+import type { FlowBack, FlowBlock } from './flow.ts';
+import { mamaFlag, mamaNote, pregInfo, postRest, postEarly, mamaStop, lost, mamaQuiet } from './mama.ts';
 import { fmtSec } from './cardio.ts';
 import { cueOf, profileOf } from './plan.ts';
-import { weekLog, ACT_MIN } from './rank.ts';
+import { weekLog, ACT_MIN, actWeekDays, pauseOn } from './rank.ts';
 import { render } from './render.ts';
 import { streak, streakAfter } from './session.ts';
 import { checkChallenges } from './social.ts';
@@ -121,28 +121,34 @@ export function afterActivity(streakBefore: number) {
   if (weekLog(dk()).some((w) => (w.acts || []).includes(dk()))) setTimeout(() => streakAfter(streakBefore), 2600);
   checkChallenges();
 }
+/** v0.10.288 · Une activité guidée compte-t-elle comme séance de la semaine ? La même règle que js/rank.ts, dite à la fin d'une sortie comme d'un circuit (une course de 12 min laissait « Séance à faire » sans explication).
+    À appeler une fois l'activité notée. Rien quand il n'y a pas de compte à tenir : grossesse, maladie, pause, séance déjà faite ce jour-là. */
+export function countsTxt(min: number, k = dk()) {
+  if (mamaQuiet() || sickOn() || pauseOn() || S.sessions.some((s) => s.date === k)) return '';
+  if (actWeekDays(weekStart(k)).includes(k)) return tr('Compte comme une séance de ta semaine.');
+  return min < ACT_MIN ? tr('À partir de {n} min, une activité compte aussi comme séance.', { n: ACT_MIN }) : tr('Ton activité de la semaine est déjà comptée comme séance : celle-ci ajoute des calories et des points de sport.');
+}
 /** Note le circuit comme activité du jour (même format que js/nutrition.ts › saveActivity). */
-export function logCircuit(C: Circuit, sec: number, soft = false) {
+export function logCircuit(C: Circuit, sec: number, soft = false, k = dk()) {
   const met = soft && C.x.some((l) => l.includes(' > ')) ? Math.max(2.8, C.met * 0.75) : C.met;   // la version douce dépense moins
-  const k = dk(), min = Math.max(1, Math.round(sec / 60)), kcal = metKcalNet(met, weightStatus().now || S.settings.plan?.[0]?.kg || 70, min);
+  const min = Math.max(1, Math.round(sec / 60)), kcal = metKcalNet(met, weightStatus().now || S.settings.plan?.[0]?.kg || 70, min);
   S.activities = S.activities || {};
-  S.activities[k] = [...actsOf(k), { id: uid(), sport: 'cardio', name: C.name, min, int: met >= 6 ? 'hard' : met >= 4 ? 'mid' : 'easy', kcal, at: Date.now(), own: true, circ: C.id }];
+  S.activities[k] = [...actsOf(k), { id: uid(), sport: 'cardio', name: C.name, min, int: met >= 6 ? 'hard' : met >= 4 ? 'mid' : 'easy', kcal, at: k === dk() ? Date.now() : undefined, own: true, circ: C.id }];
   save();
   return { min, kcal };
 }
-export function startCircuit(id: string, soft: boolean) {
+export function startCircuit(id: string, soft: boolean, from: FlowBack | null = null) {
   if (mamaStop()) return;
   const C = CIRCUITS.find((x) => x.id === id); if (!C) return;
   const M = circuitMoves(C, soft); if (!M.ok) return;
-  openFlow({ keep: true, title: tr(C.name), blocks: circuitBlocks(C, M.x), done: ({ full, sec }) => {
+  openFlow({ keep: true, back: { k: 'ci', id, soft }, title: tr(C.name), blocks: circuitBlocks(C, M.x), done: ({ full, sec }) => {
     if (!full) return;
     const before = streak(), r = logCircuit(C, sec, soft);
     if (!inSess()) render();
     afterActivity(before.n);
-    // v0.10.245 : dire pourquoi un circuit court ne coche pas la semaine
-    const k = dk(), short = r.min < ACT_MIN && !S.sessions.some((s) => s.date === k);
-    return `${tr('{m} min · {k} kcal, ajoutées à ta journée', { m: r.min, k: r.kcal })}${short ? `<br><small>${tr('À partir de {n} min, une activité compte aussi comme séance.', { n: ACT_MIN })}</small>` : ''}`;
-  } });
+    const cnt = countsTxt(r.min);
+    return `${tr('{m} min · {k} kcal, ajoutées à ta journée', { m: r.min, k: r.kcal })}${cnt ? `<br><small>${cnt}</small>` : ''}`;
+  } }, from);
 }
 export const ACTIONS_CIRC: Record<string, (el: any) => any> = {
   'ci-list': () => openCircuits(),

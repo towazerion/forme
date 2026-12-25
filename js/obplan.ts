@@ -52,7 +52,7 @@ export function setsTxt(x) {
 export function obTemplates(d) {
   if (d.own) return mineTemplates(d);
   const p = obProfile(d);
-  return keepStages(applySwaps(buildProgram(p), d.swaps, p).filter((t) => t.rotation));   // v0.10.245 : l'aperçu montre le palier qui sera gardé
+  return keepStages(applySwaps(buildProgram(p), d.swaps, p).filter((t) => t.rotation), p);   // v0.10.245 : l'aperçu montre le palier qui sera gardé
 }
 export function obExRows(t, d) {
   return `<div class="ob-exs">${t.exercises.map((x) => `<div class="ob-ex"><span class="grow"><b>${esc(tr(x.name))}</b><small>${setsTxt(x)}${x.w ? ` · ${x.w < 0 ? tr('aide') + ' ' : x.bw ? '+' : ''}${dec(round2(Math.abs(x.w)))} ${U()}` : ''}</small></span>${d.own ? ''

@@ -3,7 +3,7 @@ import { fmtSec, say, sayDur } from './cardio.ts';
 import { $, S, esc, fmtDur } from './core.ts';
 import { lumi } from './home.ts';
 import { focusSig } from './render.ts';
-import { beep, buzz, ic, keepAwake, setModal, sheetFrom, openChoices, closeSheet } from './ui.ts';
+import { beep, buzz, ic, keepAwake, setModal, sheetFrom, openChoices, closeSheet, toast } from './ui.ts';
 /* Forme · flow.ts (v0.10.206) : le lecteur plein écran à blocs minutés.
    Il sert aux routines de mobilité (js/mobility.ts), au minuteur d'intervalles et aux exercices tenus en séance (planche…).
    Il vit à part de la séance en cours (S.active) : on peut s'échauffer ou lancer un minuteur au milieu d'une séance.
@@ -21,8 +21,27 @@ export interface FlowOpts {
   keep?: boolean;        // arrêté avant la moitié : demander s'il faut noter ce qui est fait (circuits, mobilité)
   done?: (r: { full: boolean; sec: number; rounds: number; held: number }) => string | void;   // appelé une fois ; rend une phrase pour l'écran de fin
   after?: () => void;    // appelé quand l'écran de fin se ferme
+  back?: Pick<FlowBack, 'k' | 'id' | 'soft'>;   // v0.10.288 : ce lecteur se retrouve si l'app se ferme en route (circuit, mobilité, défi)
 }
-export const FL: { o: FlowOpts | null; i: number; t0: number; pause: number; beep: number | null; rounds: number; sec: number; held: number; end: string | null; from: any } = { o: null, i: 0, t0: 0, pause: 0, beep: null, rounds: 0, sec: 0, held: 0, end: null, from: null };
+/** v0.10.288 · Ce qui est en cours, noté à part sur ce téléphone à chaque bloc : une app fermée par un appel perdait 15 min de circuit sans un mot.
+    k circuit, routine ou défi · i bloc en cours · sec secondes des blocs finis · p secondes dans le bloc · all durée prévue · at dernier passage · n fois où l'on a demandé. */
+export interface FlowBack { k: 'ci' | 'mob' | 'sk'; id: string; soft?: boolean; title: string; i: number; sec: number; p: number; all: number; at: number; n?: number }
+export const FLOW_KEY = 'forme.v3.flow';   // KEY (core.ts) n'est pas encore défini ici ; effacé avec le reste par forgetLocal
+const AWAY = 120e3;   // plus de deux minutes sans un seul battement : l'app dormait
+const putBack = (b: FlowBack) => { try { localStorage.setItem(FLOW_KEY, JSON.stringify(b)); } catch (e) { /* mémoire pleine : on ne garde rien de plus */ } };
+export const flowForget = () => { try { localStorage.removeItem(FLOW_KEY); } catch (e) { /* rien */ } };
+/** Le lecteur laissé en route, ou null (illisible, ou plus vieux qu'une semaine). */
+export function flowLeft(now = Date.now()): FlowBack | null {
+  let b: any = null; try { b = JSON.parse(localStorage.getItem(FLOW_KEY) || 'null'); } catch (e) { /* illisible */ }
+  if (!b) return null;
+  const N = (v) => Number.isFinite(v) && v >= 0;
+  if (typeof b !== 'object' || !['ci', 'mob', 'sk'].includes(b.k) || typeof b.id !== 'string' || typeof b.title !== 'string' || ![b.i, b.sec, b.p, b.all, b.at].every(N) || b.at > now + 60e3 || now - b.at > 7 * 864e5) { flowForget(); return null; }
+  return b;
+}
+/** Demandé deux fois sans réponse : on n'insiste plus. */
+export const flowAsked = (b: FlowBack) => { if ((b.n || 0) >= 1) flowForget(); else putBack({ ...b, n: (b.n || 0) + 1 }); };
+const noteBack = (at = Date.now()) => { const o = FL.o; if (o?.back && FL.end == null) putBack({ ...o.back, title: o.title, i: FL.i, sec: Math.round(FL.sec), p: Math.round(Math.min(o.blocks[FL.i]?.s || 0, into())), all: flowSec(o.blocks), at }); };
+export const FL: { o: FlowOpts | null; i: number; t0: number; pause: number; beep: number | null; rounds: number; sec: number; held: number; last: number; end: string | null; from: any } = { o: null, i: 0, t0: 0, pause: 0, beep: null, rounds: 0, sec: 0, held: 0, last: 0, end: null, from: null };
 let tick: any = 0;
 
 export const flowSec = (blocks: FlowBlock[]) => blocks.reduce((t, b) => t + b.s, 0);
@@ -34,9 +53,11 @@ export function flowAt(blocks: FlowBlock[], i: number, t0: number, now: number) 
 const CLS = { rest: 'e0', move: 'e1', work: 'e2' };
 const box = () => $('#flow');
 
-export function openFlow(o: FlowOpts) {
+export function openFlow(o: FlowOpts, back: FlowBack | null = null) {
   if (!o.blocks.length || typeof document.createElement !== 'function') return;
-  Object.assign(FL, { o, i: 0, t0: Date.now(), pause: 0, beep: null, rounds: 0, sec: 0, held: 0, end: null, from: null });
+  Object.assign(FL, { o, i: 0, t0: Date.now(), pause: 0, beep: null, rounds: 0, sec: 0, held: 0, last: Date.now(), end: null, from: null });
+  // repris en route : au bloc où l'on était, en repassant par sa mise en place (15 s au plus)
+  if (back && back.i < o.blocks.length && back.all === flowSec(o.blocks)) { const i = back.i > 0 && o.blocks[back.i].k !== 'rest' && o.blocks[back.i - 1].k === 'rest' ? back.i - 1 : back.i; const s = i < back.i ? o.blocks[i].s : 0; Object.assign(FL, { i, sec: Math.max(0, back.sec - s), t0: Date.now() - Math.max(0, s - 15) * 1000 }); }
   // le bouton touché est souvent dans une feuille qui se ferme : le focus reviendra à celui de l'écran qui l'avait ouverte
   const a: any = document.activeElement, src = a?.closest?.('#sheet') ? sheetFrom : a; FL.from = src ? { el: src, sig: focusSig(src) } : null;
   let el = box();
@@ -47,7 +68,7 @@ export function openFlow(o: FlowOpts) {
     document.body.appendChild(el);
   }
   draw(); setModal(true, '#flow'); el.focus?.({ preventScroll: true });
-  announce(); keepAwake(true);
+  announce(); keepAwake(true); noteBack();
   clearInterval(tick); tick = setInterval(flowTick, 200);
   globalThis.dispatchEvent?.(new Event('forme:sheet'));   // la garde du bouton Retour suit (main.ts)
 }
@@ -59,12 +80,15 @@ function announce() {
 }
 export function flowTick(now = Date.now()) {
   const o = FL.o; if (!o || FL.pause || FL.end != null) return;
+  // v0.10.288 : téléphone endormi pendant un circuit : « C'est fait ! 20 min » s'affichait une heure après, pour deux minutes faites
+  if (o.back && now - FL.last > AWAY) { FL.pause = FL.last; noteBack(FL.last); draw(); toast(tr('Mis en pause pendant ton absence')); return; }
+  FL.last = now;
   const at = flowAt(o.blocks, FL.i, FL.t0, now);
   if (at.i !== FL.i) {
     for (let k = FL.i; k < at.i; k++) FL.sec += o.blocks[k].s;
     Object.assign(FL, at, { beep: null });
     if (FL.i >= o.blocks.length) return finish(true, FL.held);
-    draw(); announce(); return;
+    draw(); announce(); noteBack(); return;
   }
   const b = o.blocks[FL.i], left = Math.ceil(b.s - (now - FL.t0) / 1000);
   if (b.reps) return;
@@ -117,7 +141,7 @@ function draw() {
 }
 function finish(full: boolean, held = 0) {
   const o = FL.o; if (!o) return;
-  clearInterval(tick);
+  clearInterval(tick); if (o.back) flowForget();
   const msg = o.done?.({ full, sec: Math.round(FL.sec), rounds: FL.rounds, held });
   if (o.silentEnd || !full) return closeFlow();
   buzz([60, 60, 60, 60, 160]); beep(880, 0.12); setTimeout(() => beep(1175, 0.12), 130); setTimeout(() => beep(1568, 0.3), 260);
@@ -141,9 +165,9 @@ function jump(d: number) {
   const k = d < 0 ? (into() > 3 || !FL.i ? FL.i : FL.i - 1) : FL.i + 1;
   const rp = !!o.blocks[FL.i].reps;
   if (d > 0) FL.sec += rp ? Math.min(o.blocks[FL.i].s * 1.5, Math.max(o.blocks[FL.i].s * 0.6, into())) : Math.min(o.blocks[FL.i].s, into());
-  FL.i = k; FL.t0 = Date.now(); FL.beep = null; if (FL.pause) FL.pause = FL.t0;
+  FL.i = k; FL.t0 = FL.last = Date.now(); FL.beep = null; if (FL.pause) FL.pause = FL.t0;
   if (k >= o.blocks.length) return finish((d > 0 && rp) || FL.sec >= 0.5 * flowSec(o.blocks));
-  draw(); announce();
+  draw(); announce(); noteBack();
 }
 /** Dessin → texte dit pour un bloc : « Chat-vache, 40 secondes ». */
 export const flowSay = (l: string, s: number, side = '') => `${l}${side ? `, ${side}` : ''}, ${sayDur(s)}`;
@@ -151,8 +175,8 @@ export const flowSay = (l: string, s: number, side = '') => `${l}${side ? `, ${s
 export const ACTIONS_FLOW: Record<string, (el: any) => any> = {
   'flow-pause': () => {
     if (!FL.o || FL.end != null) return;
-    if (FL.pause) { FL.t0 += Date.now() - FL.pause; FL.pause = 0; } else FL.pause = Date.now();
-    buzz(10); draw();
+    if (FL.pause) { FL.t0 += Date.now() - FL.pause; FL.pause = 0; FL.last = Date.now(); } else FL.pause = Date.now();
+    buzz(10); draw(); noteBack();
   },
   'flow-next': () => { buzz(8); jump(1); },
   'flow-prev': () => { buzz(8); jump(-1); },

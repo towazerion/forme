@@ -59,6 +59,7 @@ export interface UiState {
   chLifts?: any;
   cyDraft?: any;
   editTpl?: any;
+  cdWas?: Record<string, Record<string, any>>;   // v0.10.288 : paliers quittés en changeant l'activité d'une séance (pour les retrouver)
   exDetails?: any;
   feedAll?: any;
   foodDay?: any;
