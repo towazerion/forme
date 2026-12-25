@@ -2151,8 +2151,6 @@ html.dark { --e0-ink: #4cd964; --e1-ink: #ffb340; --e2-ink: #ff6961; }
 .cd-run.paused .cd-ring { opacity: .55; }
 .cd-run.paused .cd-time { animation: cd-blink 1.4s ease-in-out infinite; }
 @keyframes cd-blink { 50% { opacity: .35; } }
-.cd-talk { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 14px 0 4px; font-weight: 620; font-size: 0.9062rem; }
-.cd-talk .ic { color: var(--ec); margin: 0; }
 .cd-next { font-size: 0.875rem; color: var(--muted); margin-bottom: 4px; }
 .cd-next b { color: var(--text); }
 .cd-tot { margin-top: 4px; text-align: left; gap: 10px; flex-wrap: nowrap; }
@@ -4369,3 +4367,25 @@ button.icon > .ic:only-child, .scan-btn > .ic:only-child, .cm-x > .ic:only-child
 button.plain.cm-x { padding: 0; }
 @media (max-width: 22.5em) { .xacts button { padding: 8px 2px; font-size: 0.875rem; } .xacts button .ic { margin-right: 4px; } }
 .sheet-panel > h2 { padding-bottom: 12px; }   /* la croix ne touche plus ce qui suit */
+
+/* v0.10.301 · accueil : malade = repos ; séance en cours : la première carte suffit, sans la barre du bas */
+.bed-hero > .sub, .bed-hero > .hero-title { display: block; } .bed-hero .hero-title { margin: 2px 0 8px; } .bed-hero .hero-go button { padding-left: 12px; padding-right: 12px; } .bed-hero .rest-intro { margin: 0 0 4px; } .bed-hero .rest-intro b { color: var(--text); }
+.mini-hero .hero-meta i { font-style: normal; font-variant-numeric: tabular-nums; }
+.wc-ask { display: flex; align-items: center; justify-content: space-between; gap: 10px; color: var(--text); font-weight: 600; } .wc-ask .ic { flex: none; width: 16px; height: 16px; margin: 0; color: var(--muted); }/* v0.10.301 · petit écran et anglais : le nom de la séance tient sur une ligne, un muscle est entier ou absent, la pastille reste à côté de « Challenges » */
+.prog-muscles { flex-wrap: wrap; height: 22px; }
+.am-seg button { white-space: nowrap; }
+@media (max-width: 22.5em) { .hero-obj { width: 118px; height: 118px; right: -8px; top: -2px; } .fold .hero-title.long { font-size: 1.75rem; } #hero .hero-meta { font-size: 0.8125rem; } .card.hero.has-obj .fold-head { padding-right: 82px; } #subtitle { font-size: 0.6875rem; letter-spacing: 0.02em; } }
+@media (max-width: 24.99em) { .am-seg-n { margin-left: 3px; } .am-seg button { padding: 6px 2px; } }
+/* v0.10.301 · séances : la forme du jour ne se coupe plus sous la frise ; la consigne du bloc se centre en entier ; rien ne transparaît derrière « Terminer ». */
+.cd-tot { align-items: flex-start; }
+.cd-tot > span:first-child { white-space: normal; }
+.cd-talk { margin: 14px 0 4px; font-weight: 620; font-size: 0.9062rem; text-align: center; text-wrap: balance; }
+.cd-talk span { white-space: nowrap; }
+.sum-actions { background: rgba(250, 250, 252, .96); }
+html.dark .sum-actions { background: rgba(30, 32, 40, .96); }
+.wc-none { display: block; margin-top: 4px; font-size: 1.0625rem; font-weight: 720; }
+.wc-main .wc-none + small { display: block; margin-top: 2px; font-size: 0.8125rem; }
+.weight-card > .wc-main.row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.wc-goal { flex: none; text-align: right; }
+.wc-goal > span { display: block; }
+.wc-why { margin-top: 10px; text-align: center; text-wrap: balance; }

@@ -17,7 +17,7 @@ import { AFTER, TABS, TAB_ORDER, VIEWS } from './consts.ts';
 import { ACTIONS_AMIS, addSessionPhoto, sumPhotoFeed, sumPhotoPick } from './amis.ts';
 import { CARDIO, CARDIO_LV, CARDIO_MODES, cardioPlan, cardioTemplate, cdGo, cdPause, cdRaw, cdSkip, cdStop, clampStage, finishCardio, setTrack, stageLabel, stageMinutes, stageTxt, startStage, timelineHTML, tplDuration, trackBlocks, trackOf, sameTrack, cardioSplit, cdResume, cdCut, runOn, trackFor, cdName } from './cardio.ts';
 import { ACTIONS_CARDS_LAZY, cardChange, openCard } from './cardsLazy.ts';
-import { ACTIONS_CARE, careLoad } from './care.ts';
+import { ACTIONS_CARE, careLoad, sickOn } from './care.ts';
 import { CLOUD, CloudError, cloudMsg, cloudOn, cloudPushScores, cloudPushSummary, cloudState, cloudUser, dropLost, resetOnline } from './cloud.ts';
 import { ACTIONS_CLUBS } from './clubs.ts';
 import { timed, $, actsOf, addDays, APP_VERSION, avg7, BU, bwk, bwN, bwT, bwv, capacityOf, CATALOG, convertLoads, daysBetween, defaults, distK, dk, DU, equipPickHTML, esc, equipSet, exerciseSetup, exFiltersHTML, exListHTML, fits, equipTxt, fday, fmtDate, foodStatus, forgetLocal, gear, groupOf, haveToggle, kg, LEN, mealsOf, MODELS, muscleBadge, newExercise, nextTemplate, norm, num, nutritionAdvice, phoneImperial, setUnits, openCustomEx, openExPicker, openGear, openPlates, placeDefaults, placeOf, PLATES, PLATES_LB, platesList, RESTORED, round1, round2, S, save, saveCustomEx, setKcal, setPerWeek, setS, smooth, SWAP_RESET, tplById, U, UI, uid, weightStatus, summarySession, dbGear, catalogOf, onePair, addToRotation, moveRotation, setRotation, pickedTxt, againFrom } from './core.ts';
@@ -288,7 +288,7 @@ export function shortcutFromUrl() {
   if (!to) return;
   try { history.replaceState(history.state, '', location.pathname + location.hash); } catch (e) { /* ignoré */ }   // v0.10.170 : la garde du bouton Retour reste
   if (!S.onboarded) return;
-  if (to === 'session') { if (S.active) return render(); if (mamaAlertHero() || mamaRestHero()) return render(); const t = nextTemplate(); if (t) startSession(t.id); }
+  if (to === 'session') { if (S.active) return render(); const sk = sickOn()?.k; if (mamaAlertHero() || mamaRestHero() || sk === 'heavy') return render(); const t = nextTemplate(); if (t) startSession(t.id, { soft: sk === 'light' }); }
   else if (to === 'meal') { go('food'); ACTIONS['meal-add']({ dataset: {} }); }
   else if (to === 'weigh') ACTIONS.weigh();
 }
@@ -1361,7 +1361,7 @@ export const ACTIONS = {
   },
   'meal-del': (el) => delMeal(fday(), el.dataset.id),   // v0.9.90 : « Annuler » pendant 5 s
   'hero-toggle': () => { S.settings.heroOpen = !S.settings.heroOpen; save(); const h = $('#hero'); h?.classList.toggle('open', S.settings.heroOpen); { const b = h?.querySelector('.fold-body') as HTMLElement | null; if (b) b.inert = !S.settings.heroOpen; } h?.querySelector('.fold-head')?.setAttribute('aria-expanded', S.settings.heroOpen); buzz(10); },
-  'hero-open': () => { if (!nextTemplate()) return ACTIONS['other-session'](); if (!S.settings.heroOpen) ACTIONS['hero-toggle'](); $('#hero')?.scrollIntoView({ behavior: smooth(), block: 'start' }); },
+  'hero-open': () => { if (sickOn()?.k !== 'heavy' && !nextTemplate()) return ACTIONS['other-session'](); if (!S.settings.heroOpen && $('#hero.fold')) ACTIONS['hero-toggle'](); $('#hero')?.scrollIntoView({ behavior: smooth(), block: 'start' }); },
   'rank-open': () => { closeSheet(); UI.summary = null; UI.editTpl = null; UI.rank = true; render(true, 'fwd'); },   // v0.10.293 : l'onglet reste le même, « Retour » y ramène (avant : toujours l'accueil)
   'rank-close': () => { UI.rank = false; render(true, 'back'); },
   // qui voit le niveau de force (v0.9.55) : personne, les amis, tout le monde

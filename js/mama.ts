@@ -818,17 +818,27 @@ export const ACTIONS_MAMA = {
 /** Carte poids de l'accueil pendant la grossesse : la prise de poids et son repère, sans objectif. */
 export function mamaWeightCard() {
   const W = weightStatus(), g = pregGain();
-  return `<button class="card weight-card" data-action="goto" data-tab="progress" data-p="body" aria-label="${tr('Poids : voir ma courbe')}">
+  // v0.10.301 : ce qui manque s'ouvre d'un appui (avant : un chemin à retenir, « Profil › Réglages › Cycle »)
+  const ask = g ? '' : !w0Of() ? 'Indique ton poids d\'avant la grossesse pour suivre ta prise de poids.' : !profileOf().height ? 'Indique ta taille pour suivre ta prise de poids.' : pregInfo()?.sa == null ? 'Indique ton terme pour suivre ta prise de poids.' : '';
+  if (W.now == null) return firstWeigh(tr('Pas d\'objectif de poids pendant la grossesse.'));
+  const to = !ask ? `data-action="goto" data-tab="progress" data-p="body" aria-label="${tr('Poids : voir ma courbe')}"` : w0Of() && !profileOf().height ? 'data-action="pf-edit"' : `data-action="find-set" data-k="cycle" data-at="${w0Of() ? 'due' : 'w0'}"`;
+  return `<button class="card weight-card" ${to}>
     <div class="row between nowrap"><div><div class="sub">${tr('Poids')}</div><div class="metric">${W.now != null ? bwN(W.now) : '–'}<small>${BU()}</small></div></div>
       <div style="text-align:right"><div class="sub">${tr('Depuis le début')}</div><div class="metric dim">${g ? `${g.gained >= 0 ? '+' : ''}${bwN(g.gained)}` : '–'}<small>${BU()}</small></div></div></div>
-    <p class="small muted" style="margin-top:8px">${g ? tr('Repère à ce terme : {lo} à {hi} {u} (IOM, {b}). Pas d\'objectif de poids pendant la grossesse.', { lo: bwN(g.lo), hi: bwN(g.hi), u: BU(), b: esc(tr(g.band.name)) }) : W.stale && w0Of() && profileOf().height ? tr('Dernière pesée il y a {n} jours : pèse-toi pour comparer au repère. Pas d\'objectif de poids pendant la grossesse.', { n: W.stale }) : tr('Indique ton poids d\'avant la grossesse (Profil › Réglages › Cycle) et ta taille (Profil › Mon objectif) pour suivre ta prise de poids.')}</p>
+    <p class="small muted" style="margin-top:8px">${g ? tr('Repère à ce terme : {lo} à {hi} {u} (IOM, {b}). Pas d\'objectif de poids pendant la grossesse.', { lo: bwN(g.lo), hi: bwN(g.hi), u: BU(), b: esc(tr(g.band.name)) }) : ask ? `<span class="wc-ask">${tr(ask)}${ic('chevR')}</span>` : W.stale ? tr('Dernière pesée il y a {n} jours : pèse-toi pour comparer au repère. Pas d\'objectif de poids pendant la grossesse.', { n: W.stale }) : tr('Pèse-toi pour suivre ta prise de poids. Pas d\'objectif pendant la grossesse.')}</p>
   </button>`;
 }
 /** v0.10.246 · Enceinte, et après la naissance tant que la perte de poids n'est pas d'actualité (2 mois et feu vert) : aucun objectif ni écart affiché. */
 export function mamaNoGoal(k = dk()) { const I: any = postInfo(k); return !!pregInfo(k) || !!(I && (!I.birth || (I.loss === 1 ? I.wk < 8 : !(I.stage === 'done' || (I.wk >= 8 && I.ok))))); }
+/** v0.10.301 · Jamais pesé, enceinte ou après une naissance : une phrase et la pesée au bout du doigt (la carte disait « – kg » et ouvrait une courbe vide). */
+function firstWeigh(why: string, foot = '') {
+  return `<div class="card weight-card"><button class="wc-main row between nowrap" data-action="weigh"><span><span class="sub">${tr('Poids')}</span><b class="wc-none">${tr('Pas encore de pesée')}</b><small class="muted">${tr('Touche pour noter la première')}</small></span>${ic('chevR', 'chev')}</button>
+    <p class="small muted" style="margin-top:8px">${why}</p>${foot}</div>`;
+}
 /** Carte poids après la naissance : le poids, et rien à viser. */
 export function postWeightCard(foot = '') {
   const W = weightStatus(), w0 = postOf().loss ? null : postOf().w0, d = W.now != null && w0 ? W.now - w0 : null;
+  if (W.now == null) return firstWeigh(tr('Rien à viser pour l\'instant : la récupération d\'abord.'), foot);
   return `<${foot ? 'div' : 'button'} class="card weight-card"${foot ? '' : ' data-action="goto" data-tab="progress" data-p="body"'}${foot ? '' : ` aria-label="${tr('Poids : voir ma courbe')}"`}>${foot ? '<button class="wc-main" data-action="goto" data-tab="progress" data-p="body">' : ''}
     <div class="sub">${tr('Poids')}</div><div class="metric">${W.now != null ? bwN(W.now) : '–'}<small>${BU()}</small></div>
     <p class="small muted" style="margin-top:8px">${d != null ? `${tr('{g} par rapport à avant la grossesse.', { g: `${d >= 0 ? '+' : ''}${bwN(round1(d))} ${BU()}` })} ` : ''}${tr('Rien à viser pour l\'instant : la récupération d\'abord.')}</p>

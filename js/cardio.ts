@@ -1,14 +1,14 @@
 import { formeProg } from './day.ts';
 import { tplCard } from './settings.ts';
 import { sumSocial } from './after.ts';
-import { recovLeft, careZones, zonesTxt } from './care.ts';
+import { recovLeft, sickOn, careZones, zonesTxt } from './care.ts';
 import { routineMin } from './mobility.ts';
 import { ROUTINES } from './mobdata.ts';
 import { inSess, miniCd } from './pace.ts';
 import { LOC, getLang, tr } from './i18n.ts';
 import { WHO_MIN } from './consts.ts';
 import { halted } from './duo.ts';
-import { addDays, capacityOf, distT, distV, dk, DU, esc, fmtDur, fmtMin, kg, MI, nextTemplate, round1, S, save, tplById, UI, uid, weightStatus, z2, summarySession, actsOf, daysBetween } from './core.ts';
+import { addDays, capacityOf, distT, distV, dk, DU, esc, fmtDur, fmtMin, kg, MI, nextTemplate, norm, round1, S, save, tplById, UI, uid, weightStatus, z2, summarySession, actsOf, daysBetween } from './core.ts';
 import { onlineAfterSession } from './friends.ts';
 import { backupCard, glassSlot, lumi, backupEnd } from './home.ts';
 import { GPS, gpsAble, gpsStart, gpsStop, gpsTxt } from './gps.ts';
@@ -158,6 +158,8 @@ export const tplReady = (t) => !!t && (isCardio(t) || t.exercises.length > 0);
 // v0.9.89 : même calcul que la construction du programme (installation de chaque exercice, échauffement)
 export const tplDuration = (t) => (isCardio(t) ? stageMinutes(t.cardio.track, t.cardio.stage) : tplMinutes(t.exercises));
 /** « Palier 3 / 14 ». */
+/** « Course à pied · palier 4 / 14 », ou « Palier 4 / 14 » quand la séance porte déjà le nom du sport (jamais deux fois le même mot). */
+export const cdSub = (name, c) => { const l = stageLabel(c), n = tr(CARDIO[trackOf(c.track).act].name); return norm(tr(name)) === norm(n) ? l[0].toUpperCase() + l.slice(1) : `${esc(n)} · ${l}`; };
 export const stageLabel = (c) => tr('palier {a} / {b}', { a: clampStage(c.track, c.stage) + 1, b: trackOf(c.track).stages.length });
 
 /* ---------- Progression ----------
@@ -313,6 +315,12 @@ export const mamaCdTxt = (why, act = 'run') => { if (why === 'care') { const Z =
   if (why === 'post' && !CARDIO[act]?.impact) return tr('Les premières semaines : une marche courte, à ton allure. Ton palier t\'attend.');
   return tr(why === 'preg' ? '3e trimestre : une marche à la place de la course. Tu préfères courir ? Vois d\'abord avec ta sage-femme.' : why === 'post' && (postInfo() as any)?.leak ? 'Tu as noté des fuites ou une pesanteur : une marche à la place, le temps que ça passe.' : why === 'post' && lost() ? 'Pas encore de course ni de sauts : une marche à la place, à ton allure.' : why === 'post' ? 'Pas de course ni de sauts avant 12 semaines : une marche à la place, le périnée d\'abord.' : 'Retour à la course : on repart du tout début. Fuites, sensation de poids dans le bassin ou douleur : arrête et parles-en à ta sage-femme.'); };
 export const cdBackTxt = (b) => tr(mamaHold() ? 'Reprise après {t} : on repart au palier {n}. On reste à ce niveau, sans remonter.' : 'Reprise après {t} : on repart au palier {n}. Si ça passe, tu remontes dès la prochaine séance.', { t: b.days >= 14 ? tr('{n} semaines', { n: Math.round(b.days / 7) }) : tr('{n} jours', { n: b.days }), n: b.stage + 1 });
+/** v0.10.301 · La version douce d'une séance cardio : le palier du dessous, juste pour aujourd'hui. null : rien de plus doux dans le parcours
+    (premier palier, ou enrhumé avant un effort intense), alors une marche tranquille à la place. Une seule règle pour l'accueil, « Pas au top » et le raccourci. */
+export function cdSoft(c, today = dk()): any {
+  const P = cdPlan(c, today), at = clampStage(P.c.track, P.c.stage) - (P.ill && clampStage(c.track, c.stage) ? 0 : 1);
+  return at < 0 || (sickOn() && trackBlocks(P.c.track, at).some((b) => b.i === 2)) ? null : { ...P.c, stage: at };
+}
 export function startCardio(t, soft = false) {
   const pl0 = cdPlan(t.cardio), c = pl0.why ? pl0.c : t.cardio, back = pl0.back, swap = cdSwap(pl0.why) ? pl0.why : '';
   if (pl0.ill) soft = true;
@@ -500,7 +508,7 @@ const cdRoutine = (id: string, name: string, cls = '') => { const r = ROUTINES.f
 export function cardioView() {
   const a = S.active, T = trackOf(a.track), act = CARDIO[T.act], total = blocksSec(a.blocks);
   const raw = cdRaw(a), paused = !!a.run?.pause;
-  const head = sessionHead(`${esc(tr(act.name))} · ${stageLabel({ track: a.track, stage: a.stage })}`, a.name || act.name, a.run && !paused && !a.ended ? `data-since="${a.run.t0 + a.run.paused}"` : '', fmtDur(raw)) + mamaAlertBar();
+  const head = sessionHead(cdSub(a.name || act.name, a), a.name || act.name, a.run && !paused && !a.ended ? `data-since="${a.run.t0 + a.run.paused}"` : '', fmtDur(raw)) + mamaAlertBar();
   if (!a.run && !a.ended) {
     const warn = act.impact && capacityOf(profileOf()).gentle;
     return `${head}<div class="card cd-card cd-intro">
@@ -541,7 +549,7 @@ export function cardioView() {
     <div class="row between"><span class="sub">${tr('Bloc {a} / {b}', { a: at.i + 1, b: a.blocks.length })}</span><span class="pill cd-pill e${b.i}">${tr(EFFORT[b.i].name)}</span></div>
     <h2 class="cd-label">${esc(tr(b.l))}</h2>
     <div class="cd-ring" id="cd-ring" style="--p:${Math.min(1, at.into / b.s).toFixed(3)}"><div><span class="cd-time" id="cd-time">${fmtDur(Math.ceil(at.left))}</span><small>${tr(paused ? 'en pause' : 'dans ce bloc')}</small></div></div>
-    <p class="cd-talk">${ic('info')}<span>${tr(EFFORT[b.i].talk)}${hrTxt(b.i) ? ` ${hrTxt(b.i)}` : ''}</span></p>
+    <p class="cd-talk">${tr(EFFORT[b.i].talk)}${hrTxt(b.i) ? ` <span>${hrTxt(b.i)}</span>` : ''}</p>
     ${S.settings.gps && gpsAble(act_(a)) ? `<p class="cd-gps" id="cd-gps">${gpsTxt(a, act_(a))}</p>` : ''}
     <div class="cd-next">${nb ? `${tr('Ensuite :')} <b>${esc(tr(nb.l))}</b> · ${fmtSec(nb.s)}` : `<b>${tr('Dernier bloc !')}</b>`}</div>
     ${timelineHTML(a.blocks, pos)}

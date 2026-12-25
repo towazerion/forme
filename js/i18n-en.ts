@@ -143,10 +143,9 @@ export default {
   'Ton niveau': 'Your level',
   // Résumé de séance (v0.10.14)
   'Mieux que la dernière fois !': 'Stronger than last time!',
-  'Séance validée. Bien joué !': 'Workout saved. Nice work!',
   'C\'est noté. À la prochaine !': 'Got it. See you next time!',
   '{x} terminé': '{x} done',
-  'prochaine séance : {x}': 'next workout: {x}',
+  'Prochaine séance : {x}': 'Next workout: {x}',
   'durée': 'time',
   'séries': 'sets',
   'soulevés': 'lifted',
@@ -1570,7 +1569,6 @@ export default {
   '{x} retirés pour l\'instant': '{x} removed for now',
   '{x} retiré pour l\'instant': '{x} removed for now',
   'Malade depuis {d} jours': 'Sick for {d} days',
-  ' : repos, le corps a besoin de son énergie pour guérir. Pas de séance proposée.': ': rest, your body needs its energy to heal. No workout suggested.',
   'Rhume léger, {d}ᵉ jour': 'Mild cold, day {d}',
   'Rhume léger': 'Mild cold',
   ' : une séance douce ou une marche tranquille, si tu te sens d\'attaque.': ': a gentle workout or an easy walk, if you feel up to it.',
@@ -1699,6 +1697,21 @@ export default {
   'Ton coach de salle, gratuit': 'Your gym coach, free',
   '{n} semaines d\'affilée': '{n} weeks in a row',
   'exercices': 'exercises',
+  // v0.10.301
+  'Pas d\'objectif de poids pendant la grossesse.': 'No weight goal during pregnancy.',
+  // marcher (v0.10.301)
+  'Marcher': 'Walk',
+  // accueil malade, suite (v0.10.301)
+  ' : ton corps a besoin de son énergie pour guérir. Le sport attendra.': ': your body needs its energy to recover. Exercise can wait.',
+  'Séance du jour faite': 'Today\'s workout done',
+  // premiers jours (v0.10.301)
+  'Pas encore de pesée': 'No weigh-in yet',
+  'Touche pour noter la première': 'Tap to log the first one',
+  'à créer': 'to create',
+  'La courbe commence à ta première pesée. Le matin, à jeun, c\'est le plus fiable.': 'The chart starts with your first weigh-in. In the morning, before eating, is most reliable.',
+  'Aucune séance pour l\'instant': 'No workouts yet',
+  // séances : moins de répétitions (v0.10.301)
+  'avant le départ': 'until you start',
   // v0.10.300
   'copie complète, photos comprises': 'full copy, photos included',
   'remplace tes données, ici et en ligne': 'replaces your data, here and online',
@@ -1852,7 +1865,11 @@ export default {
   'Choisis tes jours pour les mettre dans l\'agenda.': 'Choose your days to add them to your calendar.',
   'Pour arrêter un rappel, supprime-le dans ton agenda.': 'To stop a reminder, delete it in your calendar.',
   'Un compte sauvegarde tes données et te permet de t\'entraîner avec tes amis.': 'An account backs up your data and lets you train with your friends.',
-  'Indique ton poids d\'avant la grossesse (Profil › Réglages › Cycle) et ta taille (Profil › Mon objectif) pour suivre ta prise de poids.': 'Enter your pre-pregnancy weight (Profile › Settings › Cycle) and your height (Profile › My goal) to follow your weight gain.',
+  // v0.10.301
+  'Indique ton poids d\'avant la grossesse pour suivre ta prise de poids.': 'Enter your pre-pregnancy weight to follow your weight gain.',
+  'Indique ta taille pour suivre ta prise de poids.': 'Enter your height to follow your weight gain.',
+  'Indique ton terme pour suivre ta prise de poids.': 'Enter your due date to follow your weight gain.',
+  'Pèse-toi pour suivre ta prise de poids. Pas d\'objectif pendant la grossesse.': 'Weigh yourself to follow your weight gain. No target during pregnancy.',
   'Grossesse : la ligne d\'objectif ne s\'applique pas. Indique ta taille (Profil › Mon objectif) et ton poids d\'avant (Profil › Réglages › Cycle) pour voir ta prise de poids.': 'Pregnancy: the goal line doesn\'t apply. Enter your height (Profile › My goal) and your weight before (Profile › Settings › Cycle) to see your weight gain.',
   'Tu es sous la courbe, mais tu n\'as atteint tes {k} kcal que {n} jours sur les {m} notés. Avant d\'augmenter, vise la régularité.': 'You\'re below the curve, but you only hit your {k} kcal on {n} of the {m} days you logged. Before going up, aim for consistency.',
   'Tu es sous la courbe, mais tu n\'as atteint tes {k} kcal que {n} jour sur les {m} notés. Avant d\'augmenter, vise la régularité.': 'You\'re below the curve, but you only hit your {k} kcal on {n} of the {m} days you logged. Before going up, aim for consistency.',
@@ -2059,7 +2076,7 @@ export default {
   'Aujourd\'hui : plus lourd sur {a}, plus de reps sur {b}.': 'Today: heavier on {a}, more reps on {b}.',
   'Aujourd\'hui : plus lourd que la dernière fois sur {a}.': 'Today: heavier than last time on {a}.',
   'Aujourd\'hui : plus de reps que la dernière fois sur {a}.': 'Today: more reps than last time on {a}.',
-  'prochaine séance : {x}, {d}': 'next workout: {x}, {d}',
+  'Prochaine séance : {x}, {d}': 'Next workout: {x}, {d}',
   'Te revoilà. C\'était la plus dure à faire.': 'You\'re back. That was the hardest one to do.',
   'Environ {m} min : les {n} exercices principaux. Elle compte dans ta semaine.': 'About {m} min: the {n} main exercises. It counts toward your week.',
   '{x} a dit bravo pour {s}': '{x} cheered your {s}',

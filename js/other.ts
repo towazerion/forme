@@ -3,7 +3,8 @@
 import { dayPlan } from './day.ts';
 import { $, S, UI, esc, nextTemplate } from './core.ts';
 import { pl, tr } from './i18n.ts';
-import { CARDIO, stageLabel, tplDuration, tplReady, trackOf, cdToday, cdName } from './cardio.ts';
+import { sickOn } from './care.ts';
+import { CARDIO, cdSoft, stageLabel, tplDuration, tplReady, trackOf, cdToday, cdName } from './cardio.ts';
 import { groupsTxt, recovery, shortGroup, tplFatigue } from './session.ts';
 import { ic, showSheet } from './ui.ts';
 
@@ -28,14 +29,15 @@ export function openOther() {
     .sort((a, b) => rank(a) - rank(b) || S.templates.indexOf(a) - S.templates.indexOf(b)).map((t) => ({ t, f: tplFatigue(t, rec) }));
   // une seule consigne : la séance prévue est la conseillée, sauf si l'accueil prévient lui-même (muscles fatigués ; v0.10.281 : « en récup » suffisait, et l'accueil disait B, la feuille Express) ; un jour de repos, rien n'est conseillé
   const off = ['rest', 'done'].includes(dayPlan()?.k || ''), plan = list.find(({ t }) => t.id === nx);
-  const best = off ? null : plan && !plan.f.tired.length ? plan : [...list].filter(({ t }) => rank(t) < 2).sort((a, b) => a.f.score - b.f.score)[0];
+  const cold = !off && sickOn()?.k === 'light' ? plan?.t : null, cs = cold?.cardio ? cdSoft(cold.cardio) : null;   // v0.10.301 : enrhumé, la conseillée est la version douce (jamais un jour de repos, séance faite ou avant le feu vert)
+  const best = off || sickOn() ? null : plan && !plan.f.tired.length ? plan : [...list].filter(({ t }) => rank(t) < 2).sort((a, b) => a.f.score - b.f.score)[0];
   const row = ({ t, f }) => `<button class="block choice menu-item" data-action="start" data-tpl="${esc(t.id)}"><b>${t.emergency ? ic('zap', 'zap') : t.cardio ? ic(CARDIO[trackOf(t.cardio.track).act].icon, 'cd-ic-in') : ''}${esc(tr(cdName(t)))}${t === best?.t && list.length > 1 ? ` <span class="pill green">${tr('conseillée')}</span>` : t.id === nx ? ` <span class="pill">${tr('prévue')}</span>` : ''}</b>
     <span class="small ${f.tired.length ? 'rec-warn' : f.busy.length ? 'muted' : 'rec-ok'}">${t.cardio ? `${tr('cardio')} · ${stageLabel(cdToday(t.cardio))} · ${tplDuration({ cardio: cdToday(t.cardio) })} min${f.tired.length ? ` · ${tr('jambes fatiguées')}` : ''}` : `${tr(pl(t.exercises.length) ? '{n} exercices' : '{n} exercice', { n: t.exercises.length })} · ${f.tired.length ? tr('{x} en récup', { x: groupsTxt(f.tired) }) : f.busy.length ? tr(pl(nb(f.busy)) ? '{n} muscles en récup' : '{n} muscle en récup', { n: nb(f.busy) }) : tr('muscles reposés')}`}</span></button>`;
   UI.away = null;
   $('#sheet-title').textContent = tr('Autre séance');
   // v0.10.278 : mon programme d'abord ; les séances hors rotation, repliées (deux au plus : montrées)
   const on = list.filter(({ t }) => rank(t) < 2), rest = list.filter(({ t }) => rank(t) > 1), fold = rest.length > 2;   // rien à tour de rôle : tout est montré
-  $('#sheet-body').innerHTML = `${(fold ? on : list).map(row).join('')}${fold ? `<details class="lr-more"><summary>${tr('Autres séances · {n}', { n: rest.length })}${ic('chevR', 'chev')}</summary>${rest.map(row).join('')}</details>` : ''}
+  $('#sheet-body').innerHTML = `${cold ? `<button class="block choice menu-item" data-action="start-soft" data-tpl="${esc(cold.id)}"><b>${ic(cold.cardio && !cs ? 'steps' : 'heart', 'cd-ic-in')}${tr(cold.cardio && !cs ? 'Marche tranquille' : 'Version douce')} <span class="pill green">${tr('conseillée')}</span></b><span class="small muted">${esc(tr(cdName(cold)))} · ${tr(!cold.cardio ? 'Une série de moins, charges gardées.' : cs ? 'Un palier plus facile' : '20 minutes suffisent, ton palier t\'attend.')}</span></button>` : ''}${(fold ? on : list).map(row).join('')}${fold ? `<details class="lr-more"><summary>${tr('Autres séances · {n}', { n: rest.length })}${ic('chevR', 'chev')}</summary>${rest.map(row).join('')}</details>` : ''}
     <div class="oth-links"><button class="plain with-ic" data-action="days-open">${ic('calendar')}${tr('Mes jours')}</button><button class="plain with-ic" data-action="prog-go">${ic('sliders')}${tr('Mon programme')}</button></div>
     <div class="section-label" style="margin:14px 0 8px">${tr('Envie d\'autre chose ?')}</div>
     <div class="oth-grid">${OTHERS.filter(([a]) => a !== 'away-open' || list.some(({ t }) => !t.cardio && !t.emergency)).map(([a, i, t, d]) => `<button class="oth" data-action="${a}" aria-label="${esc(`${tr(t)}, ${tr(d)}`)}"><span class="learn-ic">${ic(i)}</span><b>${tr(t)}</b></button>`).join('')}</div>

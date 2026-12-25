@@ -144,26 +144,32 @@ function cdNow(a) {
 export function miniCd() { const a = S.active; if (a?.kind !== 'cardio' || inSess()) return; const h = cdNow(a); document.querySelectorAll?.('.mini-cd').forEach((e) => { if (e.innerHTML !== h) e.innerHTML = h; }); }
 /** Repos restant dans la barre (appelée par le minuteur, ui.ts). */
 export function miniRest(txt = T.on ? fmtDur(Math.max(0, Math.ceil((T.end - Date.now()) / 1000))) : '') {
+  const h = document.getElementById?.('hero-rest'), w = txt ? ` · ${tr('Repos {t}', { t: txt })}` : ''; if (h && h.textContent !== w) h.textContent = w;
   const e = document.getElementById?.('mini-rest'); if (!e) return;
   const v = txt ? tr('Repos {t}', { t: txt }) : tr('Reprendre'); if (e.textContent !== v) e.textContent = v;
 }
-/** Barre « séance en cours », au-dessus des onglets. Appelée à chaque affichage. */
+let watched = false;
+/** La carte « Séance en cours » de l'accueil se voit (temps et repos compris). */
+const heroSeen = () => { const h = document.getElementById?.('hero'); return h?.classList?.contains?.('mini-hero') === true && (h.querySelector?.('.hero-meta')?.getBoundingClientRect?.().top ?? 99) > 0; };
+/** Barre « séance en cours », au-dessus des onglets. Appelée à chaque affichage. v0.10.301 : pas sur l'accueil tant que la première carte se voit, elle dit la même chose (deux « Reprendre » sur un écran). */
 export function syncMini() {
   const on = !!S.active && !inSess() && !UI.summary, a = S.active; let b = document.getElementById?.('minibar');
-  document.body.classList.toggle('mini', on);
-  if (!on) { b?.remove?.(); return; }
+  const top = on && heroSeen(); document.body.classList.toggle('mini', on);
+  if (on && !watched) { watched = true; let t = 0; window.addEventListener?.('scroll', () => { t ||= requestAnimationFrame(() => { t = 0; if (S.active && UI.tab === 'home' && !inSess() && heroSeen() === !!document.getElementById('minibar')) syncMini(); }); }, { passive: true }); }
+  if (!on || top) { b?.remove?.(); if (top) miniRest(); return; }
   if (!b) { b = document.createElement('button'); b.id = 'minibar'; b.className = 'minibar'; b.dataset.action = 'sess-back'; document.body.appendChild(b); }
-  const since = a.kind === 'cardio' || stale(a) ? '' : ` · <i data-since="${a.start}">${fmtDur((Date.now() - a.start) / 1000)}</i>`;
+  const since = sinceTxt(a);
   const h = `${ic(a.kind === 'cardio' ? 'heart' : 'dumbbell')}<span class="grow"><b>${esc(tr(a.name || 'Séance libre'))}</b><small>${doneTxt(a)}${since}</small></span><span class="mini-go" id="mini-rest"></span>`;
   const key = `${a.id}|${a.kind === 'cardio' ? '' : doneTxt(a)}|${!since}|${document.documentElement.lang}`;
   if (b.dataset.h !== key) { b.dataset.h = key; b.innerHTML = h; b.setAttribute('aria-label', tr('Revenir à la séance en cours')); }
   miniRest();
 }
+const sinceTxt = (a) => (a.kind === 'cardio' || stale(a) ? '' : ` · <i data-since="${a.start}">${fmtDur((Date.now() - a.start) / 1000)}</i>`);
 /** Carte du haut de l'accueil pendant une séance réduite. */
 export function miniHero() {
   const a = S.active, n = nextUp(a);
   return `<div class="card hero mini-hero" id="hero"><div class="sub">${tr('Séance en cours')}</div><div class="hero-title ${tr(a.name || 'Séance libre').length > 9 ? 'long' : ''}">${esc(tr(a.name || 'Séance libre'))}</div>
-    <div class="hero-meta">${doneTxt(a)}${n ? ` · ${tr('ensuite : {x}', { x: esc(tr(n.it.name)) })}` : ''}</div>
+    <div class="hero-meta"><span>${doneTxt(a)}${sinceTxt(a)}<span id="hero-rest"></span>${n ? `<br>${tr('ensuite : {x}', { x: esc(tr(n.it.name)) })}` : ''}</span></div>
     <div class="hero-go"><button class="primary big with-ic" data-action="sess-back">${ic('play')}${tr('Reprendre')}</button></div></div>`;
 }
 

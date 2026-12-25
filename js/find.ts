@@ -135,6 +135,6 @@ export function openGroup(k: string, after?: () => void) {
 }
 export const ACTIONS_FIND: Record<string, (el: any) => any> = {
   'find-open': () => { buzz(6); openFind(); },
-  'find-set': (el) => openGroup(el.dataset.k, el.dataset.k === 'data' ? () => document.querySelector('[data-action="export"]')?.scrollIntoView({ block: 'center' }) : undefined),   // « export » : jusqu'au bouton
+  'find-set': (el) => openGroup(el.dataset.k, el.dataset.at ? () => document.querySelector(`[data-mama="${el.dataset.at}"]`)?.scrollIntoView({ block: 'center' }) : el.dataset.k === 'data' ? () => document.querySelector('[data-action="export"]')?.scrollIntoView({ block: 'center' }) : undefined),   // « export » : jusqu'au bouton
   'find-faq': (el) => openGroup('help', () => { const d = document.querySelectorAll<HTMLDetailsElement>('.faq details')[+el.dataset.i]; if (d) { d.open = true; d.scrollIntoView({ block: 'center' }); } }),
 };

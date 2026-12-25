@@ -5640,7 +5640,7 @@ test('accessibilité (v0.10.193) : choix maison annoncés, menus pas en bascule,
 
 test('accessibilité (v0.10.194) : carte Poids de l\'accueil sans bouton dans un bouton, bandeau cycle et conseil nutrition joignables', () => {
   const hm = fs.readFileSync(path.join(root, 'js/home.ts'), 'utf8'), cy = fs.readFileSync(path.join(root, 'js/cycle.ts'), 'utf8');
-  if (!/const weightCard = \(foot = ''\) => `<div class="card weight-card"><button class="wc-main"/.test(hm)) throw new Error('carte bouton');
+  if (!/const weightCard = \(foot = ''\) => noKg \? `<div class="card weight-card"><button class="wc-main[^`]*?<\/button>\s*\$\{foot\}\s*<\/div>` : `<div class="card weight-card"><button class="wc-main"/.test(hm.replace(/`<span class="wc-goal">.*?<\/span><\/span>`/, ''))) throw new Error('carte bouton');
   if ((hm.match(/home-goal" role="button" tabindex="0"/g) || []).length !== 2) throw new Error('conseil nutrition');
   if (!/class="duo-strip" role="button" tabindex="0" data-action="cycle-open"/.test(cy)) throw new Error('bandeau cycle');
 });
@@ -5650,7 +5650,7 @@ test('Progrès (v0.10.195) : « depuis le début » part d\'une charge soulevée
   T.S.sessions = [{ id: 'a', date: day(9), results: [{ name: 'Squat barre', w: 40, outcome: 'skip', sets: 3, reps: 8 }] }, { id: 'b', date: day(5), results: [{ name: 'Squat barre', w: 30, outcome: 'done', sets: 3, reps: 8 }] }];
   expect(T.progressList().map((x) => [x.from, x.to]), [[30, 30]]);   // v0.10.246 : 35 est prévu, pas encore fait
   const pg = fs.readFileSync(path.join(root, 'js/progress.ts'), 'utf8'), hm = fs.readFileSync(path.join(root, 'js/home.ts'), 'utf8');
-  if (!/r\.log\?\.length \? setsLine\(r\)/.test(pg) || !/p\.date !== '0000-00-00'/.test(pg) || !/tr\(CARDIO\[T\.act\]\.name\)/.test(hm)) throw new Error('affichage');
+  if (!/r\.log\?\.length \? setsLine\(r\)/.test(pg) || !/p\.date !== '0000-00-00'/.test(pg) || !/cdSub\(heroName, cd\)/.test(hm)) throw new Error('affichage');
 });
 
 test('régressions du jour (v0.10.196) : charge revalidée sans changement, série corrigée gardée, double « + » compté dans une feuille, présentation lue depuis le titre', () => {
@@ -10080,6 +10080,73 @@ atest('Compte et données (v0.10.300) : une ligne par geste, ce qui efface tout 
   cloudConf(); signedIn({ profile: { name: 'Léa', code: 'ABCD2345' } });
   const h = T.accountHTML(T.dataHTML(true)); at(h, ['acc-backup', 'export', 'import', 'export-csv', 'imp-pick', 'body-local', 'acc-out', 'reset', 'acc-del']); expect([h.match(/data-action="reset"/g).length, /id="csv-file"/.test(h), /Sur ton compte/.test(h)], [1, true, true]);
   cloudReset(); const l = T.dataHTML(); at(l, ['export', 'import', 'export-csv', 'imp-pick', 'reset']); expect(l.match(/data-action="reset"/g).length, 1);
+});
+
+test('accueil malade (v0.10.301) : fièvre = une carte Repos sans « Démarrer » ; rhume = le grand bouton est la version douce', () => {
+  prog278(); const h0 = T.VIEWS.home(); expect([/data-action="start"/.test(h0), /start-soft/.test(h0)], [true, false]);
+  T.S.care = { zones: [{ z: 'knee', s: T.dk(), e: null }], sick: { k: 'heavy', s: T.dk() }, after: 0 }; const h = T.VIEWS.home();
+  expect([/bed-hero/.test(h), /Malade/.test(h), /data-action="care-better"/.test(h), /data-action="other-session"/.test(h), /data-action="care-open"/.test(h), /data-action="start/.test(h)], [true, true, true, true, true, false], 'fièvre');
+  T.S.care = { zones: [], sick: { k: 'light', s: T.dk() }, after: 0 }; const l = T.VIEWS.home();
+  expect([/Rhume léger/.test(l), (l.match(/data-action="start-soft"/g) || []).length, /data-action="start"/.test(l), /data-action="feel-open"/.test(l)], [true, 1, false, true], 'rhume'); T.S.care = null;
+});
+test('séance en cours (v0.10.301) : un seul « Reprendre » sur l\'accueil, avec le temps passé', () => {
+  prog278(); const t = T.S.templates.find((x) => !x.cardio); T.startSession(t.id); const h = T.VIEWS.home(); expect([(h.match(/sess-back/g) || []).length, /data-since/.test(h), /id="hero-rest"/.test(h)], [1, true, true]); T.S.active = null;
+});
+
+test('séances (v0.10.301) : le nom du sport n\'est pas écrit deux fois quand la séance porte déjà ce nom', () => {
+  prog278();
+  const c = { track: 'run0', stage: 3 };
+  if (!/^Palier 4 \/ \d+$/.test(T.cdSub('Course à pied', c))) throw new Error('nom répété : ' + T.cdSub('Course à pied', c));
+  if (!/^Course à pied · palier 4 \/ \d+$/.test(T.cdSub('Dimanche au parc', c))) throw new Error('sport absent : ' + T.cdSub('Dimanche au parc', c));
+});
+
+test('premiers jours (v0.10.301) : sans pesée, une phrase et la pesée ; sans programme, « à créer » et pas de « 0 séance · »', () => {
+  prog278(); T.S.weights = []; T.S.settings.weights = null;
+  const h = T.VIEWS.home(), b = T.bodyTab();
+  expect([/Pas encore de pesée/.test(h), /–<small>kg/.test(h), /0 kg sur/.test(h), /wc-main[^>]*data-action="weigh"/.test(h)], [true, false, false, true]);
+  expect([/Pas encore de pesée/.test(b), /ch-weight/.test(b), /data-action="weigh"/.test(b)], [true, false, true]);
+  T.S.weights = [{ date: T.dk(), kg: 76 }]; expect([/ch-weight/.test(T.bodyTab()), /Pas encore de pesée/.test(T.VIEWS.home())], [true, false]);
+  T.S.templates = []; expect([/à créer/.test(T.VIEWS.home()), /0 séance · </.test(T.VIEWS.settings()), /Aucune séance pour l'instant/.test(T.VIEWS.settings())], [true, false, true]);
+});
+
+test('version douce (v0.10.301) : cardio au palier du dessous, une marche au premier palier ou avant un effort intense ; la carte montre ce qui s\'ouvrira', () => {
+  prog278(); const cd = (track, stage) => { T.S.templates = [{ id: 'c1', name: 'Course à pied', rotation: true, exercises: [], cardio: { track, stage } }]; T.S.sessions = [{ id: 's1', tplId: 'c1', name: 'Course à pied', date: day(3), kind: 'cardio', results: [] }]; };
+  const sick = (k) => { T.S.care = { zones: [], sick: { k, s: T.dk() }, after: 0 }; };
+  expect([T.cdSoft({ track: 'run0', stage: 3 })?.stage, T.cdSoft({ track: 'run0', stage: 0 }), T.cdSoft({ track: 'run-int', stage: 4 })?.stage], [2, null, 3], 'sans maladie');
+  sick('light'); expect([T.cdSoft({ track: 'run0', stage: 3 })?.stage, T.cdSoft({ track: 'run-int', stage: 4 })], [2, null], 'rhume : pas de fractionné intense');
+  cd('run0', 3); const h = T.VIEWS.home(); expect([/palier 3 \/ /i.test(h), /palier 4 \/ /i.test(h), /Version douce/.test(h)], [true, false, true], 'carte du palier 4');
+  T.startSession('c1', { soft: true }); expect([T.S.active.stage, !!T.S.active.soft], [2, true], 'ce qui s\'ouvre'); T.S.active = null;
+  cd('run0', 0); const z = T.VIEWS.home(); expect([/Marcher</.test(z), /cd-rows/.test(z), /hero-cardio/.test(z), /Une marche à la place/.test(z)], [true, false, false, true], 'premier palier'); T.S.care = null;
+});
+test('version douce (v0.10.301) : dans un cycle de progression, jamais plus lourde que la séance du jour, et le programme garde sa charge', () => {
+  prog278(); T.S.settings.advanced = true; T.S.settings.period = { start: T.weekStart(T.dk()), len: 8 };
+  T.S.templates = [{ id: 'p1', name: 'Force', rotation: true, exercises: [{ id: 'e1', name: 'Presse à cuisses', w: 100, sets: 3, reps: 12, min: 8, max: 12, inc: 5, rest: 120 }, { id: 'e2', name: 'Chest press', w: 55, sets: 3, reps: 10, min: 6, max: 10, inc: 2.5, rest: 120 }] }];
+  T.S.sessions = [{ id: 's1', tplId: 'p1', name: 'Force', date: day(3), results: [{ name: 'Presse à cuisses', w: 100, sets: 3, reps: 12, outcome: 'done' }, { name: 'Chest press', w: 55, sets: 3, reps: 10, outcome: 'done' }] }];
+  const n = T.dayItems(T.S.templates[0]).items, d = T.dayItems(T.S.templates[0], { soft: true }).items;
+  if (!n.some((x) => x.pz)) throw new Error('le cycle ne s\'applique pas : essai sans objet');
+  expect([d.every((x, i) => x.w <= n[i].w), d.map((x) => x.base)], [true, [100, 55]], `normale ${n.map((x) => x.w)} douce ${d.map((x) => x.w)}`);
+  delete T.S.settings.period; T.S.settings.advanced = false;
+});
+test('fièvre (v0.10.301) : la carte Repos vient aussi sans séance à tour de rôle ni programme ; « Autre séance » conseille la version douce quand on est enrhumé', () => {
+  prog278(); T.S.care = { zones: [], sick: { k: 'heavy', s: T.dk() }, after: 0 }; T.S.templates.forEach((t) => { t.rotation = false; });
+  const a = T.VIEWS.home(); T.S.templates = []; const b = T.VIEWS.home();
+  expect([a, b].map((h) => [/bed-hero/.test(h), /care-better/.test(h), /Choisir ma séance|Créer mon programme/.test(h)]), [[true, true, false], [true, true, false]]);
+  prog278(); T.S.care = null;
+});
+
+test('rhume (v0.10.301) : jour de repos ou séance faite, « Autre séance » ne conseille rien ; fièvre : l\'anneau dit Repos ; jamais pesé, enceinte ou après une naissance : la pesée au bout du doigt', () => {
+  prog278(); T.S.care = { zones: [], sick: { k: 'light', s: T.dk() }, after: 0 }; const sheet = () => { let h = ''; box278((b) => { T.openOther(); h = b['#sheet-body'].innerHTML; }); return h; };
+  const libre = /start-soft[^]*conseillée/.test(sheet()), nx = T.nextTemplate();
+  T.S.sessions.push({ id: 'auj', tplId: nx.id, name: nx.name, date: T.dk(), results: nx.exercises.map((x) => ({ name: x.name, w: x.w, sets: x.sets, reps: x.reps, outcome: 'done' })) });
+  expect([libre, /conseillée/.test(sheet())], [true, false], 'séance libre puis faite :');
+  prog278(); T.S.care = { zones: [], sick: { k: 'heavy', s: T.dk() }, after: 0 }; T.S.templates.forEach((t) => { t.rotation = false; });
+  const ring = () => T.VIEWS.home().match(/<button class="tk t-sess[^]*?<\/button>/)[0].replace(/<svg[^]*?<\/svg>/g, '').replace(/<[^>]+>/g, ' ').trim().replace(/\s+/g, ' ');
+  const f = ring(); T.S.templates = []; expect([f, ring()], ['Repos aujourd\'hui', 'Repos aujourd\'hui'], 'fièvre :');
+  T.S.care = null; T.S.weights = [];
+  for (const c of [{ on: true, asked: true, mode: 'preg', periods: [], preg: { due: T.addDays(T.dk(), 100), ok: true } }, { on: true, asked: true, mode: 'post', periods: [], post: { birth: day(15) } }]) {
+    T.S.cycle = c; const h = T.VIEWS.home(); expect([/Pas encore de pesée/.test(h), /class="metric">–/.test(h)], [true, false], c.mode);
+  }
+  delete T.S.cycle; prog278();
 });
 
 // v0.10.186 : un test asynchrone qui ne finit jamais (minuteur bloqué) faisait sortir Node en silence avec le code 0, sans résumé : la publication passait quand même

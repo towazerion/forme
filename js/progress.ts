@@ -154,16 +154,17 @@ export function bodyTab() {
   // résumé du poids (venu de l'accueil) : où j'en suis, l'objectif, et si je suis dans les temps
   const W = weightStatus();
   const gained = W.now != null && W.start ? W.now - W.start.kg : 0, toGo = W.final && W.start ? W.final.kg - W.start.kg : 0;
+  const noKg = W.now == null;
   const free = mamaNoGoal();   // v0.10.246 : enceinte ou tout juste maman, rien à viser
   return `<div class="card">
-    <div class="row between nowrap"><div><div class="sub">${tr(S.weights.length > 1 && avg7(dk()) != null ? 'Poids · moyenne 7 jours' : 'Poids')}</div><div class="metric">${W.now != null ? bwN(W.now) : '–'}<small>${BU()}</small></div></div>
+    <div class="row between nowrap"><div><div class="sub">${tr(S.weights.length > 1 && avg7(dk()) != null ? 'Poids · moyenne 7 jours' : 'Poids')}</div>${noKg ? `<b class="wc-none">${tr('Pas encore de pesée')}</b>` : `<div class="metric">${bwN(W.now)}<small>${BU()}</small></div>`}</div>
       ${free ? '' : `<div style="text-align:right"><div class="sub">${tr('Objectif')}</div><div class="metric dim">${W.final ? bwN(W.final.kg) : '–'}<small>${BU()}</small></div></div>`}</div>
-    ${free ? (pregInfo() ? '' : `<p class="small muted" style="margin-top:8px">${tr('Rien à viser pour l\'instant : la récupération d\'abord.')}</p>`) : `<div style="margin:12px 0 6px">${bar(gained, toGo)}</div>
+    ${free ? (pregInfo() ? '' : `<p class="small muted" style="margin-top:8px">${tr('Rien à viser pour l\'instant : la récupération d\'abord.')}</p>`) : noKg ? '' : `<div style="margin:12px 0 6px">${bar(gained, toGo)}</div>
     <div class="row between small muted"><span>${toGo ? tr('{a} sur {b}', { a: `${round1(gained) > 0 ? '+' : ''}${bwN(gained)} ${BU()}`, b: `${toGo > 0 ? '+' : ''}${bwN(toGo)}` }) : W.now == null ? '' : tr('{a} depuis le départ', { a: `${round1(gained) > 0 ? '+' : ''}${bwN(gained)} ${BU()}` })}</span>
       <span style="color:${{ good: 'var(--green-ink)', warn: 'var(--orange-ink)' }[weightTxt(W).tone] || 'inherit'}">${weightTxt(W).text}</span></div>`}
     <button class="tinted block with-ic" style="margin-top:12px" data-action="weigh">${ic('scale')}${tr(W.today ? 'Corriger la pesée du jour' : 'Me peser')}</button>
-    <canvas class="chart" id="ch-weight" style="margin-top:16px"></canvas>
-    <div class="legend"><span><i style="background:var(--blue)"></i>${tr('ton poids (moy. 7 j)')}</span>${free ? '' : `<span><i class="dash"></i>${tr('objectif')}</span>`}</div>
+    ${noKg ? `<p class="small muted wc-why">${tr('La courbe commence à ta première pesée. Le matin, à jeun, c\'est le plus fiable.')}</p>` : `<canvas class="chart" id="ch-weight" style="margin-top:16px"></canvas>
+    <div class="legend"><span><i style="background:var(--blue)"></i>${tr('ton poids (moy. 7 j)')}</span>${free ? '' : `<span><i class="dash"></i>${tr('objectif')}</span>`}</div>`}
     ${mamaGainNote()}
     ${cycleWater() ? `<p class="note info cy-water">${ic('drop')}<span>${tr('Jours de rétention d\'eau (avant et au début des règles) : le poids peut monter sans que ce soit du gras.')}</span></p>` : ''}
   </div>

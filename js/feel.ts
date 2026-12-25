@@ -1,5 +1,4 @@
-import { startOuting } from './outing.ts';
-import { tplDuration } from './cardio.ts';
+import { cdSoft, tplDuration } from './cardio.ts';
 import { pl, tr } from './i18n.ts';
 import { RECOV_N, ZONES, careZones, sickLong, sickOn } from './care.ts';
 import { $, UI, dk, esc, fmtDate, save, tplById } from './core.ts';
@@ -55,7 +54,7 @@ export function feelHTML() {
   const t = tplById(f.tpl), cd = t?.cardio, sore = f.c === 2 && t && !cd && tplFatigue(t, recovery()).busy.length > 0, adv = sore ? 'rest' : feelAdvice(f), best = !asked ? '' : cd && adv === 'short' ? 'soft' : adv;
   const order = (asked ? ['normal', 'soft', ...(cd ? [] : ['short']), 'rest'] : ['soft', ...(cd ? [] : ['short']), 'rest', 'normal']).filter((k) => k !== best);
   // v0.10.245 : avant un cardio, la version douce est le palier du dessous, juste pour aujourd'hui (ou une marche, au tout premier palier)
-  const OPTS = cd ? { ...OPT, soft: cd.stage > 0 ? { ic: 'heart', t: 'Un palier plus facile', s: 'Juste aujourd\'hui : ta progression ne bouge pas.' } : { ic: 'steps', t: 'Une marche à la place', s: '20 minutes suffisent, ton palier t\'attend.' } } : OPT;
+  const OPTS = cd ? { ...OPT, soft: cdSoft(cd) ? { ic: 'heart', t: 'Un palier plus facile', s: 'Juste aujourd\'hui : ta progression ne bouge pas.' } : { ic: 'steps', t: 'Une marche à la place', s: '20 minutes suffisent, ton palier t\'attend.' } } : OPT;
   const row = (k, main = false) => `<button class="block choice feel-opt ${main ? 'best' : ''}" data-action="feel-go" data-v="${k}">
       <b>${ic(OPTS[k].ic, 'cd-ic-in')}${tr(OPTS[k].t)}${main ? ` <span class="pill green">${tr('conseillée')}</span>` : ''}</b><span class="small muted">${tr(OPTS[k].s, { n: SHORT_N, m: shortMin(t) })}</span></button>`;
   const sick = `<button class="plain block with-ic feel-sick" data-action="feel-sick">${ic('info')}${tr('Maladie ou blessure ?')}</button>`;
@@ -120,7 +119,6 @@ export const ACTIONS_FEEL = {
       return;
     }
     closeSheet();
-    const cd = tplById(tpl)?.cardio; if (cd && v === 'soft' && !(cd.stage > 0)) { startOuting('walk'); return; }
     startSession(tpl, { soft: v === 'soft' || v === 'short', short: v === 'short' });
   },
 };

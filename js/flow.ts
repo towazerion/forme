@@ -123,7 +123,7 @@ function draw() {
       ${b.art || ''}
       <div class="cd-run ${CLS[b.k]} ${paused ? 'paused' : ''}">
         <h2 class="cd-label" aria-live="polite">${esc(b.l)}${b.side ? `<span class="pill cd-pill ${CLS[b.k]}">${esc(b.side)}</span>` : ''}</h2>
-        <div class="cd-ring" id="fl-ring" style="--p:${Math.min(1, into() / b.s).toFixed(3)}"><div><span class="cd-time" id="fl-time">${b.reps || fmtDur(left)}</span><small>${tr(b.reps ? (b.reps > 1 ? 'répétitions' : 'répétition') : paused ? 'en pause' : b.sub || (b.k === 'rest' ? 'prépare-toi' : 'tiens bon'))}</small></div></div>
+        <div class="cd-ring" id="fl-ring" style="--p:${Math.min(1, into() / b.s).toFixed(3)}"><div><span class="cd-time" id="fl-time">${b.reps || fmtDur(left)}</span><small>${tr(b.reps ? (b.reps > 1 ? 'répétitions' : 'répétition') : paused ? 'en pause' : (b.sub || (b.k === 'rest' ? 'prépare-toi' : 'tiens bon')) === 'prépare-toi' && b.l === tr('Prépare-toi') ? 'avant le départ' : b.sub || (b.k === 'rest' ? 'prépare-toi' : 'tiens bon'))}</small></div></div>
         ${b.cue ? `<p class="flow-cue">${esc(b.cue)}</p>` : ''}
         ${o.rounds ? `<button class="tinted big with-ic flow-round" data-action="flow-round">${ic('plus')}${tr('Un tour de plus')} · <b>${FL.rounds}</b></button>` : ''}
       </div>

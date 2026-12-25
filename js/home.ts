@@ -5,8 +5,8 @@ import { miniHero } from './pace.ts';
 import { setsHTML } from './foodlog.ts';
 import { softDay, dayPlan, myDays, planSub, restMoves, weekCard, weekLeft1, leftN, goalFit, goalFitHTML } from './day.ts';
 import { VIEWS } from './consts.ts';
-import { CARDIO, cardioGroups, stageLabel, stageRows, stageTxt, timelineHTML, tplDuration, trackBlocks, trackOf, cdBackTxt, cdPlan, mamaCdTxt, cdSwap, tplReady } from './cardio.ts';
-import { careHeroNote, sickOn, recovLeft } from './care.ts';
+import { CARDIO, cardioGroups, cdSoft, cdSub, stageRows, stageTxt, timelineHTML, tplDuration, trackBlocks, trackOf, cdBackTxt, cdPlan, mamaCdTxt, cdSwap, tplReady } from './cardio.ts';
+import { bedHero, careHeroNote, sickOn, recovLeft } from './care.ts';
 import { LOC, getLang, pl, tr, nf } from './i18n.ts';
 import { cloudState, cloudUser, cloudOn } from './cloud.ts';
 import { avg7, $, BU, S, U, UI, addDays, bwN, daysBetween, dk, esc, fday, fmtDate, fold, foodStatus, fromKey, groupOf, kcalGoalOf, kcalToday, kg, mealsOf, muscleBadge, nextTemplate, norm, nutritionAdvice, round1, save, weekStart, weightStatus, weightTxt, NOSTORE } from './core.ts';
@@ -64,7 +64,8 @@ VIEWS.home = () => {
     const k = addDays(ws, i);
     return `<div><div class="d">${fromKey(k).toLocaleDateString(LOC(), { weekday: 'narrow' })}</div><div class="dot ${done.has(k) ? 'done' : k >= today && myDays()?.includes(fromKey(k).getDay()) ? 'plan' : ''} ${k === today ? 'today' : ''}"></div></div>`;
   }).join('');
-  const P = dayPlan(today), off = P?.k === 'rest';   // v0.10.236 : séance ou repos (js/day.ts)
+  const bed = sickOn()?.k === 'heavy';   // v0.10.301 : fièvre = carte « Repos », et l'anneau dit la même chose ; enrhumé, le grand bouton est la version douce, la séance normale reste dans « Pas au top »
+  const P = dayPlan(today), off = P?.k === 'rest' || bed;   // v0.10.236 : séance ou repos (js/day.ts)
   const W = weightStatus();
   const st = streak();
   const sessionToday = done.has(today), foodToday = foodStatus(today), weighed = !!W.today;
@@ -83,7 +84,7 @@ VIEWS.home = () => {
   const left = quiet ? null : weekLeft1(today);
   const streakCard = `<div class="card today-card ${st.todayOn ? 'lit' : ''}">
     <div class="tks">
-      ${task(sessionToday, restH ? 'steps' : off ? 'moon' : 'dumbbell', tr(restH || (off && !sessionToday) ? 'Repos' : 'Séance'), tr(sessionToday ? 'faite' : restH ? 'actif' : off ? (P.why === 'week' ? 'semaine faite' : 'aujourd\'hui') : 'à faire'), sessionToday ? '' : 'hero-open', 't-sess', off && !restH ? 100 : 0)}
+      ${task(sessionToday, restH ? 'steps' : off ? 'moon' : 'dumbbell', tr(restH || (off && !sessionToday) ? 'Repos' : 'Séance'), tr(sessionToday ? 'faite' : restH ? 'actif' : off ? (P?.why === 'week' && !bed ? 'semaine faite' : 'aujourd\'hui') : S.templates.length ? 'à faire' : 'à créer'), sessionToday ? '' : 'hero-open', 't-sess', off && !restH ? 100 : 0)}
       ${task(foodToday === 'ok', 'food', tr('Calories'), foodToday === 'ok' ? tr('atteintes') : `${kcalToday()} / ${kGoal}`, 'meal-add', 't-food', kPct)}
       ${task(weighed, 'scale', tr('Pesée'), weighed ? `${bwN(W.today.kg)} ${BU()}` : lastW ? (daysBetween(lastW, today) === 1 ? tr('hier') : tr('il y a {n} j', { n: daysBetween(lastW, today) })) : tr('à faire'), 'weigh', 't-weigh', 0)}
     </div>
@@ -99,19 +100,18 @@ VIEWS.home = () => {
 
   // 2. Prochaine séance : repliée (nom, durée, muscles, Démarrer), dépliable pour voir les exercices
   // séance cardio : le parcours, le palier et son ruban à la place des muscles
-  const cp: any = nx?.cardio ? cdPlan(nx.cardio, today) : null, cb = cp?.back, cd = cp?.c, heroName = cdSwap(cp?.why) ? trackOf(cd.track).name : nx?.name || '', T = cd ? trackOf(cd.track) : null;
+  const cp: any = nx?.cardio ? cdPlan(nx.cardio, today) : null, cb = cp?.back, cold = sickOn()?.k === 'light', easy = cp && cold ? cdSoft(nx!.cardio, today) : null, walk = !!cp && cold && !easy, cd = easy || cp?.c, heroName = cdSwap(cp?.why) ? trackOf(cd.track).name : nx?.name || '', T = cd ? trackOf(cd.track) : null;
   const ease = dayEase();   // v0.10.251 : le jour d'une reprise, « ~55 min » annoncées pour une séance de 35
-  const todayX = nx && !cd ? todayItems(nx) : [];   // v0.10.280 : la vraie séance du jour (zone ménagée, grossesse, reprise), comme elle s'ouvrira
+  const todayX = nx && !cd ? todayItems(nx, cold) : [];   // v0.10.280 : la vraie séance du jour (zone ménagée, grossesse, reprise), comme elle s'ouvrira
   const mins = !nx ? 0 : cd ? tplDuration({ cardio: cd }) : Math.round(tplDuration({ ...nx, exercises: todayX }) / 5) * 5;
   const groups = !nx ? [] : cd ? cardioGroups(cd.track) : [...new Set<any>(todayX.map((x) => groupOf(x.name)).filter(Boolean))];
   const open = !!S.settings.heroOpen;
   const rec = recovery(), busy = groups.filter((g) => recState(rec, g) === 'tired');   // v0.9.70 : « en récupération » seul ne mérite pas d'alerte
   // v0.10.262 · bandeaux de la séance : la santé toujours, puis un seul conseil (le plus utile) ; les autres d'un geste (avant : jusqu'à cinq empilés au-dessus de « Démarrer »)
-  const bed = sickOn()?.k === 'heavy';
-  const must = !nx ? [] : [cp?.why && cp.why !== 'care' && !sessionToday ? `<div class="rec-note">${ic('heart')}<span>${mamaCdTxt(cp.why, trackOf(nx!.cardio.track).act)}</span></div>` : '', careHeroNote(nx, today), !sessionToday && cycleRough(today) && softDay(today) ? `<div class="soft-offer">${ic('heart')}<span class="grow">${tr(comeback() ? 'Journée difficile notée. La version douce garde le rythme : une série de moins.' : 'Journée difficile notée. La version douce garde le rythme : une série de moins, charges gardées.')}</span><button class="tinted" data-action="start-soft" data-tpl="${nx.id}">${tr('Version douce')}</button></div>` : '',
+  const must = !nx ? (bed ? [careHeroNote(null, today)] : []) : [cp?.why && cp.why !== 'care' && !sessionToday && !bed ? `<div class="rec-note">${ic('heart')}<span>${mamaCdTxt(cp.why, trackOf(nx!.cardio.track).act)}</span></div>` : '', careHeroNote(bed ? null : nx, today), !sessionToday && !sickOn() && cycleRough(today) && softDay(today) ? `<div class="soft-offer">${ic('heart')}<span class="grow">${tr(comeback() ? 'Journée difficile notée. La version douce garde le rythme : une série de moins.' : 'Journée difficile notée. La version douce garde le rythme : une série de moins, charges gardées.')}</span><button class="tinted" data-action="start-soft" data-tpl="${nx.id}">${tr('Version douce')}</button></div>` : '',
     // v0.10.266 : ce qui change les charges du jour s'explique toujours (une zone ménagée cachait « Reprise après 5 semaines » et « Semaine légère · Arrêter »)
     !cd && !bed && ease.now && !ease.recov && !periodAt(today) ? `<div class="rec-note">${ic('history')}<span class="grow">${tr('Semaine légère jusqu\'à {d} : une série de moins, charges à 90 %.', { d: fmtDate(deloadEnd(today), { weekday: 'long' }) })}</span><button class="plain mini" data-action="deload-stop">${tr('Arrêter')}</button></div>` : '',
-    cb && !sessionToday && !off ? `<div class="rec-note">${ic('history')}<span>${cdBackTxt(cb)}</span></div>` : '',
+    cb && !bed && !walk && !sessionToday && !off ? `<div class="rec-note">${ic('history')}<span>${cdBackTxt(cold ? { ...cb, stage: cd.stage } : cb)}</span></div>` : '',
     !cd && !bed && !sessionToday && comeback() && !recovLeft() ? `<div class="rec-note">${ic('history')}<span>${comebackTxt(comeback(), !todayX.some((x) => x.back > x.w))}</span></div>` : ''].filter(Boolean);
   const tips = !nx ? [] : [
     !bed && !cb && !comeback() ? goalFitHTML(goalFit(today)) : '',   // v0.10.276
@@ -122,36 +122,40 @@ VIEWS.home = () => {
   const gainToday = !cd && !sessionToday && !off && !must.length && !tips.length ? todayGain(nx) : ''; if (gainToday) tips.push(gainToday);   // v0.10.276 : ce qu'on va gagner aujourd'hui, si rien de plus utile n'occupe la place
   const tipN = UI.heroTips ? tips.length : Math.max(0, 1 - must.length), more = Math.max(0, tips.length - tipN);
   const heroNotes = [...must, ...tips.slice(0, tipN)].join('') + (more ? `<button class="plain mini hero-tips" data-action="more" data-k="heroTips">${tr(pl(more) ? 'Voir {n} autres conseils' : 'Voir {n} autre conseil', { n: more })}</button>` : '');
-  const hero = S.active ? `${mamaAlertHero(today)}${miniHero()}` : restH || (nx ? `
+  const hero = S.active ? `${mamaAlertHero(today)}${miniHero()}` : restH || (bed ? bedHero(tr(P?.k === 'done' ? 'Séance du jour faite' : 'Aujourd\'hui'), must.join(''), today) : nx ? `
     <div class="card hero fold ${open ? 'open' : ''}" id="hero">
       <div class="hero-obj glass-obj" data-glass="hero"></div>
       <button class="fold-head" data-action="hero-toggle" aria-expanded="${open}">
         <span class="grow"><span class="sub">${planSub(P)}</span>
           <span class="hero-title ${heroName.length > 9 ? 'long' : ''}">${esc(tr(heroName))}</span>
-          <span class="hero-meta">${cd ? `${tr(CARDIO[T.act].name)} · ${stageLabel(cd)} · ${mins} min` : !todayX.length ? tr('Rien qui te convienne aujourd\'hui : prends une autre séance') : tr(pl(todayX.length) ? '{n} exercices · ~{min} min' : '{n} exercice · ~{min} min', { n: todayX.length, min: mins })}<span class="fold-chev">${ic('chevR')}</span></span></span>
+          <span class="hero-meta">${walk ? tr('Une marche à la place') : cd ? `${cdSub(heroName, cd)} · ${mins} min` : !todayX.length ? tr('Rien qui te convienne aujourd\'hui : prends une autre séance') : tr(pl(todayX.length) ? '{n} exercices · ~{min} min' : '{n} exercice · ~{min} min', { n: todayX.length, min: mins })}<span class="fold-chev">${ic('chevR')}</span></span></span>
       </button>
-      ${cd ? `<div class="hero-cardio"><span class="cd-ic">${ic(CARDIO[T.act].icon)}</span><span class="grow"><b>${esc(stageTxt(cd.track, cd.stage))}</b>${timelineHTML(trackBlocks(cd.track, cd.stage))}</span></div>`
+      ${walk ? '' : cd ? `<div class="hero-cardio"><span class="cd-ic">${ic(CARDIO[T.act].icon)}</span><span class="grow"><b>${esc(stageTxt(cd.track, cd.stage))}</b>${timelineHTML(trackBlocks(cd.track, cd.stage))}</span></div>`
         : !groups.length ? '' : `<button class="hero-muscles" data-action="goto" data-tab="progress" data-p="muscles" aria-label="${tr('Récupération de tes muscles')}">${groups.map((g) => `<span class="mrec ${recState(rec, g)}">${muscleBadge(g, 30)}</span>`).join('')}</button>`}
       ${heroNotes}
       ${off ? restMoves(P) : ''}
-      <div class="hero-go"><button class="${off || sessionToday || (!cd && !todayX.length) ? 'tinted' : 'primary'} big with-ic" data-action="start" data-tpl="${nx.id}">${ic('play')}${tr('Démarrer')}</button>
+      <div class="hero-go"><button class="${off || sessionToday || (!cd && !todayX.length) ? 'tinted' : 'primary'} big with-ic" data-action="${cold ? 'start-soft' : 'start'}" data-tpl="${nx.id}">${ic(walk ? 'steps' : 'play')}${tr(walk ? 'Marcher' : cold ? 'Version douce' : 'Démarrer')}</button>
         <button class="hero-other" data-action="other-session">${ic('swap')}<span>${tr('Autre<br>séance')}</span></button></div>
       ${!sessionToday && !off ? `<button class="plain hero-feel" data-action="feel-open" data-tpl="${nx.id}">${ic('heart')}${tr('Pas au top, ou pas le temps ?')}</button>` : !sickOn() ? `<button class="plain hero-feel" data-action="sick-open" data-tpl="${nx.id}">${ic('heart')}${tr('Maladie ou blessure ?')}</button>` : ''}
       <div class="fold-body" ${open ? '' : 'inert'}><div>
-        ${cd ? `<div class="cd-rows">${stageRows(cd.track, cd.stage)}</div>`
+        ${walk ? `<p class="small muted">${tr('20 minutes suffisent, ton palier t\'attend.')}</p>` : cd ? `<div class="cd-rows">${stageRows(cd.track, cd.stage)}</div>`
           : `<div class="plan-list">${todayX.map((x) => `<button class="plan-row as-row" data-action="ex-sheet" data-name="${esc(x.name)}">${muscleBadge(groupOf(x.name))}<span>${esc(tr(x.name))}${x.orig ? `<small class="pl-orig">${tr('à la place de {x}', { x: esc(tr(x.orig)) })}</small>` : ''}</span><b>${x.sets}×${x.reps}${x.w ? ` · ${kg(x.w)} ${U()}` : ''}</b></button>`).join('')}</div><button class="plain block plan-edit" data-action="tpl-edit" data-id="${esc(nx.id)}">${ic('sliders')}${tr('Modifier cette séance')}</button>`}
       </div></div>
     </div>` : S.templates.some((t) => tplReady(t) && !t.emergency) ? `<div class="card hero" id="hero"><div class="sub">${tr('À toi de choisir')}</div><div class="hero-title">${tr('Quelle séance ?')}</div>
       <p class="small muted" style="margin:8px 0 14px">${tr('Aucune de tes séances n\'est à tour de rôle : choisis celle que tu veux, ou règle ça dans « Mon programme ».')}</p>
       <button class="primary block big with-ic" data-action="other-session">${ic('play')}${tr('Choisir ma séance')}</button><button class="plain block" data-action="prog-go">${tr('Mon programme')}</button></div>`
-    : `<div class="card empty-card">${glassSlot('empty', 'empty-obj')}<p class="empty" style="margin-top:6px">${tr('Aucune séance dans ton programme.')}</p><button class="tinted block" style="margin-top:10px" data-action="ob-replay">${tr('Créer mon programme')}</button><button class="plain block" data-action="other-session">${tr('Faire autre chose')}</button></div>`);
+    : `<div class="card empty-card">${glassSlot('empty', 'empty-obj')}<p class="empty" style="margin-top:6px">${tr('Aucune séance dans ton programme.')}</p><button class="primary block big" style="margin-top:10px" data-action="ob-replay">${tr('Créer mon programme')}</button><button class="plain block" data-action="other-session">${tr('Faire autre chose')}</button></div>`);
 
   // 3. Poids : une ligne, la barre, l'écart ; un geste ouvre Progrès › Corps
   const gained = W.now != null && W.start ? W.now - W.start.kg : 0;
   const toGo = W.final && W.start ? W.final.kg - W.start.kg : 0;
   // v0.9.94 · cycle et poids dans une seule 3e carte : ce qui compte aujourd'hui en grand, l'autre en une ligne en bas
   // v0.10.194 : la carte n'est plus un bouton qui en contient d'autres (conseil nutrition, bandeau cycle : injoignables au lecteur d'écran) ; le haut est le bouton vers la courbe
-  const weightCard = (foot = '') => `<div class="card weight-card"><button class="wc-main" data-action="goto" data-tab="progress" data-p="body">
+  const noKg = W.now == null;   // v0.10.301 : jamais pesé = une phrase et la pesée au bout du doigt, plus « – kg » ni « 0 kg sur +4 »
+  const weightCard = (foot = '') => noKg ? `<div class="card weight-card"><button class="wc-main row between nowrap" data-action="weigh"><span><span class="sub">${tr('Poids')}</span><b class="wc-none">${tr('Pas encore de pesée')}</b><small class="muted">${tr('Touche pour noter la première')}</small></span>
+      ${W.final ? `<span class="wc-goal"><span class="sub">${tr('Objectif')}</span><span class="metric dim">${bwN(W.final.kg)}<small>${BU()}</small></span></span>` : ic('chevR', 'chev')}</button>
+${foot}
+  </div>` : `<div class="card weight-card"><button class="wc-main" data-action="goto" data-tab="progress" data-p="body">
     <div class="row between nowrap"><div><div class="sub">${tr(S.weights.length > 1 && avg7(today) != null ? 'Poids · moyenne 7 jours' : 'Poids')}</div><div class="metric">${W.now != null ? bwN(W.now) : '–'}<small>${BU()}</small></div></div>
       <div style="text-align:right"><div class="sub">${tr('Objectif')}</div><div class="metric dim">${W.final ? bwN(W.final.kg) : '–'}<small>${BU()}</small></div></div></div>
     <div style="margin:12px 0 6px">${bar(gained, toGo)}</div>
@@ -160,8 +164,8 @@ VIEWS.home = () => {
     ${(() => { const a: any = nutritionAdvice(); return !a || a.ask ? '' : a.goal === 'reached' ? `<span class="note good home-goal" role="button" tabindex="0" data-action="goto" data-tab="food">${ic('trophy')}<span class="grow">${tr('Bravo ! Et maintenant ?')}</span>${ic("chevR")}</span>` : `<span class="note info home-goal" role="button" tabindex="0" data-action="goto" data-tab="food">${ic('bulb')}<span class="grow">${tr('Un conseil nutrition t\'attend')}</span>${ic('chevR')}</span>`; })()}
 ${foot}
   </div>`;
-  const weightFoot = `<button class="duo-strip" data-action="goto" data-tab="progress" data-p="body"><span class="duo-dot" style="background:var(--blue)"></span>
-    <span class="grow"><b>${tr('Poids')} · ${W.now != null ? `${bwN(W.now)} ${BU()}` : tr('pas encore de pesée')}</b><small>${toGo ? tr('{a} sur {b}', { a: `${round1(gained) > 0 ? '+' : ''}${bwN(gained)} ${BU()}`, b: `${toGo > 0 ? '+' : ''}${bwN(toGo)}` }) : ''}${toGo && weightTxt(W).text ? ' · ' : ''}${weightTxt(W).text}</small></span>${ic('chevR', 'chev')}</button>`;
+  const weightFoot = `<button class="duo-strip" ${noKg ? 'data-action="weigh"' : 'data-action="goto" data-tab="progress" data-p="body"'}><span class="duo-dot" style="background:var(--blue)"></span>
+    <span class="grow"><b>${tr('Poids')} · ${W.now != null ? `${bwN(W.now)} ${BU()}` : tr('pas encore de pesée')}</b><small>${noKg ? tr('Touche pour noter la première') : toGo ? tr('{a} sur {b}', { a: `${round1(gained) > 0 ? '+' : ''}${bwN(gained)} ${BU()}`, b: `${toGo > 0 ? '+' : ''}${bwN(toGo)}` }) : ''}${toGo && !noKg && weightTxt(W).text ? ' · ' : ''}${noKg ? '' : weightTxt(W).text}</small></span>${ic('chevR', 'chev')}</button>`;
   const duo = pregInfo() ? `${cycleCard()}${mamaWeightCard()}`
     : cycleOn() && !mamaOn() ? (cycleLead() ? cycleCard(mamaNoGoal(today) ? '' : weightFoot) + (mamaNoGoal(today) ? postWeightCard() : '') : mamaNoGoal(today) ? postWeightCard(cycleStrip()) : weightCard(cycleStrip()))
     : mamaNoGoal(today) ? `${cycleCard()}${postWeightCard()}` : `${cycleCard()}${weightCard()}`;

@@ -6,8 +6,9 @@ import { isStack, stepsTxt } from './steps.ts';
 import { demoThumb, moveTxt } from './demo.ts';
 import { nf, own, pl, tr } from './i18n.ts';
 import { sumPhotoHTML, sumPhotoChip } from './amis.ts';
-import { cardioGroups, cardioSummaryView, cardioView, isCardio, startCardio, cdName } from './cardio.ts';
+import { cardioGroups, cdSoft, cardioSummaryView, cardioView, isCardio, startCardio, cdName } from './cardio.ts';
 import { careAdjust, careHint, careNote, careZones, recovLeft, careLoad } from './care.ts';
+import { startOuting } from './outing.ts';
 import { bornAt, sessOf, timed, $, MUSCLES, S, U, UI, addDays, barOf, barW, bodySvg, capacityOf, catalogOf, daysBetween, dk, esc, fmtDate, fold, fromKg, groupOf, kg, muscleBadge, nearLoads, newExercise, nextTemplate, norm, platesFor, platesHTML, plateTxt, round1, round2, save, stagnation, summarySession, tplById, uid, variantOf, warmupSets, weekStart, dumbTxt, nearLoad, upOk, topW, repsAt } from './core.ts';
 import { cycleGentle } from './cycle.ts';
 import { postMoment } from './feedlife.ts';
@@ -355,18 +356,20 @@ function dayItemsN(t, soft, short, at) {
   const preOf = (n) => S.templates.flatMap((x) => x.exercises || []).find((y) => norm(y.name) === norm(n))?.pre;
   if (f === 1 && !periodAt()) for (const it of items) if (it.orig && lift(it)) { const p0 = preOf(it.name); if (p0 && longGap(it.name)) it.pre = p0; if (!p0 || it.pre) gone(it); }   // v0.10.280 : un remplaçant laissé de côté depuis des semaines revient allégé, comme quand on le choisit à la main (itemFor)
   if (f === 1) for (const it of items) if (it.cz?.length && !it.back && !it.pre && !it.pz) { const k = it.bk ? null : czKeep(it); if (k) Object.assign(it, k, it.base != null ? { base: k.w } : {}); }
+  // v0.10.301 : dans un cycle, la séance du bloc est parfois plus légère que la charge du programme (volume) : la version douce ne pèse jamais plus lourd qu'elle
+  if (soft && !deload && !recov && !reset && !back) { const pz = periodAt(); if (pz) for (const it of items) if (lift(it) && !it.orig) { const z = periodItem({ ...it, w: it.base ?? it.w }, pz); if (z && z.w < it.w) it.w = z.w; } }
   for (const it of items) it.w0 = it.w ?? null;   // v0.10.232 : la charge prévue, pour juger une séance où elle a changé (logOutcome)
   return { ...out, items };
 }
 /** Les exercices du jour, pour l'accueil. */
-export const todayItems = (t) => dayItems(t).items;
+export const todayItems = (t, soft = false) => dayItems(t, { soft }).items;
 /** v0.9.59 : programmes d'avant, assistance de départ. v0.10.147 : seulement si jamais faites (une assistance remise à 0 par l'utilisateur ne revient plus). */
 const assist0 = (x) => (/tractions assist/i.test(x.name) && !S.sessions.some((z) => z.results?.some((r) => norm(r.name) === norm(x.name) && r.outcome && r.outcome !== 'skip')) ? suggestWeight(x.name) ?? null : x.w);
 export function startSession(tplId, { soft = false, tpl = null, short = false, at = null }: any = {}) {
   if (busySess()) return;   // v0.10.239 : une séance réduite n'est jamais écrasée
   if (mamaStop()) return;   // v0.10.246
   const t = tpl || tplById(tplId);
-  if (isCardio(t)) { startCardio(t, soft); return; }
+  if (isCardio(t)) { if (soft && !cdSoft(t.cardio)) startOuting('walk'); else startCardio(t, soft); return; }
   if (!t || !t.exercises.length) return;
   for (const x of t.exercises) if (x.bw && x.w == null) x.w = assist0(x);
   const { items, mama, reset, back, deload, recov, mamaSw, care, careZ } = dayItems(t, { soft, short, at });
@@ -1037,7 +1040,7 @@ export function summaryView() {
   const vol = sessionVolume({ results: res });
   const strong = s.strength || [];
   const me = summarySession(), before = me ? [...S.sessions].filter((x) => x.id !== me.id && x.date <= me.date).map((x) => x.date).sort().pop() : null, far = (me as any)?.back && before ? daysBetween(before, me.date) : 0;   // v0.10.276 : retour après deux semaines ou plus ; back : l'app l'a traitée comme une reprise (qui vient tous les 14 jours n'est pas parti)
-  const mama = mamaQuiet(), say = tr(mama ? 'Séance faite. Tu restes active, c\'est l\'essentiel.' : far >= 14 ? 'Te revoilà. C\'était la plus dure à faire.' : s.records?.length ? 'Nouveau record ! Ça paie.' : strong.length ? 'Mieux que la dernière fois !' : res.length ? 'Séance validée. Bien joué !' : 'C\'est noté. À la prochaine !');
+  const mama = mamaQuiet(), say = tr(mama ? 'Séance faite. Tu restes active, c\'est l\'essentiel.' : far >= 14 ? 'Te revoilà. C\'était la plus dure à faire.' : s.records?.length ? 'Nouveau record ! Ça paie.' : strong.length ? 'Mieux que la dernière fois !' : res.length ? 'Bien joué !' : 'C\'est noté. À la prochaine !');
   const first = !s.shown; s.shown = true;   // confettis et défilement : seulement à l'arrivée
   const cnt = (v) => (first ? `data-from="0"` : '');
   const tile = (val, unit, label, cls = '', i = 0) => `<div class="stat ${cls} ${val >= 1e4 ? 'long' : ''}" style="--d:${i * 90}ms"><b><span ${cnt(val)} ${val >= 1000 ? `data-fmt="sp" data-to="${val}"` : ''}>${val >= 1000 ? nf(val) : val}</span><small>${unit}</small></b><span>${label}</span></div>`;
@@ -1047,7 +1050,7 @@ export function summaryView() {
       <div class="sum-say">${lumi(!mama && (s.records?.length || strong.length) ? 'cheer' : 'happy', 54, 'bob')}<div class="sum-bubble">${say}</div></div>
       ${glassSlot('sum', 'sum-obj', 'data-spin="9"')}
       <div class="hero-title" role="heading" aria-level="1" style="margin-top:10px">${tr('{x} terminé', { x: esc(tr(s.name)) })}</div>
-      <div class="sub">${(() => { const D = dayPlan(), d = D?.next && daysBetween(dk(), D.next) <= 6 ? dayName(D.next) : ''; return d && s.next ? tr('prochaine séance : {x}, {d}', { x: esc(tr(s.next)), d }) : tr('prochaine séance : {x}', { x: esc(s.next ? tr(s.next) : '–') }); })()}</div>
+      <div class="sub">${(() => { const D = dayPlan(), d = D?.next && daysBetween(dk(), D.next) <= 6 ? dayName(D.next) : ''; return d && s.next ? tr('Prochaine séance : {x}, {d}', { x: esc(tr(s.next)), d }) : tr('Prochaine séance : {x}', { x: esc(s.next ? tr(s.next) : '–') }); })()}</div>
     </div>
     <div class="card sum-stats">
       <div class="stats three">

@@ -179,17 +179,22 @@ export const RECOV_N = 2;
 export const recovLeft = () => (!sickOn() && S.care?.after > 0 ? S.care.after : 0);
 
 /** Ligne de la carte « Prochaine séance » : maladie en cours, retour, zones ménagées. */
+/** v0.10.301 · Fièvre, courbatures : la carte du haut dit repos, sans séance dessous (« Pas de séance proposée » était écrit au-dessus d'un « Démarrer »). Les séances restent dans « Autre séance ». */
+export function bedHero(sub: string, notes = '', today = dk()) {
+  const d = sickDays(today);
+  return `<div class="card hero bed-hero" id="hero"><span class="sub">${sub}</span><span class="hero-title">${tr('Repos')}</span>
+    <p class="rest-intro"><b>${d > 1 ? tr('Malade depuis {d} jours', { d }) : tr('Malade')}</b>${tr(' : ton corps a besoin de son énergie pour guérir. Le sport attendra.')}${sickLong(today) ? ` <span class="care-doc">${tr('Ça dure : pense à consulter un médecin.')}</span>` : ''}</p>${notes}
+    <div class="hero-go"><button class="tinted big with-ic" data-action="care-better">${ic('heart')}${tr('Je vais mieux')}</button><button class="hero-other" data-action="other-session">${ic('swap')}<span>${tr('Autre<br>séance')}</span></button></div></div>`;
+}
 export function careHeroNote(tpl, today = dk()) {
   const s = sickOn(), zs = careZones(today), cd: any = tpl?.cardio ? cdPlan(tpl.cardio, today) : null;   // coupure longue ou grossesse : leur propre phrase suffit
   let h = '';
-  if (s) {
+  if (s?.k === 'light') {   // la fièvre a sa propre carte (bedHero) ; « Version douce » est le grand bouton vert (home.ts)
     const d = sickDays(today);
-    h += `<div class="soft-offer care-offer ${s.k === 'heavy' ? 'heavy' : ''}">${ic('heart')}<span class="grow">${s.k === 'heavy'
-      ? `<b>${d > 1 ? tr('Malade depuis {d} jours', { d }) : tr('Malade')}</b>${tr(' : repos, le corps a besoin de son énergie pour guérir. Pas de séance proposée.')}`
-      : `<b>${d > 1 ? tr('Rhume léger, {d}ᵉ jour', { d }) : tr('Rhume léger')}</b>${tr(' : une séance douce ou une marche tranquille, si tu te sens d\'attaque.')}`}
+    h += `<div class="soft-offer care-offer">${ic('heart')}<span class="grow"><b>${d > 1 ? tr('Rhume léger, {d}ᵉ jour', { d }) : tr('Rhume léger')}</b>${tr(' : une séance douce ou une marche tranquille, si tu te sens d\'attaque.')}
       ${sickLong(today) ? `<br><span class="care-doc">${tr('Ça dure : pense à consulter un médecin.')}</span>` : ''}</span>
-      <span class="so-btns">${s.k === 'light' ? `<button class="tinted" data-action="start-soft" data-tpl="${tpl?.id || ''}">${tr('Version douce')}</button>` : ''}<button class="${s.k === 'light' ? 'plain mini' : 'tinted'}" data-action="care-better">${tr('Je vais mieux')}</button></span></div>`;
-  } else if (recovLeft() && (!cd || cd.ill)) {
+      <span class="so-btns"><button class="tinted" data-action="care-better">${tr('Je vais mieux')}</button></span></div>`;
+  } else if (!s && recovLeft() && (!cd || cd.ill)) {
     h += `<div class="rec-note">${ic('history')}<span class="grow">${tpl?.cardio ? tr(cd.c.stage < tpl.cardio.stage ? 'Retour en douceur : un palier plus facile aujourd\'hui.' : 'Retour en douceur : va tranquillement aujourd\'hui.') : tr(recovLeft() > 1 ? 'Retour en douceur : encore {n} séances allégées (une série de moins, charges à 90 %).' : 'Retour en douceur : encore {n} séance allégée (une série de moins, charges à 90 %).', { n: recovLeft() })}</span></div>`;
   }
   if (zs.length) {
