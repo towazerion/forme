@@ -170,8 +170,7 @@ export function clubPageHTML(id, c = cloudCache()) {
     return `<div class="cl-ev">${byId.has(e.user_id) ? memberAv(byId.get(e.user_id)) : avatar(e.user_id, who, mine)}<button class="grow cl-see" data-action="post-open" data-id="${e.id}"><b>${esc(who)} · ${esc(tr(d.n || (e.kind === 'cardio' ? 'Cardio' : 'Séance')))}</b><small>${bits}</small></button>${side}</div>`;
   };
   const wait = clubWaiting(g, c), ping = (cls) => `<button class="${cls}" data-action="club-ping" data-id="${g.id}">${tr(wait.length > 1 ? 'Leur écrire' : 'Lui écrire')}</button>`;
-  return `<button class="plain" data-action="club-back" style="margin:0 0 8px 0">${ic('chevL')}${tr('Clubs')}</button>
-    <div class="card cl-hero" style="${col}">
+  return `<div class="card cl-hero" style="${col}">
       <span class="cl-ico big" aria-hidden="true">${esc([...g.name][0].toUpperCase())}</span>
       <h2>${esc(g.name)}</h2><small>${membersTxt(ms.length)}${owner ? ` · ${tr('créé par {x}', { x: esc(owner.me ? tr('toi') : owner.name) })}` : ''}</small>
       <div class="cl-avs" aria-hidden="true">${ms.slice(0, 8).map(memberAv).join('')}${ms.length > 8 ? `<span class="am-av more">+${ms.length - 8}</span>` : ''}</div>

@@ -246,9 +246,15 @@ export const xSummary = (x) => glue(`${x.sets} × ${x.min === x.max ? x.reps : `
 /** v0.10.278 · L'ordre des séances à tour de rôle, et l'objectif de la semaine quand on vient d'en ajouter une. */
 function turnHTML(t) {
   const R = S.templates.filter((x) => x.rotation), i = R.indexOf(t); if (i < 0 || R.length < 2) return '';
-  return `<div class="turn"><p class="small muted">${tr('À tour de rôle :')} ${R.map((x) => (x === t ? `<b>${esc(tr(x.name))}</b>` : esc(tr(x.name)))).join(' → ')}</p>
+  return `<div class="turn"><p class="small muted">${tr('Ordre :')} ${R.map((x) => (x === t ? `<b>${esc(tr(x.name))}</b>` : esc(tr(x.name)))).join(' → ')}</p>
     <div class="xacts"><button class="plain with-ic" data-action="tpl-turn" data-d="-1" ${i ? '' : 'disabled'}>${ic('up')}${tr('Plus tôt')}</button><button class="plain with-ic" data-action="tpl-turn" data-d="1" ${i < R.length - 1 ? '' : 'disabled'}>${ic('up', 'flip')}${tr('Plus tard')}</button></div></div>`;
 }
+/** v0.10.299 · Nom, tour de rôle, ordre : sous les exercices (on ouvre une séance pour ses exercices ; son nom est déjà le titre). En haut tant qu'elle est vide. */
+export const tplCard = (t) => `<div class="card">
+    <label class="field"><span>${tr('Nom de la séance')}</span><input value="${esc(tr(t.name))}" data-tid="${t.id}" data-tf="name"></label>
+    <label class="switch-row" style="margin-top:8px"><span><b>${tr('À tour de rôle')}</b><small>${tr('Proposée à son tour sur l\'accueil')}</small></span><input type="checkbox" class="switch" data-tid="${t.id}" data-tf="rotation" ${t.rotation ? 'checked' : ''}></label>
+    ${turnHTML(t)}
+  </div>`;
 /* Édition d'une séance : chaque exercice tient sur une ligne (nom + résumé) ; on le touche pour le déplier et le régler. */
 export function editTplView(t) {
   if (!t) { UI.editTpl = null; return VIEWS.settings(); }
@@ -256,12 +262,7 @@ export function editTplView(t) {
   const f = (x, k, label, attrs = 'type="number" inputmode="decimal"') => `<label class="field"><span>${label}</span><input ${attrs} value="${esc(x[k] ?? '')}" data-xid="${esc(x.id)}" data-xf="${k}"></label>`;
   const n = t.exercises.length;
   return `
-  <button class="plain" data-action="edit-tpl" data-id="" style="margin:0 0 10px 0">${ic('chevL')}${tr('Profil')}</button>
-  <div class="card">
-    <label class="field"><span>${tr('Nom de la séance')}</span><input value="${esc(tr(t.name))}" data-tid="${t.id}" data-tf="name"></label>
-    <label class="switch-row" style="margin-top:8px"><span><b>${tr('À tour de rôle')}</b><small>${tr('Proposée à son tour sur l\'accueil')}</small></span><input type="checkbox" class="switch" data-tid="${t.id}" data-tf="rotation" ${t.rotation ? 'checked' : ''}></label>
-    ${turnHTML(t)}
-  </div>
+  ${n ? '' : tplCard(t)}
   ${n ? `<div class="section-label">${tr(pl(n) ? '{n} exercices' : '{n} exercice', { n })} · ${tr('touche pour régler')}</div>` : ''}
   ${t.exercises.map((x, i) => { const open = UI.openX === x.id; return `<div class="card xcard ${open ? 'open' : ''}">
     <button class="xhead" data-action="x-open" data-id="${x.id}" aria-expanded="${open}">${muscleBadge(groupOf(x.name), 36)}<span class="grow"><b>${esc(tr(x.name))}</b><br><span class="small muted">${xSummary(x)}</span></span>${ic('chevR', 'chev')}</button>
@@ -284,8 +285,8 @@ export function editTplView(t) {
     </div>` : ''}
   </div>`; }).join('')}
   <button class="primary block big with-ic" data-action="x-add">${ic('plus')}${tr('Ajouter un exercice')}</button>
-  ${n && !S.active && !mamaRestHero() && !mamaAlert() ? `<button class="tinted block with-ic" style="margin-top:10px" data-action="start" data-tpl="${t.id}">${ic('play')}${tr('Faire cette séance')}</button>` : ''}
-  ${n ? `<button class="tinted block with-ic" style="margin-top:10px" data-action="tpl-share" data-id="${t.id}">${ic('share')}${tr('Partager cette séance')}</button>` : ''}
+  ${n ? `<div class="tpl-two">${!S.active && !mamaRestHero() && !mamaAlert() ? `<button class="tinted with-ic" data-action="start" data-tpl="${t.id}" aria-label="${tr('Faire cette séance')}">${ic('play')}${tr('Faire')}</button>` : ''}<button class="tinted with-ic" data-action="tpl-share" data-id="${t.id}" aria-label="${tr('Partager cette séance')}">${ic('share')}${tr('Partager')}</button></div>
+  <div class="section-label">${tr('Nom et place dans le programme')}</div>${tplCard(t)}` : ''}
   <button class="block danger" style="margin-top:10px" data-action="t-del">${tr('Supprimer cette séance')}</button>`;
 }
 
@@ -322,7 +323,7 @@ export const FAQ: [string, string][] = [
   ['Où sont mes données ?', 'Sur ton téléphone. Avec un compte, une copie est aussi sauvegardée en ligne. Le cycle n\'y va qu\'avec ton accord ; blessures et maladie restent sur le téléphone. Tes amis ne voient jamais tes charges, ton poids, tes repas ni ton cycle.'],
   ['Mon niveau de force a baissé', 'Il se calcule sur tes 3 derniers mois, il peut donc baisser après une coupure. Blessure, maladie ou vacances : mets ta série en pause depuis « Pas au top, ou pas le temps ? ».'],
   ['Je viens de Strong ou Hevy', 'Exporte ton historique en CSV depuis l\'autre appli, puis dans Profil › Réglages › Données (ou Compte et données) : « Importer depuis Strong ou Hevy ». Tout se passe sur ton téléphone, rien n\'est envoyé.'],
-  ['Partager mon programme avec un ami', 'Dans Profil › Mon programme : « Partager mon programme », ou « Partager cette séance » en ouvrant une de tes séances. Le lien contient les exercices, séries, reps et repos, jamais tes charges ni ton historique. Ton ami choisit d\'en faire son programme ou de juste ajouter les séances.'],
+  ['Partager mon programme avec un ami', 'Dans Profil › Mon programme : « Partager mon programme », ou « Partager » en ouvrant une de tes séances. Le lien contient les exercices, séries, reps et repos, jamais tes charges ni ton historique. Ton ami choisit d\'en faire son programme ou de juste ajouter les séances.'],
   ['Passer Forme en anglais', 'Profil › Réglages › Affichage et unités › Langue. Tes propres noms de séances et tes notes restent comme tu les as écrits.'],
   ['Installer Forme sur mon téléphone', 'Dans le menu du navigateur : « Ajouter à l\'écran d\'accueil » (Safari : bouton Partager). Forme s\'ouvre alors comme une app, même hors ligne. Sur iPhone, l\'app installée repart de zéro : crée ton compte ou exporte un fichier avant, pour y retrouver tes données.'],
 ];

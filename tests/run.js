@@ -10062,6 +10062,19 @@ atest('retour vers « Pas au top » (v0.10.298) : la vue quittée revient, et «
   A['sick-open'](el()); expect([T.UI.feel.view, T.UI.sickAgo, T.REDO.includes('feel-sick')], ['sick', 0, true]); T.UI.feel = null;
 });
 
+test('éditeur de séance (v0.10.299) : les exercices d\'abord, le nom en bas (en haut tant qu\'elle est vide) ; un seul dessin de retour', () => {
+  prog278(); const t = T.S.templates[0], h = T.editTplView(t), at = ['xhead', 'data-action="x-add"', 'data-action="start"', 'data-tf="name"', 'data-action="t-del"'].map((x) => h.indexOf(x));
+  expect([at.every((x, i) => x > 0 && (!i || x > at[i - 1])), h.match(/data-tf="name"/g).length], [true, 1], at.join());
+  const v = T.editTplView({ ...t, exercises: [] }); expect([v.indexOf('data-tf="name"') < v.indexOf('x-add'), v.match(/data-tf="name"/g).length], [true, 1], 'vide : le nom en premier');
+  // le retour vit au-dessus du titre (js/render.ts), jamais dans la page
+  const js = ['settings', 'cardio', 'level', 'clubs'].map((f) => fs.readFileSync(path.join(root, 'js', f + '.ts'), 'utf8')).join('\n');
+  expect(js.match(/class="plain" data-action="(edit-tpl|rank-close|club-back)"/g), null);
+});
+
+test('interrupteur (v0.10.299) : allumé, il est vert en sombre aussi', () => {
+  const css = fs.readFileSync(path.join(root, 'styles.css'), 'utf8'); expect((css.match(/html\.dark input\.switch(?!:not\(:checked\))[^{]*\{[^}]*background/g) || []).length, 0);
+});
+
 // v0.10.186 : un test asynchrone qui ne finit jamais (minuteur bloqué) faisait sortir Node en silence avec le code 0, sans résumé : la publication passait quand même
 let ended = false, running = '';
 process.on('exit', (code) => { if (!ended && code === 0) { console.log(`\n  ✗ tests interrompus : « ${running} » n'a jamais fini\n`); process.exitCode = 1; } });

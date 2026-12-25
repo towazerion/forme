@@ -1203,7 +1203,7 @@ button.plain.mini::before { inset: -2px -10px -12px; }   /* sous le gros chiffre
   html.dark .warm-set.on { background: rgba(255, 255, 255, .03); }
   html.dark .record-card { background: linear-gradient(160deg, rgba(255, 204, 0, .16), rgba(44, 47, 58, .5)); }
   html.dark .rank-gain.promo { background: linear-gradient(150deg, color-mix(in srgb, var(--rk) 30%, transparent), rgba(44, 47, 58, .5)); }
-  html.dark input.switch { background: #3a3a3c; }
+  html.dark input.switch:not(:checked) { background: #3a3a3c; }   /* sans « :not », un interrupteur allumé restait gris en sombre */
   html.dark .pill.blue, html.dark .note.info { color: #64a8ff; }
   html.dark .task.t-sess .task-ic { color: #6e9bff; }
   html.dark .task.t-weigh .task-ic { color: #30d158; }
@@ -4352,3 +4352,9 @@ body.kb .sheet-panel.hold { min-height: min(var(--hold, 0px), calc(100dvh - var(
 .cl-sw button::before, .nt-txt[data-action]::before, .pz-how summary::before { content: ''; position: absolute; inset: -4px; }
 /* v0.10.298 · un nom de séance fait d'un seul long mot passe à la ligne au lieu de filer sous la loupe et la cloche */
 .topbar h1 { overflow-wrap: anywhere; }
+
+/* v0.10.299 · éditeur d'une séance */
+.tpl-two { display: flex; gap: 10px; margin-top: 10px; }
+.tpl-two button { flex: 1; min-width: 0; }
+.xhead { gap: 10px; }
+.xhead .small { font-size: 0.8125rem; }

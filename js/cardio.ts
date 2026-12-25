@@ -1,4 +1,5 @@
 import { formeProg } from './day.ts';
+import { tplCard } from './settings.ts';
 import { sumSocial } from './after.ts';
 import { recovLeft, careZones, zonesTxt } from './care.ts';
 import { routineMin } from './mobility.ts';
@@ -674,11 +675,6 @@ export function editCardioView(t) {
   const c = t.cardio, T = trackOf(c.track), n = T.stages.length, s = clampStage(c.track, c.stage);
   const acts = Object.entries<any>(CARDIO), types = Object.keys(TRACKS).filter((k) => TRACKS[k].act === T.act);
   return `
-  <button class="plain" data-action="edit-tpl" data-id="" style="margin:0 0 10px 0">${ic('chevL')}${tr('Profil')}</button>
-  <div class="card">
-    <label class="field"><span>${tr('Nom de la séance')}</span><input value="${esc(tr(t.name))}" data-tid="${t.id}" data-tf="name"></label>
-    <label class="switch-row" style="margin-top:8px"><span><b>${tr('À tour de rôle')}</b><small>${tr('Proposée à son tour sur l\'accueil')}</small></span><input type="checkbox" class="switch" data-tid="${t.id}" data-tf="rotation" ${t.rotation ? 'checked' : ''}></label>
-  </div>
   <div class="section-label">${tr('Activité')}</div>
   <div class="card">
     <div class="cd-acts">${acts.map(([k, a]) => `<button class="${T.act === k ? 'on' : ''}" data-action="cd-act" data-v="${k}">${ic(a.icon)}<span>${esc(tr(a.name))}</span></button>`).join('')}</div>
@@ -694,6 +690,8 @@ export function editCardioView(t) {
     <div class="cd-rows">${stageRows(c.track, s)}</div>
     <p class="small muted" style="margin-top:8px">${tr('L\'app monte d\'un palier après 2 séances « Bien » (ou une « Facile »), et le refait si c\'était trop dur. Change-le ici si besoin.')}</p>
   </div>
+  <div class="section-label">${tr('Nom et place dans le programme')}</div>
+  ${tplCard(t)}
   <button class="block danger" style="margin-top:10px" data-action="t-del">${tr('Supprimer cette séance')}</button>`;
 }
 /** Un vrai fractionné : « quelques mots seulement ». */

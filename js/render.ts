@@ -135,6 +135,13 @@ function syncStatic() {
 }
 /** Largeur de l'écran, lue une fois puis à chaque changement de taille : lire innerWidth au milieu d'un affichage oblige le navigateur à tout mettre en page. */
 let WW = 0; const winW = () => (WW ||= globalThis.innerWidth || 375); if (typeof window.addEventListener === 'function') window.addEventListener('resize', () => { WW = 0; });
+/** Place du titre à gauche des ronds : il rétrécit d'un quart au plus, puis passe à la ligne. */
+export function fitTitle() {
+  const f = $('#find-btn'), off = !$('#topbar').classList.contains('has-me'), bell = $('#notif-bell') && !$('#notif-bell').hidden;
+  const h1 = $('#title'); if (/\/(?!\u200b)./.test(h1.textContent || '')) h1.textContent = h1.textContent.replace(/\/(?=[^\u200b])/g, '/\u200b');   // « Pectoraux/Triceps » passe à la ligne après la barre
+  const icons = (f.hidden ? 0 : off ? 56 : 112) + (bell ? 56 : 0), need = (h1.textContent || '').length * 17.5, avail = Math.min(winW(), 560) - 36 - icons;
+  if (h1.style) { h1.style.fontSize = icons && need > avail ? `${(2.125 * Math.max(0.76, avail / need)).toFixed(3)}rem` : ''; h1.style.paddingRight = icons && need > avail ? `${icons - 8}px` : ''; }
+}
 /** Avatar en haut à droite : ouvre le Profil (v0.9.31). Caché en séance, sur le rang et sur le Profil lui-même. */
 function syncMe() {
   let b = $('#me-btn');
@@ -148,12 +155,12 @@ function syncMe() {
   f.setAttribute('aria-label', tr('Chercher dans Forme'));
   const bell = $('#notif-bell') && !$('#notif-bell').hidden;
   f.hidden = inSess() || !!UI.summary || !!UI.rank || !S.onboarded; f.classList.toggle('two', !!bell);
-  // place du titre à gauche des ronds : il rétrécit d'un quart au plus, puis passe à la ligne
-  const h1 = $('#title'), icons = f.hidden ? 0 : (off ? 56 : 112) + (bell ? 56 : 0), need = (h1.textContent || '').length * 17.5, avail = Math.min(winW(), 560) - 36 - icons;
-  if (h1.style) { h1.style.fontSize = icons && need > avail ? `${(2.125 * Math.max(0.76, avail / need)).toFixed(3)}rem` : ''; h1.style.paddingRight = icons && need > avail ? `${icons - 8}px` : ''; }
+  fitTitle();
   const l = esc(((S.settings.name || '').trim()[0] || '?').toUpperCase()), k = `${l}|${S.settings.av || ''}|${(S.settings.avPhoto || '').length}`;
   if (b.dataset.l !== k) { b.innerHTML = avatar('me', S.settings.name, true); b.dataset.l = k; }   // ma photo, Lumi ou mon initiale (profile.ts)
 }
+
+const backLink = (a: string, l: string, d = '') => `<button class="back-link" data-action="${a}"${d}>${ic('chevL')}${tr(l)}</button>`;
 
 /** v0.10.1 · l'élément qui a le focus, décrit par ses attributs (le même bouton se retrouve après avoir redessiné l'écran). */
 const FOCUS_ATTRS = ['data-action', 'data-i', 'data-id', 'data-s', 'data-k', 'data-t', 'data-d', 'data-o', 'data-v', 'data-u', 'data-l', 'data-g', 'data-n'];
@@ -251,17 +258,21 @@ function renderN(scrollTop = false, anim = null) {
     $('#title').textContent = tr('Séance validée');
     v.innerHTML = safeView(summaryView);
   } else if (UI.rank) {
-    $('#subtitle').textContent = tr('Force');
-    $('#title').textContent = tr('Ton niveau');
+    $('#subtitle').innerHTML = backLink('rank-close', 'Retour');
+    $('#title').textContent = tr('Niveau de force');
     v.innerHTML = safeView(levelView);
   } else {
     $('#subtitle').textContent = UI.tab === 'home' ? fmtDate(dk(), { weekday: 'long', day: 'numeric', month: 'long' }) : '';
     $('#title').textContent = UI.tab === 'home' ? (S.settings.name ? tr('Salut {name}', { name: S.settings.name }) : tr('Salut')) : tr(TITLES[UI.tab]);
-    if (UI.tab === 'settings' && !UI.editTpl) $('#subtitle').innerHTML = `<button class="back-link" data-action="profile-back">${ic('chevL')}${tr('Retour')}</button>`;
+    // v0.10.299 : le retour est toujours au même endroit, au-dessus du titre, avec le même dessin (avant : trois places) ; l'éditeur porte le nom de la séance
+    const T = UI.tab === 'settings' && UI.editTpl ? S.templates.find((t) => t.id === UI.editTpl) : null;
+    if (UI.tab === 'settings') $('#subtitle').innerHTML = T ? backLink('edit-tpl', 'Profil', ' data-id=""') : backLink('profile-back', 'Retour');
+    else if (UI.tab === 'friends' && UI.club) $('#subtitle').innerHTML = backLink('club-back', 'Clubs');
+    if (T) $('#title').textContent = tr(T.name);
     if (leaving && pageValid(key)) { v.replaceChildren(...PAGES[key].nodes); reused = true; }
     else v.innerHTML = safeView(() => VIEWS[UI.tab]());
   }
-  // v0.10.287 : l'éditeur s'annonce par le nom de la séance ; à l'écran, le titre ne change pas
+  // v0.10.287 : l'éditeur s'annonce par le nom de la séance
   const ed = !inSession && !UI.rank && UI.tab === 'settings' && UI.editTpl ? S.templates.find((t) => t.id === UI.editTpl) : null;
   if (ed) $('#title').setAttribute('aria-label', tr('Modifier « {x} »', { x: tr(ed.name) })); else $('#title').removeAttribute('aria-label');
   if (key) delete PAGES[key];

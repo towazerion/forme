@@ -56,7 +56,7 @@ import { ACTIONS_PROFILE, onAvFile, watchAvatars } from './profile.ts';
 import { weekSheet, PDB, PTABS, historyListHTML, PHOTOS, compressPhoto, isPhoto, loadPhotos, openExPeek, openExSheet, openMeasures, openSession, saveMeasures, setPhotos, switchRecap } from './progress.ts';
 import { ACTIONS_PUBLIC } from './public.ts';
 import { pauseOn, pauseSet } from './rank.ts';
-import { canRerender, countUp, render, repaintColors, switchPart, PAGES } from './render.ts';
+import { canRerender, countUp, fitTitle, render, repaintColors, switchPart, PAGES } from './render.ts';
 import { CELEB, begun, chainOf, closeCeleb, finishSession, levelAfter, logOutcome, openMemo, openSetEdit, roundTo, sessionEnough, sessionItem, setEditHTML, setWeight, startFree, startSession, streak, streakAfter, takeSuggested, uniOf, upLoad, downLoad, freeVariant, partOf, startNow, settleItems, liveW, sugFor, deloadOn, dropNow, dropLine, addedNew, czKeep } from './session.ts';
 import { bugInfo, downloadReminders, xSummary, undoable } from './settings.ts';
 import { shareSend, shareSession } from './share.ts';
@@ -1640,7 +1640,7 @@ export function boot() {
     if (t.dataset.tid) {
       const tp = tplById(t.dataset.tid);
       if (!tp) return;   // v0.10.161 : séance retirée entre-temps
-      if (t.dataset.tf === 'name') tp.name = t.value.trim() || 'Séance';
+      if (t.dataset.tf === 'name') { tp.name = t.value.trim() || 'Séance'; $('#title').textContent = tr(tp.name); fitTitle(); }
       if (t.dataset.tf === 'rotation') { setRotation(tp, t.checked); save(); return render(); }
       return save();
     }
