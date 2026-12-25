@@ -6,8 +6,11 @@ import { ic, showSheet } from './ui.ts';
    Une pastille sur l'avatar tant qu'on ne l'a pas ouvert (seulement si on a déjà utilisé l'app), jamais de fenêtre qui s'impose.
    n : numéro de la dernière livraison de nouveautés ; à augmenter quand on ajoute une ligne en tête de liste.
    a : le bouton qui y mène [data-action, attributs]. */
-export const NEWS_N = 12;
+export const NEWS_N = 13;
 export const NEWS: { ic: string; t: string; d: string; a: [string, Record<string, string>?] }[] = [
+  { ic: 'swap', t: 'Tout suit ton doigt', d: 'Balaie pour changer d\'écran, tire une feuille vers le bas pour la fermer.', a: ['goto', { tab: 'progress' }] },
+  { ic: 'undo', t: 'Rien de tapé ne se perd', d: 'Une feuille fermée par erreur ? « Reprendre » remet ce que tu avais écrit.', a: ['meal-add'] },
+  { ic: 'heart', t: 'Malade, l\'accueil s\'adapte', d: 'Une séance douce avec un rhume, du repos avec de la fièvre, puis un retour en douceur.', a: ['sick-open'] },
   { ic: 'clock', t: 'Mon rythme', d: 'Le nombre et la durée de tes séances : ton programme s\'adapte d\'un geste, tes charges suivent.', a: ['rhythm-open'] },
   { ic: 'chat', t: 'Tes amis te répondent', d: 'Leur mot arrive sur l\'accueil, avec un bouton pour répondre. Un défi d\'équipe annonce son résultat.', a: ['am-tab', { k: 'feed' }] },
   { ic: 'plus', t: 'Ta séance, à ta main', d: 'Dans Détails : une série de plus ou de moins, un exercice à retirer. Machine prise ? Fais le suivant et reviens.', a: ['goto', { tab: 'home' }] },

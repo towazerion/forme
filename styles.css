@@ -4422,3 +4422,5 @@ html.dark .sum-actions { background: rgba(30, 32, 40, .96); }
 /* v0.10.305 · chaque point de couleur va avec sa valeur : 12 px entre deux, jamais coupés. */
 span > span.mac { display: inline-block; white-space: nowrap; margin: 0 4px; font-size: inherit; } .mac .mdot, #pv-p .mac .mdot { margin-left: 0; }
 @media (max-width: 18em) { .variants.rescue button { font-size: 0.75rem; gap: 6px; padding-inline: 4px; } }
+/* v0.10.306 · « Quoi de neuf » : lignes resserrées, on en voit plus d'un coup. */
+.news .food-row .grow { line-height: 1.35; }

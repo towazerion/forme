@@ -1696,6 +1696,13 @@ export default {
   'Ton coach de salle, gratuit': 'Your gym coach, free',
   '{n} semaines d\'affilée': '{n} weeks in a row',
   'exercices': 'exercises',
+  // nouveautés (v0.10.306)
+  'Tout suit ton doigt': 'Everything follows your finger',
+  'Balaie pour changer d\'écran, tire une feuille vers le bas pour la fermer.': 'Swipe to change screens, pull a sheet down to close it.',
+  'Rien de tapé ne se perd': 'Nothing you type is lost',
+  'Une feuille fermée par erreur ? « Reprendre » remet ce que tu avais écrit.': 'Closed a sheet by mistake? “Resume” brings back what you typed.',
+  'Malade, l\'accueil s\'adapte': 'Sick? Home adapts',
+  'Une séance douce avec un rhume, du repos avec de la fièvre, puis un retour en douceur.': 'A gentle workout with a cold, rest with a fever, then an easy return.',
   // v0.10.303
   'La récupération fait partie du programme.': 'Recovery is part of the program.',
   'Un jour de repos, c\'est aussi avancer.': 'A rest day is progress too.',
