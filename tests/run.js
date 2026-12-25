@@ -10219,6 +10219,10 @@ test('0.10.305 : chaque point de couleur reste avec sa valeur (protéines, gluci
   expect([(h.match(/<span class="mac"><i class="mdot [pcf]"><\/i>[^<]+<\/span>/g) || []).length, /<span/.test(T.macroLine({ pr: 28 })), /span > span\.mac \{ display: inline-block; white-space: nowrap;/.test(css), /\.outcomes button > \.ic \{ display: none; \}/.test(css)], [3, false, true, true]);
 });
 
+test('0.10.307 : écran d\'accueil sans compte, la phrase de Lumi reste au milieu sur un grand téléphone (largeur limitée = marges automatiques)', () => {
+  const css = css285(); expect([/\.gate-card \.ob-text \{ margin: 0 auto 4px; \}/.test(css), /\.ob-text \{ margin: 8px auto 0; max-width: 330px;/.test(css)], [true, true]);
+});
+
 // v0.10.186 : un test asynchrone qui ne finit jamais (minuteur bloqué) faisait sortir Node en silence avec le code 0, sans résumé : la publication passait quand même
 let ended = false, running = '';
 process.on('exit', (code) => { if (!ended && code === 0) { console.log(`\n  ✗ tests interrompus : « ${running} » n'a jamais fini\n`); process.exitCode = 1; } });

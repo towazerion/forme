@@ -2410,7 +2410,7 @@ button.busy { opacity: .6; pointer-events: none; }
 .gate-card { display: flex; flex-direction: column; gap: 10px; }
 .gate-card .ob-slide { display: flex; flex-direction: column; gap: 10px; }
 .gate-card .ob-title { margin: 0; }
-.gate-card .ob-text { margin: 0 0 4px; }
+.gate-card .ob-text { margin: 0 auto 4px; }   /* v0.10.307 : 330 px au plus, donc à recentrer dès que la carte est plus large */
 .gate-card [data-lumi].gate-lumi { width: 128px; height: 128px; margin: -6px auto -4px; }
 .gate-card .ob-title, .gate-card .ob-text, .gate-fine { text-align: center; }
 .gate-card .field { text-align: left; }
