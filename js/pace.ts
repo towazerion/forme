@@ -109,13 +109,24 @@ export function minimize() {
 /** Données effacées ou remplacées pendant une séance : minuteur, écran allumé et GPS s'arrêtent avec elle. */
 export function dropSession() { if (!S.active) return; stopTimer(); keepAwake(false); gpsStop(); UI.mini = null; }
 export function resume() { if (!S.active) return; closeSheet(); UI.mini = null; buzz(8); render(true, 'up'); backToEx(); }
+const pageTop = (el: HTMLElement) => { let y = 0; for (let n: HTMLElement | null = el, k = 0; n && k < 9; n = n.offsetParent as HTMLElement | null, k++) y += n.offsetTop || 0; return y; };   // la place réelle : l'animation d'entrée décale ce que mesurent scrollIntoView et getBoundingClientRect
+/** v0.10.296 · Où défiler : le haut de l'exercice, ou un peu plus bas si « Série terminée » restait sous le minuteur (petits écrans). */
+export const exScroll = (top: number, goBottom: number, limit: number, margin = 12) => Math.max(0, top - margin, goBottom - limit);
+/** Bas de l'écran utile : au-dessus du minuteur s'il est là. */
+const screenLimit = () => { const b = document.querySelector<HTMLElement>('#timerbar'); return (b && !b.hidden && b.offsetTop > 0 ? b.offsetTop : window.innerHeight) - 10; };
+const goBtn = () => document.querySelector<HTMLElement>('.ex-open > .primary, .ex-open > [data-action="set-done"], .ex-open > [data-action="outcome"]');
+function exTarget() {
+  const el = document.querySelector<HTMLElement>('.ex-open'); if (!el) return -1;
+  const b = goBtn(); return exScroll(pageTop(el), b ? pageTop(b) + b.offsetHeight : 0, screenLimit(), parseFloat(getComputedStyle(el).scrollMarginTop) || 12);
+}
 /** L'exercice ouvert en haut de l'écran. */
-export const toOpenEx = (behavior: ScrollBehavior = smooth()) => document.querySelector<HTMLElement>('.ex-open')?.scrollIntoView({ behavior, block: 'start' });
+export const toOpenEx = (behavior: ScrollBehavior = smooth()) => { const y = exTarget(); if (y >= 0) window.scrollTo({ top: y, behavior }); };
+/** v0.10.296 · Après une série : le bouton de la suivante reste au-dessus du minuteur, sans bouger s'il se voit déjà. */
+export function goInView() { const b = goBtn(); if (!b || !inSess()) return; const d = pageTop(b) + b.offsetHeight - window.scrollY - screenLimit(); if (d > 0) window.scrollTo({ top: window.scrollY + d, behavior: smooth() }); }
 /** v0.10.294 · séance reprise (réduite, ou app rouverte) : l'écran arrivait tout en haut, sur les exercices déjà faits, « Série terminée » hors de l'écran. */
 export function backToEx() {
-  const a = S.active, el = document.querySelector<HTMLElement>('.ex-open'); if (!el || !inSess() || !a?.items?.some((x) => x.outcome || x.setsDone)) return;
-  let y = 0; for (let n: HTMLElement | null = el, k = 0; n && k < 9; n = n.offsetParent as HTMLElement | null, k++) y += n.offsetTop || 0;   // la place réelle : l'animation d'entrée décale ce que mesure scrollIntoView
-  window.scrollTo(0, Math.max(0, y - (parseFloat(getComputedStyle(el).scrollMarginTop) || 12)));
+  const a = S.active; if (!inSess() || !a?.items?.some((x) => x.outcome || x.setsDone)) return;
+  const y = exTarget(); if (y >= 0) window.scrollTo(0, y);
 }
 /** Une séance est déjà ouverte : on y revient au lieu d'en démarrer une autre (elle serait perdue). */
 export function busySess() {

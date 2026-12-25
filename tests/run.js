@@ -8974,7 +8974,7 @@ test('Mes jours et rappels (v0.10.282) : un seul endroit, aucun jour allumé san
   expect([/data-action="days-open" data-rm="1"/.test(T.VIEWS.settings()), /data-k="remind"/.test(T.VIEWS.settings()), T.daysSum()], [true, false, 'lun, mer, ven'], 'plus la bonne heure dans l\'agenda :'); st.remind.time = '18:00'; expect(T.daysSum(), 'lun, mer, ven · dans ton agenda'); T.UI.daysRm = false; delete st.remind;
 });
 test('« Pas au top, ou pas le temps ? » (v0.10.282) : les choix d\'abord, les questions si on hésite', () => {
-  prog278(); T.UI.feel = null; const t = T.S.templates.find((x) => x.rotation); T.openFeel(t.id); const a = T.feelHTML(), n = (h) => (h.match(/<button/g) || []).length; expect([n(a), /feel-set/.test(a), /data-v="short"/.test(a), /feel-help/.test(a), /feel-sick/.test(a)], [6, false, true, true, true]);
+  prog278(); T.UI.feel = null; const t = T.S.templates.find((x) => x.rotation); T.openFeel(t.id); const a = T.feelHTML(), n = (h) => (h.match(/<button/g) || []).length; expect([n(a), /feel-set/.test(a), /data-v="short"/.test(a), /feel-help/.test(a), /feel-sick/.test(a)], [7, false, true, true, true]);
   T.ACTIONS['feel-help'](); expect(/feel-set/.test(T.feelHTML()), true); T.ACTIONS['feel-set']({ dataset: { k: 'e', v: '2' } }); T.openFeel(t.id); expect([T.UI.feel.view, /conseillée/.test(T.feelHTML())], ['help', true], 'déjà répondu aujourd\'hui : les réponses restent :'); T.UI.feel = null;
 });
 test('Profil (v0.10.282) : le cycle ne s\'affiche pas à un homme, sauf s\'il s\'en sert ou le cherche ; une copie manquante se voit', () => {
@@ -10010,6 +10010,18 @@ test('sport (v0.10.295) : cinq sports proposés, le tien d\'abord, sans doublon'
 });
 test('bouton principal en vue (v0.10.295) : fondu seulement par-dessus le contenu', () => {
   expect([T.isStuck(900, 780), T.isStuck(780, 780), T.isStuck(700, 780)], [true, false, false]);
+});
+
+test('séance sur petit écran (v0.10.296) : « Série terminée » au-dessus du minuteur, « Annuler » rend le repos', () => {
+  expect(T.exScroll(400, 900, 700), 388, 'grand écran : l\'exercice en haut'); expect(T.exScroll(400, 1200, 460), 740, 'petit écran : assez bas pour voir le bouton'); expect(T.exScroll(0, 300, 700), 0);
+  T.startSession(T.S.templates[0].id); const it = T.S.active.items[0]; it.w ??= it.bw ? null : 20; if (it.sets < 3) it.sets = 3;
+  T.ACTIONS['set-done']({ dataset: { i: '0' } }); T.T.end -= 40000; const end = T.T.end;
+  T.ACTIONS['set-done']({ dataset: { i: '0' } }); expect(T.T.end > end, true, 'nouveau repos'); T.ACTIONS['set-undo']({ dataset: { i: '0' } });
+  expect([it.setsDone, T.T.on, T.T.end], [1, true, end], 'le repos d\'avant, avec le temps déjà passé');
+  T.ACTIONS['set-undo']({ dataset: { i: '0' } }); expect([it.setsDone, T.T.on], [0, false], 'aucun repos avant la première série');
+  const src = fs.readFileSync(path.join(root, 'js/session.ts'), 'utf8'), home = fs.readFileSync(path.join(root, 'js/home.ts'), 'utf8');
+  expect(src.indexOf('<div class="outcomes ') < src.indexOf('${setsRow(it, i)}'), true, 'séries faites sous les boutons');
+  expect(home.indexOf('<div class="hero-go">') < home.indexOf('<div class="fold-body" ${open'), true, 'la liste s\'ouvre sous « Démarrer »');
 });
 
 // v0.10.186 : un test asynchrone qui ne finit jamais (minuteur bloqué) faisait sortir Node en silence avec le code 0, sans résumé : la publication passait quand même

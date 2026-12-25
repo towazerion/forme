@@ -80,6 +80,9 @@ export function shiftTimer(sec) {
   if (BG.notes.length) scheduleRestBeeps();   // v0.9.75 : des bips déjà programmés suivent la nouvelle fin
   updateTimer();
 }
+/** v0.10.296 · Le repos d'avant un appui par erreur : « Annuler » le rend, avec le temps qui a passé. */
+export const restNow = () => (T.on ? { end: T.end, total: T.total, label: T.label, who: T.who } : null);
+export function backToRest(r) { if (!r || r.end < Date.now() + 1000) return stopTimer(); Object.assign(T, { ...r, on: true, lastSec: null }); keepRest(); updateTimer(); if (BG.notes.length) scheduleRestBeeps(); }
 export function stopTimer() { T.on = false; cancelRestBeeps(); keepRest(); updateTimer(); }
 
 export function updateTimer() {
@@ -261,9 +264,11 @@ export function renderStep(bump = false) {
   if (bump) { el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); srSay(`${el.value} ${SH.unit || ''}`.trim()); }
 }
 /** cancel : false si l'un des choix dit déjà « Continuer » (deux façons de ne rien changer, dont une muette). */
-export function openChoices(title, items, cancel = true) {
+/** max : au-delà, la suite se déplie (« Voir les 12 autres »). */
+export function openChoices(title, items, cancel = true, max = 99) {
   $('#sheet-title').textContent = title;
-  $('#sheet-body').innerHTML = items.map((it) => `<button class="block choice menu-item" data-action="${it.action}" ${Object.entries<any>(it.data || {}).map(([k, v]) => `data-${k}="${esc(v)}"`).join(' ')}>${it.html}</button>`).join('') +
+  const cut = items.length > max + 2 ? max : items.length;
+  $('#sheet-body').innerHTML = items.map((it, n) => `<button class="block choice menu-item" ${n >= cut ? 'hidden' : ''} data-action="${it.action}" ${Object.entries<any>(it.data || {}).map(([k, v]) => `data-${k}="${esc(v)}"`).join(' ')}>${it.html}</button>`).join('') + (cut < items.length ? `<button class="tinted block" data-action="choices-more" style="margin-top:10px">${tr('Voir les {n} autres', { n: items.length - cut })}</button>` : '') +
     (cancel ? `<button class="plain block" data-action="sheet-close" style="margin-top:6px">${tr('Annuler')}</button>` : '');
   showSheet();
 }

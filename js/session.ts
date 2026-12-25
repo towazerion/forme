@@ -145,7 +145,6 @@ export function sessionView() {
       ${careHint(it)}
       ${periodHint(it)}
       ${adv && uniOf(it) && !it.setsDone && sideGap(it.name)?.weak ? `<div class="tech-line">${ic('info')}<span>${tr('<b>Un côté à la fois</b> : côté {s} plus faible ({d} rep de moins par série). Commence par lui, et fais le même nombre de l\'autre côté.', { s: tr(sideGap(it.name).weak), d: nf(sideGap(it.name).d) })}</span></div>` : ''}
-      ${it.log?.length ? `<div class="set-log">${it.log.map((l, k) => `<button class="set-chip ${l.reps < it.reps ? 'low' : ''} ${bestNow(it)?.k === k ? 'best' : ''}" data-action="set-edit" data-i="${i}" data-k="${k}"><small>S${k + 1}</small>${logTxt(l)}${bestNow(it)?.k === k ? ic('trophy', 'gold') : ''}</button>`).join('')}</div>${bestHTML(it)}` : ''}
       ${adv && it.log?.length && !it.outcome ? `<div class="rir-quick"><span>${tr('Série {n} : il te restait combien de reps ?', { n: it.log.length })}</span><div class="rq-btns">${[0, 1, 2, 3, 4].map((v) => `<button class="${it.log[it.log.length - 1].rir === v ? 'on' : ''}" aria-pressed="${it.log[it.log.length - 1].rir === v}" data-action="rir-quick" data-i="${i}" data-v="${v}" aria-label="${tr(v === 4 ? '4 ou plus en réserve' : '{n} en réserve', { n: v })}">${v === 4 ? '4+' : v}</button>`).join('')}</div></div>` : ''}
       ${primary}
       <div class="outcomes ${it.sets - it.setsDone > 1 ? 'n4' : skipB ? 'n3' : 'n2'}">
@@ -153,7 +152,7 @@ export function sessionView() {
         ${(it.sets - it.setsDone > 1 ? [easyB, failB] : [failB, easyB]).join('')}
         ${skipB}
       </div>
-      ${it.setsDone && !it.outcome ? `<button class="plain undo-set" data-action="set-undo" data-i="${i}">${ic('history')}${tr('Annuler la dernière série')}</button>` : ''}
+      ${setsRow(it, i)}
       ${rescue}
       ${details}
     </div>`;
@@ -182,6 +181,13 @@ export function sessionView() {
     <button class="${all ? 'primary' : ''} block big" style="margin-top:6px" data-action="finish" ${doneN || a.items.some((x) => x.setsDone > 0 && x.log?.length) ? '' : 'disabled'}>${tr('Valider la séance')}</button>`;
 }
 
+/** v0.10.296 · Les séries faites, sous les boutons : au-dessus, chaque série poussait « Série terminée » vers le minuteur. « Annuler » est avec elles. */
+function setsRow(it, i) {
+  const best = bestNow(it), log = it.log?.length ? it.log : [], undo = it.setsDone && !it.outcome;
+  if (!log.length && !undo) return '';
+  return `<div class="set-log">${log.map((l, k) => `<button class="set-chip ${l.reps < it.reps ? 'low' : ''} ${best?.k === k ? 'best' : ''}" data-action="set-edit" data-i="${i}" data-k="${k}"><small>S${k + 1}</small>${logTxt(l)}${best?.k === k ? ic('trophy', 'gold') : ''}</button>`).join('')}${undo
+    ? `<button class="set-chip undo-set" data-action="set-undo" data-i="${i}" aria-label="${tr('Annuler la dernière série')}">${ic('history')}${tr('Annuler')}</button>` : ''}</div>${log.length ? bestHTML(it) : ''}`;
+}
 /** v0.10.206 · avant la première série : l'échauffement guidé qui va avec la séance. */
 function warmRow(a) {
   if (!a.items.length || (a.warmed && a.date === dk()) || a.items.some((x) => x.outcome || x.setsDone)) return '';   // v0.10.294 : reste là pendant les séries d'échauffement : en partant, elle faisait remonter « Série 1 terminée » sous le doigt. v0.10.270 : fait, il ne se repropose pas
@@ -1054,8 +1060,8 @@ export function summaryView() {
     ${mama || !(s.lvAfter > s.lvBefore || levelEarly()) ? '' : levelGainHTML(s)}
     ${badgesWonHTML(s)}
     ${S.sessions.length === 1 && res.length ? `<p class="soft-note sum-note">${ic('heart')}<span>${tr('Demain ou après-demain, tes muscles peuvent être raides. C\'est normal, et ça passe en quelques jours.')}</span></p>` : ''}
-    ${sumSocial()}
     ${sumExHTML(s, me?.id === s.id ? me : null, mama)}
+    ${sumSocial()}
     ${sumActs(res.length ? routineFor(res.map((x) => x.name), 'after')?.id : '')}
     ${restsHTML(s)}
     ${addedNew(s).length ? `<div class="card soft row nowrap sx-keep">${ic('plus')}<span class="grow"><b>${tr('Garder dans {x} ?', { x: esc(tr(tplById(s.tpl).name)) })}</b><br><span class="small muted">${esc(addedNew(s).map((x) => tr(x.name)).join(', '))} · ${tr('ajouté aujourd\'hui')}</span></span><button class="tinted" data-action="added-keep">${tr('Garder')}</button></div>` : ''}

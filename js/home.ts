@@ -133,14 +133,14 @@ VIEWS.home = () => {
       ${cd ? `<div class="hero-cardio"><span class="cd-ic">${ic(CARDIO[T.act].icon)}</span><span class="grow"><b>${esc(stageTxt(cd.track, cd.stage))}</b>${timelineHTML(trackBlocks(cd.track, cd.stage))}</span></div>`
         : !groups.length ? '' : `<button class="hero-muscles" data-action="goto" data-tab="progress" data-p="muscles" aria-label="${tr('Récupération de tes muscles')}">${groups.map((g) => `<span class="mrec ${recState(rec, g)}">${muscleBadge(g, 30)}</span>`).join('')}</button>`}
       ${heroNotes}
-      <div class="fold-body" ${open ? '' : 'inert'}><div>
-        ${cd ? `<div class="cd-rows">${stageRows(cd.track, cd.stage)}</div>`
-          : `<div class="plan-list">${todayX.map((x) => `<button class="plan-row as-row" data-action="ex-sheet" data-name="${esc(x.name)}">${muscleBadge(groupOf(x.name))}<span>${esc(tr(x.name))}${x.orig ? `<small class="pl-orig">${tr('à la place de {x}', { x: esc(tr(x.orig)) })}</small>` : ''}</span><b>${x.sets}×${x.reps}${x.w ? ` · ${kg(x.w)} ${U()}` : ''}</b></button>`).join('')}</div><button class="plain block plan-edit" data-action="tpl-edit" data-id="${esc(nx.id)}">${ic('sliders')}${tr('Modifier cette séance')}</button>`}
-      </div></div>
       ${off ? restMoves(P) : ''}
       <div class="hero-go"><button class="${off || sessionToday || (!cd && !todayX.length) ? 'tinted' : 'primary'} big with-ic" data-action="start" data-tpl="${nx.id}">${ic('play')}${tr('Démarrer')}</button>
         <button class="hero-other" data-action="other-session">${ic('swap')}<span>${tr('Autre<br>séance')}</span></button></div>
       ${!sessionToday && !off ? `<button class="plain hero-feel" data-action="feel-open" data-tpl="${nx.id}">${ic('heart')}${tr('Pas au top, ou pas le temps ?')}</button>` : !sickOn() ? `<button class="plain hero-feel" data-action="sick-open" data-tpl="${nx.id}">${ic('heart')}${tr('Maladie ou blessure ?')}</button>` : ''}
+      <div class="fold-body" ${open ? '' : 'inert'}><div>
+        ${cd ? `<div class="cd-rows">${stageRows(cd.track, cd.stage)}</div>`
+          : `<div class="plan-list">${todayX.map((x) => `<button class="plan-row as-row" data-action="ex-sheet" data-name="${esc(x.name)}">${muscleBadge(groupOf(x.name))}<span>${esc(tr(x.name))}${x.orig ? `<small class="pl-orig">${tr('à la place de {x}', { x: esc(tr(x.orig)) })}</small>` : ''}</span><b>${x.sets}×${x.reps}${x.w ? ` · ${kg(x.w)} ${U()}` : ''}</b></button>`).join('')}</div><button class="plain block plan-edit" data-action="tpl-edit" data-id="${esc(nx.id)}">${ic('sliders')}${tr('Modifier cette séance')}</button>`}
+      </div></div>
     </div>` : S.templates.some((t) => tplReady(t) && !t.emergency) ? `<div class="card hero" id="hero"><div class="sub">${tr('À toi de choisir')}</div><div class="hero-title">${tr('Quelle séance ?')}</div>
       <p class="small muted" style="margin:8px 0 14px">${tr('Aucune de tes séances n\'est à tour de rôle : choisis celle que tu veux, ou règle ça dans « Mon programme ».')}</p>
       <button class="primary block big with-ic" data-action="other-session">${ic('play')}${tr('Choisir ma séance')}</button><button class="plain block" data-action="prog-go">${tr('Mon programme')}</button></div>`

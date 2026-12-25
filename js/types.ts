@@ -26,6 +26,7 @@ export interface UiState {
   picked?: string[];   // exercices ajoutés depuis que la liste est ouverte (éditeur de séance)
   progOff?: boolean;   // « Autres séances » dépliées dans Mon programme
   feel?: any;   // « Pas au top, ou pas le temps ? » : réponses du jour, en mémoire seulement (js/feel.ts)
+  restWas?: any;   // v0.10.296 : repos en cours avant la dernière série validée (rendu par « Annuler »)
   backTab?: string;   // onglet d'où l'on a ouvert le Profil (bouton « Retour »)
   planOpen?: boolean;   // « Mon plan » déplié dans le Profil
   planHand?: boolean;   // « Régler à la main », dans Mon plan

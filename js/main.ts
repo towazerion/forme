@@ -6,7 +6,7 @@ import { ACTIONS_RHYTHM } from './rhythm.ts';
 import { ACTIONS_AWAY, gearNow } from './away.ts';
 import { ACTIONS_REST, RB, closeBig, comingUp, nextWords } from './restbig.ts';
 import { enterNext, keepTyping, sheetBack } from './saisie.ts';
-import { ACTIONS_PACE, backToEx, inSess, quitExtra, dropSession, markPace, toOpenEx } from './pace.ts';
+import { ACTIONS_PACE, backToEx, goInView, inSess, quitExtra, dropSession, markPace, toOpenEx } from './pace.ts';
 import { ACTIONS_FOODLOG, keepScan, readCustom, scanOf, trayAdd, trayStart } from './foodlog.ts';
 import { ACTIONS_DAY, askAdapt, remindSet, remindTime } from './day.ts';
 import { merge3 } from './merge.ts';
@@ -63,7 +63,7 @@ import { shareSend, shareSession } from './share.ts';
 import { ACTIONS_SOCIAL, handleIncoming, incomingFromUrl, social } from './social.ts';
 import { csvExport, openMuscle } from './stats.ts';
 import { cloudWipeData, forgetSync, photoForget, photoSync, importState, undoImport } from './sync.ts';
-import { SH, hideToast, T, setSheetExit, applyTheme, buzz, closeSheet, ic, kbWatch, keepAwake, openChoices, openStepper, renderStep, stepAsk, stepClear, restWords, restoreRest, shiftTimer, showSheet, srSay, startRest, stopTimer, themeTxt, watchHeadings, toast, unfold, setModal, announceRest, sheetAt } from './ui.ts';
+import { SH, backToRest, restNow, hideToast, T, setSheetExit, applyTheme, buzz, closeSheet, ic, kbWatch, keepAwake, openChoices, openStepper, renderStep, stepAsk, stepClear, restWords, restoreRest, shiftTimer, showSheet, srSay, startRest, stopTimer, themeTxt, watchHeadings, toast, unfold, setModal, announceRest, sheetAt } from './ui.ts';
 import type { Ev } from './types.ts';
 
 /* Forme · main.ts : Présentation, actions (data-action) et démarrage de l'app.
@@ -750,8 +750,9 @@ export const ACTIONS = {
     // v0.10.279 : souvent la meilleure réponse à « Machine prise ? » : passer à la suite et revenir. Pas au milieu d'un enchaînement
     const [cs, ce] = S.settings.advanced ? chainOf(S.active.items, i) : [i, i], later = cs === ce && !it.outcome ? S.active.items.findIndex((x, j) => j > i && !x.outcome && x.setsDone < x.sets) : -1;
     if (later >= 0) items.unshift({ action: 'swap-later', data: { i, k: later } as any, html: `<b>${tr('Faire l\'exercice suivant et revenir')}</b><span class="small muted">${esc(tr(S.active.items[later].name))}</span>` });
-    openChoices(g ? tr('Remplacer ({g})', { g: tr(g).toLowerCase() }) : tr('Remplacer par'), items); fillDemos();
+    openChoices(g ? tr('Remplacer ({g})', { g: tr(g).toLowerCase() }) : tr('Remplacer par'), items, true, 6); fillDemos();
   },
+  'choices-more': (el) => { const L = [...document.querySelectorAll<HTMLElement>('#sheet-body .menu-item[hidden]')]; L.forEach((x) => { x.hidden = false; }); el.remove(); fillDemos(); L[0]?.focus({ preventScroll: true }); },
   'swap-pick': (el) => {
     const i = +el.dataset.i, it = S.active.items[i], name = el.dataset.name;
     if (it.setsDone > 0 && it.setsDone < it.sets && !it.outcome) return swapRest(i, name);
@@ -837,6 +838,7 @@ export const ACTIONS = {
     if (it.setsDone < it.sets) { const n = el.dataset.reps != null ? +el.dataset.reps : it.reps; it.log = it.log || [];   // v0.9.71 : chaque série est notée, mode avancé ou non
       it.log.length = Math.min(it.log.length, it.setsDone); while (it.log.length < it.setsDone) it.log.push({ reps: it.reps, w: setWeight(it, it.log.length), ...(it.uni ? { l: it.reps, r: it.reps } : {}) });   // v0.10.130 : jamais de case vide (séries validées par « Tout fait » puis une annulée)
       it.log.push({ reps: n, w: setWeight(it, it.setsDone), ...(it.uni ? { l: n, r: n } : {}) }); }   // v0.9.36 : série notée à l'objectif, corrigeable
+    UI.restWas = { it, k: it.setsDone, r: restNow() };
     it.setsDone = Math.min(it.sets, it.setsDone + 1); markPace(S.active, it);
     // v0.10.232 : « + Série » faite sur un exercice déjà validé : le résultat suit le carnet
     if (it.outcome && it.outcome !== 'skip' && it.setsDone === it.sets && it.log?.length >= it.sets) { const r = logOutcome(it); it.outcome = r.o; it.actual = r.o === 'done' ? null : r.actual; if (r.w != null) it.w = r.w; }
@@ -856,7 +858,7 @@ export const ACTIONS = {
     else { const nx = a.find((x) => x !== it && !x.outcome && (x.setsDone < x.sets || (adv && x.tech === 'rp'))); if (nx) startRest(it.rest, tr('{x} ensuite', { x: tr(nx.name) }), it.name); else stopTimer(); }
     UI.justSet = i;
     save(); render();
-    UI.justSet = null;
+    UI.justSet = null; goInView();
     // v0.10.251 · deux reps ou plus sous l'objectif : proposer plus léger, une fois par exercice (avant, seulement après « Raté »)
     if (el.dataset.reps != null && !el.dataset.q && !it.la && !timed(it.name) && +el.dataset.reps <= it.reps - 2 && it.setsDone < it.sets && it.tech !== 'amrap' && nextIn < 0) { it.la = true; lighterAsk(i, it); }
     // v0.10.1 · lecteur d'écran : ce qui vient de se passer, en une phrase
@@ -874,7 +876,7 @@ export const ACTIONS = {
   'x-ss': (el) => { const x = S.templates.flatMap((t) => t.exercises).find((e) => e.id === el.dataset.id); if (!x) return; if (x.ss) delete x.ss; else x.ss = true; buzz(6); save(); render(); },
   'set-undo': (el) => {
     const it = curItem(el); if (!it.setsDone) return;
-    it.setsDone--; if (it.log) it.log.length = Math.min(it.log.length, it.setsDone); stopTimer(); buzz(15); save(); render(); toast(tr('Série annulée'));
+    it.setsDone--; if (it.log) it.log.length = Math.min(it.log.length, it.setsDone); const R = UI.restWas; UI.restWas = null; backToRest(R && R.it === it && R.k === it.setsDone ? R.r : null); buzz(15); save(); render(); goInView(); toast(tr('Série annulée'));
   },
   'measure-add': () => openMeasures(),
   'measure-save': () => saveMeasures(),

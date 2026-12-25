@@ -57,10 +57,10 @@ export function feelHTML() {
   const OPTS = cd ? { ...OPT, soft: cd.stage > 0 ? { ic: 'heart', t: 'Un palier plus facile', s: 'Juste aujourd\'hui : ta progression ne bouge pas.' } : { ic: 'steps', t: 'Une marche à la place', s: '20 minutes suffisent, ton palier t\'attend.' } } : OPT;
   const row = (k, main = false) => `<button class="block choice feel-opt ${main ? 'best' : ''}" data-action="feel-go" data-v="${k}">
       <b>${ic(OPTS[k].ic, 'cd-ic-in')}${tr(OPTS[k].t)}${main ? ` <span class="pill green">${tr('conseillée')}</span>` : ''}</b><span class="small muted">${tr(OPTS[k].s, { n: SHORT_N, m: shortMin(t) })}</span></button>`;
-  const sick = `<button class="plain block feel-sick" data-action="feel-sick">${ic('info')}${tr('Maladie ou blessure ?')}</button>`;
+  const sick = `<button class="plain block with-ic feel-sick" data-action="feel-sick">${ic('info')}${tr('Maladie ou blessure ?')}</button>`;
   // v0.10.282 : les choix d'abord (qui manque de temps lisait neuf pastilles sur l'énergie et le sommeil avant « Séance courte ») ; les questions, si on hésite
   if (f.view !== 'help') return `<div class="feel">${t ? `<div class="section-label" style="margin:0 0 8px">${tr('Pour ta séance {n}', { n: esc(tr(t.name)) })}</div>` : ''}${order.map((k) => row(k)).join('')}
-    <button class="tinted block" data-action="feel-help" style="margin-top:12px">${tr('M\'aider à choisir')}</button>${sick}</div>`;
+    <button class="tinted block" data-action="feel-help" style="margin-top:12px">${tr('M\'aider à choisir')}</button>${sick}<button class="plain block" data-action="sheet-close">${tr('Annuler')}</button></div>`;
   return `<div class="feel">
     ${FEEL_Q.map((q) => `<div class="feel-q"><span class="section-label">${tr(q.label)}</span>
       <div class="chips feel-chips" role="group" aria-label="${tr(q.label)}">${q.opts.map((o, i) => `<button class="chip ${f[q.k] === i ? 'on' : ''}" data-action="feel-set" data-k="${q.k}" data-v="${i}" aria-pressed="${f[q.k] === i}">${tr(o)}</button>`).join('')}</div></div>`).join('')}
