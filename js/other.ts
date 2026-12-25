@@ -4,7 +4,7 @@ import { dayPlan } from './day.ts';
 import { $, S, UI, esc, nextTemplate } from './core.ts';
 import { pl, tr } from './i18n.ts';
 import { CARDIO, stageLabel, tplDuration, tplReady, trackOf, cdToday } from './cardio.ts';
-import { groupsTxt, recovery, tplFatigue } from './session.ts';
+import { groupsTxt, recovery, shortGroup, tplFatigue } from './session.ts';
 import { ic, showSheet } from './ui.ts';
 
 /** [action, icône, titre, ce que c'est (lu par le lecteur d'écran)]. v0.10.263 : neuf portes en trois colonnes, les plus simples d'abord ; tout tient sans défiler ou presque. */
@@ -19,17 +19,18 @@ export const OTHERS: [string, string, string, string][] = [
   ['he-past', 'history', 'Séance oubliée', 'l\'ajouter à un jour passé'],
   ['tm-open', 'clock', 'Minuteur', 'Tabata, EMOM, AMRAP'],
 ];
+const nb = (gs) => new Set(gs.map(shortGroup)).size;
 export function openOther() {
   // la séance qui ménage le mieux les muscles encore fatigués est conseillée
   const rec = recovery(), nx = nextTemplate()?.id, seen = new Set<string>(), turn = S.templates.some((t) => t.rotation && !t.emergency && tplReady(t)), rank = (t) => (t.emergency ? 1 : t.rotation || !turn ? 0 : 2);   // mon programme, Express, le reste
   // v0.10.245 : trois courses au même palier ne font qu'une ligne (celle qui est prévue d'abord)
   const list = [...S.templates.filter(tplReady)].sort((a, b) => +(b.id === nx) - +(a.id === nx)).filter((t) => { if (!t.cardio) return true; const k = `${t.cardio.track}/${t.cardio.stage}/${t.name}`; return !seen.has(k) && !!seen.add(k); })
     .sort((a, b) => rank(a) - rank(b) || S.templates.indexOf(a) - S.templates.indexOf(b)).map((t) => ({ t, f: tplFatigue(t, rec) }));
-  // v0.10.245 : une seule consigne. La séance prévue reste la bonne si ses muscles sont reposés ; un jour de repos, rien n'est conseillé
+  // une seule consigne : la séance prévue est la conseillée, sauf si l'accueil prévient lui-même (muscles fatigués ; v0.10.281 : « en récup » suffisait, et l'accueil disait B, la feuille Express) ; un jour de repos, rien n'est conseillé
   const off = ['rest', 'done'].includes(dayPlan()?.k || ''), plan = list.find(({ t }) => t.id === nx);
-  const best = off ? null : plan && !plan.f.busy.length ? plan : [...list].filter(({ t }) => rank(t) < 2).sort((a, b) => a.f.score - b.f.score)[0];
+  const best = off ? null : plan && !plan.f.tired.length ? plan : [...list].filter(({ t }) => rank(t) < 2).sort((a, b) => a.f.score - b.f.score)[0];
   const row = ({ t, f }) => `<button class="block choice menu-item" data-action="start" data-tpl="${esc(t.id)}"><b>${t.emergency ? ic('zap', 'zap') : t.cardio ? ic(CARDIO[trackOf(t.cardio.track).act].icon, 'cd-ic-in') : ''}${esc(tr(t.name))}${t === best?.t && list.length > 1 ? ` <span class="pill green">${tr('conseillée')}</span>` : t.id === nx ? ` <span class="pill">${tr('prévue')}</span>` : ''}</b>
-    <span class="small ${f.busy.length ? 'rec-warn' : 'rec-ok'}">${t.cardio ? `${tr('cardio')} · ${stageLabel(cdToday(t.cardio))} · ${tplDuration({ cardio: cdToday(t.cardio) })} min${f.busy.length ? ` · ${tr('jambes fatiguées')}` : ''}` : `${tr(pl(t.exercises.length) ? '{n} exercices' : '{n} exercice', { n: t.exercises.length })} · ${f.busy.length ? tr('{x} en récup', { x: groupsTxt(f.busy) }) : tr('muscles reposés')}`}</span></button>`;
+    <span class="small ${f.tired.length ? 'rec-warn' : f.busy.length ? 'muted' : 'rec-ok'}">${t.cardio ? `${tr('cardio')} · ${stageLabel(cdToday(t.cardio))} · ${tplDuration({ cardio: cdToday(t.cardio) })} min${f.tired.length ? ` · ${tr('jambes fatiguées')}` : ''}` : `${tr(pl(t.exercises.length) ? '{n} exercices' : '{n} exercice', { n: t.exercises.length })} · ${f.tired.length ? tr('{x} en récup', { x: groupsTxt(f.tired) }) : f.busy.length ? tr(pl(nb(f.busy)) ? '{n} muscles en récup' : '{n} muscle en récup', { n: nb(f.busy) }) : tr('muscles reposés')}`}</span></button>`;
   UI.away = null;
   $('#sheet-title').textContent = tr('Quelle séance ?');
   // v0.10.278 : mon programme d'abord ; les séances hors rotation, repliées (deux au plus : montrées)

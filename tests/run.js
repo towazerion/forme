@@ -3039,7 +3039,7 @@ atest('carte : lien d\'invitation sans compte, lien du défi, QR dessiné', asyn
 atest('partage sur ta photo (v0.9.85) : photo choisie une fois, pas de QR par défaut, photo en tête du fil', async () => {
   // sans compte : la photo sert au partage seulement
   T.UI.summary = { name: 'Push', posted: null };
-  let h = T.sumPhotoHTML();
+  let h = T.sumPhotoChip() + T.sumPhotoHTML();
   expect([h.includes('id="sum-photo-file"'), h.includes('capture='), h.includes('sum-photo-feed')], [true, false, false], 'sans compte : ajouter, depuis la galerie aussi :');
   T.UI.summary.pic = 'blob:x';
   h = T.sumPhotoHTML();
@@ -3697,9 +3697,7 @@ test('inventaire d\'haltères : la paire la plus proche', () => {
   T.S.settings.gear = { kg: { db: { step: 2, max: 20 } } };
   expect([T.nearDumbbells(14), T.nearDumbbells(13), T.nearDumbbells(24)], [null, { lo: 12, hi: 14, over: false }, { lo: 20, hi: null, over: true }]);
 });
-test('bilan : « 1 progression » au singulier', () => {
-  const src = fs.readFileSync(path.join(root, 'js/progress.ts'), 'utf8');
-  expect(/ups > 1 \? 'progressions' : 'progression'/.test(src), true);
+test('raccourcis de l\'app installée : séance, repas, pesée', () => {
   const man = JSON.parse(fs.readFileSync(path.join(root, 'public/manifest.webmanifest'), 'utf8'));
   expect(man.shortcuts.map((x) => x.url), ['./?go=session', './?go=meal', './?go=weigh']);
 });
@@ -6750,7 +6748,7 @@ test('pendant et après la séance (v0.10.235) : meilleure série, face à la de
   T.S.active.soft = true; s.it(0).log[1].reps = 12; expect(T.bestNow(s.it(0)), null, 'séance douce'); T.S.active = null;
   const R = (name, w, reps, sets = 3) => ({ name, sets, reps, w, outcome: 'done' }), S0 = { id: 'a', tplId: 'A', name: 'A', date: day(9), duration: 3600, results: [R('Développé couché barre', 40, 10), R('Rowing assis', 60, 10), R('Leg curl assis', 30, 10), { ...R('Presse à cuisses', 100, 10), outcome: 'skip' }] }, S1 = { id: 'b', tplId: 'A', name: 'A', date: day(2), duration: 3360, results: [R('Développé couché barre', 42.5, 8), R('Rowing assis', 60, 9), R('Leg curl assis', 30, 10), R('Presse à cuisses', 100, 10)] };
   T.S.sessions = [S0, { ...S0, id: 'x', date: day(5), soft: true }, S1]; const v = T.versus(S1); expect([v.date, v.dv, v.dt, v.n, v.rows.map((r) => [r.name, r.from, r.to, r.dir])], [day(9), 1020 + 1620 - 1200 - 1800, -4, 3, [['Développé couché barre', '3 × 10 à 40 kg', '3 × 8 à 42,5 kg', 1], ['Rowing assis', '3 × 10', '3 × 9', -1]]]);
-  expect([T.versusTxt(v), T.versus(S0), T.versus({ ...S1, deload: true })], ['−360 kg · 4 min de moins', null, null]);
+  expect([T.versusTxt(v), T.versus(S0), T.versus({ ...S1, deload: true })], ['4 min de moins', null, null]); expect(T.versusTxt({ ...v, rows: v.rows.filter((r) => r.dir < 0) }), '−360 kg · 4 min de moins', 'rien n\'a progressé : le tonnage en baisse se dit');
 });
 
 test('séance (v0.10.232, relecture) : charge changée en cours d\'exercice, arrêts répétés après un raté, progression par séance, échauffement coché', () => {
@@ -8466,12 +8464,12 @@ test('séance courte (relecture v0.10.276) : la durée annoncée est celle du pr
   const x = (name, sets, rest) => ({ name, sets, rest, reps: 5, min: 3, max: 6, w: 80 }), L = ['Squat barre', 'Développé couché barre', 'Soulevé de terre', 'Leg curl']; T.S.templates = [{ id: 'f', name: 'Force', rotation: true, exercises: L.map((n) => x(n, 5, 240)) }, { id: 'c', name: 'Courte', rotation: true, exercises: L.map((n) => x(n, 2, 60)) }];
   const min = (id) => { T.openFeel(id); return +/Environ (\d+) min/.exec(T.feelHTML())[1]; }, vrai = (t) => T.tplDuration({ exercises: t.exercises.slice(0, 3).map((e) => ({ ...e, sets: e.sets - 1 })) }); for (const t of T.S.templates) expect(Math.abs(min(t.id) - vrai(t)) <= 5, true, `${min(t.id)} min annoncées, ${vrai(t)} prévues`); expect(min('f') > 30, true); T.UI.feel = null;
 });
-test('fin de séance (relecture v0.10.276) : « Te revoilà » après une vraie coupure, « Mieux qu\'avant » gardé si « Face au… » n\'en parle pas', () => {
+test('fin de séance (relecture v0.10.276) : « Te revoilà » après une vraie coupure, un gain de force que « Face au… » ne dit pas reste écrit', () => {
   const P = 'Presse à cuisses', C = 'Chest press', ui = T.UI.summary, S1 = (id, date, results, x = {}) => ({ id, date, tplId: 'a', name: 'A', duration: 2400, end: +new Date(`${date}T18:00:00`), results, ...x }), sum = (strength = []) => { const s = T.S.sessions.at(-1); T.UI.summary = { id: s.id, name: 'A', date: s.date, changes: [], records: [], strength, badges: [], results: s.results, rests: [], duration: 2400, next: 'A', lvBefore: -1, lvAfter: -1, shown: true }; return T.summaryView(); };
   T.S.cycle = { on: false }; T.S.care = undefined;
   T.S.sessions = [S1('1', day(14), [R276(P, 60, [[10], [10], [10]])]), S1('2', today, [R276(P, 60, [[10], [10], [10]])])]; expect(/Te revoilà/.test(sum()), false, 'tous les 14 jours, c\'est son rythme :'); T.S.sessions[1].back = 14; expect(/Te revoilà/.test(sum()), true);
   T.S.sessions = [S1('1', day(3), [R276(P, 60, [[10], [10], [10]]), { name: C, w: 40, reps: 10, sets: 3, outcome: 'skip' }]), S1('2', today, [R276(P, 60, [[11], [11], [11]]), R276(C, 40, [[12], [12], [12]])])];
-  const up = (name) => ({ name, from: 50, to: 52 }), card = (L) => /Mieux qu'avant/.test(sum(L)); expect([card([up(P)]), card([up(P), up(C)])], [false, true], 'Chest press n\'est pas dans « Face au… » :'); T.UI.summary = ui;
+  const up = (name) => ({ name, from: 50, to: 52 }), card = (L) => { const s = T.S.sessions.at(-1); sum(L); T.UI.summary.changes = s.results.map((r) => ({ name: r.name, txt: '' })); return /force max estimée/.test(T.summaryView()); }; expect([card([up(P)]), card([up(P), up(C)])], [false, true], 'Chest press n\'est pas dans « Face au… » :'); T.UI.summary = ui;
 });
 test('« 1er » (relecture v0.10.276) : aussi dans « du 1er au 14 », le fil et la liste à venir', () => {
   expect([T.spanTxt('2026-12-01', '2026-12-14'), T.weekSpan('2027-02-01'), T.agoTxt(+new Date('2026-12-01T10:00:00'), +new Date('2026-12-23T10:00:00')), T.dayN('2026-12-01'), T.dayN('2026-12-21')], ['du 1er au 14 déc.', 'du 1er au 7 février', 'le 1er déc.', '1er', '21']);
@@ -8864,6 +8862,85 @@ test('loupe (relecture v0.10.280) : « fausse-couche », « perte de poids », �
   expect([top('perte'), top('perte de poids')], ['Mon plan et mes calories', 'Mon plan et mes calories']); expect(/couché/.test(top('couché')) && /couché/.test(top('développé couché')), true); expect([/^Cycle/.test(top('floor')), /^Cycle/.test(top('jeûne')), top('lumbago')], [false, false, 'Ménager une zone']);
   T.setLang('en'); try { expect([/^Cycle/.test(top('pelvic floor')), /floor press/i.test(top('floor press'))], [true, true], 'en anglais :'); } finally { T.setLang('fr'); }
 });
+// v0.10.281 · une seule consigne, une seule liste, une seule invitation
+test('fin de séance (v0.10.281) : une charge qui monte est une hausse ; une seule liste, avec la suite', () => {
+  const P = 'Presse à cuisses', C = 'Chest press', ui = T.UI.summary, r = (name, w, reps, x = {}) => ({ name, sets: 3, reps, w, outcome: 'done', ...x }), S1 = (id, date, results) => ({ id, date, tplId: 'a', name: 'A', duration: 2400, end: 1, results });
+  T.S.cycle = { on: false }; T.S.care = undefined; T.S.sessions = [S1('1', day(3), [r(P, 60, 12), r(C, 40, 10)]), S1('2', today, [r(P, 65, 8), r(C, 40, 11)])];
+  const s = T.S.sessions[1], v = T.versus(s); expect([v.dv < 0, v.rows.map((x) => [x.name, x.dir, x.more]), T.versusTxt(v)], [true, [[P, 1, true], [C, 1, false]], ''], 'tonnage en baisse, tout progresse :');
+  expect([T.versus({ ...s, results: [r(P, 65, 8, { outcome: 'fail', actual: 5 })] }).rows[0].dir, T.versus({ ...s, results: [r(P, 65, 6, { sets: 1, of: 3 })] }).rows[0].dir], [-1, -1], 'ratée ou pas finie : pas une hausse :');
+  const U = { id: '2', changes: [{ name: P, txt: '8 → 9 reps', up: true, nx: true }, { name: C, txt: 'charge gardée (zone ménagée)' }], records: [{ name: P, w: 65, prev: 60 }], strength: [], results: s.results }, h = T.sumExHTML(U, s), q = T.sumExHTML(U, s, true), txt = (x) => x.replace(/<[^>]+>/g, '|').replace(/\s+/g, ' ');
+  expect([/2 exercices/.test(h), /1 record\b/.test(txt(h)), /1 charge en hausse, 1 avec plus de reps/.test(h), /−/.test(h), /La prochaine fois, 8 → 9 reps/.test(h), /Charge gardée \(zone ménagée\)/.test(h), (h.match(/is-up/g) || []).length], [true, true, true, false, true, true, 2]);
+  expect([/record/.test(q), /is-up/.test(q), /Face au/.test(q), /3 × 8 à 65/.test(q)], [false, false, false, true], 'grossesse : ni record ni comparaison, ce qui a été fait oui :');
+  const many = { ...U, changes: Array.from({ length: 10 }, (_, i) => ({ name: `X${i}`, txt: 'inchangé' })), records: [] }; T.UI.sumAll = false; expect([(T.sumExHTML(many, null).match(/vs-row/g) || []).length, /Voir les 10 exercices/.test(T.sumExHTML(many, null))], [6, true]); T.UI.summary = ui;
+});
+test('« Quelle séance ? » (v0.10.281) : la conseillée est celle de l\'accueil, tant que ses muscles ne sont pas fatigués', () => {
+  prog278(); T.S.cycle = { on: false }; T.S.care = undefined; const nx = T.nextTemplate(), sheet = () => { let h = ''; box278((b) => { T.openOther(); h = b['#sheet-body'].innerHTML; }); return h; }, best = (h) => { const m = /data-tpl="([^"]+)"><b>(?:(?!<\/b>)[\s\S])*conseillée/.exec(h); return m ? T.tplById(m[1]).name : ''; };
+  T.S.sessions = []; expect(best(sheet()), nx.name); const mid = { id: 'm', date: day(2), tplId: 'zz', name: 'Autre', duration: 3000, end: Date.now() - 40 * 36e5, results: nx.exercises.map((x) => ({ name: x.name, sets: 3, reps: 10, w: 40, outcome: 'done' })) };
+  T.S.sessions = [mid]; const f = T.tplFatigue(nx); expect([f.busy.length > 0, f.tired.length, T.nextTemplate().id === nx.id], [true, 0, true], 'en récupération, pas fatigués :'); const off = ['rest', 'done'].includes(T.dayPlan()?.k); expect([best(sheet()), /muscles? en récup/.test(sheet())], [off ? '' : nx.name, true]);
+  T.S.sessions = [{ ...mid, date: day(1), end: Date.now() - 5 * 36e5 }]; T.S.settings.days = undefined; expect([T.tplFatigue(nx).tired.length > 0, best(sheet()) !== nx.name], [true, true], 'fatigués : une autre :');
+});
+test('sans compte (v0.10.281) : une seule invitation sur l\'accueil, et une seule fois en fin de séance', () => {
+  cloudConf(); T.CLOUD.google = 'id.apps.googleusercontent.com'; T.S.owner = undefined; T.S.lastBackup = undefined; T.S.cycle = { on: false }; const ses = (n) => Array.from({ length: n }, (_, i) => ({ id: `s${i}`, date: day(2 * (n - i)), tplId: 'a', name: 'A', duration: 3000, end: 1, results: [] }));
+  T.S.sessions = ses(4); T.S.settings.bkTop = undefined; T.S.social = undefined; const h = T.VIEWS.home(), n = (h.match(/data-action="fr-signin"/g) || []).length; expect([n, /backup-card/.test(h), /séances à l'abri/.test(h)], [1, false, new Date().getDate() % 2 === 0]); T.S.lastBackup = day(9); expect(/backup-card/.test(T.VIEWS.home()), true, 'export régulier : le rappel reste :'); T.S.lastBackup = undefined; T.S.sessions = ses(7); T.S.settings.bkTop = undefined; const u = T.VIEWS.home(); expect([(u.match(/data-action="fr-signin"/g) || []).length, /backup-card[^"]*urgent/.test(u)], [1, true], 'le jour de l\'alerte, elle seule :');
+  T.S.sessions = ses(3); const a = T.backupEnd(); T.S.sessions = ses(4); const b = T.backupEnd(); T.S.lastBackup = day(10); const c = T.backupEnd(); T.S.lastBackup = undefined; T.S.owner = 'u'; const d = T.backupEnd(); T.S.owner = undefined; expect([a, b, c, d], [true, false, true, true], '3e, 4e, export régulier, compte perdu :'); T.CLOUD.google = ''; cloudReset();
+});
+test('en séance (v0.10.281) : pas deux boutons pour la même chose ; la longue consigne trois fois au plus', () => {
+  const s = seance232([{ name: 'Développé couché barre', sets: 3 }, { name: 'Rowing assis' }, { name: 'Presse à cuisses' }, { name: 'Leg curl assis' }], { sessions: [] }), outs = () => (/<div class="outcomes[\s\S]*?<\/div>/.exec(T.sessionView()) || [''])[0].match(/data-o="\w+"/g).map((x) => x.slice(8, -1)).join(' ');
+  const L = [outs()]; s.set(0); s.set(0); L.push(outs()); s.set(0); T.S.active.items[0].outcome = null; L.push(outs()); expect(L, ['done easy fail skip', 'fail easy skip', 'fail easy'], '3 séries à faire, une seule, aucune :');
+  const long = (i) => { T.UI.open = i; return /prends une charge avec laquelle/.test(T.sessionView()); }, X = T.S.active.items; for (const x of X) { x.w = null; x.outcome = null; x.setsDone = 0; x.log = []; } X[0].outcome = X[1].outcome = 'done'; const c = long(2); X[2].outcome = 'done'; const d = [long(3), /garde 2 ou 3 reps en réserve/.test(T.sessionView())]; T.UI.open = null; expect([c, d], [true, [false, true]]);
+});
+test('bilan (v0.10.281) : ce qui a progressé, pas ce qui va monter ; aucune tuile vide', () => {
+  const r = (name, w, reps) => ({ name, sets: 3, reps, w, outcome: 'done', next: 'reps' }), ws = T.weekStart(today), was = T.addDays(ws, -3), P = 'Presse à cuisses', C = 'Chest press', S1 = (id, date, results) => ({ id, date, tplId: 'a', name: 'A', duration: 2400, end: 1, results });
+  T.S.meals = {}; T.S.food = {}; T.S.weights = []; T.S.cycle = { on: false }; T.UI.recapW = 0; T.S.sessions = [S1('1', ws, [r(P, 60, 10), r(C, 40, 10)])]; const a = T.weekRecap(); T.S.sessions = [S1('0', was, [r(P, 60, 10), r(C, 40, 10)]), S1('1', ws, [r(P, 60, 11), r(C, 40, 10)])]; const b = T.weekRecap();
+  const tiles = (h) => [...h.matchAll(/<div class="stat [^>]*><b>(.*?)<\/b><span>(.*?)<\/span>/g)].map((m) => `${m[1].replace(/<[^>]+>/g, '')} ${m[2]}`).slice(1); expect([tiles(a), tiles(b)], [['2 exercices découverts'], ['1 exercice en progrès']]);
+});
+
+// relecture v0.10.281
+test('fin de séance (relecture v0.10.281) : plus lourd mais raté ou pas fini, ce n\'est pas une hausse ; le même exercice deux fois, tenu, assisté', () => {
+  const P = 'Presse à cuisses', G = 'Gainage (secondes)', A = 'Tractions assistées (machine)', r = (name, w, reps, x = {}) => ({ name, sets: 3, reps, w, outcome: 'done', ...x }), lg = (w, ...n) => ({ log: n.map((reps) => ({ reps, w })) }), txt = (h) => h.replace(/<svg[\s\S]*?<\/svg>/g, '^').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+  const go = (a, b, x = {}) => { T.S.cycle = { on: false }; T.S.sessions = [a, b].map((results, i) => ({ id: `s${i}`, date: day(i ? 0 : 3), tplId: 'a', name: 'A', duration: 2400, end: 1, results })); const s = T.S.sessions[1], v = T.versus(s); return { d: v.rows.map((q) => q.dir), n: T.upsOf([s]), h: txt(T.sumExHTML({ changes: b.map((q) => ({ name: q.name, txt: 'inchangé' })), records: [], strength: [], results: b, ...x }, s)) }; };
+  for (const b of [r(P, 65, 8, { outcome: 'fail', actual: 7, ...lg(65, 8, 8, 7) }), r(P, 65, 8, { sets: 1, of: 3 }), r(P, 60, 12, { sets: 2, of: 3 })]) { const x = go([r(P, 60, 10)], [b]); expect([x.d, x.n, /plus de reps|en hausse|\^/.test(x.h)], [[0], 0, false], JSON.stringify(b)); }
+  expect([go([r(P, 60, 10, { sets: 1, of: 3 })], [r(P, 60, 10)]).d, go([r(P, 60, 10)], [r(P, 60, 10, { outcome: 'fail', actual: 8, ...lg(60, 12, 8, 8) })]).d, go([r(P, 60, 10, { outcome: 'fail', actual: 6, ...lg(60, 10, 8, 6) })], [r(P, 60, 10, { outcome: 'fail', actual: 8, ...lg(60, 10, 10, 8) })]).d], [[0], [0], [1]], 'coupé la fois d\'avant ; 12 · 8 · 8 après 3 × 10 ; raté, mais mieux que le dernier raté :');
+  const sup = go([r(P, 60, 10)], [r(P, 60, 10, lg(60, 13, 8, 8))]).h; expect([/\^/.test(sup), /plus de reps/.test(sup)], [true, false], 'une meilleure série, moins de reps en tout :');
+  const inv = go([r(P, 70, 10), r(P, 100, 5)], [r(P, 70, 10), r(P, 102.5, 5)], { records: [{ name: P, w: 102.5, prev: 100 }] }).h; expect(/1 record .*Presse à cuisses ?\^ .*102,5 kg.*Presse à cuisses 3 × 10 à 70 kg/.test(inv), true, 'le record va à la bonne ligne :');
+  const two = go([r(P, 100, 5), r(P, 70, 10)], [r(P, 102.5, 5), r(P, 70, 10)], { records: [{ name: P, w: 102.5, prev: 100 }] }); expect([two.d, two.n, /1 record .*1 charge en hausse/.test(two.h), /3 × 5 à 100 kg → 3 × 5 à 102,5 kg/.test(two.h), /3 × 10 à 70 kg/.test(two.h), /mêmes séries/.test(two.h)], [[1], 1, true, true, true, false], 'lourd puis léger :');
+  const g = go([r(G, null, 30)], [r(G, null, 40)]).h, a = go([r(A, -20, 8)], [r(A, -15, 8)]).h; expect([/1 exercice tenu plus longtemps/.test(g), /3 × 30 s → 3 × 40 s/.test(g), /reps/.test(g), /1 exercice avec moins d'aide/.test(a), /charge en hausse/.test(a)], [true, true, false, true, false]);
+});
+test('en séance (relecture v0.10.281) : validé par erreur puis rouvert, « Passer » est là ; drop set aussi ; la longue consigne après une première course', () => {
+  const s = seance232([{ name: 'Développé couché barre', sets: 3 }, { name: 'Rowing assis' }]), skip = () => /class="outcomes[^>]*>(?:(?!<\/div>)[\s\S])*data-o="skip"/.test(T.sessionView());
+  s.out(0, 'done'); T.UI.open = 0; const a = skip(); s.out(0, 'skip'); expect([a, s.it(0).outcome], [true, 'skip'], 'aucune série cochée :');
+  const u = seance232([{ name: 'Développé couché barre', sets: 2 }, { name: 'Rowing assis' }]); u.set(0); u.set(0); T.UI.open = 0; expect([u.it(0).log.length, skip()], [2, false], 'séries cochées : « Passer » ne les efface pas, il ne sert à rien :');
+  T.S.settings.advanced = true; const d = seance232([{ name: 'Développé couché barre', sets: 2, tech: 'drop' }, { name: 'Rowing assis' }]); T.S.settings.advanced = true; d.set(0); d.set(0); T.UI.open = 0; expect([d.it(0).outcome || null, /Drop set fait/.test(T.sessionView()), skip()], [null, true, true]); d.out(0, 'skip'); expect(d.it(0).outcome, 'done', 'sans drop set, les séries restent :'); T.S.settings.advanced = false;
+  const c = seance232([{ name: 'Développé couché barre', w: null }], { sessions: [{ id: 'c', date: day(2), name: 'Course', cardio: { track: 'run', stage: 0 }, results: [], duration: 1500, end: 1 }] }); c.it(0).w = null; c.it(0).outcome = null; T.UI.open = 0; expect(/prends une charge avec laquelle/.test(T.sessionView()), true); T.UI.open = null;
+});
+test('bilan (relecture v0.10.281) : enceinte, ce qui a été fait, ni progrès ni record', () => {
+  const P = 'Presse à cuisses', ws = T.weekStart(today), was = T.addDays(ws, -3), r = (reps, x = {}) => ({ name: P, sets: 3, reps, w: 60, outcome: 'done', ...x }), S1 = (id, date, results) => ({ id, date, tplId: 'a', name: 'A', duration: 2400, end: 1, results }); T.S.sessions = [S1('0', was, [r(10)]), S1('1', ws, [r(12, { record: true })])]; T.UI.recapW = 0;
+  T.S.cycle = { on: false }; const a = T.weekRecap(); T.S.settings.profile = { ...T.defaultProfile(), sex: 'f', age: 31 }; T.S.cycle = { on: true, mode: 'preg', len: 28, periods: [], log: {}, preg: { due: T.addDays(today, 120), ok: true } }; const b = T.weekRecap(); T.UI.recapW = -1; const c = T.weekRecap(); T.UI.recapW = 0; const see = (h) => [/en progrès/.test(h), /record/.test(h), /<b>1<\/b><span>exercice<\/span>/.test(h)];
+  expect([see(a), see(b), see(c)], [[true, true, false], [false, false, true], [false, false, true]]);
+  T.UI.weekOpen = true; const mon = T.addDays(ws, 7), up = () => /10 → 12/.test(T.weekCard(mon)); const p = up(); T.S.cycle = { on: false }; expect([p, up()], [false, true], 'carte du lundi :'); T.UI.weekOpen = false;
+});
+test('fin de séance (relecture v0.10.281) : texte à 200 %, les pastilles passent l\'une sous l\'autre ; accueil sans muscles, pas de bouton vide', () => {
+  const css = fs.readFileSync(path.join(root, 'styles.css'), 'utf8').replace(/\r/g, ''), big = [...css.matchAll(/@media \(max-width: 18em\) \{([\s\S]*?)\}\s*\}/g)].map((m) => m[1]).join('\n'); expect(/\.sum-acts \{[^}]*minmax\(min-content, 1fr\)/.test(css), true, '« Étirements » coupé à 320 px :'); expect([/\.sum-acts \{ grid-auto-flow: row/.test(big), /\.sum-stats \.stats\.three/.test(big), /\.sx-card > \.row\.nowrap \{ flex-wrap: wrap/.test(big)], [true, true, true]);
+  const ui = T.UI.summary; T.S.sessions = [{ id: 'c', date: today, name: 'Course', duration: 1500, end: 1, results: [], cardio: { track: 'run', stage: 0 } }]; T.UI.summary = { id: 'c', kind: 'cardio', name: 'Course', track: 'run', stage: 0, duration: 1500, kcal: 200, km: 0, full: true, nx: { stage: 0, kind: 'same' }, badges: [], next: 'A' }; expect(/class="stats three"/.test(T.cardioSummaryView(T.UI.summary, false)), true, 'cardio : trois tuiles, trois colonnes :'); T.UI.summary = ui;
+  prog278(); T.S.sessions = []; expect(/class="hero-muscles"/.test(T.VIEWS.home()), true); for (const t of T.S.templates) t.exercises = t.exercises.map((x) => ({ ...x, name: 'Mon truc à moi' })); expect([T.groupOf('Mon truc à moi') || '', /class="hero-muscles"/.test(T.VIEWS.home())], ['', false]);
+});
+atest('photo de fin de séance (relecture v0.10.281) : changée, la nouvelle remplace l\'ancienne chez les amis ; retirée pendant l\'envoi, elle n\'y reste pas', async () => {
+  const doc = globalThis.document, I = globalThis.Image, mkUrl = URL.createObjectURL, rev = URL.revokeObjectURL, net = [], ui = T.UI.summary; let slow = null;
+  const cv = () => { const c = {}; return new Proxy(stub, { get: (t, k) => (k === 'getContext' ? () => new Proxy(stub, { get: (q, j) => (j === 'drawImage' ? (i) => { c.s = i.src; } : stub), set: () => true }) : k === 'toDataURL' ? () => `data:image/jpeg;base64,${btoa(c.s)}` : k === Symbol.toPrimitive ? () => '' : stub), set: () => true }); };
+  globalThis.document = new Proxy(stub, { get: (t, k) => (k === 'createElement' ? cv : k === Symbol.toPrimitive ? () => '' : stub), set: () => true }); URL.createObjectURL = (f) => `blob:${f.n}`; URL.revokeObjectURL = () => {};
+  globalThis.Image = class { naturalWidth = 10; naturalHeight = 10; set src(v) { this.s = v; queueMicrotask(() => this.onload?.()); } get src() { return this.s; } };
+  try {
+    cloudConf(); store.set(T.CLOUD_STORE, JSON.stringify({ session: { access: 'x', refresh: 'y', exp: Date.now() + 36e5, user: { id: 'u1' } }, queue: [] }));
+    ctx.fetch = async (u, o = {}) => { const m = o.method || 'GET'; if (/storage/.test(u) && m === 'POST' && !/_t\.jpg/.test(u)) { net.push(await o.body.text()); if (slow) await slow; } else if (/storage/.test(u) && m === 'DELETE') net.push('effacée'); return { ok: true, status: 200, text: async () => 'null' }; };
+    const end = async () => { for (let i = 0; i < 60; i++) await new Promise((r) => setImmediate(r)); }, s = { id: 'z', name: 'A', posted: 'ev1' }; T.S.sessions = [{ id: 'z', date: today, name: 'A', duration: 60, end: 1, results: [] }]; T.UI.summary = s;
+    const see = () => /Ta photo sera visible/.test(T.sumPhotoHTML()), C0 = JSON.parse(store.get(T.CLOUD_STORE)); store.set(T.CLOUD_STORE, JSON.stringify({ ...C0, cache: { friends: [{ id: 'u2', name: 'Tom', status: 'friend' }] } })); const yes = see(); T.S.settings.photoToFeed = false; expect([yes, see()], [true, false], 'réglée « seulement pour le partage » : rien n\'annonce le contraire :'); delete T.S.settings.photoToFeed; store.set(T.CLOUD_STORE, JSON.stringify(C0));
+    T.sumPhotoPick({ n: 'un' }); await end(); T.sumPhotoPick({ n: 'deux' }); await end(); expect([net, !!s.photo, s.photoFeed], [['blob:un', 'blob:deux'], true, true], 'changée :');
+    let go; slow = new Promise((r) => { go = r; }); net.length = 0; T.sumPhotoPick({ n: 'trois' }); await end(); T.ACTIONS['sum-photo-del'](); go(); slow = null; await end(); expect([net, s.photo, s.photoFeed], [['blob:trois', 'effacée'], null, false], 'retirée pendant l\'envoi :');
+    slow = new Promise((r) => { go = r; }); net.length = 0; T.sumPhotoPick({ n: 'quatre' }); await end(); T.sumPhotoPick({ n: 'cinq' }); go(); slow = null; await end(); expect([net, s.photoFeed, !!s.photoBusy], [['blob:quatre', 'blob:cinq'], true, false], 'changée pendant l\'envoi :');
+    const ok = ctx.fetch; ctx.fetch = async (u, o) => { if (/storage/.test(u)) throw new Error('hors ligne'); return ok(u, o); }; T.sumPhotoPick({ n: 'six' }); await end(); expect([!!s.photo, s.photoFeed, !!s.photoBusy], [true, true, false], 'envoi raté : l\'ancienne y est encore, l\'écran le dit et « Retirer » marche :');
+  } finally { globalThis.document = doc; globalThis.Image = I; URL.createObjectURL = mkUrl; URL.revokeObjectURL = rev; T.UI.summary = ui; cloudReset(); }
+});
+
 // v0.10.186 : un test asynchrone qui ne finit jamais (minuteur bloqué) faisait sortir Node en silence avec le code 0, sans résumé : la publication passait quand même
 let ended = false, running = '';
 process.on('exit', (code) => { if (!ended && code === 0) { console.log(`\n  ✗ tests interrompus : « ${running} » n'a jamais fini\n`); process.exitCode = 1; } });

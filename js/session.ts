@@ -5,7 +5,7 @@ import { busySess, fastNote, headSub } from './pace.ts';
 import { isStack, stepsTxt } from './steps.ts';
 import { demoThumb, moveTxt } from './demo.ts';
 import { nf, own, pl, tr } from './i18n.ts';
-import { sumPhotoHTML } from './amis.ts';
+import { sumPhotoHTML, sumPhotoChip } from './amis.ts';
 import { cardioGroups, cardioSummaryView, cardioView, isCardio, startCardio } from './cardio.ts';
 import { careAdjust, careHint, careNote, careZones, recovLeft, careLoad } from './care.ts';
 import { bornAt, sessOf, timed, $, MUSCLES, S, U, UI, addDays, barOf, barW, bodySvg, capacityOf, catalogOf, daysBetween, dk, esc, fmtDate, fold, fromKg, groupOf, kg, muscleBadge, nearLoads, newExercise, nextTemplate, norm, platesFor, platesHTML, plateTxt, round1, round2, save, stagnation, summarySession, tplById, uid, variantOf, warmupSets, weekStart, dumbTxt, nearLoad, upOk, topW, repsAt } from './core.ts';
@@ -13,7 +13,7 @@ import { cycleGentle } from './cycle.ts';
 import { postMoment } from './feedlife.ts';
 import { SHORT_N } from './feel.ts';
 import { onlineAfterSession } from './friends.ts';
-import { backupCard, backupDue, glassSlot, lumi } from './home.ts';
+import { backupCard, glassSlot, lumi, backupEnd } from './home.ts';
 import { LV_NAMES, levelBest, levelForFriends, levelGainHTML, levelKeep, levelState, onlineLevel, levelEarly } from './level.ts';
 import { mamaAdjust, mamaHold, mamaNote, mamaReset, mamaSoft, mamaSwapNote, postOf, pregInfo, mamaStop, mamaAlertBar, postInfo, mamaQuiet, lost, mamaLate } from './mama.ts';
 import { periodAt, periodDone, periodHint, periodItem, periodNext, periodNote, periodShift } from './period.ts';
@@ -24,7 +24,7 @@ import { checkChallenges } from './social.ts';
 import { BADGES, earnedBadges, sessionVolume } from './stats.ts';
 import { checkGoals } from './lifts.ts';
 import { lastNote } from './histedit.ts';
-import { bestHTML, bestNow, canAdj, lastHTML, repAdjHTML, repsNow, restChanges, restsHTML, versusHTML, versus } from './live.ts';
+import { bestHTML, bestNow, canAdj, lastHTML, repAdjHTML, repsNow, restChanges, restsHTML, sumExHTML } from './live.ts';
 import { noteRow, exHistory } from './progress.ts';
 import { routineFor, routineMin } from './mobility.ts';
 import { bar, beep, buzz, ic, keepAwake, hideToast, setModal, showSheet, stopTimer, toast } from './ui.ts';
@@ -82,6 +82,10 @@ export function sessionView() {
     const rescue = it.outcome ? '' : `<div class="variants rescue">${canSwap || (it.setsDone < it.sets && !it.ss && !a.items[i - 1]?.ss) ? `<button class="plain with-ic" data-action="swap" data-i="${i}">${ic('swap')}${tr(catalogOf(it.name)?.equip === 'm' ? 'Machine prise ?' : 'Remplacer')}</button>` : ''}<button class="plain with-ic" data-action="care-open">${ic('shield')}${tr('Ça fait mal ?')}</button></div>`;
     const variants = easier || harder ? `<div class="variants">${easier ? `<button class="plain with-ic" data-action="variant" data-i="${i}" data-d="-1">${ic('up', 'flip')}${tr('Exercice plus facile')}</button>` : '<span></span>'}
       ${harder ? `<button class="plain with-ic" data-action="variant" data-i="${i}" data-d="1">${ic('up')}${tr('Exercice plus dur')}</button>` : ''}</div>` : '';
+    // v0.10.281 : à la dernière série, « La dernière » disparaît ; « Moins de reps » prend sa place et « Trop facile » garde la sienne (l'habitude du doigt)
+    const easyB = `<button data-action="outcome" data-o="easy" data-i="${i}">${ic('plus')}<span>${tr('Trop facile')}</span></button>`, failB = `<button data-action="outcome" data-o="fail" data-i="${i}">${ic('minus')}<span>${tr(timed(it.name) ? 'Moins longtemps' : 'Moins de reps')}</span></button>`;
+    // relecture : validé par erreur sans cocher de série, puis rouvert : « Passer » est la seule sortie ; un drop set peut ne pas se faire
+    const skipB = it.setsDone < it.sets || (it.outcome && it.outcome !== 'skip' && !it.log?.length) || dropNow(it, a, i) ? `<button data-action="outcome" data-o="skip" data-i="${i}">${ic('skip')}<span>${tr('Passer')}</span></button>` : '';
     const det = UI.exDetails, adv = !!S.settings.advanced;
     // v0.10.279 : une série de plus, une de moins, retirer : pour tout le monde (l'ordre reste au mode avancé)
     const tweak = `<div class="sx-tools ${adv ? '' : 'simple'}">
@@ -130,7 +134,7 @@ export function sessionView() {
       ${!needW && it.w > 0 && bt !== 'none' && !it.outcome && platesFor(it.w, bt).rest > 0 ? (() => { const nl = nearLoads(it.w, bt); return `<div class="hint var-hint plate-miss">${ic('info')}<span class="grow">${tr('{w} : pas faisable avec tes disques.', { w: `${kg(it.w)} ${U()}` })}</span>${[nl.lo, nl.hi].filter(Boolean).map((v) => `<button class="tinted" data-action="set-w-to" data-i="${i}" data-w="${v}">${kg(v)}</button>`).join('')}</div>`; })() : ''}
       ${(() => { const w1 = it.w > 0 && !needW ? it.w : sug, nd = !it.outcome && w1 > 0 ? nearLoad(it.name, w1) : null, db = catalogOf(it.name)?.equip === 'd', low = !!nd && db && !nd.over && !nd.lo; if (!nd || (!(it.w > 0) && !low)) return ''; return `<div class="hint var-hint plate-miss">${ic('info')}<span class="grow">${!db ? tr('{w} : pas un cran de cette machine.', { w: `${kg(w1)} ${U()}` }) : nd.over ? tr('{w} : plus lourd que tes haltères. Prends la plus lourde et fais plus de reps, ou passe à la variante plus dure.', { w: `${kg(it.w)} ${U()}` }) : low ? tr('Tu n\'as pas si léger. Prends deux petites bouteilles d\'eau ou un élastique, ou remplace l\'exercice.') : tr('Pas de paire de {w}.', { w: `${kg(w1)} ${U()}` })}</span>${(low && !upOk(it.name, w1, nd.hi) ? [] : [nd.lo, nd.hi]).filter(Boolean).map((v) => `<button class="tinted" data-action="set-w-to" data-i="${i}" data-w="${v}">${kg(v)}</button>`).join('')}${db && nd.over ? `<button class="tinted" data-action="db-have" data-w="${it.w}">${tr('J\'ai bien du {w}', { w: `${kg(it.w)} ${U()}` })}</button>` : ''}</div>`; })()}
       ${!S.sessions.length && i === 0 && !it.setsDone && !it.outcome && !timed(it.name) && it.sets > 1 ? `<p class="ex-reps">${tr('{r} répétitions d\'affilée, une pause, et ça {s} fois.', { r: it.reps, s: it.sets })}${it.max > it.min ? ` ${tr('{a} à {b} : ta fourchette, tu monteras petit à petit.', { a: it.min, b: it.max })}` : ''} <button class="linkish" data-action="learn" data-id="mots">${tr('Les mots de la salle')}</button></p>` : ''}
-      ${needW || sug != null || (it.firstW && !it.setsDone && !it.outcome) ? `<div class="hint">${tr(sug != null || it.firstW ? '1re fois : prends une charge avec laquelle tu pourrais encore faire 2 ou 3 reps à la fin. Ajuste avant la 1re série.' : '1re fois : prends une charge avec laquelle tu pourrais encore faire 2 ou 3 reps à la fin.')}</div>` : ''}
+      ${needW || sug != null || (it.firstW && !it.setsDone && !it.outcome) ? `<div class="hint">${tr(S.sessions.some((s) => s.results?.length) || a.items.filter((x) => x.outcome).length > 2 ? '1re fois : garde 2 ou 3 reps en réserve.' : sug != null || it.firstW ? '1re fois : prends une charge avec laquelle tu pourrais encore faire 2 ou 3 reps à la fin. Ajuste avant la 1re série.' : '1re fois : prends une charge avec laquelle tu pourrais encore faire 2 ou 3 reps à la fin.')}</div>` : ''}
       ${!a.back && !a.reset && !it.back && !it.pre && stagnation(it.name) && !it.outcome && !it.setsDone ? `<div class="stuck"><span class="grow"><b>${tr('Tu stagnes sur cet exercice')}</b><br><span class="small">${tr('Pas de progrès depuis 4 séances.')}</span></span>
         <button class="tinted" data-action="stuck" data-i="${i}">${tr('Solutions')}</button></div>` : ''}
       ${it.gap && !it.outcome && !it.setsDone ? `<div class="hint">${it.gapF ? tr('Pas fait depuis {n} semaines : charge à {p} %. Elle remonte vite si ça passe.', { n: Math.round(it.gap / 7), p: Math.round(it.gapF * 100) }) : tr('Pas fait depuis {t} : un peu moins de reps aujourd\'hui.', { t: it.gap >= 14 ? tr('{n} semaines', { n: Math.round(it.gap / 7) }) : tr('{n} jours', { n: it.gap }) })}</div>` : ''}
@@ -144,11 +148,10 @@ export function sessionView() {
       ${it.log?.length ? `<div class="set-log">${it.log.map((l, k) => `<button class="set-chip ${l.reps < it.reps ? 'low' : ''} ${bestNow(it)?.k === k ? 'best' : ''}" data-action="set-edit" data-i="${i}" data-k="${k}"><small>S${k + 1}</small>${logTxt(l)}${bestNow(it)?.k === k ? ic('trophy', 'gold') : ''}</button>`).join('')}</div>${bestHTML(it)}` : ''}
       ${adv && it.log?.length && !it.outcome && it.log[it.log.length - 1].rir == null ? `<div class="rir-quick"><span>${tr('Série {n} : il te restait combien de reps ?', { n: it.log.length })}</span><div class="rq-btns">${[0, 1, 2, 3, 4].map((v) => `<button data-action="rir-quick" data-i="${i}" data-v="${v}" aria-label="${tr(v === 4 ? '4 ou plus en réserve' : '{n} en réserve', { n: v })}">${v === 4 ? '4+' : v}</button>`).join('')}</div></div>` : ''}
       ${primary}
-      <div class="outcomes ${it.setsDone < it.sets ? 'n4' : 'n3'}">
-        ${it.setsDone < it.sets ? `<button data-action="outcome" data-o="done" data-i="${i}">${ic('check')}<span>${it.sets - it.setsDone === 1 ? tr(it.sets === 1 ? 'C\'est fait' : 'La dernière') : tr(it.setsDone ? 'Les {n} dernières' : 'Les {n} séries', { n: it.sets - it.setsDone })}</span></button>` : ''}
-        <button data-action="outcome" data-o="easy" data-i="${i}">${ic('plus')}<span>${tr('Trop facile')}</span></button>
-        <button data-action="outcome" data-o="fail" data-i="${i}">${ic('minus')}<span>${tr(timed(it.name) ? 'Moins longtemps' : 'Moins de reps')}</span></button>
-        <button data-action="outcome" data-o="skip" data-i="${i}">${ic('skip')}<span>${tr('Passer')}</span></button>
+      <div class="outcomes ${it.sets - it.setsDone > 1 ? 'n4' : skipB ? 'n3' : 'n2'}">
+        ${it.sets - it.setsDone > 1 ? `<button data-action="outcome" data-o="done" data-i="${i}">${ic('check')}<span>${tr(it.setsDone ? 'Les {n} dernières' : 'Les {n} séries', { n: it.sets - it.setsDone })}</span></button>` : ''}
+        ${(it.sets - it.setsDone > 1 ? [easyB, failB] : [failB, easyB]).join('')}
+        ${skipB}
       </div>
       ${it.setsDone && !it.outcome ? `<button class="plain undo-set" data-action="set-undo" data-i="${i}">${ic('history')}${tr('Annuler la dernière série')}</button>` : ''}
       ${rescue}
@@ -617,8 +620,8 @@ export const recState = (rec, g) => rec[g]?.state || 'ready';
 export function tplFatigue(t, rec = recovery()) {
   const groups = isCardio(t) ? cardioGroups(t.cardio.track) : [...new Set<any>(t.exercises.map((x) => groupOf(x.name)).filter(Boolean))];
   const busy = groups.filter((g) => recState(rec, g) !== 'ready');
-  const score = busy.reduce((n, g) => n + (recState(rec, g) === 'tired' ? 2 : 1), 0);
-  return { groups, busy, score };
+  const tired = busy.filter((g) => recState(rec, g) === 'tired');
+  return { groups, busy, tired, score: busy.length + tired.length };
 }
 export const shortGroup = (g) => g.replace(/ \(.*\)/, '').replace('Arrière d\'épaule', 'Arr. d\'épaule');
 /** « Pectoraux, Dos » : noms courts, sans doublon (les deux dos ne font qu'un). */
@@ -907,7 +910,7 @@ export function finishSession(light = false) {
         part: tr(a.back || a.reset ? (pl(it.sets) ? '{a} séries sur {b}' : '{a} série sur {b}') : pl(it.sets) ? '{a} séries sur {b} · programme inchangé' : '{a} série sur {b} · programme inchangé', { a: it.sets, b: it.planned }),
       }[p.kind];
       if (p.harder && it.w > 0 && !it.bw && (p.kind === 'range' || p.kind === 'max')) txt2 = ` · ${tr('essaie {x}', { x: tr(p.harder) })}`;
-      changes.push({ name: it.name, txt: p.why === 'rir' ? `${txt} · ${tr('il te restait de la marge')}` : `${txt}${txt2}`, up: p.kind === 'weight' || p.kind === 'reps' || p.kind === 'range' || (p.kind === 'period' && p.w > it.base) });
+      changes.push({ name: it.name, txt: p.why === 'rir' ? `${txt} · ${tr('il te restait de la marge')}` : `${txt}${txt2}`, up: p.kind === 'weight' || p.kind === 'reps' || p.kind === 'range' || (p.kind === 'period' && p.w > it.base), nx: ['weight', 'reps', 'range', 'deload', 'retry'].includes(p.kind) });   // nx : se lit « La prochaine fois, … »
       const prev = bestWeight(it.name);
       if ((it.outcome === 'done' || it.outcome === 'easy') && it.w && prev != null && topW(it) > prev) { record = true; records.push({ name: it.name, w: topW(it), prev }); }
     }
@@ -986,42 +989,33 @@ export function summaryView() {
       <div class="sub">${(() => { const D = dayPlan(), d = D?.next && daysBetween(dk(), D.next) <= 6 ? dayName(D.next) : ''; return d && s.next ? tr('prochaine séance : {x}, {d}', { x: esc(tr(s.next)), d }) : tr('prochaine séance : {x}', { x: esc(s.next ? tr(s.next) : '–') }); })()}</div>
     </div>
     <div class="card sum-stats">
-      <div class="stats">
+      <div class="stats three">
         ${tile(Math.max(1, Math.round(s.duration / 60)), 'min', tr('durée'), '', 0)}
         ${tile(sets, '', tr('séries'), '', 1)}
         ${tile(Math.round(U() === 'lb' ? fromKg(vol) : vol), U(), tr('soulevés'), 'good', 2)}
-        ${tile(s.changes.filter((c) => c.up).length, '', tr('vont monter'), s.changes.some((c) => c.up) ? 'good' : '', 3)}
       </div>
       ${vol ? `<p class="small muted center sum-fun">${liftFun(vol)}</p>` : ''}
     </div>
     ${mama || !(s.lvAfter > s.lvBefore || levelEarly()) ? '' : levelGainHTML(s)}
     ${badgesWonHTML(s)}
-    ${s.records?.length && !mama ? `<div class="card record-card shine"><h2 class="with-ic" style="margin-bottom:6px">${ic('trophy', 'gold')}${tr(s.records.length > 1 ? 'Nouveaux records' : 'Nouveau record')}</h2>
-      ${s.records.map((r, i) => `<div class="list-item stagger" style="--d:${300 + i * 120}ms"><span class="grow">${esc(tr(r.name))}</span><span class="small muted">${kg(r.prev)} → <b style="color:var(--text)">${kg(r.w)} ${U()}</b></span></div>`).join('')}
-    </div>` : ''}
-    ${strong.length && !mama && !(me?.id === s.id && ((V) => V && strong.every((x) => V.rows.some((r) => r.dir > 0 && norm(r.name) === norm(x.name))))(versus(me))) ? `<div class="card strength-card"><h2 class="with-ic" style="margin-bottom:2px">${ic('up', 'up')}${tr('Mieux qu\'avant')}</h2>
-      <p class="small muted" style="margin-bottom:4px">${tr('Ta force max estimée (sur 1 rep) a monté :')}</p>
-      ${strong.map((x, i) => `<div class="list-item stagger" style="--d:${400 + i * 120}ms"><span class="grow">${esc(tr(x.name))}</span><span class="small"><span class="muted">${kg(x.from)} →</span> <b class="up">${kg(x.to)} ${U()}</b> <span class="pill green">+${kg(round1(x.to - x.from))}</span></span></div>`).join('')}
-    </div>` : ''}
     ${S.sessions.length === 1 && res.length ? `<p class="soft-note sum-note">${ic('heart')}<span>${tr('Demain ou après-demain, tes muscles peuvent être raides. C\'est normal, et ça passe en quelques jours.')}</span></p>` : ''}
     ${sumSocial()}
-    ${sumPhotoHTML()}
-    ${(() => { const r = !s.cardio && res.length ? routineFor(res.map((x) => x.name), 'after') : null; return r ? `<button class="warm-row sum-stretch" data-action="mob-open" data-id="${r.id}">${ic('waves')}<span class="grow">${tr('S\'étirer maintenant')}</span><span class="small muted">${routineMin(r)} min</span>${ic('chevR', 'chev')}</button>` : ''; })()}
-    ${summarySession()?.id === s.id ? versusHTML(summarySession()) : ''}
-    <div class="card"><h2 style="margin-bottom:6px">${tr('La prochaine fois')}</h2>
-      ${(UI.sumAll ? s.changes : s.changes.slice(0, 3)).map((c, i) => `<div class="vs-row nx-row stagger ${c.up ? 'is-up' : ''}" style="--d:${500 + i * 90}ms"><b>${esc(tr(c.name))}</b><span>${esc(c.txt)}${c.up ? ic('up') : ''}</span></div>`).join('') || `<p class="empty">${tr('Aucun changement.')}</p>`}
-      ${s.changes.length > 3 ? `<button class="plain block mini" data-action="more" data-k="sumAll" aria-expanded="${!!UI.sumAll}">${UI.sumAll ? tr('Voir moins') : tr('Voir les {n} exercices', { n: s.changes.length })}</button>` : ''}
-    </div>
+    ${sumExHTML(s, me?.id === s.id ? me : null, mama)}
+    ${sumActs(res.length ? routineFor(res.map((x) => x.name), 'after')?.id : '')}
     ${restsHTML(s)}
     ${addedNew(s).length ? `<div class="card soft row nowrap sx-keep">${ic('plus')}<span class="grow"><b>${tr('Garder dans {x} ?', { x: esc(tr(tplById(s.tpl).name)) })}</b><br><span class="small muted">${esc(addedNew(s).map((x) => tr(x.name)).join(', '))} · ${tr('ajouté aujourd\'hui')}</span></span><button class="tinted" data-action="added-keep">${tr('Garder')}</button></div>` : ''}
     ${s.free && !s.kept && res.length ? `<div class="card soft row nowrap sx-keep">${ic('plus')}<span class="grow"><b>${tr('Garder cette séance ?')}</b><br><span class="small muted">${tr('Elle rejoint ton programme, avec ces exercices et ces séries.')}</span></span><button class="tinted" data-action="free-keep">${tr('Garder')}</button></div>` : ''}
-    ${summarySession()?.id === s.id ? noteRow(summarySession()) : ''}
-    ${backupDue() ? backupCard() : ''}
+    ${backupEnd() ? backupCard() : ''}
     <div class="sum-actions"><button class="tinted with-ic" data-action="session-share" data-id="${summarySession()?.id || ''}">${ic('share')}${tr('Partager')}</button>
       <button class="primary big grow" data-action="summary-close">${tr('Terminer')}</button></div>`;
 }
 
 
+/** v0.10.281 · Photo, étirements, note : trois pastilles sur une ligne (trois cartes avant, les mêmes à chaque séance). Une photo choisie, une note écrite : en entier, juste dessous. */
+export function sumActs(stretch = '') {
+  const s = UI.summary, me = summarySession(), mine = me?.id === s.id ? me : null, L = [sumPhotoChip(), stretch ? `<button class="chip" data-action="mob-open" data-id="${stretch}">${ic('waves')}${tr('Étirements')}</button>` : '', mine && !mine.note ? `<button class="chip" data-action="note-open" data-id="${esc(mine.id)}">${ic('chat')}${tr('Note')}</button>` : ''].filter(Boolean);
+  return `${L.length ? `<div class="sum-acts n${L.length}">${L.join('')}</div>` : ''}${sumPhotoHTML()}${mine?.note ? noteRow(mine) : ''}`;
+}
 /** Badges débloqués pendant la séance. */
 export function badgesWonHTML(s) {
   return `${s.badges?.length ? `<div class="card badge-won">${s.badges.map((id, i) => { const b = BADGES.find((x) => x.id === id); return b ? `<div class="badge-won-row stagger" style="--d:${250 + i * 150}ms"><span class="badge on"><span class="badge-ic">${ic(b.ic)}</span></span><span class="grow"><span class="sub">${tr('Badge débloqué')}</span><b>${esc(tr(b.name))}</b><br><span class="small muted">${esc(tr(b.desc))}</span></span></div>` : ''; }).join('')}</div>` : ''}`;

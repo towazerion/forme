@@ -1,3 +1,4 @@
+import { versus } from './live.ts';
 import { activeDuel, ordSfx } from './social.ts';
 import { meetOn, usualMin, hourTxt } from './meet.ts';
 import { calm } from './duo.ts';
@@ -92,13 +93,16 @@ export function restMoves(P: DayPlan) {
     <div class="rest-acts"><button class="chip" data-action="mob-list">${ic('waves')}${tr('Mobilité')}</button>${(profileOf().age || 0) >= 65 && circuitMoves(CIRCUITS.find((x) => x.id === 'balance')!).ok ? `<button class="chip" data-action="ci-open" data-id="balance">${ic('user')}${tr('Équilibre')}</button>` : ''}<button class="chip" data-action="out-open">${ic('steps')}${tr('Marche')}</button><button class="chip" data-action="days-open">${ic('calendar')}${tr('Mes jours')}</button></div>`;
 }
 /** « Encore 2 séances cette semaine », sauf quand il ne reste plus assez de jours. */
-export function weekLeftTxt(today = dk()) {
+export const weekLeftTxt = (today = dk()) => { const x = weekLeft1(today); return x.t || leftN(x.n); };
+export const leftN = (n) => tr(pl(n) ? 'Encore {n} séances cette semaine' : 'Encore {n} séance cette semaine', { n });
+/** Ce qu'il reste cette semaine : un nombre de séances, ou une phrase quand le compte n'y est plus. */
+export function weekLeft1(today = dk()): { n?: number; t?: string } {
   const st = streak(today), left = Math.max(0, st.goal - st.week), log = weekLog(today), doneToday = !!log.at(-1)?.days.includes(today), room = 6 - daysBetween(weekStart(today), today) + (doneToday ? 0 : 1);
   const nx = left ? dayPlan(today)?.next : null;   // jours choisis : plus aucun d'ici dimanche
   // première semaine : on annonce ce que l'app prévoit vraiment d'ici dimanche
-  if (left && log.length <= 1 && S.sessions.length && !['sick', 'pause'].includes(dayPlan(today)?.why || '')) { const n = Math.min(left, upcoming(7, today).filter((x) => x.d <= addDays(weekStart(today), 6)).length); return n ? tr(pl(n) ? 'Encore {n} séances cette semaine' : 'Encore {n} séance cette semaine', { n }) : tr('Ta 1re semaine complète commence lundi'); }
-  if (left > room || (nx && nx > addDays(weekStart(today), 6))) return tr(log.length <= 1 ? 'Ta 1re semaine complète commence lundi' : 'Nouvelle semaine lundi');
-  return tr(pl(left) ? 'Encore {n} séances cette semaine' : 'Encore {n} séance cette semaine', { n: left });
+  if (left && log.length <= 1 && S.sessions.length && !['sick', 'pause'].includes(dayPlan(today)?.why || '')) { const n = Math.min(left, upcoming(7, today).filter((x) => x.d <= addDays(weekStart(today), 6)).length); return n ? { n } : { t: tr('Ta 1re semaine complète commence lundi') }; }
+  if (left > room || (nx && nx > addDays(weekStart(today), 6))) return { t: tr(log.length <= 1 ? 'Ta 1re semaine complète commence lundi' : 'Nouvelle semaine lundi') };
+  return { n: left };
 }
 /** v0.10.248 · Les prochaines séances, datées, si on suit l'app : on joue les jours à venir avec les mêmes règles que l'accueil (dayPlan), puis tout est remis comme avant. */
 export const upcoming = (n = 4, today = dk()): { d: string; t: any }[] => aside(() => play(n, today));
@@ -131,8 +135,10 @@ export function openDays() {
   showSheet();
 }
 
+/** v0.10.281 · Exercices faits mieux que la fois d'avant (le Bilan comptait tout exercice réussi : « 13 progressions » après deux séances). */
+export const upsOf = (ss) => new Set(ss.flatMap((s) => (versus(s)?.rows || []).filter((r) => r.dir > 0).map((r) => norm(r.name)))).size + ss.filter((s) => s.cardio?.up).length;
 /* ---------- Bilan d'une semaine ---------- */
-export type WeekFacts = { ws: string; we: string; n: number; goal: number; ups: number; recs: number; foodDays: number; kcal: number | null; aim: number | null; prot: number | null; dW: number | null; gain: { n: string; a: string; b: string } | null; min: number; unkP: boolean; ticks: number; okDays: number };
+export type WeekFacts = { ws: string; we: string; n: number; goal: number; ups: number; fresh: number; recs: number; foodDays: number; kcal: number | null; aim: number | null; prot: number | null; dW: number | null; gain: { n: string; a: string; b: string } | null; min: number; unkP: boolean; ticks: number; okDays: number };
 export function weekFacts(ws, today = dk()): WeekFacts {
   const we = addDays(ws, 6), to = we < today ? we : today, ss = S.sessions.filter((s) => s.date >= ws && s.date <= to), res = ss.flatMap((s) => s.results || []);
   // jours vraiment notés : un jour resté sous la moitié de l'objectif est sans doute incomplet
@@ -149,7 +155,7 @@ export function weekFacts(ws, today = dk()): WeekFacts {
     const W = topW(r) || 0, now = repsAt(r), old = S.sessions.filter((s) => s.date < ws).flatMap((s) => s.results.filter((x) => norm(x.name) === norm(r.name) && (x.outcome === 'done' || x.outcome === 'easy') && Math.abs((topW(x) || 0) - W) <= 0.01).map(repsAt)), was = Math.max(0, ...old);
     if (was && now > was && now / was - 1 > best && W >= 0) { best = now / was - 1; const u = timed(r.name) ? 's' : tr('reps'); gain = { n: r.name, a: String(was), b: W > 0 ? tr('{n} {u} à {w}', { n: now, u, w: `${catalogOf(r.name)?.bw ? '+' : ''}${kg(W)} ${U()}` }) : `${now} ${u}` }; }
   }
-  return { ws, we, n: weekLog(today).find((w) => w.ws === ws)?.n || 0, goal: perWeekAt(ws), ups: res.filter((r) => ['weight', 'reps', 'range'].includes(r.next)).length + ss.filter((s) => s.cardio?.up).length, recs: res.filter((r) => r.record).length,
+  return { ws, we, n: weekLog(today).find((w) => w.ws === ws)?.n || 0, goal: perWeekAt(ws), ups: upsOf(ss), fresh: !S.sessions.some((s) => s.date < ws) ? new Set(res.filter((r) => r.outcome && r.outcome !== 'skip').map((r) => norm(r.name))).size : 0, recs: res.filter((r) => r.record).length,
     // v0.10.251 : les jours marqués « Atteint » comptent aussi
     foodDays: days.length, ticks: daysBetween(ws, to) === 6 ? foodWeek(to).logged : 0, okDays: daysBetween(ws, to) === 6 ? foodWeek(to).ok : 0, kcal: av(kcalOf), aim: av(kcalGoalOf), prot: av(protOf), dW: a != null && b != null ? Math.round((a - b) * 1000) / 1000 : null, unkP: days.some((d) => mealsOf(d).some((m) => m.pu)), gain,
     // v0.10.245 : les minutes des activités comptées comme séance aussi (« 5 séances » mais le temps de 4)
@@ -204,7 +210,7 @@ export function weekCard(today = dk()) {
   return `<div class="card week-card"><div class="row between nowrap"><h2>${tr('Ta semaine {x}', { x: weekSpan(ws) })}</h2></div>
     ${F.n ? line('dumbbell', ses(F), `${nf(F.min)} min${F.recs && !mamaQuiet() ? ` · ${tr(pl(F.recs) ? '{n} records' : '{n} record', { n: F.recs })}` : ''}`) : ''}
     ${weekLog(today).find((w) => w.ws === ws)?.status === 'joker' && !calm(today) && streak(today).n > 0 ? line('flame', tr('Ta série continue'), tr('Une semaine incomplète par mois ne la coupe pas.')) : ''}
-    ${F.gain ? line('up', esc(tr(F.gain.n)), `${F.gain.a} → ${F.gain.b}`) : ''}
+    ${F.gain && !mamaQuiet() ? line('up', esc(tr(F.gain.n)), `${F.gain.a} → ${F.gain.b}`) : ''}
     ${F.foodDays >= 3 ? line('food', tr('{a} kcal par jour en moyenne', { a: nf(F.kcal) }), tr('pour {a} prévues · {p} g de protéines · {n} jours notés', { a: nf(F.aim), p: `${nf(F.prot)}${F.unkP ? '+' : ''}`, n: F.foodDays })) : F.ticks >= 3 ? line('food', tr(pl(F.okDays) ? 'Calories atteintes {a} jours sur 7' : 'Calories atteintes {a} jour sur 7', { a: F.okDays })) : ''}
     ${F.dW != null && !mamaNoGoal() ? line('scale', `${round1(F.dW) > 0 ? '+' : ''}${bwN(F.dW)} ${BU()}`, tr('poids moyen, par rapport à la semaine d\'avant')) : ''}
     ${weekFriendsRow(today)}

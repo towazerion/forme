@@ -8,11 +8,11 @@ import { LANGS, getLang, pl, tr } from './i18n.ts';
 import { AV_COLORS, amisFeedHTML, avatar, dropSessionPhoto, weeksOf } from './amis.ts';
 import { cleanEmail, CLOUD, cloudAddFriend, cloudAnswerFriend, cloudBlock, cloudBoot, cloudCache, cloudCheer, cloudDeleteAccount, cloudGoogle, cloudInvitePreview, cloudJoinChallenge, cloudMsg, cloudNonce, cloudNudge, cloudOn, cloudPostSession, cloudPushScores, cloudPushSummary, cloudPut, cloudQueue, cloudRefresh, cloudRemoveFriend, cloudReport, cloudRpc, cloudSendCode, cloudSignOut, cloudState, cloudUnpost, cloudUser, cloudVerify, foreignData, validEmail, lateOnline } from './cloud.ts';
 import { confirmClubJoin } from './clubs.ts';
-import { $, S, UI, addDays, daysBetween, defaults, dk, esc, exName, fmtDate, forgetLocal, round1, save, setS, weekStart } from './core.ts';
+import { $, S, UI, addDays, daysBetween, defaults, dk, esc, exName, fmtDate, forgetLocal, fromKey, round1, save, setS, weekStart } from './core.ts';
 import { cyc } from './cycle.ts';
 import { defaultVis, friendActsHTML, friendExtrasHTML, friendLine, momentsOn, refreshPost, duoCardHTML } from './feedlife.ts';
 import { mountLumi, ambient } from './fx.ts';
-import { lumi } from './home.ts';
+import { backupDue, lumi } from './home.ts';
 import { onlineLevel } from './level.ts';
 import { renderOnboard } from './main.ts';
 import { avOf, heroHTML, monthYear, showcaseHTML, syncProfile } from './profile.ts';
@@ -145,7 +145,8 @@ export const andList = (L: string[]) => (L.length > 3 ? tr('{a}, {b} et {n} autr
 /** Sans compte : un seul appel discret sur l'accueil, une fois quelques séances faites. */
 export function onlineHomeInvite() {
   if (!cloudOn() || cloudUser() || CLOUD.required || !(CLOUD.google || CLOUD.email) || S.sessions.length < 2 || S.settings.socialHide) return '';
-  return `<button class="ch-line soc-line" data-action="fr-signin">${ic('users')}<span class="grow">${tr(S.owner ? 'Reconnecte-toi pour retrouver tes amis' : 'Entraîne-toi avec un ami')}</span>${ic('chevR', 'chev')}</button>`;
+  const safe = !S.owner && backupDue() && fromKey(dk()).getDate() % 2 === 0;   // v0.10.281 : un jour sur deux, la sauvegarde
+  return `<button class="ch-line soc-line" data-action="fr-signin">${ic(safe ? 'shield' : 'users')}<span class="grow">${S.owner ? tr('Reconnecte-toi pour retrouver tes amis') : safe ? tr('Mets tes {n} séances à l\'abri', { n: S.sessions.length }) : tr('Entraîne-toi avec un ami')}</span>${ic('chevR', 'chev')}</button>`;
 }
 /** Signes restés sans suite : ni séance ni sport de ma part depuis, ni signe ou rendez-vous envoyé en retour. */
 const movedSince = (t) => S.sessions.some((s) => s.end > t) || Object.entries<any>(S.activities || {}).some(([d, L]) => d >= dk(new Date(t)) && Array.isArray(L) && L.some((a) => actCounts(a) && (a.at ? a.at > t : d > dk(new Date(t)))));   // un sport noté vaut une séance, comme pour la série

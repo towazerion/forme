@@ -2,7 +2,7 @@ import { homeSocial } from './moves.ts';
 import { GOALS } from './plan.ts';
 import { miniHero } from './pace.ts';
 import { setsHTML } from './foodlog.ts';
-import { softDay, dayPlan, myDays, planSub, restMoves, weekCard, weekLeftTxt, goalFit, goalFitHTML } from './day.ts';
+import { softDay, dayPlan, myDays, planSub, restMoves, weekCard, weekLeft1, leftN, goalFit, goalFitHTML } from './day.ts';
 import { VIEWS } from './consts.ts';
 import { CARDIO, cardioGroups, stageLabel, stageRows, stageTxt, timelineHTML, tplDuration, trackBlocks, trackOf, cdBackTxt, cdPlan, mamaCdTxt, cdSwap, tplReady } from './cardio.ts';
 import { careHeroNote, sickOn, recovLeft } from './care.ts';
@@ -77,6 +77,9 @@ VIEWS.home = () => {
   // v0.9.97 · après l'accouchement, avant le feu vert : « Repos actif » à la place de la séance (js/mama.ts)
   const restH = mamaAlertHero(today) || (!sessionToday ? mamaRestHero(today) : '');   // v0.10.246 : un signe d'alerte passe avant tout
   const quiet = mamaQuiet(today) || !!mamaAlert(today);   // enceinte, naissance ou arrêt récent, alerte : pas de « 0/3 cette semaine »
+  // v0.10.281 : sans compte, une seule invitation sur l'accueil ; elle parle de la sauvegarde un jour sur deux (deux portes ouvraient la même fenêtre)
+  const urgent = backupUrgent(), invite = urgent ? '' : onlineHomeInvite(), social = homeSocial(() => invite), covered = !!invite && social === invite && !S.owner && !S.lastBackup;
+  const left = quiet ? null : weekLeft1(today);
   const streakCard = `<div class="card today-card ${st.todayOn ? 'lit' : ''}">
     <div class="tks">
       ${task(sessionToday, restH ? 'steps' : off ? 'moon' : 'dumbbell', tr(restH || (off && !sessionToday) ? 'Repos' : 'Séance'), tr(sessionToday ? 'faite' : restH ? 'actif' : off ? (P.why === 'week' ? 'semaine faite' : 'aujourd\'hui') : 'à faire'), sessionToday ? '' : 'hero-open', 't-sess', off && !restH ? 100 : 0)}
@@ -86,11 +89,11 @@ VIEWS.home = () => {
     <div class="streak-hero ${st.n || st.todayOn ? 'on' : ''}">
       <span class="flame-b">${ic('flame')}</span>
       <span class="grow"><span class="streak-n">${st.n ? `${st.n}<small> ${tr(pl(st.n) ? 'semaines d\'affilée' : 'semaine d\'affilée')}</small>` : quiet ? tr('À ton rythme') : `${nWeek}/${goalW}<small> ${tr('cette semaine')}</small>`}</span>
-        <span class="streak-sub">${st.todayOn ? tr('Semaine complète') : pauseOn() ? tr('Série en pause') : quiet ? (st.n ? tr('À ton rythme') : nWeek ? tr(pl(nWeek) ? '{n} séances cette semaine' : '{n} séance cette semaine', { n: nWeek }) : tr('aucun compte à tenir')) : weekLeftTxt(today)}</span></span>
+        <span class="streak-sub">${st.todayOn ? tr('Semaine complète') : pauseOn() ? tr('Série en pause') : quiet ? (st.n ? tr('À ton rythme') : nWeek ? tr(pl(nWeek) ? '{n} séances cette semaine' : '{n} séance cette semaine', { n: nWeek }) : tr('aucun compte à tenir')) : left.t || (st.n ? tr('{a}/{b} cette semaine', { a: nWeek, b: goalW }) : left.n === goalW - nWeek ? '' : leftN(left.n))}</span></span>
       ${levelChip()}
     </div>
     <div class="week-strip"><div class="week mini" role="img" aria-label="${esc((() => { const L = [...Array(7)].map((_, i) => addDays(ws, i)).filter((k) => done.has(k)).map((k) => fromKey(k).toLocaleDateString(LOC(), { weekday: 'long' })); return L.length ? tr('Séances faites : {d}', { d: L.join(', ') }) : tr('Pas encore de séance cette semaine'); })())}">${week}</div></div>
-    ${homeSocial(onlineHomeInvite)}
+    ${social}
   </div>`;
 
   // 2. Prochaine séance : repliée (nom, durée, muscles, Démarrer), dépliable pour voir les exercices
@@ -127,7 +130,7 @@ VIEWS.home = () => {
           <span class="hero-meta">${cd ? `${tr(CARDIO[T.act].name)} · ${stageLabel(cd)} · ${mins} min` : !todayX.length ? tr('Rien qui te convienne aujourd\'hui : prends une autre séance') : tr(pl(todayX.length) ? '{n} exercices · ~{min} min' : '{n} exercice · ~{min} min', { n: todayX.length, min: mins })}<span class="fold-chev">${ic('chevR')}</span></span></span>
       </button>
       ${cd ? `<div class="hero-cardio"><span class="cd-ic">${ic(CARDIO[T.act].icon)}</span><span class="grow"><b>${esc(stageTxt(cd.track, cd.stage))}</b>${timelineHTML(trackBlocks(cd.track, cd.stage))}</span></div>`
-        : `<div class="hero-muscles">${groups.map((g) => `<span class="mrec ${recState(rec, g)}">${muscleBadge(g, 30)}</span>`).join('')}</div>`}
+        : !groups.length ? '' : `<button class="hero-muscles" data-action="goto" data-tab="progress" data-p="muscles" aria-label="${tr('Récupération de tes muscles')}">${groups.map((g) => `<span class="mrec ${recState(rec, g)}">${muscleBadge(g, 30)}</span>`).join('')}</button>`}
       ${heroNotes}
       <div class="fold-body" ${open ? '' : 'inert'}><div>
         ${cd ? `<div class="cd-rows">${stageRows(cd.track, cd.stage)}</div>`
@@ -161,9 +164,9 @@ ${foot}
   const duo = pregInfo() ? `${cycleCard()}${mamaWeightCard()}`
     : cycleOn() && !mamaOn() ? (cycleLead() ? cycleCard(mamaNoGoal(today) ? '' : weightFoot) + (mamaNoGoal(today) ? postWeightCard() : '') : mamaNoGoal(today) ? postWeightCard(cycleStrip()) : weightCard(cycleStrip()))
     : mamaNoGoal(today) ? `${cycleCard()}${postWeightCard()}` : `${cycleCard()}${weightCard()}`;
-  return `${backupUrgent() ? backupCard() : ''}${hero}${skillHomeCard()}${streakCard}${weekCard(today)}
+  return `${urgent ? backupCard() : ''}${hero}${skillHomeCard()}${streakCard}${weekCard(today)}
   ${duo}
-  ${backupDue() && !backupUrgent() ? backupCard() : ''}`;
+  ${backupDue() && !urgent && !covered ? backupCard() : ''}`;
 };
 
 /* Sauvegarde : rappel chaque semaine, en haut de l'accueil (et en orange) au-delà de 2 semaines. */
@@ -172,6 +175,8 @@ export const backupAge = () => (S.lastBackup ? daysBetween(S.lastBackup, dk()) :
 // backupAt = dernière ÉCRITURE du compte : une semaine sans rien noter, et l'alerte sortait alors que la synchro venait de passer. syncAt = dernière synchro réussie ; de retour après des vacances, on attend le résultat avant d'alerter
 export const onlineSaved = () => { if (!cloudUser()) return false; const o = cloudState(), at = Date.parse(o.syncAt || o.backupAt || ''); return !o.backupErr || (at > 0 && Date.now() - at < 7 * 864e5); };
 export const backupDue = () => S.sessions.length >= 2 && backupAge() >= 7 && !onlineSaved();
+/** v0.10.281 · Fin de séance : sans aucune copie, une seule fois, à la 3e (c'était à chaque séance, en plus des deux lignes de l'accueil). Compte en panne ou export régulier : comme avant. */
+export const backupEnd = () => backupDue() && (!!cloudUser() || !cloudOn() || !!S.owner || !!S.lastBackup || S.sessions.length === 3);
 export const backupUrgent = (k = dk()) => {
   if (!backupDue() || !(S.lastBackup ? backupAge() >= 14 : S.sessions.length >= 6)) return false;
   // v0.10.276 : sans compte, en haut un jour par semaine ; le reste du temps, en bas (c'était le premier mot de l'app à chaque retour)

@@ -1,6 +1,6 @@
 import { neighborLift, suggestWeight } from './plan.ts';
 import { nf, pl, tr } from './i18n.ts';
-import { S, U, UI, catalogOf, esc, fmtDate, fmtDur, kg, norm, round1, timed, tplById } from './core.ts';
+import { S, U, UI, catalogOf, esc, fmtDate, fmtDur, kg, norm, round1, timed, topW, tplById } from './core.ts';
 import { exHistory, setsOfResult } from './progress.ts';
 import { lastResult, loadTxt, max1, sugFor } from './session.ts';
 import { fmtTons, sessionVolume } from './stats.ts';
@@ -111,35 +111,54 @@ export function restsHTML(s) {
 }
 
 /* ---------- Face à la séance précédente ---------- */
+/** Une clé par exercice d'une séance ; le même exercice deux fois (lourd puis léger) : une clé chacun. Avant, le deuxième effaçait le premier. */
+const keyed = (R): [string, any][] => { const n = new Map<string, number>(); return (R || []).map((r) => { const k = norm(r.name), i = n.get(k) || 0; n.set(k, i + 1); return [i ? `${k}#${i}` : k, r]; }); };
+const doneOf = (R) => new Map<string, any>(keyed(R).filter(([, r]) => r.outcome && r.outcome !== 'skip'));
 const plain = (s) => s && !s.cardio && s.results?.length && !s.soft && !s.short && !s.fast && !s.away && !s.deload && !s.back;   // v0.10.239 : raccourcie ou faite ailleurs : pas comparable
 /** Compare aux mêmes exercices de la dernière séance du même nom ; null si l'une des deux était allégée. */
 export function versus(s) {
   if (!plain(s)) return null;
   const i = S.sessions.indexOf(s), prev = S.sessions.slice(0, i < 0 ? S.sessions.length : i).reverse().find((x) => plain(x) && x.id !== s.id && ((s.tplId && x.tplId === s.tplId) || norm(x.name) === norm(s.name)));
   if (!prev) return null;
-  const did = (x) => new Map<string, any>(x.results.filter((r) => r.outcome && r.outcome !== 'skip').map((r) => [norm(r.name), r])), A = did(prev), B = did(s), both = [...B.keys()].filter((k) => A.has(k));
+  const A = doneOf(prev.results), B = doneOf(s.results), both = [...B.keys()].filter((k) => A.has(k));
   if (!both.length) return null;
   const vol = (M) => sessionVolume({ results: both.map((k) => M.get(k)) }), rows = [];
   for (const k of both) {
     const a = A.get(k), b = B.get(k), t = (r) => setsShort(r), sum = (r) => setsOfResult(r).reduce((n, x) => n + x.reps * (x.w > 0 ? x.w : 1), 0), bw = !!catalogOf(b.name)?.bw, top = (r) => Math.max(...setsOfResult(r).map((x) => (bw || !(x.w > 0) ? (U() === 'lb' ? 220 : 100) + (x.w || 0) : x.w) * (1 + x.reps / 30)));   // au poids du corps : lest et assistance sur la même échelle
-    const w = (a.w || 0) !== (b.w || 0), lt = (r) => (w && !mixed(r) ? ` ${tr('à')} ${loadTxt(r.w, bw) || tr('poids du corps')}` : '');
+    const w = (a.w || 0) !== (b.w || 0), sec = timed(b.name), lt = (r) => `${sec && !mixed(r) ? ' s' : ''}${w && !mixed(r) ? ` ${tr('à')} ${loadTxt(r.w, bw) || tr('poids du corps')}` : ''}`, reps = (r) => setsOfResult(r).reduce((n, x) => n + x.reps, 0);
     if (t(a) === t(b) && !w) continue;
-    const d = top(b) - top(a), dir = Math.abs(d) > 0.05 ? Math.sign(d) : Math.sign(sum(b) - sum(a));
-    rows.push({ name: b.name, from: t(a) + lt(a), to: t(b) + lt(b), dir });
+    // v0.10.281 : une charge plus lourde réussie est toujours une hausse (60 kg × 12 puis 65 kg × 8 : les reps repartent du bas, c'est prévu)
+    // relecture : plus lourd mais raté (65 kg × 8 · 8 · 7), ou arrêté en route : ou raté avec moins de reps en tout (12 · 8 · 8 après 3 × 10) : jamais une hausse, même si une série seule est plus forte ; et finir un exercice coupé la dernière fois n'en est pas une
+    const heavy = (topW(b) || 0) > (topW(a) || 0) + 0.01, more = heavy && !b.of && (b.outcome === 'done' || b.outcome === 'easy');
+    const d = top(b) - top(a), raw = Math.abs(d) > 0.05 ? Math.sign(d) : a.of ? 0 : Math.sign(sum(b) - sum(a)), dir = more ? 1 : heavy || b.of || (b.outcome === 'fail' && sum(b) < sum(a)) ? Math.min(0, raw) : raw;
+    rows.push({ k, name: b.name, from: t(a) + lt(a), to: t(b) + lt(b), dir, more, less: more && a.w < 0, long: sec, reps: reps(b) > reps(a) });   // less : moins d'aide ; long : exercice tenu
   }
   return { date: prev.date, id: prev.id, dv: vol(B) - vol(A), dt: Math.round(((s.duration || 0) - (prev.duration || 0)) / 60), rows: rows.sort((x, y) => y.dir - x.dir), n: both.length };
 }
-/** « +320 kg · 4 min de moins » */
+/** « +320 kg · 4 min de moins ». v0.10.281 : le tonnage baisse quand la charge monte ; il ne s'affiche en baisse que si rien n'a progressé. */
 export function versusTxt(v) {
   const out = [];
-  if (Math.abs(v.dv) >= 1) out.push(`${v.dv > 0 ? '+' : '−'}${fmtTons(Math.abs(v.dv))}`);
+  if (v.dv >= 1 || (v.dv <= -1 && !v.rows.some((r) => r.dir > 0))) out.push(`${v.dv > 0 ? '+' : '−'}${fmtTons(Math.abs(v.dv))}`);
   if (v.dt && Math.abs(v.dt) < 180) out.push(tr(v.dt < 0 ? '{n} min de moins' : '{n} min de plus', { n: nf(Math.abs(v.dt)) }));
   return out.join(' · ') || (v.rows.length ? '' : tr('la même chose, au kilo près'));
 }
-export function versusHTML(s) {
-  const v = versus(s); if (!v) return '';
-  return `<div class="card versus"><h2 style="margin-bottom:2px">${tr('Face au {d}', { d: fmtDate(v.date, { day: 'numeric', month: 'long' }) })}</h2><p class="small muted" style="margin-bottom:4px">${versusTxt(v)}${v.rows.length ? '' : ` · ${tr('mêmes séries, mêmes charges')}`}</p>
-    ${v.rows.slice(0, 8).map((r) => `<div class="vs-row ${r.dir > 0 ? 'is-up' : ''}"><b>${esc(tr(r.name))}</b><span>${esc(r.from)} → <i>${esc(r.to)}</i>${r.dir > 0 ? ic('up') : ''}</span></div>`).join('')}</div>`;
+/** v0.10.281 · Fin de séance : une ligne par exercice fait (ce qui a changé, une coupe si c'est un record, la suite).
+    Avant, trois listes des mêmes exercices se contredisaient : fêté (« 60 → 65 kg »), compté en baisse (« −1,3 t »), puis annoncé. quiet : grossesse, ni record ni comparaison. */
+export function sumExHTML(s, me, quiet = false) {
+  if (!s.changes?.length) return `<div class="card"><p class="empty">${tr('Aucun changement.')}</p></div>`;
+  const V = quiet || !me ? null : versus(me), by = new Map<string, any>((V?.rows || []).map((x) => [x.k, x])), res = doneOf(s.results), recs = quiet ? [] : [...(s.records || [])], strs = quiet ? [] : [...(s.strength || [])];
+  // chaque ligne prend SON résultat, SON record : le même exercice peut être là deux fois
+  const left = [...res.keys()], pick = (L, ok) => { const i = L.findIndex(ok); return i < 0 ? null : L.splice(i, 1)[0]; };
+  const rows = s.changes.map((c) => { const n = norm(c.name), k = pick(left, (x) => norm(res.get(x).name) === n) ?? n, v = by.get(k), r = res.get(k), twin = s.changes.filter((x) => norm(x.name) === n).length > 1, top = !!pick(recs, (x) => norm(x.name) === n && (!twin || !r || x.w === topW(r))), st = pick(strs, (x) => norm(x.name) === n); return { c, v, r, top, st: v?.dir > 0 || top ? null : st }; }).sort((x, y) => +y.top - +x.top || (y.v?.dir > 0 ? 1 : 0) - (x.v?.dir > 0 ? 1 : 0));
+  const did = (r) => { const t = r ? setsShort(r) : ''; return !t || mixed(r) ? t : `${t}${timed(r.name) ? ' s' : ''}${loadTxt(r.w, !!catalogOf(r.name)?.bw) ? ` ${tr('à')} ${loadTxt(r.w, !!catalogOf(r.name)?.bw)}` : ''}`; };
+  const cnt = (ok) => (V ? V.rows.filter((r) => r.dir > 0 && ok(r)).length : 0), up = cnt((r) => r.more && !r.less), less = cnt((r) => r.less), lg = cnt((r) => !r.more && r.long && r.reps), rp = cnt((r) => !r.more && !r.long && r.reps), won = rows.filter((x) => x.top).length;
+  const facts = !V ? '' : [up ? tr(pl(up) ? '{n} charges en hausse' : '{n} charge en hausse', { n: up }) : '', rp ? tr(up ? '{n} avec plus de reps' : pl(rp) ? '{n} exercices avec plus de reps' : '{n} exercice avec plus de reps', { n: rp }) : '', less ? tr(pl(less) ? '{n} exercices avec moins d\'aide' : '{n} exercice avec moins d\'aide', { n: less }) : '', lg ? tr(pl(lg) ? '{n} exercices tenus plus longtemps' : '{n} exercice tenu plus longtemps', { n: lg }) : '', V.dv >= 1 ? `+${fmtTons(V.dv)}` : ''].filter(Boolean).join(', ') || (V.rows.length ? '' : tr('mêmes séries, mêmes charges'));
+  const n = rows.length, L = n > 8 && !UI.sumAll ? rows.slice(0, 6) : rows;
+  return `<div class="card sx-card ${won ? 'record-card shine' : ''}"><div class="row between nowrap"><h2>${tr(pl(n) ? 'Tes {n} exercices' : 'Ton exercice', { n })}</h2>${won ? `<span class="pill gold">${ic('trophy')}${tr(pl(won) ? '{n} records' : '{n} record', { n: won })}</span>` : ''}</div>
+    ${facts ? `<p class="small muted sx-facts">${tr('Face au {d}', { d: fmtDate(V.date, { day: 'numeric', month: 'long' }) })}${tr(' :')} ${facts}</p>` : ''}
+    ${L.map((x, i) => `<div class="vs-row stagger ${x.v?.dir > 0 ? 'is-up' : ''}" style="--d:${300 + i * 70}ms"><b>${esc(tr(x.c.name))}${x.top ? ic('trophy', 'gold') : ''}</b><span>${x.v ? `${esc(x.v.from)} → <i>${esc(x.v.to)}</i>${x.v.dir > 0 ? ic('up') : ''}` : esc(did(x.r))}</span>${x.st ? `<small class="sx-st">${tr('force max estimée')}${tr(' :')} ${kg(x.st.from)} → ${kg(x.st.to)} ${U()}${ic('up')}</small>` : ''}${x.c.txt ? `<small>${esc(x.c.nx ? tr('La prochaine fois, {x}', { x: x.c.txt }) : cap(x.c.txt))}</small>` : ''}</div>`).join('')}
+    ${n > 8 ? `<button class="plain block mini" data-action="more" data-k="sumAll" aria-expanded="${!!UI.sumAll}">${UI.sumAll ? tr('Voir moins') : tr('Voir les {n} exercices', { n })}</button>` : ''}</div>`;
 }
+const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 /** Une ligne, dans le détail d'une ancienne séance. */
 export const versusLine = (s) => { const v = versus(s); return v ? `<p class="small muted center vs-line">${tr('Face au {d}', { d: fmtDate(v.date, { day: 'numeric', month: 'long' }) })}${tr(' :')} ${versusTxt(v) || tr(pl(v.rows.length) ? '{n} exercices ont changé' : '{n} exercice a changé', { n: v.rows.length })}</p>` : ''; };

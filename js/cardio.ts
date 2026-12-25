@@ -6,15 +6,14 @@ import { inSess, miniCd } from './pace.ts';
 import { LOC, getLang, tr } from './i18n.ts';
 import { WHO_MIN } from './consts.ts';
 import { halted } from './duo.ts';
-import { sumPhotoHTML } from './amis.ts';
 import { addDays, capacityOf, distT, distV, dk, DU, esc, fmtDur, fmtMin, kg, MI, nextTemplate, round1, S, save, tplById, UI, uid, weightStatus, z2, summarySession, actsOf, daysBetween } from './core.ts';
 import { onlineAfterSession } from './friends.ts';
-import { backupCard, backupDue, glassSlot, lumi } from './home.ts';
+import { backupCard, glassSlot, lumi, backupEnd } from './home.ts';
 import { GPS, gpsAble, gpsStart, gpsStop, gpsTxt } from './gps.ts';
 import { pregInfo, postEarly, postInfo, mamaHold, restWalk, mamaAlertBar, mamaStop, lost } from './mama.ts';
 import { ageNow, profileOf, tplMinutes } from './plan.ts';
 import { render } from './render.ts';
-import { badgesWonHTML, confettiHTML, streak, streakAfter, sessionHead } from './session.ts';
+import { badgesWonHTML, confettiHTML, streak, streakAfter, sessionHead, sumActs } from './session.ts';
 import { checkChallenges } from './social.ts';
 import { cardioKm, earnedBadges } from './stats.ts';
 import { beep, buzz, ic, keepAwake, stopTimer } from './ui.ts';
@@ -564,7 +563,7 @@ export function cardioSummaryView(s, first) {
       <div class="sub">${tr('séance terminée · prochaine : {n}', { n: esc(tr(s.next || '–')) })}</div>
     </div>
     <div class="card sum-stats">
-      <div class="stats">
+      <div class="stats three">
         ${tile(Math.max(1, Math.round(s.duration / 60)), 'min', tr('d\'effort'), '', 0)}
         ${tile(s.kcal, 'kcal', tr('brûlées'), 'good', 1)}
         ${s.km ? tile(kg(distV(s.km)), DU(), pace ? `<i class="pace">${pace}</i>` : tr('distance'), '', 2) : tile(s.stage + 1, `/${n}`, tr('palier'), '', 2)}
@@ -573,15 +572,14 @@ export function cardioSummaryView(s, first) {
     </div>
     ${badgesWonHTML(s)}
     ${sumSocial()}
-    ${sumPhotoHTML()}
     <div class="card"><h2 style="margin-bottom:8px">${tr('Ton parcours')}</h2>
       <div class="cd-stages">${T.stages.map((_, i) => `<i class="${i < nx.stage ? 'done' : i === nx.stage ? 'now' : ''}"></i>`).join('')}</div>
       <div class="list-item stagger" style="--d:400ms"><span class="grow"><b>${esc(tr(T.name))}</b><br><span class="small muted">${esc(nextStageTxt(s.track, nx))}</span></span>${nx.kind === 'up' ? `<span class="pill green">${ic('up')}${tr('palier {n}', { n: nx.stage + 1 })}</span>` : ''}</div>
     </div>
     <div class="card"><div class="row between" style="margin-bottom:8px"><h2>${tr('Cœur en forme')}</h2><span class="small muted">${tr('7 derniers jours')}</span></div>
       ${heartBar(hm)}</div>
-    ${backupDue() ? backupCard() : ''}
-    ${['run', 'rope'].includes(T.act) ? cdRoutine('crun', 'Après la course', 'sum-stretch') : ''}
+    ${sumActs(['run', 'rope'].includes(T.act) ? 'crun' : '')}
+    ${backupEnd() ? backupCard() : ''}
     <div class="sum-actions"><button class="tinted with-ic" data-action="session-share" data-id="${summarySession()?.id || ''}">${ic('share')}${tr('Partager')}</button>
       <button class="primary big grow" data-action="summary-close">${tr('Terminer')}</button></div>`;
 }

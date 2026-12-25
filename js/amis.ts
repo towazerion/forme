@@ -262,12 +262,12 @@ export async function feedPhotoTidy(now = Date.now()) {
 }
 /** Bloc photo de l'écran de fin de séance (v0.9.85) : une photo choisie une fois, pour le partage (tes chiffres dessus)
     et, si tu veux, pour le fil de tes amis. Sans compte aussi : la photo reste sur le téléphone. */
+export const sumPhotoChip = () => (!UI.summary || UI.summary.pic || S.settings.feedPhoto === false ? '' : `<label class="chip">${ic('camera')}${tr('Photo')}<input type="file" accept="image/*" id="sum-photo-file" hidden></label>`);
 export function sumPhotoHTML() {
   const s = UI.summary;
   if (!s || S.settings.feedPhoto === false) return '';
   const feed = !!(cloudUser() && s.posted && !s.unposted);
-  if (!s.pic) return `<label class="card sum-pic-add">${ic('camera')}<span class="grow"><b>${tr('Ajoute une photo')}</b><small>${tr(feed && watched() ? 'Tes chiffres viennent dessus, et tes amis la voient dans le fil' : 'Tes chiffres viennent dessus')}</small></span>${ic('chevR', 'chev')}
-    <input type="file" accept="image/*" id="sum-photo-file" hidden></label>`;
+  if (!s.pic) return feed && watched() && S.settings.photoToFeed !== false ? `<p class="small muted center sum-pic-who">${tr('Ta photo sera visible par tes amis dans le fil.')}</p>` : '';
   return `<div class="card sum-pic">
     <div class="sum-pic-img${s.picCard ? ' ready' : ''}" style="background-image:url('${s.picCard || s.pic}')"><button class="sum-pic-open" data-action="sum-photo-share" aria-label="${tr('Partager sur ma photo')}"></button></div>
     <button class="primary block with-ic" data-action="sum-photo-share">${ic('share')}${tr('Partager sur ma photo')}</button>
@@ -281,17 +281,21 @@ export async function sumPhotoFeed(on) {
   const s = UI.summary; if (!s?.posted) return;
   s.photoFeed = on;
   if (on && s.picFile && !s.photo) {
+    if (s.photoBusy) { render(); return; }   // l'envoi en cours finira par la dernière photo choisie
     s.photoBusy = true; render();
-    try { s.photo = await addSessionPhoto(s.picFile, s.posted); }
-    catch (e) { s.photoFeed = false; toast(e instanceof CloudError ? cloudMsg(e) : tr('Impossible d\'envoyer cette photo')); }
-    s.photoBusy = false; render();
+    let f;
+    try { do { f = s.picFile; s.photo = await addSessionPhoto(f, s.posted); } while (s.photoFeed && s.picFile && s.picFile !== f); }
+    catch (e) { s.photo ||= s.photoOld || null; s.photoFeed = !!(s.photoFeed && s.photo); if (s.pic) toast(e instanceof CloudError ? cloudMsg(e) : tr('Impossible d\'envoyer cette photo')); }
+    s.photoBusy = false; s.photoOld = null;
+    if (s.photo && (!s.photoFeed || s.unposted)) await unfeed(s); else render();   // retirée pendant l'envoi : elle restait chez les amis
     return;
   }
-  if (!on && s.photo) {
-    s.photo = null; render();
-    try { await cloudRpc('set_event_photo', { p_u: String(s.posted).slice(0, 24), p_on: false }); } catch (e) { /* hors ligne : la ligne garde son drapeau, l'image manquera */ }
-    dropSessionPhoto(s.posted);
-  }
+  if (!on && s.photo) await unfeed(s);
+}
+async function unfeed(s) {
+  s.photo = null; render();
+  try { await cloudRpc('set_event_photo', { p_u: String(s.posted).slice(0, 24), p_on: false }); } catch (e) { /* hors ligne : la ligne garde son drapeau, l'image manquera */ }
+  return dropSessionPhoto(s.posted);
 }
 /** Aperçu tout de suite : tes chiffres déjà posés sur la photo (style choisi, format 4:5). */
 async function sumPhotoPreview(s) {
@@ -308,6 +312,7 @@ export function sumPhotoPick(f) {
   const s = UI.summary; if (!s || !f) return;
   if (s.pic) URL.revokeObjectURL(s.pic);
   if (s.picCard) URL.revokeObjectURL(s.picCard);
+  if (s.photo) { s.photoOld = s.photo; s.photo = null; }   // « Changer » : la nouvelle remplace l'ancienne chez les amis aussi (l'ancienne y restait, et l'écran disait « Ajoutée »)
   Object.assign(s, { pic: URL.createObjectURL(f), picFile: f, picCard: null });
   sumPhotoPreview(s);
   if (cloudUser() && s.posted && !s.unposted && S.settings.photoToFeed !== false) { sumPhotoFeed(true); return; }

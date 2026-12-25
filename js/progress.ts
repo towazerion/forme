@@ -1,6 +1,6 @@
 import { calm } from './duo.ts';
 import { isStack, stepsTxt } from './steps.ts';
-import { weekFacts, weekSpan } from './day.ts';
+import { weekFacts, weekSpan, upsOf } from './day.ts';
 import { versusLine, setsLine } from './live.ts';
 import { skillCard } from './skills.ts';
 import { exGoalRow, liftGoalsCard } from './lifts.ts';
@@ -17,7 +17,7 @@ import { demoSvg } from './demo.ts';
 import { howtoHTML } from './howto.ts';
 import { glassSlot } from './home.ts';
 import { levelCard } from './level.ts';
-import { mamaGainNote, pregInfo, mamaNoGoal } from './mama.ts';
+import { mamaGainNote, pregInfo, mamaNoGoal, mamaQuiet } from './mama.ts';
 import { cueOf } from './plan.ts';
 import { pauseCap, pauseOn, perWeekOf, weekLog, actCounts } from './rank.ts';
 import { chart, render } from './render.ts';
@@ -316,6 +316,9 @@ export function switchRecap(btn, k) {
   body.forEach((n, i) => n.animate?.([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 260, delay: 40 + i * 30, easing: 'ease-out', fill: 'backwards' }));
   return true;
 }
+const three = (a, b) => (a !== b ? 'three' : '');
+/** Enceinte ou tout juste maman : ce qui a été fait, sans comparer (ni progrès, ni record), comme en fin de séance. */
+const didTile = (res) => { const n = new Set(res.filter((r) => r.outcome && r.outcome !== 'skip').map((r) => norm(r.name))).size; return [n, tr(pl(n) ? 'exercices' : 'exercice')]; };
 /** Récap de la semaine en cours (lundi → aujourd'hui). */
 export function weekRecap(seg = '') {
   const today = dk(), ws = weekStart(today), off = Math.min(0, UI.recapW || 0), first = [...S.sessions.map((s) => s.date), ...Object.keys(S.meals || {}), ...S.weights.map((w) => w.date)].sort()[0] || today;
@@ -324,33 +327,33 @@ export function weekRecap(seg = '') {
   if (off) {
     const w0 = addDays(ws, off * 7), F = weekFacts(w0, today), wDir = weightStatus().dir || 0, t = (val, label, good) => `<div class="stat ${good ? 'good' : ''}"><b>${val}</b><span>${label}</span></div>`;
     return `<div class="card"><div class="row between recap-head"><h2>${tr('Bilan')}</h2>${seg}</div>${nav(tr('Semaine {x}', { x: weekSpan(w0) }), first < w0)}
-    <div class="stats">${t(`${F.n}<small>/${F.goal}</small>`, tr(pl(F.goal) ? 'séances' : 'séance'), F.n >= F.goal)}
-      ${t(F.dW == null || pregInfo() ? '–' : `${F.dW > 0 ? '+' : ''}${bwN(F.dW)}<small>${BU()}</small>`, tr('poids (7 j)'), F.dW != null && !mamaNoGoal() && wDir !== 0 && Math.sign(F.dW) === wDir)}
-      ${t(F.ups, tr(F.ups > 1 ? 'progressions' : 'progression'), F.ups > 0)}
-      ${t(F.kcal == null ? '–' : nf(F.kcal), tr('kcal par jour'), false)}</div>
-    ${F.gain ? `<div class="hint with-ic" style="margin-top:12px">${ic('up', 'ok')}<span>${esc(tr(F.gain.n))}${tr(' :')} ${F.gain.a} → ${F.gain.b}</span></div>` : ''}
-    ${F.recs ? `<div class="hint with-ic" style="margin-top:12px">${ic('trophy', 'gold')}<span>${tr(pl(F.recs) ? '{n} records' : '{n} record', { n: F.recs })}</span></div>` : ''}</div>`;
+    <div class="stats ${three(F.dW != null && !pregInfo(), F.kcal != null)}">${t(`${F.n}<small>/${F.goal}</small>`, tr(pl(F.goal) ? 'séances' : 'séance'), F.n >= F.goal)}
+      ${F.dW == null || pregInfo() ? '' : t(`${F.dW > 0 ? '+' : ''}${bwN(F.dW)}<small>${BU()}</small>`, tr('poids (7 j)'), !mamaNoGoal() && wDir !== 0 && Math.sign(F.dW) === wDir)}
+      ${mamaQuiet() ? t(...didTile(S.sessions.filter((s) => s.date >= F.ws && s.date <= F.we).flatMap((s) => s.results || [])) as [any, any], false) : F.fresh ? t(F.fresh, tr(pl(F.fresh) ? 'exercices découverts' : 'exercice découvert'), true) : t(F.ups, tr(pl(F.ups) ? 'exercices en progrès' : 'exercice en progrès'), F.ups > 0)}
+      ${F.kcal == null ? '' : t(nf(F.kcal), tr('kcal par jour'), false)}</div>
+    ${F.gain && !mamaQuiet() ? `<div class="hint with-ic" style="margin-top:12px">${ic('up', 'ok')}<span>${esc(tr(F.gain.n))}${tr(' :')} ${F.gain.a} → ${F.gain.b}</span></div>` : ''}
+    ${F.recs && !mamaQuiet() ? `<div class="hint with-ic" style="margin-top:12px">${ic('trophy', 'gold')}<span>${tr(pl(F.recs) ? '{n} records' : '{n} record', { n: F.recs })}</span></div>` : ''}</div>`;
   }
   const ss = S.sessions.filter((s) => s.date >= ws);
   const res = ss.flatMap((s) => s.results);
-  const ups = res.filter((r) => r.next === 'weight' || r.next === 'reps' || r.next === 'range').length + ss.filter((s) => s.cardio?.up).length;
+  const ups = upsOf(ss), fresh = S.sessions.some((s) => s.date < ws) ? 0 : new Set(res.filter((r) => r.outcome && r.outcome !== 'skip').map((r) => norm(r.name))).size;
   const recs = res.filter((r) => r.record).length;
   const a = avg7(today), b = avg7(addDays(today, -7));
   const dW = a != null && b != null ? a - b : null, wDir = weightStatus().dir || 0;
   const nW = weekLog(today).find((w) => w.ws === ws)?.n || 0;
   const nDays = daysBetween(ws, today) + 1;
-  const foodOk = [...Array(nDays)].filter((_, i) => foodStatus(addDays(ws, i)) === 'ok').length;
+  const food = [...Array(nDays)].map((_, i) => foodStatus(addDays(ws, i))), foodOk = food.filter((x) => x === 'ok').length, eats = food.some(Boolean), kgOn = dW != null && !pregInfo();   // v0.10.281 : une tuile seulement s'il y a une donnée (« – », « 0/1 » à chaque visite de qui ne note rien)
   const tile = (val, label, good) => `<div class="stat ${good ? 'good' : ''}"><b>${val}</b><span>${label}</span></div>`;
   return `<div class="card">
     <div class="row between recap-head"><h2>${tr('Bilan')}</h2>${seg}</div>
     ${nav(tr('Cette semaine, depuis lundi'), first < ws)}
-    <div class="stats">
+    <div class="stats ${three(kgOn, eats)}">
       ${tile(calm(today) && nW < perWeekOf() ? `${nW}` : `${nW}<small>/${perWeekOf()}</small>`, tr(calm(today) && nW < perWeekOf() && !pl(nW) ? 'séance' : 'séances'), nW >= perWeekOf())}
-      ${tile(dW == null || pregInfo() ? '–' : `${dW >= 0 ? '+' : ''}${bwN(dW)}<small>${BU()}</small>`, tr('poids (7 j)'), dW != null && !mamaNoGoal() && wDir !== 0 && Math.sign(round1(dW)) === wDir)}
-      ${tile(ups, tr(ups > 1 ? 'progressions' : 'progression'), ups > 0)}
-      ${tile(`${foodOk}<small>/${nDays}</small>`, tr(pl(nDays) ? 'jours à tes calories' : 'jour à tes calories'), foodOk === nDays)}
+      ${kgOn ? tile(`${dW >= 0 ? '+' : ''}${bwN(dW)}<small>${BU()}</small>`, tr('poids (7 j)'), !mamaNoGoal() && wDir !== 0 && Math.sign(round1(dW)) === wDir) : ''}
+      ${mamaQuiet() ? tile(...didTile(res) as [any, any], false) : fresh ? tile(fresh, tr(pl(fresh) ? 'exercices découverts' : 'exercice découvert'), true) : tile(ups, tr(pl(ups) ? 'exercices en progrès' : 'exercice en progrès'), ups > 0)}
+      ${eats ? tile(`${foodOk}<small>/${nDays}</small>`, tr(pl(nDays) ? 'jours à tes calories' : 'jour à tes calories'), foodOk === nDays) : ''}
     </div>
-    ${recs ? `<div class="hint with-ic" style="margin-top:12px">${ic('trophy', 'gold')}<span>${tr(recs > 1 ? '{n} nouveaux records cette semaine' : '{n} nouveau record cette semaine', { n: recs })}</span></div>` : ''}
+    ${recs && !mamaQuiet() ? `<div class="hint with-ic" style="margin-top:12px">${ic('trophy', 'gold')}<span>${tr(recs > 1 ? '{n} nouveaux records cette semaine' : '{n} nouveau record cette semaine', { n: recs })}</span></div>` : ''}
   </div>`;
 }
 
