@@ -1277,7 +1277,7 @@ export const ACTIONS = {
     if (moved != null) { m.slot = moved; if (UI.slotBack != null) UI.slotBack = moved; }
     Object.assign(m, { bk: P.kcal, bp: P.p, q: P.q, kcal: Math.round(P.kcal * P.q), p: Math.round(P.p * P.q), ...extra,
       ...(P.c != null ? { bc: P.c, bf: P.f, c: Math.round(P.c * P.q), f: Math.round(P.f * P.q) } : {}) });
-    save(); render(); toast(moved != null ? tr('{x} : déplacé vers {s}', { x: m.name, s: tr(moved || 'Autre') }) : `${m.name} : ${nf(m.kcal)} kcal`);
+    save(); render(); toast(moved != null ? tr('{x} : déplacé vers {s}', { x: tr(m.name), s: tr(moved || 'Autre') }) : tr('{x} : {k} kcal', { x: tr(m.name), k: nf(m.kcal) }));
     if (foodStatus(k) === 'ok' && !wasOk) streakAfter(sBefore);
     else slotReturn();
   },
@@ -1295,7 +1295,10 @@ export const ACTIONS = {
   },
   'meal-copy': (el) => {
     const day = UI.tray?.day || fday(), from = mealsOf(addDays(day, -1)).filter((m) => m.slot === el.dataset.s);   // v0.10.237 : le jour de la feuille, même après minuit
-    closeSheet(); if (!from.length) return; addMeals(from.map((m) => ({ name: m.name, kcal: m.bk ?? m.kcal, p: m.bp ?? m.p, c: m.bc, f: m.bf, q: m.q || 1, slot: m.slot, g: m.g, u: m.u, m: m.m, pu: m.pu })), day);   // v0.10.110 : protéines inconnues gardées, comme pour la journée
+    // v0.10.283 : « Pour hier soir » : par l'assiette, la fermeture dit où c'est rangé
+    const put = UI.tray?.eve ? (L, d) => { trayAdd(L, d); closeSheet(); } : (L, d) => { closeSheet(); addMeals(L, d); };
+    if (!from.length) { closeSheet(); return; }
+    put(from.map((m) => ({ name: m.name, kcal: m.bk ?? m.kcal, p: m.bp ?? m.p, c: m.bc, f: m.bf, q: m.q || 1, slot: m.slot, g: m.g, u: m.u, m: m.m, pu: m.pu })), day);   // v0.10.110 : protéines inconnues gardées, comme pour la journée
   },  'meal-custom': () => {
     const x = readCustom(); if (!x) return;   // v0.10.237 : par portion ou pour 100 g, macros facultatives (js/foodlog.ts)
     if (UI.cmFix) {

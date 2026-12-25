@@ -1,3 +1,4 @@
+import { eveSay } from './foodlog.ts';
 import { miniRest } from './pace.ts';
 import { restSaid, tickBig } from './restbig.ts';
 import { pl, tr } from './i18n.ts';
@@ -298,7 +299,7 @@ export function showSheet() {
 }
 export function closeSheet() {
   const s = $('#sheet');
-  stopScan(); UI.tray = null;   // v0.10.237 : l'assiette ne survit pas à la feuille (« Retirer » visait un autre jour)
+  stopScan(); eveSay(); UI.tray = null;   // v0.10.237 : l'assiette ne survit pas à la feuille (« Retirer » visait un autre jour)
   if (s.hidden) return;
   s.classList.add('closing');
   clearTimeout(sheetTimer);

@@ -1154,7 +1154,8 @@ test('poids : lecture selon le sens de l\'objectif (monter, descendre, rester st
   // en sèche, le poids qui reste haut → conseil de baisser les calories
   T.S.settings.plan = [{ date: day(30), kg: 80 }, { date: T.addDays(today, 150), kg: 74 }]; T.S.settings.kcalSince = day(20); T.S.settings.goal = 'fat';
   T.S.weights = [...Array(14)].map((_, i) => ({ date: day(13 - i), kg: 80 }));
-  expect(T.nutritionAdvice()?.action, 'kcal-down');
+  expect([T.nutritionAdvice()?.action, T.nutritionAdvice()?.ask], [undefined, 1], 'rien de noté (v0.10.283)');
+  T.S.food = Object.fromEntries([1, 2, 3, 4, 5, 6].map((n) => [day(n), 'ok'])); expect(T.nutritionAdvice()?.action, 'kcal-down');
   // v0.9.88 : déjà au plancher → pas de bouton qui ferait passer dessous
   const kc = T.S.settings.kcal; T.S.settings.profile = { ...T.defaultProfile(), sex: 'f', age: 30, height: 165, goal: 'fat', level: 'new' };
   T.S.settings.kcal = 1250; const fl = T.nutritionAdvice();
@@ -4127,7 +4128,7 @@ test('Base d\'aliments en anglais : traduite et cherchable par le nom anglais (v
     const fr = T.BASE.filter(([n]) => !(n in T.DICT_EN) && !/^(Croissant|Kebab)$/.test(n)).map((x) => x[0]);
     expect(fr, []);
     const html = T.mealListHTML('ground beef');
-    expect([/Ground beef 95% lean, cooked/.test(html), /data-name="Steak haché 5 % cuit"/.test(html)], [true, true]);   // affiché en anglais, enregistré en français
+    expect([/Ground beef 85% lean, cooked/.test(html), /data-name="Steak haché 15 % cuit"/.test(html)], [true, true]);   // affiché en anglais, enregistré en français
   } finally { T.setLang('fr'); }
 });
 test('Table Ciqual cherchable en anglais par un lexique (v0.10.66)', () => {
@@ -6532,7 +6533,7 @@ test('calories (v0.10.231) : changer d\'objectif donne le calcul conseillé ; pe
   }
   T.S.settings.profile = { ...T.defaultProfile(), goal: 'fat', sex: 'm', age: 40, height: 180 };
   Object.assign(T.S.settings, { goal: 'fat', kcal: 2300, kcalSince: day(60), plan: [{ date: day(60), kg: 95 }, { date: T.addDays(T.dk(), 120), kg: 86 }] });
-  T.S.weights = [60, 48, 36, 24, 12, 1].map((n) => ({ date: day(n), kg: 95 })); expect([T.weightStatus().behind, T.nutritionAdviceBase()?.action], [true, 'kcal-down']);
+  T.S.weights = [60, 48, 36, 24, 12, 1].map((n) => ({ date: day(n), kg: 95 })); T.S.food = Object.fromEntries([1, 2, 3, 4, 5, 6].map((n) => [day(n), 'ok'])); expect([T.weightStatus().behind, T.nutritionAdviceBase()?.action], [true, 'kcal-down']);
   T.S.weights = [60, 30].map((n) => ({ date: day(n), kg: 95 })); expect(T.weightStatus().behind, false, 'rien de récent');
   Object.assign(T.S.settings, { goal: 'fit', plan: [{ date: day(60), kg: 70 }, { date: T.addDays(T.dk(), 120), kg: 70 }] }); T.S.settings.profile.goal = 'fit';
   const W = (f) => { T.S.weights = Array.from({ length: 15 }, (_, i) => ({ date: day(14 - i), kg: f(14 - i) })); };
@@ -9031,6 +9032,130 @@ test('Mon rythme (relecture v0.10.282) : cardio 60 → 30 → 60 min : le palier
 test('programme refait (relecture v0.10.282) : un exercice qui part et revient garde sa charge du moment, pas celle d\'avant', () => {
   const R = rh284({ minutes: 60 }), gone = () => new Set(R().flatMap((t) => t.exercises.map((x) => x.name))), a = R().flatMap((t) => t.exercises).filter((x) => !x.bw); T.S.library = {}; for (const x of a) { x.w = 20; T.S.library[T.norm(x.name)] = { w: 40, reps: x.reps, min: x.min, max: x.max, inc: x.inc, fails: 0, bw: false }; }
   const go = (m) => T.applyPlan({ ...T.profileOf(), minutes: m }, null, null, null); go(30); const left = a.filter((x) => !gone().has(x.name)); expect(left.length > 0, true); go(60); expect(R().flatMap((t) => t.exercises).filter((x) => !x.bw && x.w > 20).map((x) => `${x.name} ${x.w}`), []);
+});
+
+// v0.10.283 · des conseils justes, des repas en un mot
+const at283 = (d, h, m, fn) => { const RD = Date, [y, mo, j] = d.split('-').map(Number), now = new RD(y, mo - 1, j, h, m).getTime(); class FD extends RD { constructor(...a) { if (a.length) super(...a); else super(now); } static now() { return now; } } globalThis.Date = FD; try { return fn(); } finally { globalThis.Date = RD; } };
+const rows283 = (h) => [...h.matchAll(/data-action="meal-pick" data-name="([^"]*)"([^>]*)>/g)].map((m) => { const at = (k) => (new RegExp(`data-${k}="([^"]*)"`).exec(m[2]) || [])[1]; return [m[1].replace(/&#39;/g, "'"), +at('kcal'), +(at('g') || 0), at('u') || '']; });
+const lire283 = (q) => { const L = T.parseMeal(q); return (L.length ? L : T.parseMeal(q, true)).map((it) => { const p = T.pickOf(it); return p ? `${it.near ? '~' : ''}${p.name} ${p.g}` : `?${it.said}`; }); };
+test('calories (v0.10.283) : rien de noté, aucun changement proposé ; quatre jours connus, le conseil revient', () => {
+  T.S.cycle = { on: false }; T.S.meals = {}; T.S.food = {}; const flat = (kg) => { T.S.weights = Array.from({ length: 15 }, (_, i) => ({ date: day(14 - i), kg: typeof kg === 'function' ? kg(14 - i) : kg })); };
+  const me = (goal, sex, kcal, a, b) => { T.S.settings.profile = prof({ goal, sex, height: 170 }); Object.assign(T.S.settings, { goal, kcal, kcalLog: [], kcalSince: day(40), plan: [{ date: day(30), kg: a }, { date: T.addDays(today, 150), kg: b }] }); };
+  const adv = () => { const a = T.nutritionAdvice(); return [a?.action || '', a?.ask || 0, /ce que tu manges/.test(a?.text || '')]; }, tip = () => /Un conseil nutrition/.test(T.VIEWS.home()), ASK = ['', 1, true];
+  // muscle : le poids ne monte pas ; il monte trop vite
+  me('muscle', 'f', 2150, 59, 63); flat(58.9); expect([adv(), tip()], [ASK, false], 'muscle, sous la courbe :'); flat((n) => 61.8 - n * 0.05); expect([T.weightStatus().ahead, adv(), tip()], [true, ASK, false], 'muscle, trop vite :');
+  // perte : le poids ne descend pas ; maintien : il monte
+  me('fat', 'm', 2100, 85, 78); flat(85); expect([adv(), tip()], [ASK, false], 'perte :'); T.S.settings.kcal = 1200; expect(adv(), ASK, 'au plancher aussi :');
+  me('fit', 'm', 2500, 80, 80); flat((n) => 82.5 - n * 0.07); expect([T.weightStatus().drift, adv(), tip()], [true, ASK, false], 'maintien :');
+  // une perte trop rapide reste signalée, avec son bouton, et l'accueil en parle
+  me('fat', 'm', 1700, 85, 75); flat((n) => 80 + n * 0.12); expect([T.weightStatus().ahead, T.nutritionAdvice()?.action, tip()], [true, 'kcal-up', true], 'trop vite :');
+  // trois jours ne suffisent pas, quatre oui : cochés le soir, ou notés
+  me('fat', 'm', 2100, 85, 78); flat(85); T.S.food = { [day(2)]: 'ok', [day(4)]: 'ok', [day(9)]: 'ok' }; expect(adv(), ASK, 'trois jours :');
+  T.S.food[day(11)] = 'ok'; expect([adv()[0], tip()], ['kcal-down', true], 'quatre jours :');
+  T.S.food = Object.fromEntries([1, 2, 3, 4].map((n) => [day(n), 'ok'])); expect(adv()[0], 'kcal-down', 'quatre jours de suite, tous tenus :'); T.S.food[day(5)] = 'no'; T.S.food[day(6)] = 'no'; expect([adv()[0], /que 4 jours sur 7/.test(T.nutritionAdvice().text)], ['', true], 'quatre tenus sur six :');
+  T.S.food = {}; for (const n of [2, 4, 9, 11]) T.S.meals[day(n)] = [{ id: `m${n}`, name: 'x', kcal: 2100, p: 100 }]; expect(adv()[0], 'kcal-down', 'quatre jours de repas :'); T.S.meals = {}; for (const n of [2, 4, 9, 11]) T.S.meals[day(n)] = [{ id: `m${n}`, name: 'Café', kcal: 5, p: 0, slot: 'Petit-déj' }]; expect(adv(), ASK, 'un café par jour n\'est pas une journée notée :'); for (let n = 1; n < 14; n++) T.S.meals[day(n)] = [{ id: `m${n}`, name: 'Café', kcal: 5, p: 0, slot: 'Petit-déj' }]; expect([adv(), tip()], [ASK, false], 'même tous les jours :');
+  // un jour sur deux, presque tous ratés : la régularité d'abord, pas « malgré tes calories » ; un poids qui descend en maintien : pas de hausse à l'aveugle
+  me('muscle', 'f', 2150, 59, 63); flat(58.9); T.S.meals = {}; T.S.food = Object.fromEntries([1, 3, 5, 8, 10, 12].map((n) => [day(n), 'no'])); expect([adv()[0], /vise la régularité/.test(T.nutritionAdvice()?.text)], ['', true], 'six jours ratés :'); for (const n of [1, 3, 5, 8, 10, 12]) T.S.food[day(n)] = 'ok'; expect(adv()[0], 'kcal-up', 'six jours tenus :');
+  me('fit', 'm', 2500, 80, 80); T.S.food = {}; flat((n) => 77.5 + n * 0.07); expect([T.weightStatus().drift, adv(), tip()], [true, ['', 0, true], true], 'maintien, le poids descend : dit sur l\'accueil, sans bouton');
+});
+test('mensurations (v0.10.283) : champs vides, l\'ancienne valeur en gris ; remplis seulement pour corriger la mesure du jour', () => {
+  const read = () => { let h = ''; box278((b) => { T.openMeasures(); h = b['#sheet-body'].innerHTML; }); return Object.fromEntries([...h.matchAll(/data-m="(\w+)" value="([^"]*)" placeholder="([^"]*)"/g)].map((m) => [m[1], [m[2], m[3]]])); };
+  T.S.measures = [{ date: day(60), arm: 29, chest: 88, waist: 70 }, { date: day(30), arm: 29.5 }]; let f = read(); expect([f.arm, f.chest, f.waist], [['', '29,5'], ['', '88'], ['', '70']]);
+  T.S.measures.push({ date: today, arm: 30 }); f = read(); expect([f.arm, f.waist], [['30', '30'], ['', '70']], 'mesure du jour :');
+});
+test('cycle (v0.10.283) : en retard, la date est passée ; au-delà de 60 jours, plus de « retard fréquent »', () => {
+  const read = (late) => { T.S.settings.profile = prof({ sex: 'f', age: 27 }); const s = (n) => ({ s: day(n), e: day(n - 4) }); T.S.cycle = { on: true, asked: true, mode: 'natural', len: 28, periods: [s(56 + late), s(28 + late)], log: {} }; let h = ''; box278((b) => { T.openCycle(); h = b['#sheet-body'].innerHTML; }); return [/Prochaines règles vers/.test(h), /attendues vers le/.test(h), /quelques jours est fréquent/.test(h), /Pas de règles notées depuis/.test(h)]; };
+  expect([read(-5), read(0), read(5), read(20), read(70), read(122)], [[true, false, false, false], [true, false, true, false], [false, true, true, false], [false, true, true, false], [false, false, false, true], [false, false, false, true]]);
+  T.S.cycle = { on: false };
+});
+test('Nutrition (v0.10.283) : à 90 % l\'objectif est tenu, la phrase des protéines s\'efface, la moyenne dit sur quels jours', () => {
+  T.S.cycle = { on: false }; T.S.food = {}; T.UI.foodDay = null; Object.assign(T.S.settings, { kcal: 2000, protein: 120, kcalLog: [] }); T.S.activities = {};
+  const see = (goal, kcal, p) => { T.S.settings.goal = goal; T.S.meals = { [today]: [{ id: 'a', name: 'x', kcal, p, slot: 'Déjeuner' }] }; const h = T.VIEWS.food(); return [(/<div class="sub">([^<]*)/.exec(h) || [])[1], (/<div class="metric [^"]*">(<span[^>]*>[^<]*<\/span>(?:<small>.*?<\/small>)?)<\/div>/.exec(h) || ['', ''])[1].replace(/<small>/, ' ').replace(/<[^>]+>/g, ''), /Vise d'abord tes/.test(h)]; };
+  expect(see('fat', 1820, 90), ['Dans l\'objectif · encore', '180 kcal possibles', true]); expect(see('fit', 1820, 90)[0], 'Dans l\'objectif · encore'); expect(see('fat', 1780, 90), ['Reste à manger', '220 kcal', true]);
+  expect(see('fat', 2050, 121), ['Objectif du jour', 'Atteint', false]); expect(see('muscle', 1820, 90), ['Reste à manger', '180 kcal', false]); expect(see('fat', 2300, 121)[0], 'Au-dessus de l\'objectif');
+  T.S.meals = {}; for (let i = 1; i <= 6; i++) T.S.meals[day(i)] = [{ id: `k${i}`, name: 'x', kcal: 1950, p: 100 }]; expect(/6 notés sur les 7 derniers jours/.test(T.weekAvgHTML(today)), true);
+});
+test('recherche (v0.10.283) : l\'aliment courant en premier, une vraie portion, une seule ligne par aliment', () => {
+  T.S.meals = {}; T.UI.tray = null; T.UI.mealSlot = 'Déjeuner'; const top = (q) => rows283(T.mealListHTML(q))[0];
+  for (const [q, r] of [['café', ['Café noir', 3, 150, 'ml']], ['chips', ['Chips', 160, 30, 'g']], ['lait amande', ["Lait d'amande", 90, 250, 'ml']], ['vin', ['Vin rouge', 114, 150, 'ml']], ['prince', ['Biscuit fourré au chocolat', 173, 36, 'g']], ['panini', ['Panini', 588, 200, 'g']], ['galette', ['Galette complète', 438, 200, 'g']], ['skyr', ['Skyr', 90, 150, 'g']], ['jambon', ['Jambon blanc', 50, 40, 'g']], ['cassoulet', ['Cassoulet, appertisé', 452, 350, 'g']], ['paella', ['Paëlla, préemballée', 518, 350, 'g']], ["m&m's", ['Cacahuètes enrobées de chocolat', 225, 45, 'g']]]) expect(top(q), r, `${q} :`);
+  // « Riz cuit » et « Riz blanc cuit » : la même chose, une ligne ; déjà noté, c'est ma quantité qui revient
+  const names = (q) => rows283(T.mealListHTML(q)).map((x) => x[0]); for (const [q, a, b] of [['riz', 'Riz cuit', 'Riz blanc cuit'], ['poulet', 'Blanc de poulet', 'Blanc de poulet cuit'], ['saumon', 'Saumon', 'Saumon cuit']]) expect([names(q)[0], names(q).includes(b)], [a, false], q);
+  T.S.meals = { [day(3)]: [{ id: 'a', name: 'Riz blanc cuit', kcal: 233, p: 5, c: 50, f: 1, bk: 310, bp: 6, bc: 66, bf: 1, q: 0.75, g: 200, u: 'g', m: 'g', slot: 'Dîner' }] }; const h = T.mealListHTML('riz'); expect([names('riz')[0], names('riz').includes('Riz cuit'), /150 g · 233 kcal/.test(h)], ['Riz blanc cuit', false, true], 'déjà noté le soir :'); T.S.meals = {};
+  // les portions de la table : un plat, pas une cuillère de sauce ni une tranche de pâté
+  expect(['Pâtes en sauce aux fromages (spaghetti, tagliatelles…), préemballées', 'Pâté de campagne', 'Pâte feuilletée, crue', 'Canard en sauce (poivre vert, chasseur, etc.), préemballé', "Thon germon ou thon blanc, à l'huile d'olive, appertisé, égoutté", 'Nectarine ou brugnon, chair et peau, sans noyau, crue', 'Croquette de pomme de terre, surgelée, à cuire', 'Pizza au chorizo ou salami, préemballée', 'Vinaigre', 'Soupe à la tomate, déshydratée reconstituée', 'Bouillon de volaille, déshydraté'].map(T.portionW), [250, 40, 0, 300, 0, 0, 0, 350, 0, 300, 0]);
+  expect([/pour 100 g/.test(T.mealListHTML('cassoulet')), /Table Ciqual</.test(T.mealListHTML('cassoulet'))], [false, true]); T.setLang('en'); try { expect([top('almond milk')[0], top('oat milk')[0], top('oatmeal')[0], top('hash browns')[0], top('taco')[0]], ["Lait d'amande", "Lait d'avoine", "Flocons d'avoine", 'Röstis', 'Taco au bœuf']); } finally { T.setLang('fr'); }
+});
+test('phrase sans virgule (v0.10.283) : la suite n\'est plus perdue, un complément n\'est pas un aliment de plus', () => {
+  const O = 'Poulet rôti avec peau 150', F = 'Frites 150', S1 = 'Salade verte 50';
+  for (const [q, r] of Object.entries({ 'poulet rôti frites salade': [O, F, S1], 'steak haché pâtes au gruyère': ['Steak haché 5 % cuit 125', 'Pâtes cuites 250', 'Emmental 30'], 'poisson pané épinards': ['Colin pané 120', 'Épinards 150'], 'bœuf haché riz': ['Steak haché 5 % cuit 125', 'Riz blanc cuit 200'], 'côte de porc haricots verts': ['Côte de porc cuite 150', 'Haricots verts 150'], 'poulet basquaise riz': ['Poulet basquaise, préemballé 300', 'Riz blanc cuit 200'],
+    'kebab frites coca': ['Kebab 350', F, 'Soda (cola) 330'], 'un kebab frites sauce blanche': ['~Kebab 350', F], 'croque monsieur salade': ['Croque-monsieur 150', S1], 'poulet tandoori riz': ['~Blanc de poulet cuit 150', 'Riz blanc cuit 200'], 'poulet sauce curry': ['~Blanc de poulet cuit 150'], '300 g de poulet tandoori riz': ['~Blanc de poulet cuit 300'], 'menu big mac': ['Burger classique 220', F, 'Soda (cola) 330'], 'tomates mozzarella': ['Tomate 120', 'Mozzarella 60'], 'saumon en papillote et riz': ['Saumon cuit 125', 'Riz blanc cuit 200'],
+    'thon riz': ['Thon au naturel (boîte) 140', 'Riz blanc cuit 200'], 'jambon beurre': ['Sandwich jambon-beurre 200'], 'thon pommes de terre': ['Thon au naturel (boîte) 140', 'Pommes de terre vapeur 250'], 'pâtes sauce tomate': ['Pâtes cuites 250', 'Sauce tomate 100'], 'saucisses lentilles': ['Saucisse de Strasbourg 140', 'Lentilles cuites 200'], 'poulet grillé riz': ['Blanc de poulet cuit 150', 'Riz blanc cuit 200'], 'purée de carottes': ['Carotte, purée 100'], 'sorbet framboise': ['~Sorbet, cône 100'], 'coca sans sucre': ['Cola zéro 330'], 'gratin de courgettes au chèvre': ['~Gratin de pâtes au jambon 300'], 'poulet rôti sans peau frites': ['~Poulet rôti avec peau 150', F] })) expect(lire283(q), r, q);
+  expect(T.parseMeal('gratin de courgettes frites', true).length <= 2, true); T.setLang('en'); try { expect([lire283('pork chop green beans'), lire283('chicken burrito bowl').length, lire283('pb&j sandwich'), lire283('a ham and cheese sandwich'), lire283('2 beef tacos')], [['Côte de porc cuite 150', 'Haricots verts 150'], 4, ['Sandwich beurre de cacahuète et confiture 106'], ['Sandwich jambon-fromage 150'], ['Taco au bœuf 160']]); } finally { T.setLang('fr'); }
+});
+test('moment proposé (v0.10.283) : hier, le premier repas vide ; de minuit à 4 h le dîner, et « Pour hier soir ? » range tout à la veille', () => {
+  const m = (...L) => L.map((slot, i) => ({ id: `${slot}${i}`, name: 'x', kcal: 300, p: 10, slot })), y = day(1);
+  T.S.meals = { [y]: m('Petit-déj', 'Déjeuner', 'Collation') }; expect(T.slotNow(y), 'Dîner', 'dîner oublié :'); T.S.meals[y] = m('Petit-déj', 'Déjeuner'); expect(T.slotNow(y), 'Dîner', 'la collation passe après :'); T.S.meals[y] = m('Déjeuner', 'Dîner'); expect(T.slotNow(y), 'Petit-déj'); T.S.meals[y] = m('Petit-déj', 'Déjeuner', 'Dîner'); expect(T.slotNow(y), 'Collation'); T.S.meals = {}; expect(T.slotNow(y), 'Petit-déj');
+  expect([[0, 20], [3, 59], [4, 0], [12, 0], [16, 0], [19, 0], [23, 59]].map(([h, mi]) => at283('2027-01-01', h, mi, () => T.slotNow())), ['Dîner', 'Dîner', 'Petit-déj', 'Déjeuner', 'Collation', 'Dîner', 'Dîner']);
+  at283('2027-01-01', 0, 20, () => {
+    const A = '2026-12-31', B = '2027-01-01', slots = (d) => (T.S.meals[d] || []).map((x) => `${x.name} ${x.slot}`); T.S.meals = { [A]: m('Déjeuner') }; T.UI.foodDay = null; T.UI.tab = 'food'; const keep = JSON.stringify(T.S.meals[A]);
+    box278((b) => {
+      T.ACTIONS['meal-add']({ dataset: {} }); expect([/Pour hier soir/.test(b['#sheet-body'].innerHTML), /jeudi 31 décembre/.test(b['#sheet-body'].innerHTML), T.UI.mealSlot], [true, true, 'Dîner']);
+      T.trayAdd([{ name: 'Riz', kcal: 300, p: 6 }]); expect([slots(A).length, slots(B)], [1, ['Riz Dîner']]);
+      T.ACTIONS['meal-eve']({ dataset: {} }); expect([slots(A), slots(B), T.UI.tray.day, /Noté pour hier soir/.test(T.eveHTML())], [['x Déjeuner', 'Riz Dîner'], [], A, true], 'ce qui est dans l\'assiette suit :');
+      T.trayAdd([{ name: 'Pomme', kcal: 80, p: 0 }]); expect(slots(A), ['x Déjeuner', 'Riz Dîner', 'Pomme Dîner']); T.ACTIONS['meal-eve']({ dataset: {} }); expect([JSON.stringify(T.S.meals[A]), slots(B)], [keep, ['Riz Dîner', 'Pomme Dîner']], 'et revient :'); T.ACTIONS['meal-eve']({ dataset: {} }); T.ACTIONS['tray-ok']({ dataset: {} }); expect(/Noté pour hier soir.*2 aliments, 380 kcal/.test(b['#toast'].textContent), true);
+    });
+  });
+  // le jour, ou sur un jour passé déjà affiché, la ligne n'existe pas
+  T.UI.tray = { day: today, ids: [], adds: [], ok: false }; expect(at283(today, 12, 0, () => T.eveHTML()), ''); T.UI.tray = { day: day(2), ids: [], adds: [], ok: false }; expect(at283(today, 1, 0, () => T.eveHTML()), ''); T.UI.tray = null; T.UI.tab = 'home';
+});
+test('une seule valeur par aliment (v0.10.283) : la liste, la phrase et la table disent la même chose', () => {
+  const Q = { 'Bol de céréales + lait': 'un bol de céréales avec du lait', "Flocons d'avoine + lait": "flocons d'avoine et lait", 'Tartines beurre-confiture (2)': '2 tartines beurre confiture', 'Whey (1 dose) + lait': 'whey avec du lait', 'Assiette poulet-riz': 'poulet, riz', 'Omelette 3 œufs': 'omelette 3 œufs', '2 œufs': '2 œufs', "Huile d'olive (1 c. à soupe)": "1 cuillère à soupe d'huile d'olive", 'Menu burger + frites': 'un burger et des frites', 'Pizza (moitié)': "la moitié d'une pizza", 'Sushis (12 pièces)': '12 sushis', 'Avocat': 'un avocat', 'Pain': '100 g de pain', 'Pommes de terre': '300 g de pommes de terre', 'Fromage': '30 g de fromage' };
+  const out = []; for (const [n, k, p, c, f, , g, u] of T.FOODS) { if (n === 'Salade composée') continue; const q = Q[n] || (g ? `${g} ${u || 'g'} de ${n.toLowerCase()}` : `1 ${n.toLowerCase()}`), L = T.parseMeal(q, true).map((x) => T.pickOf(x)), s = (key) => L.reduce((a, x) => a + (x?.[key] || 0), 0); if (Math.abs(s('kcal') - k) > 2 || Math.abs(s('p') - p) > 1.1 || Math.abs(s('c') - c) > 1.1 || Math.abs(s('f') - f) > 1.1) out.push(`${n} ${k}/${p}/${c}/${f} contre ${q} ${s('kcal')}/${s('p')}/${s('c')}/${s('f')}`); } expect(out, []);
+  const kc = (q) => T.parseMeal(q, true).reduce((s, x) => s + T.pickOf(x).kcal, 0); expect([kc('une pizza'), kc('pizza, coca') - kc('coca'), kc('3 parts de pizza') < kc('une pizza'), kc('4 parts de pizza') - kc('une pizza') < 10], [784, 784, true, true]); T.setLang('en'); try { expect(kc('3 slices of pizza') < kc('a pizza'), true); } finally { T.setLang('fr'); }
+});
+test('aliments anglais (v0.10.283) : le yaourt grec a ses protéines, et rien ne reste en français', () => {
+  T.setLang('en'); try {
+    const p = (q) => T.pickOf(T.parseMeal(q, true)[0] || { hits: [] }); expect([p('greek yogurt').p > 12, T.tr(p('greek yogurt').name), p('nonfat greek yogurt').name], [true, 'Greek yogurt', 'Yaourt grec égoutté 0 %']);
+    for (const q of ['naan', 'ramen', 'popcorn', 'hash browns', 'mac and cheese', 'chicken noodle soup', 'beef jerky', 'pretzels', 'trail mix', 'ribs', 'meatloaf', 'gatorade', 'pumpkin pie', 'eggnog', 'stuffing', 'gingerbread', 'edamame', 'ranch dressing']) { const x = p(q); expect([q, !!x, !!x && T.tr(x.name) !== x.name || x?.name === 'Edamame'], [q, true, true]); }
+    expect(T.WORDS.MORE_FOODS.map((f) => f[0]).filter((n) => !(n in T.DICT_EN)), []);
+    // après une correction, le message aussi est en anglais
+    T.S.settings.lang = 'en'; T.S.meals = { [today]: [{ id: 'z', name: 'Blanc de poulet', kcal: 212, p: 45, bk: 212, bp: 45, q: 1, g: 150, u: 'g', m: 'g', slot: 'Déjeuner' }] }; box278((b) => { T.UI.tray = null; T.openPortion({ id: 'z', name: 'Blanc de poulet', kcal: 212, p: 45, q: 1.2, g: 150, unit: 'g', mode: 'g', slot: 'Déjeuner', day: today }); T.ACTIONS['portion-ok']({ dataset: {} }); const a = b['#toast'].textContent; T.openPortion({ id: 'z', name: 'Blanc de poulet', kcal: 212, p: 45, q: 1, g: 150, unit: 'g', mode: 'g', slot: 'Dîner', day: today }); T.ACTIONS['portion-ok']({ dataset: {} }); expect([a, b['#toast'].textContent], ['Chicken breast: 254 kcal', 'Chicken breast: moved to Dinner']); });
+  } finally { T.setLang('fr'); }
+});
+
+// relecture de la 0.10.283
+test('calories (v0.10.283, relecture) : jours de rétention d\'eau sans rien noter, et le compte des jours connus est vrai', () => {
+  T.S.meals = {}; T.S.food = {}; T.S.care = {}; T.S.settings.profile = prof({ goal: 'fit', sex: 'f', height: 165, age: 28 }); Object.assign(T.S.settings, { goal: 'fit', kcal: 2000, kcalLog: [], kcalSince: day(40), plan: [{ date: day(60), kg: 62 }, { date: T.addDays(today, 150), kg: 62 }] });
+  T.S.weights = Array.from({ length: 40 }, (_, i) => ({ date: day(39 - i), kg: 65 - (39 - i) * 0.05 })); const say = () => { const a = T.nutritionAdvice(); return [/rétention/.test(a?.text || ''), a?.ask || 0]; };
+  T.S.cycle = { on: true, asked: true, mode: 'natural', len: 28, periods: [81, 53, 25].map((n) => ({ s: day(n), e: day(n - 4) })), log: {} }; expect([T.weightStatus().drift, say()], [true, [true, 1]], '26e jour :'); T.S.cycle = { on: false }; expect(say(), [false, 1], 'sans suivi du cycle :');
+  // quatre soirs « Non » la semaine d'avant, rien depuis : « 0 jour sur 7 » était faux
+  const four = (goal, a, b) => { T.S.settings.profile = prof({ goal, height: 172 }); Object.assign(T.S.settings, { goal, plan: [{ date: day(60), kg: a }, { date: T.addDays(today, 150), kg: b }] }); T.S.weights = Array.from({ length: 15 }, (_, i) => ({ date: day(14 - i), kg: a })); T.S.food = { [day(8)]: 'no', [day(9)]: 'no', [day(10)]: 'no', [day(11)]: 'ok' }; return T.nutritionAdvice().text; };
+  for (const x of [four('muscle', 62, 68), four('fat', 85, 78)]) expect([/que 1 jour sur les 4 notés/.test(x), /sur 7/.test(x)], [true, false], x);
+  T.S.food = Object.fromEntries([1, 2, 3, 4, 5].map((n) => [day(n), 'no'])); expect(/que 0 jour sur 7/.test(T.nutritionAdvice().text), true, 'cette semaine :');
+});
+test('« Pour hier soir ? » (v0.10.283, relecture) : fermer dit où est le repas, « Comme la veille » aussi, et la ligne reste après 4 h', () => {
+  const A = '2026-12-31', B = '2027-01-01', x = (id, name, kcal, slot) => ({ id, name, kcal, p: 5, slot }), open = () => { T.S.meals = { '2026-12-30': [x('z', 'Soupe', 108, 'Dîner')], [A]: [x('a', 'Riz', 300, 'Déjeuner')] }; T.UI.foodDay = null; T.UI.tab = 'food'; T.ACTIONS['meal-add']({ dataset: {} }); }, names = (d) => (T.S.meals[d] || []).map((m) => m.name);
+  box278((b) => {
+    const msg = () => { const t = (b['#toast']?.textContent || '').replace(/\s/g, ' '); if (b['#toast']) b['#toast'].textContent = ''; return t; };
+    at283(B, 0, 20, () => { open(); T.trayAdd([{ name: 'Pizza', kcal: 784, p: 30 }]); T.ACTIONS['meal-eve']({ dataset: {} }); T.closeSheet(); expect([msg(), names(A), T.UI.tray], ['Noté pour hier soir : 1 aliment, 784 kcal', ['Riz', 'Pizza'], null], 'fermée d\'un geste :'); });
+    at283(B, 0, 20, () => { open(); T.ACTIONS['meal-eve']({ dataset: {} }); T.ACTIONS['meal-copy']({ dataset: { s: 'Dîner' } }); expect([msg(), names(A), names(B)], ['Noté pour hier soir : 1 aliment, 108 kcal', ['Riz', 'Soupe'], []], 'comme la veille :'); });
+    at283(B, 3, 59, () => { open(); T.ACTIONS['meal-eve']({ dataset: {} }); }); at283(B, 4, 1, () => expect(/Noté pour hier soir/.test(T.eveHTML()), true, 'à 4 h 01 :'));
+    // rien de noté pour hier soir, ou la journée d'aujourd'hui : pas de message en fermant
+    at283(B, 0, 20, () => { open(); T.ACTIONS['meal-eve']({ dataset: {} }); T.closeSheet(); expect(msg(), ''); open(); T.trayAdd([{ name: 'Pizza', kcal: 784, p: 30 }]); T.closeSheet(); expect([msg(), names(B)], ['', ['Pizza']]); });
+  });
+  T.UI.tray = null; T.UI.tab = 'home';
+});
+test('Nutrition (v0.10.283, relecture) : une journée passée à 90 % est tenue, rien n\'est encore « possible »', () => {
+  T.S.cycle = { on: false }; T.S.food = {}; Object.assign(T.S.settings, { goal: 'fat', kcal: 2000, protein: 120, kcalLog: [] }); T.S.activities = {}; const y = day(1), see = () => { const h = T.VIEWS.food(); return [(/<div class="sub">([^<]*)/.exec(h) || [])[1], /possibles/.test(h)]; };
+  T.S.meals = { [y]: [{ id: 'a', name: 'x', kcal: 1840, p: 90, slot: 'Déjeuner' }], [today]: [{ id: 'b', name: 'x', kcal: 1840, p: 90, slot: 'Déjeuner' }] }; T.UI.foodDay = null; expect(see(), ['Dans l\'objectif · encore', true]); T.UI.foodDay = y; expect(see(), ['Objectif du jour', false]); T.UI.foodDay = null;
+});
+test('repas en une phrase (v0.10.283, relecture) : le pain à côté d\'un plat n\'est pas perdu, « pâtes beurre » n\'est pas une pâte brisée, polenta sèche', () => {
+  const P = 'Pain complet 60'; for (const [q, r] of Object.entries({ 'soupe pain': ['Soupe de légumes 300', P], 'quiche lorraine salade verte pain': ['Quiche lorraine 150', 'Salade verte 50', P], 'curry poulet riz naan': ['Poulet curry coco 300', 'Riz blanc cuit 200', 'Pain naan 90'], 'kebab naan': ['~Kebab 350'], 'pâtes beurre': ['Pâtes cuites 250', 'Beurre 10'] })) expect(lire283(q), r, q);
+  expect(['Polenta ou semoule de maïs, précuite, à cuire', 'Polenta ou semoule de maïs, cuite, sans sel ajouté', 'Foie de morue, appertisé, égoutté', 'Foie, veau, cuit'].map(T.portionW), [0, 200, 50, 120]);
+});
+test('mensurations (v0.10.283, relecture) : une taille retapée à l\'identique après un mois sans la mesurer ne bouge pas', () => {
+  T.S.settings.distUnit = 'mi'; T.S.measures = [{ date: day(60), arm: 35.6, waist: 89.2 }, { date: day(30), arm: 36 }]; T.UI.mDay = today;
+  box278(() => { const d = globalThis.document; globalThis.document = new Proxy(stub, { get: (t, k) => (k === 'querySelectorAll' ? (s) => (/data-m/.test(s) ? [{ dataset: { m: 'waist' }, value: String(T.lenV(89.2)) }] : []) : d[k]), set: () => true }); try { T.saveMeasures(); } finally { T.S.settings.distUnit = 'km'; } }); expect(T.S.measures.at(-1), { date: today, waist: 89.2 });
 });
 
 // v0.10.186 : un test asynchrone qui ne finit jamais (minuteur bloqué) faisait sortir Node en silence avec le code 0, sans résumé : la publication passait quand même

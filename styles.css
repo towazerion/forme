@@ -194,6 +194,7 @@ label.field > span { display: block; font-size: 0.75rem; font-weight: 620; color
 /* v0.10.176 : unité en bloc en ligne : en grand texte, « kcal » passe sous le chiffre au lieu de sortir de la carte (texte au même endroit à taille normale) */
 .metric small { display: inline-block; font-size: 0.9375rem; font-weight: 620; color: var(--muted); margin-left: 3px; letter-spacing: 0; }
 .metric.dim { color: rgba(29, 29, 31, .35); }
+@media (max-width: 23.4em) { .kc-more { display: none; } }   /* v0.10.283 · « encore 180 kcal possibles » passait à la ligne sur les petits écrans */
 
 .week { display: grid; grid-template-columns: repeat(7, 1fr); text-align: center; }
 .week .d { font-size: 0.7812rem; font-weight: 680; color: var(--muted); }

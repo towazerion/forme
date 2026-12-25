@@ -7,7 +7,7 @@ export interface UiState {
   rcF?: string; rcN?: { id: string; n: number } | null; rcE?: any;   // v0.10.209 : recettes (filtre, portions affichées, saisie)
   hE?: any; noteFor?: string | null; histQ?: string;   // v0.10.208 : séance de l'historique en cours de saisie, note, recherche
   ciId?: string | null; ciSoft?: boolean;   // v0.10.213 : circuit ouvert, version douce
-  tray?: { day: string; ids: string[]; adds: { name: string; ids: string[] }[]; ok: boolean } | null; cmPer?: string; cmCode?: string; cmSure?: string;   // v0.10.237 (js/foodlog.ts)
+  tray?: { day: string; ids: string[]; adds: { name: string; ids: string[] }[]; ok: boolean; eve?: boolean } | null; cmPer?: string; cmCode?: string; cmSure?: string;   // v0.10.237 (js/foodlog.ts)
   away?: { tpl: string; at: any } | null;   // v0.10.241 : feuille « La même séance, ailleurs »
   mini?: string | null;   // v0.10.239 : séance réduite (son identifiant)
   pace?: number;   // minutes choisies dans « Finir plus vite »

@@ -79,6 +79,9 @@ export const PHASES = {
     food: 'pms' },
 };
 
+/** v0.10.283 : ce qu'on dit de la phase ; au-delà de 60 jours, « un retard de quelques jours est fréquent » ne tient plus. */
+const phaseBody = (C) => (C.late > 60 ? '' : tr(PHASES[C.phase].body));
+
 /* ---------- Données : S.cycle ---------- */
 /** v0.10.156 · ressenti venu d'une sauvegarde ou du compte : symptômes en liste, énergie 1-5, flux 0-3 (sinon l'accueil plantait).
     Vérifié une fois par journal (l'app n'écrit que des valeurs propres ; un import ou une synchro remplace l'objet). */
@@ -451,7 +454,7 @@ export function cycleCard(foot = '') {
       ${C && !(C.late > 60) ? cycleRing(C) : `<span class="cy-badge">${ic('drop')}</span>`}
       <span class="grow"><span class="sub">${C ? (C.hormonal ? tr('Contraception hormonale') : ph ? tr(ph.name) : '') : tr('Ton cycle')}${C && !C.hormonal && C.conf === 'low' && C.phase !== 'menses' ? ` <span class="pill">${tr('estimé')}</span>` : ''}</span>
         <b class="cy-head">${!C ? tr('Note le début de tes prochaines règles') : C.phase === 'menses' ? tr('Jour {n} des règles', { n: C.day }) : C.hormonal ? tr('Jour {n} depuis les derniers saignements', { n: C.day }) : C.late > 60 ? tr('Pas de règles notées depuis le {d}', { d: fmtDate(C.start, { day: 'numeric', month: 'long' }) }) : C.phase === 'late' ? !C.late ? tr('Règles attendues aujourd\'hui') : tr(pl(C.late) ? 'Règles attendues depuis {n} jours' : 'Règles attendues depuis {n} jour', { n: C.late }) : tr(pl(daysBetween(today, C.next)) ? 'Règles dans ~{n} jours' : 'Règles dans ~{n} jour', { n: daysBetween(today, C.next) })}</b>
-        <span class="cy-tip">${esc(alerts.some((a) => a.id === 'amen') ? tr('Tu peux continuer à t\'entraîner. Mange à ta faim et parles-en à un médecin.') : alerts.some((a) => a.id === 'peri') ? tr('Autour de 50 ans, c\'est souvent la ménopause qui arrive. Ton programme continue.') : (cycleRough(today) && ph ? tr(ph.body) : cycleTrainTip(today)) || (ph ? tr(ph.body) : tr('Les phases s\'afficheront ici, avec des conseils adaptés.')))}</span></span>
+        <span class="cy-tip">${esc(alerts.some((a) => a.id === 'amen') ? tr('Tu peux continuer à t\'entraîner. Mange à ta faim et parles-en à un médecin.') : alerts.some((a) => a.id === 'peri') ? tr('Autour de 50 ans, c\'est souvent la ménopause qui arrive. Ton programme continue.') : (cycleRough(today) && ph && phaseBody(C) || cycleTrainTip(today)) || (ph ? phaseBody(C) : tr('Les phases s\'afficheront ici, avec des conseils adaptés.')))}</span></span>
     </div>
     ${feel ? `<p class="cy-feel">${ic('check')}<span>${tr('Aujourd\'hui : {f}', { f: esc(feel) })}</span></p>` : ''}
     ${moodLine(today)}
@@ -540,9 +543,9 @@ export function openCycle() {
   const inP = P.length && P[P.length - 1].open && daysBetween(P[P.length - 1].s, today) < 10;
   $('#sheet-body').innerHTML = `
     <div class="grid2 cy-quick">${inP ? '' : `<button class="tinted with-ic" data-action="period-start">${ic('drop')}${tr('J\'ai mes règles')}</button>`}<button class="tinted with-ic" data-action="cycle-checkin">${ic(cyLogOf(today) ? 'check' : 'plus')}${tr('Ressenti')}</button></div>
-    ${C && !C.hormonal ? `<div class="cy-now" style="--cy:${PHASES[C.phase].color}">${cycleRing(C, 92)}<div class="grow"><b>${tr(PHASES[C.phase].name)}</b>
-      <p class="small muted">${esc(tr(PHASES[C.phase].body))}</p>
-      <p class="small">${tr('Prochaines règles vers le <b>{d}</b>', { d: fmtDate(C.next, { day: 'numeric', month: 'long' }) })}${C.conf === 'low' ? tr(' (estimation : il faut 2 ou 3 cycles notés pour qu\'elle s\'affine)') : ''}.</p></div></div>` : ''}
+    ${C && !C.hormonal ? `<div class="cy-now" style="--cy:${PHASES[C.phase].color}">${cycleRing(C, 92)}<div class="grow">${C.late > 60 ? `<b>${tr('Pas de règles notées depuis le {d}', { d: fmtDate(C.start, { day: 'numeric', month: 'long' }) })}</b></div></div>` : `<b>${tr(PHASES[C.phase].name)}</b>
+      <p class="small muted">${esc(phaseBody(C))}</p>
+      <p class="small">${C.next < today ? tr('Elles étaient attendues vers le <b>{d}</b>', { d: fmtDate(C.next, { day: 'numeric', month: 'long' }) }) : tr('Prochaines règles vers le <b>{d}</b>', { d: fmtDate(C.next, { day: 'numeric', month: 'long' }) })}${C.conf === 'low' ? tr(' (estimation : il faut 2 ou 3 cycles notés pour qu\'elle s\'affine)') : ''}.</p></div></div>`}` : ''}
     ${alerts.map((a) => `<div class="note ${a.tone} cy-note"><b>${esc(a.title)}</b><br>${esc(a.text)}${a.ask ? `<div class="cy-ask-btns"><button class="tinted" data-action="cy-ask-yes">${tr('Elles sont venues : noter la date')}</button><button class="plain" data-action="cy-ask-no">${tr('Pas encore')}</button></div>` : ''}${a.id === 'late' ? `<button class="tinted block mama-late" data-action="mama-switch" data-v="preg">${tr('Enceinte ? Passer en mode grossesse')}</button>` : ''}</div>`).join('')}
     ${c.mode === 'natural' ? `<div class="cy-stats"><div><b>${tr('{n} j', { n: U.len })}</b><small>${tr(U.n ? 'cycle habituel' : 'cycle (réglage)')}</small></div><div><b>${tr('{n} j', { n: U.plen })}</b><small>${tr('règles')}</small></div>
       <div><b>${U.regular == null ? '–' : tr(U.regular ? 'oui' : 'non')}</b><small>${tr('régulier')}</small></div></div>` : ''}

@@ -205,21 +205,22 @@ export function measuresCard() {
   </div>`;
 }
 export function openMeasures() {
-  const M = [...(S.measures || [])].sort((a, b) => a.date.localeCompare(b.date)), last = M[M.length - 1] || {};
+  const M = [...(S.measures || [])].sort((a, b) => a.date.localeCompare(b.date));
   UI.mDay = dk();   // v0.10.183 : le jour de la feuille : enregistrer ou supprimer après minuit vise la mesure affichée
-  const today = M.find((m) => m.date === UI.mDay);
+  const today = M.find((m) => m.date === UI.mDay), was = (k) => [...M].reverse().find((m) => m[k] != null)?.[k];   // v0.10.283 : champs vides, l'ancienne valeur en gris (une taille non mesurée était enregistrée, et « la taille n'a pas bougé »)
   $('#sheet-title').textContent = tr('Mensurations');
-  $('#sheet-body').innerHTML = `<p class="small muted center" style="margin:2px 0 12px">${tr(LEN() === 'in' ? 'En pouces. Laisse vide ce que tu ne mesures pas.' : 'En centimètres. Laisse vide ce que tu ne mesures pas.')}</p>
+  $('#sheet-body').innerHTML = `<p class="small muted center" style="margin:2px 0 12px">${tr(LEN() === 'in' ? 'En pouces. Laisse vide ce que tu ne mesures pas.' : 'En centimètres. Laisse vide ce que tu ne mesures pas.')}${M.length ? ` ${tr('En gris, tes dernières mesures.')}` : ''}</p>
     ${MEASURES.map(([k, l, how]) => `<label class="field measure-field"><span><b>${tr(l)}</b><small>${tr(how)}</small></span>
-      <input type="number" inputmode="decimal" step="${LEN() === 'in' ? 0.25 : 0.5}" min="${LEN() === 'in' ? 4 : 10}" max="${LEN() === 'in' ? 100 : 250}" data-m="${k}" value="${esc(lenV((today || last)[k]) ?? '')}" placeholder="${last[k] != null ? cm(lenV(last[k])) : ''}"></label>`).join('')}
+      <input type="number" inputmode="decimal" step="${LEN() === 'in' ? 0.25 : 0.5}" min="${LEN() === 'in' ? 4 : 10}" max="${LEN() === 'in' ? 100 : 250}" data-m="${k}" value="${esc((today ? lenV(today[k]) : null) ?? '')}" placeholder="${was(k) != null ? cm(lenV(was(k))) : ''}"></label>`).join('')}
     <button class="primary block" data-action="measure-save" style="margin-top:14px">${tr('Enregistrer')}</button>
     ${today ? `<button class="plain block danger-text" data-action="measure-del">${tr('Supprimer la mesure du jour')}</button>` : ''}`;
   showSheet();
 }
 export function saveMeasures() {
-  const mDay = UI.mDay || dk(), m = { date: mDay }, prev = [...(S.measures || [])].sort((a, b) => a.date.localeCompare(b.date)).find((x) => x.date === mDay) || [...(S.measures || [])].sort((a, b) => a.date.localeCompare(b.date)).pop() || {};
+  const mDay = UI.mDay || dk(), m = { date: mDay }, M = [...(S.measures || [])].sort((a, b) => b.date.localeCompare(a.date)), now = M.find((x) => x.date === mDay);
+  const was = (k) => now?.[k] ?? M.find((x) => x[k] != null)?.[k];   // v0.10.283 : la dernière valeur de CETTE mesure (la fois d'avant a pu ne mesurer que le bras)
   let any = false;
-  document.querySelectorAll<HTMLInputElement>('#sheet-body [data-m]').forEach((i) => { const k = i.dataset.m, u = num(i.value), v = u != null && prev[k] != null && u === lenV(prev[k]) ? prev[k] : lenK(u);   // v0.10.64 : en pouces ou en cm, valeur inchangée gardée telle quelle
+  document.querySelectorAll<HTMLInputElement>('#sheet-body [data-m]').forEach((i) => { const k = i.dataset.m, u = num(i.value), w = was(k), v = u != null && w != null && u === lenV(w) ? w : lenK(u);   // v0.10.64 : en pouces ou en cm, valeur inchangée gardée telle quelle
     if (v != null && v >= 10 && v <= 250) { m[k] = LEN() === 'in' ? v : round1(v); any = true; } });
   if (!any) { toast(tr('Entre au moins une mesure')); return; }
   S.measures = (S.measures || []).filter((x) => x.date !== m.date).concat(m);

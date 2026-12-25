@@ -11,8 +11,8 @@ import { cloudState, cloudUser, cloudOn } from './cloud.ts';
 import { avg7, $, BU, S, U, UI, addDays, bwN, daysBetween, dk, esc, fday, fmtDate, fold, foodStatus, fromKey, groupOf, kcalGoalOf, kcalToday, kg, mealsOf, muscleBadge, nextTemplate, norm, nutritionAdvice, round1, save, weekStart, weightStatus, weightTxt } from './core.ts';
 import { cycleCard, cycleLead, cycleOn, cycleRough, cycleStrip } from './cycle.ts';
 import { BASE, EN_FOOD_WORDS } from './foods.ts';
-import { RECIPES, contentOk, loadContent } from './content.ts';
-import { mealTextHTML } from './mealtext.ts';
+import { RECIPES, WORDS, contentOk, loadContent } from './content.ts';
+import { mealTextHTML, tableRow, usualRow } from './mealtext.ts';
 import { forme, mineRecs, recFits, recRow } from './recipes.ts';
 import { onlineHomeInvite } from './friends.ts';
 import { levelChip } from './level.ts';
@@ -156,7 +156,7 @@ VIEWS.home = () => {
     <div style="margin:12px 0 6px">${bar(gained, toGo)}</div>
     <div class="row between small muted"><span>${toGo ? tr('{a} sur {b}', { a: `${round1(gained) > 0 ? '+' : ''}${bwN(gained)} ${BU()}`, b: `${toGo > 0 ? '+' : ''}${bwN(toGo)}` }) : W.now == null ? '' : tr('{a} depuis le départ', { a: `${round1(gained) > 0 ? '+' : ''}${bwN(gained)} ${BU()}` })}</span>
       <span style="color:${{ good: 'var(--green-ink)', warn: 'var(--orange-ink)' }[weightTxt(W).tone] || 'inherit'}">${weightTxt(W).text}</span></div></button>
-    ${(() => { const a: any = nutritionAdvice(); return !a ? '' : a.goal === 'reached' ? `<span class="note good home-goal" role="button" tabindex="0" data-action="goto" data-tab="food">${ic('trophy')}<span class="grow">${tr('Bravo ! Et maintenant ?')}</span>${ic("chevR")}</span>` : `<span class="note info home-goal" role="button" tabindex="0" data-action="goto" data-tab="food">${ic('bulb')}<span class="grow">${tr('Un conseil nutrition t\'attend')}</span>${ic('chevR')}</span>`; })()}
+    ${(() => { const a: any = nutritionAdvice(); return !a || a.ask ? '' : a.goal === 'reached' ? `<span class="note good home-goal" role="button" tabindex="0" data-action="goto" data-tab="food">${ic('trophy')}<span class="grow">${tr('Bravo ! Et maintenant ?')}</span>${ic("chevR")}</span>` : `<span class="note info home-goal" role="button" tabindex="0" data-action="goto" data-tab="food">${ic('bulb')}<span class="grow">${tr('Un conseil nutrition t\'attend')}</span>${ic('chevR')}</span>`; })()}
 ${foot}
   </div>`;
   const weightFoot = `<button class="duo-strip" data-action="goto" data-tab="progress" data-p="body"><span class="duo-dot" style="background:var(--blue)"></span>
@@ -196,8 +196,8 @@ export const SNACKS = [
   { n: 'Œufs et pain', d: '3 œufs brouillés, 1 tranche de pain, un peu de fromage râpé', kcal: 430, p: 27, c: 25, f: 25 },
   { n: 'Wrap thon', d: '1 grande tortilla, 1 boîte de thon, 1 c. à soupe de mayonnaise, salade', kcal: 480, p: 32, c: 40, f: 18 },
   { n: 'Poignée d\'oléagineux', d: '40 g d\'amandes ou de noix de cajou, à grignoter', kcal: 240, p: 8, c: 8, f: 20 },
-  { n: 'Riz au lait', d: '1 pot de riz au lait (ou semoule au lait)', kcal: 200, p: 6, c: 32, f: 5 },
-  { n: 'Huile d\'olive en plus', d: '1 c. à soupe dans tes pâtes, ton riz ou ta salade : le plus facile, ça ne cale pas', kcal: 120, p: 0, c: 0, f: 13 },
+  { n: 'Riz au lait', d: '1 pot de riz au lait (ou semoule au lait)', kcal: 151, p: 4, c: 24, f: 4 },
+  { n: 'Huile d\'olive en plus', d: '1 c. à soupe dans tes pâtes, ton riz ou ta salade : le plus facile, ça ne cale pas', kcal: 117, p: 0, c: 0, f: 13 },
   { n: 'Skyr et fruits secs', d: '1 skyr, 30 g de raisins secs ou de dattes', kcal: 240, p: 16, c: 40, f: 0 },
   { n: 'Lait chocolaté', d: '500 ml de lait entier avec du cacao : se boit en 1 minute', kcal: 380, p: 17, c: 45, f: 17 },
   // v0.10.40 · idées sans produit animal (valeurs approchées d'après la table Ciqual)
@@ -234,20 +234,27 @@ export const dietOk = (name, diet = S.settings.diet, avoid = S.settings.avoid) =
 
 /* Aliments et plats courants (portion type, valeurs approximatives). */
 // [nom, kcal, protéines, glucides, lipides (pour 1 portion), moments (P petit-déj, D déjeuner, C collation, S dîner), grammes (ou ml) d'une portion, unité]
+// v0.10.283 : mêmes valeurs que la table et que la phrase (« une pizza » valait 560, 784 ou 1 300 kcal selon l'endroit) ; un test le vérifie.
 // Avec un poids, l'aliment se règle aussi au gramme près (riz, pâtes, viande…). La recherche fouille aussi BASE puis CIQUAL (foods.ts, Anses Ciqual 2025).
 export const FOODS: any[][] = [
   ['Tofu', 221, 20, 4, 13, 'DS', 150], ['Tempeh', 157, 16, 8, 5, 'DS', 100], ['Seitan', 134, 21, 7, 3, 'DS', 100],   // Ciqual 2025
-  ['Bol de céréales + lait', 350, 10, 60, 6, 'P'], ['Flocons d\'avoine + lait', 380, 16, 50, 12, 'PC'], ['Tartines beurre-confiture (2)', 320, 6, 45, 13, 'P'],
-  ['Croissant', 230, 4, 26, 12, 'P'], ['Jus d\'orange', 110, 2, 24, 0, 'P', 250, 'ml'], ['Café au lait', 70, 4, 6, 3, 'P'],
-  ['Lait entier', 160, 8, 12, 9, 'PC', 250, 'ml'], ['Whey (1 dose) + lait', 280, 30, 15, 9, 'PC'],
-  ['Yaourt nature', 60, 5, 5, 3, 'PCS'], ['Fromage blanc', 150, 15, 8, 6, 'PCS', 200], ['Banane', 100, 1, 23, 0, 'PC'], ['Pomme', 80, 0, 18, 0, 'C'],
-  ['Amandes', 180, 6, 3, 16, 'C', 30], ['Beurre de cacahuète', 190, 8, 5, 16, 'PC', 32],
-  ['Pâtes cuites', 390, 14, 77, 2, 'DS', 250], ['Riz cuit', 310, 6, 66, 1, 'DS', 200], ['Pommes de terre', 230, 6, 51, 0, 'DS', 300], ['Lentilles cuites', 230, 18, 34, 1, 'DS', 200],
-  ['Blanc de poulet', 212, 45, 0, 3, 'DS', 150], ['Steak haché 5 %', 194, 32, 0, 7, 'DS', 125], ['Saumon', 250, 25, 0, 15, 'DS', 125], ['Thon en boîte', 200, 38, 0, 6, 'DS', 140],
-  ['Assiette poulet-riz', 520, 42, 60, 8, 'DS'], ['Salade composée', 450, 20, 30, 25, 'DS'], ['Omelette 3 œufs', 260, 20, 1, 20, 'PDS'], ['2 œufs', 150, 13, 1, 10, 'PS'],
-  ['Pain', 250, 8, 50, 2, 'PDS', 100], ['Fromage', 110, 7, 0, 9, 'DS', 30], ['Avocat', 305, 2, 0, 31, 'DS', 150], ['Huile d\'olive (1 c. à soupe)', 120, 0, 0, 13, 'DS'],
-  ['Sandwich jambon-beurre', 570, 23, 70, 21, 'DC', 200], ['Burger fast-food', 550, 28, 45, 26, 'DS'], ['Menu burger + frites', 1000, 32, 110, 48, 'DS'], ['Pizza (moitié)', 650, 28, 75, 25, 'DS'], ['Kebab', 800, 35, 75, 38, 'DS'], ['Sushis (12 pièces)', 500, 20, 85, 8, 'DS'],
+  ['Bol de céréales + lait', 270, 12, 46, 4, 'P'], ['Flocons d\'avoine + lait', 341, 15, 47, 9, 'PC'], ['Tartines beurre-confiture (2)', 405, 11, 61, 10, 'P'],
+  ['Croissant', 247, 4, 29, 13, 'P'], ['Jus d\'orange', 113, 2, 23, 1, 'P', 250, 'ml'], ['Café au lait', 44, 3, 5, 2, 'P'],
+  ['Lait entier', 163, 9, 12, 9, 'PC', 250, 'ml'], ['Whey (1 dose) + lait', 234, 31, 15, 6, 'PC'],
+  ['Yaourt nature', 63, 5, 5, 2, 'PCS'], ['Fromage blanc', 152, 15, 8, 6, 'PCS', 200], ['Banane', 106, 1, 24, 0, 'PC'], ['Pomme', 81, 0, 17, 0, 'C'],
+  ['Amandes', 185, 6, 3, 15, 'C', 30], ['Beurre de cacahuète', 206, 7, 6, 16, 'PC', 32],
+  ['Pâtes cuites', 418, 15, 79, 3, 'DS', 250], ['Riz cuit', 310, 6, 66, 1, 'DS', 200], ['Pommes de terre', 228, 5, 47, 1, 'DS', 300], ['Lentilles cuites', 250, 20, 32, 1, 'DS', 200],
+  ['Blanc de poulet', 212, 45, 0, 3, 'DS', 150], ['Steak haché 5 %', 194, 32, 0, 7, 'DS', 125], ['Saumon', 249, 29, 1, 14, 'DS', 125], ['Thon en boîte', 200, 38, 0, 5, 'DS', 140],
+  ['Assiette poulet-riz', 522, 51, 66, 4, 'DS'], ['Salade composée', 450, 20, 30, 25, 'DS'], ['Omelette 3 œufs', 323, 23, 1, 25, 'PDS'], ['2 œufs', 154, 14, 0, 11, 'PS'],
+  ['Pain', 234, 9, 41, 2, 'PDS', 100], ['Fromage', 112, 8, 0, 9, 'DS', 30], ['Avocat', 305, 2, 0, 31, 'DS', 150], ['Huile d\'olive (1 c. à soupe)', 117, 0, 0, 13, 'DS'],
+  ['Sandwich jambon-beurre', 570, 23, 70, 21, 'DC', 200], ['Burger fast-food', 552, 29, 65, 18, 'DS'], ['Menu burger + frites', 939, 34, 114, 36, 'DS'], ['Pizza (moitié)', 392, 15, 52, 13, 'DS'], ['Kebab', 812, 53, 60, 38, 'DS'], ['Sushis (12 pièces)', 616, 24, 97, 13, 'DS'],
 ];
+/** v0.10.283 · Le même aliment dans la table (js/foods.ts) : une seule ligne quand on cherche. */
+export const SAME_FOOD: Record<string, string> = {
+  'Riz cuit': 'Riz blanc cuit', 'Pommes de terre': 'Pommes de terre vapeur', 'Blanc de poulet': 'Blanc de poulet cuit', 'Steak haché 5 %': 'Steak haché 5 % cuit', 'Saumon': 'Saumon cuit', 'Thon en boîte': 'Thon au naturel (boîte)',
+  'Fromage blanc': 'Fromage blanc 3 %', 'Fromage': 'Emmental', 'Pain': 'Pain complet', 'Huile d\'olive (1 c. à soupe)': 'Huile d\'olive', 'Burger fast-food': 'Burger classique',
+};
+const same = (n: string) => norm(SAME_FOOD[n] || n);
 /** Protéines végétales, proposées seulement à qui ne mange pas de viande (la recherche les trouve toujours). */
 const VEG_P = new Set(['Tofu', 'Tempeh', 'Seitan']);
 export const SLOT_CODE = { 'Petit-déj': 'P', 'Déjeuner': 'D', 'Collation': 'C', 'Dîner': 'S' };
@@ -269,7 +276,11 @@ export function recentMeals(limit = 8) {
 const FOLD = new Map<string, string>();
 const folded = (n: string) => { let x = FOLD.get(n); if (x == null) { x = fold(n); FOLD.set(n, x); } return x; };
 export const SLOTS = ['Petit-déj', 'Déjeuner', 'Collation', 'Dîner'];
-export const slotNow = () => { const d = new Date(), h = d.getHours() + d.getMinutes() / 60; return h < 11 ? 'Petit-déj' : h < 15 ? 'Déjeuner' : h < 18.5 ? 'Collation' : 'Dîner'; };
+/** v0.10.283 · un jour passé : le premier repas encore vide, puis la collation (le dîner oublié d'hier était proposé en « Petit-déj »). De minuit à 4 h, c'est encore le dîner. */
+export const slotNow = (day = fday()) => {
+  if (day < dk()) { const on = new Set(mealsOf(day).map((m) => m.slot)); return ['Petit-déj', 'Déjeuner', 'Dîner'].find((s) => !on.has(s)) || 'Collation'; }
+  const d = new Date(), h = d.getHours() + d.getMinutes() / 60; return h < 4 ? 'Dîner' : h < 11 ? 'Petit-déj' : h < 15 ? 'Déjeuner' : h < 18.5 ? 'Collation' : 'Dîner';
+};
 
 export function mealListHTML(q = '') {
   const f = fold(q), slot = UI.mealSlot || slotNow(), code = SLOT_CODE[slot] || '';
@@ -283,22 +294,26 @@ export function mealListHTML(q = '') {
   const match = (n) => !f || all(folded(n)) || (getLang() === 'en' && all(fold(tr(n))));
   // tes repas déjà notés : ceux de ce moment de la journée d'abord
   const recAll = recentMeals(Infinity).filter((m) => match(m.name)).slice(0, f ? 20 : 8);
-  const rec = recAll.filter((m) => m.slots.has(slot)), recOther = recAll.filter((m) => !m.slots.has(slot));
+  // v0.10.283 : ce qu'on veut dire d'habitude par ce mot passe d'abord (« café » : un café noir, pas 100 g de café moulu), déjà noté ou non
+  const us = f ? usualRow(q) : null, isUs = (n) => !!us && same(n) === same(us[0]), text = f ? mealTextHTML(q) : '';
+  const rec = recAll.filter((m) => m.slots.has(slot) || isUs(m.name)).sort((a, b) => +isUs(b.name) - +isUs(a.name)), recOther = recAll.filter((m) => !rec.includes(m));
   // v0.10.40 : sans recherche, seules les idées qui conviennent au régime ; en recherche, tout
   const items = [...FOODS.map(([n, k, p, c, f, s, g, u]) => ({ n, k, p, c, f, s, g, u })), ...SNACKS.map((x) => ({ n: x.n, k: x.kcal, p: x.p, c: x.c, f: x.f, s: 'C' }))].filter((x) => match(x.n) && (f || (dietOk(x.n) && (x.n !== 'Huile d\'olive en plus' || (GOALS[S.settings.goal] || GOALS.muscle).dir > 0) && (!VEG_P.has(x.n) || !eats('m')))))
     .filter((x) => !f || match(x.n.replace(/ \([^)]*\)/, '')) || !/\(1 c\. /.test(x.n));   // v0.10.255 : « soupe » trouvait d'abord « Huile d'olive (1 c. à soupe) »
-  const known = new Set<any>(recAll.map((m) => norm(m.name)));
+  const known = new Set<any>(recAll.map((m) => same(m.name)));
+  const toRow = ([n, k, p, c, fat, g, u]: any[]) => ({ n, k: Math.round((k * g) / 100), p: round1((p * g) / 100), c: round1((c * g) / 100), f: round1((fat * g) / 100), g, u });
+  const top: any = us && !text && !known.has(same(us[0])) ? items.find((x) => isUs(x.n)) || toRow(us) : null; if (top) known.add(same(top.n));
   // au déjeuner et au dîner, les plats passent avant les petits extras (yaourt, œufs…)
   const extra = (x) => (code === 'D' || code === 'S') && /[PC]/.test(x.s) ? 1 : 0;
-  const fit = items.filter((x) => x.s.includes(code) && !known.has(norm(x.n))).sort((a, b) => extra(a) - extra(b));
-  const other = [...recOther.map(fromMeal), ...items.filter((x) => !x.s.includes(code) && !known.has(norm(x.n)))];
+  const fit = items.filter((x) => x.s.includes(code) && !known.has(same(x.n))).sort((a, b) => extra(a) - extra(b));
+  const other = [...recOther.map(fromMeal), ...items.filter((x) => !x.s.includes(code) && !known.has(same(x.n)))];
   // en recherche : la base d'aliments (foods.ts), une portion habituelle, réglable au gramme
-  const seen = new Set<any>([...recAll.map((m) => norm(m.name)), ...items.map((x) => norm(x.n))]);
+  const seen = new Set<any>([...known, ...items.map((x) => same(x.n))]);
   const starts = (n) => folded(n).startsWith(f) || (getLang() === 'en' && fold(tr(n)).startsWith(f));   // v0.10.65 : en anglais, le nom traduit compte aussi
-  const base = !f ? [] : BASE.filter(([n]) => match(n) && !seen.has(norm(n)))
+  const base = !f ? [] : [...BASE, ...(contentOk ? WORDS.MORE_FOODS : [])].filter(([n]) => match(n) && !seen.has(same(n)))
     .sort((a, b) => (starts(a[0]) ? 0 : 1) - (starts(b[0]) ? 0 : 1)).slice(0, 25)
-    .map(([n, k, p, c, fat, g, u]) => ({ n, k: Math.round((k * g) / 100), p: round1((p * g) / 100), c: round1((c * g) / 100), f: round1((fat * g) / 100), g, u }));
-  // puis le reste de la table Ciqual (noms officiels, 100 g proposés) : tous les mots tapés doivent y être
+    .map(toRow);
+  // puis le reste de la table Ciqual (noms officiels, 100 g proposés ou la portion d'un plat, v0.10.283) : tous les mots tapés doivent y être
   // v0.10.66 : en anglais, chaque mot cherche aussi ses équivalents français (« chicken » → « poulet »)
   const words = f.split(/\s+/).filter(Boolean).map((w) => (getLang() === 'en' && Object.prototype.hasOwnProperty.call(EN_FOOD_WORDS, w) ? [w, ...EN_FOOD_WORDS[w]] : [w]));
   if (f && !ciqualRows) loadCiqual();
@@ -306,21 +321,22 @@ export function mealListHTML(q = '') {
     .filter(([n]) => { const x = folded(n); return !seen.has(norm(n)) && words.every((alts) => alts.some((w) => x.includes(w))); })
     .sort((a, b) => (folded(a[0]).startsWith(f) ? 0 : 1) - (folded(b[0]).startsWith(f) ? 0 : 1) || a[0].length - b[0].length)
     .slice(0, 25 - base.length)
-    .map(([n, k, p, c, fat]) => ({ n, k, p, c, f: fat, g: 100 }));
+    .map((r) => toRow(tableRow(r)));
   const lower = tr(slot === 'Petit-déj' ? 'le petit-déj' : slot === 'Collation' ? 'la collation' : slot === 'Déjeuner' ? 'le déjeuner' : 'le dîner');
   // « Comme hier » : refaire le même repas qu'hier à ce moment, en un geste
-  const y = f ? [] : mealsOf(addDays(fday(), -1)).filter((m) => m.slot === slot);
-  const copy = y.length ? `<button class="copy-meal" data-action="meal-copy" data-s="${slot}">${ic('history')}<span class="grow"><b>${tr(fday() === dk() ? 'Comme hier' : 'Comme la veille')}</b><br><span class="small muted">${esc(y.map((m) => tr(m.name)).join(' + '))} · ${y.reduce((s, m) => s + m.kcal, 0)} kcal</span></span>${ic('plus')}</button>` : '';
+  const on = UI.tray?.day || fday(), y = f ? [] : mealsOf(addDays(on, -1)).filter((m) => m.slot === slot);
+  const copy = y.length ? `<button class="copy-meal" data-action="meal-copy" data-s="${slot}">${ic('history')}<span class="grow"><b>${tr(on === dk() ? 'Comme hier' : 'Comme la veille')}</b><br><span class="small muted">${esc(y.map((m) => tr(m.name)).join(' + '))} · ${y.reduce((s, m) => s + m.kcal, 0)} kcal</span></span>${ic('plus')}</button>` : '';
   // v0.10.223 : un repas écrit en une phrase (js/mealtext.ts) ; les recettes qui portent ces mots
   if (f && !contentOk) loadContent().then(() => { const i = $('#meal-q'); if (i?.value?.trim?.()) i.dispatchEvent(new Event('input', { bubbles: true })); }).catch(() => {});
-  const text = f ? mealTextHTML(q) : '', recs = f.length > 2 ? [...mineRecs(), ...RECIPES.map(forme)].filter((r) => match(r.name) && (r.mine || recFits(r.tags))).slice(0, 5) : [];
+  const recs = f.length > 2 ? [...mineRecs(), ...RECIPES.map(forme)].filter((r) => match(r.name) && (r.mine || recFits(r.tags))).slice(0, 5) : [];
   const out = setsHTML(slot, q) + copy + text + [
     rec.length ? `<div class="section-label">${tr('Tes repas')}</div>${rec.map((m) => row(fromMeal(m))).join('')}` : '',
+    top ? `<div class="section-label">${tr('Le plus courant')}</div>${row(top)}` : '',
     fit.length ? `<div class="section-label">${tr('Pour {x}', { x: lower })}</div>${fit.map(row).join('')}` : '',
     other.length ? `<div class="section-label">${tr('Autres idées')}</div>${other.map(row).join('')}` : '',
     recs.length ? `<div class="section-label">${tr('Recettes')}</div>${recs.map(recRow).join('')}` : '',
     base.length ? `<div class="section-label">${tr('Aliments')}</div>${base.map(row).join('')}` : '',
-    ciq.length ? `<div class="section-label">${tr(getLang() === 'en' ? 'Table Ciqual · noms officiels en français · pour 100 g' : 'Table Ciqual · pour 100 g')}</div>${ciq.map(row).join('')}` : '',
+    ciq.length ? `<div class="section-label">${tr(getLang() === 'en' ? 'Table Ciqual · noms officiels en français' : 'Table Ciqual')}</div>${ciq.map(row).join('')}` : '',
   ].join('');
   return out || (f ? mealTextHTML(q, true) : '') || `<p class="empty">${tr('Rien trouvé. Crée-le avec « Repas perso ».')}</p>`;
 }

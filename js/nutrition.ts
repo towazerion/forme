@@ -1,4 +1,4 @@
-import { customHTML, keepScan, openKnown, scanLinks, scanOf, setKeepBtn, trayHTML, weekAvgHTML } from './foodlog.ts';
+import { customHTML, eveHTML, keepScan, openKnown, scanLinks, scanOf, setKeepBtn, trayHTML, weekAvgHTML } from './foodlog.ts';
 import { waterRow } from './water.ts';
 import { LOC, nf, pl, tr } from './i18n.ts';
 import { VIEWS } from './consts.ts';
@@ -177,6 +177,7 @@ export function openMealSheet() {
   $('#sheet-title').textContent = tr('Ajouter un repas');
   $('#sheet-body').innerHTML = `
     <div class="chips" style="margin-top:10px">${SLOTS.map((s) => `<button class="chip ${s === UI.mealSlot ? 'on' : ''}" data-action="meal-slot" data-s="${s}">${tr(s)}</button>`).join('')}</div>
+    <div id="meal-eve">${eveHTML()}</div>
     <div class="row nowrap" style="gap:8px;margin-top:10px"><input id="meal-q" enterkeyhint="search" aria-label="${tr('Rechercher un aliment')}" class="grow" type="search" placeholder="${tr('Poulet, 200 g de riz…')}" autocomplete="off">
       <button class="icon scan-btn" data-action="scan" aria-label="${tr('Scanner un code-barres')}">${ic('barcode')}</button></div>
     <div class="meal-wrap"><div id="meal-tray" class="meal-tray" role="status" ${trayHTML() ? '' : 'hidden'}>${trayHTML()}</div>
@@ -204,7 +205,7 @@ export function addMeals(list, on = '', quiet = false) {
   const day = (S.meals[k] = S.meals[k] || []), n0 = day.length;
   for (const m of list) {
     const q = m.q || 1;
-    day.push({ id: uid(), name: m.name, bk: Math.round(m.kcal), bp: round1(m.p || 0), q, kcal: Math.round(m.kcal * q), p: Math.round((m.p || 0) * q), slot: m.slot || UI.mealSlot || slotNow(),
+    day.push({ id: uid(), name: m.name, bk: Math.round(m.kcal), bp: round1(m.p || 0), q, kcal: Math.round(m.kcal * q), p: Math.round((m.p || 0) * q), slot: m.slot || UI.mealSlot || slotNow(k),
       ...(m.g ? { g: m.g, u: m.u || 'g', m: m.m || 'q' } : {}), ...(m.pu ? { pu: 1 } : {}),
       ...(m.c != null ? { bc: round1(m.c), bf: round1(m.f || 0), c: Math.round(m.c * q), f: Math.round((m.f || 0) * q) } : {}) });
   }
@@ -213,7 +214,7 @@ export function addMeals(list, on = '', quiet = false) {
   if (quiet) return ids;
   const nowOk = foodStatus(k) === 'ok', added = list.reduce((s, m) => s + Math.round(m.kcal * (m.q || 1)), 0);
   if (nowOk && !wasOk) toast(tr('Objectif calories atteint !'));
-  else toast(list.length > 1 ? tr('{n} aliments : +{k} kcal', { n: list.length, k: added }) : tr('{x} : +{k} kcal', { x: list[0].name, k: added }));
+  else toast(list.length > 1 ? tr('{n} aliments : +{k} kcal', { n: list.length, k: added }) : tr('{x} : +{k} kcal', { x: tr(list[0].name), k: added }));
   if (nowOk && !wasOk) streakAfter(sBefore);
   return ids;
 }
@@ -392,6 +393,8 @@ VIEWS.food = () => {
   const kPct = Math.min(100, Math.round((kc / goal) * 100)), pPct = Math.min(100, Math.round((pr / st.protein) * 100));
   const R = 52, C = 2 * Math.PI * R;
   const status = foodStatus(day), bulk = !foodOver(day) && mamaKcal(day) == null && kc > goal * 1.15, over = foodOver(day) || bulk;   // v0.10.245 : en prise de muscle aussi, un gros dépassement se voit
+  // v0.10.283 : en perte ou en maintien, dès 90 % la journée est réussie ; l'accueil le disait, cet écran demandait encore de manger. Un jour passé est fini : plus rien de « possible »
+  const fine = status === 'ok' && !over && kc >= goal * 0.9 && ['fat', 'fit'].includes(st.goal) && mamaKcal(day) == null, full = fine && (kc >= goal || day < today);
   // valeurs affichées juste avant : l'anneau et les chiffres glissent de l'ancienne à la nouvelle
   const pf = UI.prevFood?.day === day ? UI.prevFood : { kc: 0, kPct: 0 };
   UI.prevFood = { day, kc, kPct };
@@ -407,8 +410,8 @@ VIEWS.food = () => {
         <circle cx="60" cy="60" r="${R}" class="ring-fg ${pf.kPct !== kPct ? 'anim' : ''}" style="stroke-dasharray:${C};stroke-dashoffset:${C * (1 - kPct / 100)};--from:${C * (1 - pf.kPct / 100)}"/></svg>
         <div><b ${pf.kc !== kc ? `data-from="${pf.kc}"` : ''}>${kc}</b><small>/ ${goal} kcal</small>${extra ? `<small class="ring-act">${tr('dont {n} sport', { n: extra })}</small>` : ''}</div></div>
       <div class="grow">
-        <div class="sub">${tr(v && !meals.length ? 'Objectif du jour' : over ? 'Au-dessus de l\'objectif' : 'Reste à manger')}</div>
-        <div class="metric ${over ? 'over' : ''}">${v && !meals.length ? `<span>${tr({ ok: 'Atteint', mid: 'Presque', no: 'Non' }[v as string] || 'Atteint')}</span></div>` : `${over ? `<span>+${kc - goal}</span>` : `<span ${pf.kc !== kc ? `data-from="${Math.max(0, goal - pf.kc)}"` : ''}>${Math.max(0, goal - kc)}</span>`}<small>kcal</small></div>`}
+        <div class="sub">${tr((v && !meals.length) || full ? 'Objectif du jour' : over ? 'Au-dessus de l\'objectif' : fine ? 'Dans l\'objectif · encore' : 'Reste à manger')}</div>
+        <div class="metric ${over ? 'over' : ''}">${full ? `<span>${tr('Atteint')}</span></div>` : v && !meals.length ? `<span>${tr({ ok: 'Atteint', mid: 'Presque', no: 'Non' }[v as string] || 'Atteint')}</span></div>` : `${over ? `<span>+${kc - goal}</span>` : `<span ${pf.kc !== kc ? `data-from="${Math.max(0, goal - pf.kc)}"` : ''}>${Math.max(0, goal - kc)}</span>`}<small>kcal${fine ? `<span class="kc-more"> ${tr('possibles')}</span>` : ''}</small></div>`}
         <div class="small muted" style="margin-top:8px">${tr('Protéines :')} <b style="color:var(--text)">${pr}${meals.some((m) => m.pu) ? '+' : ''}</b>\u00a0/\u00a0${st.protein}\u00a0g</div>
         ${meals.some((m) => m.pu) ? `<div class="small muted pu-note">${tr(pl(meals.filter((m) => m.pu).length) ? 'protéines inconnues pour {n} aliments' : 'protéines inconnues pour {n} aliment', { n: meals.filter((m) => m.pu).length })}</div>` : ''}
         <div class="bar thin" style="margin-top:6px"><i style="width:${pPct}%;background:var(--blue)"></i></div>
@@ -432,7 +435,7 @@ VIEWS.food = () => {
       <div class="seg mini">${opt('ok', tr('Atteint'), 'check')}${opt('mid', tr('Presque'), 'minus')}${opt('no', tr('Non'), 'x')}</div></div>
     <button class="snack-btn" data-action="rc-open">${ic('food')}<span class="grow">${tr('Recettes et courses')}</span>${ic('chevR', 'chev')}</button>
     ${(GOALS[S.settings.goal] || GOALS.muscle).dir > 0 ? `<button class="snack-btn ${v === 'mid' || v === 'no' || status === 'mid' ? 'need' : ''}" data-action="snacks-open">${ic('bulb')}<span class="grow">${tr(v === 'mid' || v === 'no' || status === 'mid' ? 'Il te manque des calories ? Idées de collations' : status === 'ok' ? 'Idées de collations' : 'Idées de collations pour atteindre tes calories')}</span>${ic('chevR', 'chev')}</button>`
-      : `<p class="small muted" style="margin-top:10px">${S.settings.goal === 'fat' && mamaKcal(day) == null ? tr('Vise d\'abord tes {n} g de protéines : elles calent et protègent le muscle.', { n: S.settings.protein }) : tr('Des repas réguliers et assez de protéines : le reste suit.')}</p>`}
+      : S.settings.goal === 'fat' && mamaKcal(day) == null && pr >= st.protein ? '' : `<p class="small muted" style="margin-top:10px">${S.settings.goal === 'fat' && mamaKcal(day) == null ? tr('Vise d\'abord tes {n} g de protéines : elles calent et protègent le muscle.', { n: S.settings.protein }) : tr('Des repas réguliers et assez de protéines : le reste suit.')}</p>`}
   </div>
   ${cycleFoodCard(day)}
   ${adv?.goal ? goalCardHTML(adv) : adv ? `<div class="card"><h2 style="margin-bottom:4px">${tr('Conseil')}</h2><div class="note ${adv.tone}">${esc(adv.text)}</div>
@@ -463,7 +466,7 @@ export function openSlot(slot) {
 
 /** Idées de collations dans une feuille du bas (au lieu d'une grande carte dans la page). */
 export function openSnacks() {
-  UI.tray = null; UI.mealSlot = slotNow();   // v0.9.88 : une collation va dans le moment présent, pas dans le dernier ouvert
+  UI.tray = null; UI.mealSlot = fday() < dk() ? 'Collation' : slotNow();   // v0.9.88 : une collation va dans le moment présent, pas dans le dernier ouvert
   const v = S.food[fday()] || foodStatus(fday());
   $('#sheet-title').textContent = tr(v === 'mid' || v === 'no' ? 'Il te manque des calories ?' : 'Idées de collations');
   $('#sheet-body').innerHTML = snacksCard(v);

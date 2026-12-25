@@ -1,5 +1,5 @@
 import { dietOk } from './home.ts';
-import { weekAvg, foodLow } from './foodlog.ts';
+import { weekAvg, foodLow, foodNoted } from './foodlog.ts';
 import { demoSlot, fillDemos } from './demo.ts';
 import { gearNow } from './away.ts';
 import { tplReady } from './cardio.ts';
@@ -25,7 +25,7 @@ import type { State, UiState } from './types.ts';
 
 export const KEY = 'forme.v3';
 /** Version de l'app, affichée en bas du Profil : majeure.mineure.correctif (à monter à chaque mise en ligne ; la construction en tire la VERSION du service worker). */
-export const APP_VERSION = '0.10.282';
+export const APP_VERSION = '0.10.283';
 export const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 
 /** Premier élément qui correspond (typé comme un champ : value, checked, dataset… sont disponibles). */
@@ -1507,7 +1507,7 @@ export function nutritionAdvice(base = nutritionAdviceBase) {
   }
   const adv: any = base();
   const W1 = adv && !adv.goal && !adv.low && adv.action !== 'goal-set' ? weightStatus() : null;   // v0.10.255 : « le poids ne descend pas » non plus, le premier jour des règles
-  if (W1 && (adv.action === 'kcal-down' || (W1.dir < 0 && W1.behind && !cycleLate())) && typeof cycleWater === 'function' && cycleWater()) return { tone: 'info', text: tr('Tu es dans les jours de rétention d\'eau (avant et au début des règles) : le poids peut monter sans que ce soit du gras. On refait le point après tes règles.') };
+  if (W1 && (adv.action === 'kcal-down' || (adv.ask && W1.dir >= 0 && W1.gap > 0) || (W1.dir < 0 && W1.behind && !cycleLate())) && typeof cycleWater === 'function' && cycleWater()) return { ...(adv.ask ? { ask: 1 } : {}), tone: 'info', text: tr('Tu es dans les jours de rétention d\'eau (avant et au début des règles) : le poids peut monter sans que ce soit du gras. On refait le point après tes règles.') };
   return adv;
 }
 export function nutritionAdviceBase() {
@@ -1525,7 +1525,7 @@ export function nutritionAdviceBase() {
     : { low: 1, tone: 'info', text: tr('Tes journées notées restent bien sous ton objectif. S\'il manque des repas, ajoute-les. Sinon, tu manges trop peu : remonte vers {b} kcal.', { b: K(low.b) }) };
   const since = daysBetween(st.kcalSince || '2000-01-01', dk()), settled = since >= 14, F2 = foodWeek(addDays(dk(), -7)), wk = weekAvg();
   // v0.10.245 : la semaine d'avant compte aussi (« malgré tes calories » après une seule bonne semaine), et pas de reproche dans les 7 jours qui suivent un changement
-  const fresh = since < 7, before = F2.logged >= 4 && F2.ok < 5;
+  const fresh = since < 7, before = F2.logged >= 4 && F2.ok < Math.min(5, F2.logged);
   // v0.9.88 : le conseil ne propose jamais de passer la butée (plancher, zone d'un mineur, sous-poids)
   const A: any = typeof advisedNutrition === 'function' ? advisedNutrition() : null;
   const lo = A ? (A.minor || A.under || A.red ? Math.max(A.lo || 0, A.under || A.red ? A.tdee - 25 : 0) : A.dir === 0 ? kcalBounds(-1, A.tdee, A.bmr, profileOf().sex, profileOf().level).hard.lo : A.lo || 0) : 0,
@@ -1534,27 +1534,41 @@ export function nutritionAdviceBase() {
   const upTo = Math.min(st.kcal + 200, hi), downTo = Math.max(st.kcal - 150, Math.ceil(lo / 50) * 50);
   const up = upTo > st.kcal ? { action: 'kcal-up', label: tr('Passer à {k} kcal', { k: K(upTo) }), kcal: upTo } : {}, down = downTo < st.kcal ? { action: 'kcal-down', label: tr('Passer à {k} kcal', { k: K(downTo) }), kcal: downTo } : {};
   const atFloor = !('action' in down), atTop = !('action' in up);
+  // v0.10.283 : moins de 4 jours connus sur 14 (repas notés, ou Atteint / Presque / Non) : on demande, on ne change rien (2 150, 2 350, 2 550, 2 750 proposées à qui n'avait jamais rien noté). « Tu perds plus vite que prévu » reste. ask : l'accueil n'en parle pas
+  const known = [...Array(14)].map((_, i) => addDays(dk(), -i)).filter((d) => S.food[d] || foodNoted(d)), blind = known.length < 4;
+  const askPlan = { ask: 1, tone: 'info', text: tr('Ton poids ne suit pas encore le plan, mais je ne sais pas ce que tu manges : note 3 ou 4 jours, ou touche Atteint, Presque ou Non le soir.') };
+  // quatre jours cochés « Atteint » sur quatre connus : tenu (« que 4 jours sur 7 » répondait à qui venait de faire ce qu'on lui demande) ; un jour sur deux, presque tous ratés : pas « malgré tes calories »
+  const okIn = known.filter((d) => foodStatus(d) === 'ok').length, loose = F.logged >= 4 ? F.ok < Math.min(5, F.logged) : okIn * 2 < known.length;
+  // moins de 4 jours notés sur les 7 derniers : on compte ceux des deux semaines (« 0 jour sur 7 » répondait à qui n'avait rien noté cette semaine)
+  const N = { k: K(st.kcal), n: okIn, m: known.length };
   if (W.dir > 0) {   // le poids doit monter
     if (W.behind) {
-      if (fresh) return null;
-      if (F.logged >= 4 && F.ok < 5) return { tone: 'warn', text: tr(pl(F.ok) ? 'Tu es sous la courbe, mais tu n\'as atteint tes {k} kcal que {n} jours sur 7. Avant d\'augmenter, vise la régularité.' : 'Tu es sous la courbe, mais tu n\'as atteint tes {k} kcal que {n} jour sur 7. Avant d\'augmenter, vise la régularité.', { k: K(st.kcal), n: F.ok }) };
+      if (fresh || (blind && !settled)) return null;
+      if (blind) return askPlan;
+      if (loose && F.logged < 4) return { tone: 'warn', text: tr(pl(okIn) ? 'Tu es sous la courbe, mais tu n\'as atteint tes {k} kcal que {n} jours sur les {m} notés. Avant d\'augmenter, vise la régularité.' : 'Tu es sous la courbe, mais tu n\'as atteint tes {k} kcal que {n} jour sur les {m} notés. Avant d\'augmenter, vise la régularité.', N) };
+      if (loose) return { tone: 'warn', text: tr(pl(F.ok) ? 'Tu es sous la courbe, mais tu n\'as atteint tes {k} kcal que {n} jours sur 7. Avant d\'augmenter, vise la régularité.' : 'Tu es sous la courbe, mais tu n\'as atteint tes {k} kcal que {n} jour sur 7. Avant d\'augmenter, vise la régularité.', { k: K(st.kcal), n: F.ok }) };
       if (settled && before) return { tone: 'info', text: tr('Tu es sous la courbe, mais tu étais loin de tes calories la semaine d\'avant. Continue comme ces derniers jours : on fait le point dans une semaine.') };
       if (settled && atTop) return { tone: 'info', text: tr('Sous la courbe depuis 2 semaines, mais tes calories sont déjà au maximum conseillé : allonge plutôt la durée de ton objectif.') };
       if (settled) return { tone: 'warn', text: tr('Sous la courbe depuis 2 semaines malgré tes calories : passe à {k} kcal. Par exemple {a} et {b} en plus.', { k: K(upTo), a: tr(dietOk('Lait entier') ? 'un grand verre de lait entier' : 'un grand verre de boisson au soja'), b: tr((st.avoid || []).includes('g') ? 'une banane' : '40 g de flocons d\'avoine') }), ...up };
     }
     if (W.ahead && wk.n >= 4 && wk.kcal > wk.aim * 1.1) return { tone: 'info', text: tr('Ton poids monte vite, et tu manges {a} kcal par jour pour {b} prévues : reviens à {b} avant de changer ton objectif.', { a: K(wk.kcal), b: K(wk.aim) }) };
+    if (W.ahead && settled && !atFloor && blind) return { ask: 1, tone: 'info', text: tr('Ton poids monte plus vite que prévu, mais je ne sais pas ce que tu manges : note 3 ou 4 jours, ou touche Atteint, Presque ou Non le soir.') };
     if (W.ahead && settled && !atFloor) return { tone: 'info', text: tr('Tu prends du poids un peu vite, ce qui ajoute surtout du gras : passe à {k} kcal.', { k: K(downTo) }), ...down };
   } else if (W.dir < 0) {   // le poids doit descendre
     // v0.10.231 : déjà au bas de la zone santé (ancien objectif, ou 70 ans passés entre-temps) : on propose le maintien, pas de bouger plus
     if (A?.under) return { tone: 'info', text: tr(A.minor && A.bmi >= 18.5 ? 'Avant 18 ans, pas besoin de descendre plus : ton corps grandit encore. Passe en maintien.' : profileOf().age >= 70 ? 'Ton poids est déjà bas pour ta taille et ton âge : Forme ne propose pas de descendre plus. Passe en maintien.' : 'Ton poids est déjà bas pour ta taille : Forme ne propose pas de descendre plus. Passe en maintien.'), action: 'goal-set', label: tr('Passer en maintien'), g: 'fit' };
     if (W.behind && (W.onPace || !settled)) return null;   // v0.10.255 : 14 jours, pas 7 (0,3 kg attendus en 9 jours se perdent dans les variations)
-    if (W.behind && F.logged >= 4 && F.ok < 5) return { tone: 'warn', text: tr(pl(F.ok) ? 'Le poids ne descend pas comme prévu, mais tu n\'as tenu tes {k} kcal que {n} jours sur 7. Avant de baisser, vise la régularité.' : 'Le poids ne descend pas comme prévu, mais tu n\'as tenu tes {k} kcal que {n} jour sur 7. Avant de baisser, vise la régularité.', { k: K(st.kcal), n: F.ok }) };
+    if (W.behind && blind) return askPlan;
+    if (W.behind && loose && F.logged < 4) return { tone: 'warn', text: tr(pl(okIn) ? 'Le poids ne descend pas comme prévu, mais tu n\'as tenu tes {k} kcal que {n} jours sur les {m} notés. Avant de baisser, vise la régularité.' : 'Le poids ne descend pas comme prévu, mais tu n\'as tenu tes {k} kcal que {n} jour sur les {m} notés. Avant de baisser, vise la régularité.', N) };
+    if (W.behind && loose) return { tone: 'warn', text: tr(pl(F.ok) ? 'Le poids ne descend pas comme prévu, mais tu n\'as tenu tes {k} kcal que {n} jours sur 7. Avant de baisser, vise la régularité.' : 'Le poids ne descend pas comme prévu, mais tu n\'as tenu tes {k} kcal que {n} jour sur 7. Avant de baisser, vise la régularité.', { k: K(st.kcal), n: F.ok }) };
     if (W.behind && settled && before) return { tone: 'info', text: tr('Le poids ne descend pas comme prévu, mais tu étais loin de tes calories la semaine d\'avant. Continue comme ces derniers jours : on fait le point dans une semaine.') };
     if (W.behind && settled && atFloor) return { tone: 'info', text: tr('Le poids ne descend pas comme prévu, mais tes calories sont déjà au plus bas conseillé : bouge un peu plus (marche) ou allonge la durée de ton objectif.') };
     if (W.behind && settled) return { tone: 'warn', text: tr('Le poids ne descend pas comme prévu depuis 2 semaines : passe à {k} kcal, en gardant les protéines.', { k: K(downTo) }), ...down };
     if (W.ahead && settled && !atTop) return { tone: 'info', text: tr('Tu perds plus vite que prévu : au-delà, tu perds aussi du muscle. Remonte à {k} kcal.', { k: K(upTo) }), ...up };
   } else if (W.drift && settled) {
     if (W.gap > 0 ? atFloor : atTop) return null;
+    // un poids qui descend sans être voulu reste signalé sur l'accueil, comme « tu perds plus vite que prévu » (72 ans, 3 kg en deux mois) ; il s'efface quand le poids se stabilise
+    if (blind) return { ...(W.gap > 0 ? { ask: 1 } : {}), tone: 'info', text: W.gap > 0 ? tr('Ton poids monte plus vite que prévu, mais je ne sais pas ce que tu manges : note 3 ou 4 jours, ou touche Atteint, Presque ou Non le soir.') : tr('Ton poids descend sans que ce soit prévu, mais je ne sais pas ce que tu manges : note 3 ou 4 jours, ou touche Atteint, Presque ou Non le soir.') };
     return W.gap > 0 ? { tone: 'info', text: tr('Le poids monte doucement : passe à {k} kcal pour rester stable.', { k: K(downTo) }), ...down } : { tone: 'info', text: tr('Le poids descend doucement : passe à {k} kcal pour rester stable.', { k: K(upTo) }), ...up };
   }
   return null;
