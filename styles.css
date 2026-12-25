@@ -4227,7 +4227,10 @@ body:not(.fx-on) .streak-hero.on .flame-b { animation: none; }
 .ex-det-b .plain.swap { text-align: left; }
 .card.soc-join { padding: 16px; }
 .feel-card > p + button { margin-top: 12px; }
-.csv-b, button[data-action="imp-pick"].plain { text-align: left; justify-content: flex-start; }
+/* v0.10.300 · Compte et données : une ligne par geste, ce qui efface tout en bas */
+.dt-row { padding: 12px 0; min-height: 52px; } .dt-row + .dt-row { border-top: 1px solid var(--hair); }
+.dt-where { margin-top: 10px; } .dt-where summary { padding: 8px 14px; } .dt-where[open] .data-where { margin-top: 8px; }
+.dt-end { margin-top: 14px; padding-top: 8px; border-top: 1px solid var(--sep); }
 /* v0.10.264 · bouton long, petit écran : le texte reste centré */
 @media (max-width: 22.5em) { .prog-card button[data-action="days-open"] { font-size: 0.8438rem; gap: 6px; } }
 /* v0.10.273 · « Plus tard » et « Sur mesure » : 18 et 23 px de haut, difficiles à viser */
@@ -4305,7 +4308,7 @@ button.mini[data-action="fr-join"][data-id] { min-height: 42px; }
 /* Texte du téléphone à 200 % : ce qui était coupé passe à la ligne */
 @media (max-width: 18em) {
   .bk-acts { flex-wrap: wrap; } .backup-card .bk-acts button { flex: 1 1 100%; }
-  .mama-stages, .cy-life .grid2, .grid2:has(> [data-action="mama-learn"]), .grid3:has(> [data-action="reset"]) { grid-template-columns: minmax(0, 1fr); }
+  .mama-stages, .cy-life .grid2, .grid2:has(> [data-action="mama-learn"]) { grid-template-columns: minmax(0, 1fr); }
   .sum-acts { grid-auto-flow: row; }
   .feel-chips { grid-template-columns: repeat(2, minmax(0, 1fr)); } .feel-chips .chip { white-space: normal; }
   .acc-line { flex-wrap: wrap; } .acc-line > b { margin-left: 0; white-space: normal; overflow-wrap: anywhere; } .acc-line > .grow { flex: 1 1 60%; } .acc-line > .mini { flex: 1 1 100%; }
@@ -4358,3 +4361,11 @@ body.kb .sheet-panel.hold { min-height: min(var(--hold, 0px), calc(100dvh - var(
 .tpl-two button { flex: 1; min-width: 0; }
 .xhead { gap: 10px; }
 .xhead .small { font-size: 0.8125rem; }
+
+/* v0.10.300 · une icône seule est au milieu de son bouton (posée sur la ligne de texte, elle était 1,4 px trop haut) ; un bouton rond est rond */
+button.icon > .ic:only-child, .scan-btn > .ic:only-child, .cm-x > .ic:only-child, .food-plus > .ic:only-child { display: block; margin: 0 auto; }
+.mv-ex .icon, .recap-nav .icon { width: 44px; height: 44px; }
+.scan-btn { width: 48px; min-width: 48px; }
+button.plain.cm-x { padding: 0; }
+@media (max-width: 22.5em) { .xacts button { padding: 8px 2px; font-size: 0.875rem; } .xacts button .ic { margin-right: 4px; } }
+.sheet-panel > h2 { padding-bottom: 12px; }   /* la croix ne touche plus ce qui suit */

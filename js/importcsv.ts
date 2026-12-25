@@ -9,7 +9,7 @@ import { catalogOf, norm, $, CATALOG, S, U, dk, fmtDate, fold, fromKg, keepBefor
 import { DICT_EN, enLoaded, nf, pl, tr } from './i18n.ts';
 import { levelKeep } from './level.ts';
 import { render } from './render.ts';
-import { closeSheet, ic, showSheet, toast } from './ui.ts';
+import { closeSheet, showSheet, toast } from './ui.ts';
 
 const LB = 0.45359237;
 
@@ -348,5 +348,4 @@ export const ACTIONS_IMPORT = {
     toast((fixed ? tr('Noms mis à jour') : tr(pl(n) ? '{n} séances ajoutées à ton historique' : '{n} séance ajoutée à ton historique', { n: nf(n) })) + (kept ? '' : ` · ${tr('pas de place pour une copie : import non annulable')}`));   // v0.10.136
   },
 };
-export const importNote = () => `<button class="plain block with-ic" data-action="imp-pick" style="margin-top:4px">${ic('history')}${tr('Importer depuis Strong ou Hevy (CSV)')}</button>
-  <input type="file" id="csv-file" accept=".csv,text/csv,text/comma-separated-values" hidden>`;
+export const csvPick = '<input type="file" id="csv-file" accept=".csv,text/csv,text/comma-separated-values" hidden>';

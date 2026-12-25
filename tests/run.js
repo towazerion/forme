@@ -9534,7 +9534,7 @@ test('un nombre reste avec son unité (v0.10.287) : « repos 120 s » dans l\'é
   box278((b) => { T.openTemplateInvite({ name: 'Dos', ex: [{ name: 'Tirage vertical', sets: 3, min: 8, max: 12, rest: 90 }] }); expect(/repos 90\u00a0s/.test(b['#sheet-body'].innerHTML), true); });
 });
 test('texte à 200 % (v0.10.287) : sauvegarde, étapes, « Depuis », compte et défis passent à la ligne au lieu d\'être coupés', () => {
-  const css = css285(), at = css.lastIndexOf('@media (max-width: 18em)'), b = css.slice(at); for (const r of ['.bk-acts { flex-wrap: wrap; }', '.mama-stages, .cy-life .grid2', '> [data-action="mama-learn"])', '.grid3:has(> [data-action="reset"])', '.feel-chips { grid-template-columns: repeat(2, minmax(0, 1fr)); }', '.acc-line > .mini { flex: 1 1 100%; }', '.fr-row:has(> .ch-ic) { flex-wrap: wrap; }', '.am-lb-row .am-bar { display: none; }', '.bell-n, .am-seg-n { min-width: 1.7em; height: 1.7em;', '.notif-bell .bell-n { top: -3px; right: -6px; font-size: .5rem; }', '.am-foot .am-said { order: 1; flex: 1 1 100%; }']) if (!b.includes(r)) throw new Error(r);
+  const css = css285(), at = css.lastIndexOf('@media (max-width: 18em)'), b = css.slice(at); for (const r of ['.bk-acts { flex-wrap: wrap; }', '.mama-stages, .cy-life .grid2', '> [data-action="mama-learn"])', '.feel-chips { grid-template-columns: repeat(2, minmax(0, 1fr)); }', '.acc-line > .mini { flex: 1 1 100%; }', '.fr-row:has(> .ch-ic) { flex-wrap: wrap; }', '.am-lb-row .am-bar { display: none; }', '.bell-n, .am-seg-n { min-width: 1.7em; height: 1.7em;', '.notif-bell .bell-n { top: -3px; right: -6px; font-size: .5rem; }', '.am-foot .am-said { order: 1; flex: 1 1 100%; }']) if (!b.includes(r)) throw new Error(r);
   expect(/@media \(min-width: 18em\) and \(max-width: 21\.9em\) \{\s*\.outcomes button/.test(css), true, 'les réglages de 320 px ne touchent pas le texte agrandi :');
 });
 console.log('\nCardio, sorties, circuits et mobilité (0.10.288)');
@@ -10073,6 +10073,13 @@ test('éditeur de séance (v0.10.299) : les exercices d\'abord, le nom en bas (e
 
 test('interrupteur (v0.10.299) : allumé, il est vert en sombre aussi', () => {
   const css = fs.readFileSync(path.join(root, 'styles.css'), 'utf8'); expect((css.match(/html\.dark input\.switch(?!:not\(:checked\))[^{]*\{[^}]*background/g) || []).length, 0);
+});
+
+atest('Compte et données (v0.10.300) : une ligne par geste, ce qui efface tout en bas, loin d\'« Exporter »', async () => {
+  const at = (h, L) => { const p = L.map((a) => h.indexOf(`data-action="${a}"`)); expect(p.every((x, i) => x >= 0 && (!i || x > p[i - 1])), true, L.join(' › ') + ' ' + p.join()); };
+  cloudConf(); signedIn({ profile: { name: 'Léa', code: 'ABCD2345' } });
+  const h = T.accountHTML(T.dataHTML(true)); at(h, ['acc-backup', 'export', 'import', 'export-csv', 'imp-pick', 'body-local', 'acc-out', 'reset', 'acc-del']); expect([h.match(/data-action="reset"/g).length, /id="csv-file"/.test(h), /Sur ton compte/.test(h)], [1, true, true]);
+  cloudReset(); const l = T.dataHTML(); at(l, ['export', 'import', 'export-csv', 'imp-pick', 'reset']); expect(l.match(/data-action="reset"/g).length, 1);
 });
 
 // v0.10.186 : un test asynchrone qui ne finit jamais (minuteur bloqué) faisait sortir Node en silence avec le code 0, sans résumé : la publication passait quand même

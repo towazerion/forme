@@ -89,7 +89,7 @@ export function openMuscle(g) {
   UI.mvOpen = g;
   $('#sheet-title').textContent = tr(g);
   $('#sheet-body').innerHTML = `<div class="mv-sheet-head"><div class="stats three grow">
-      <div class="stat"><b>${n}</b><span>${tr('ces 7 jours')}</span></div><div class="stat ${P >= lo && P <= hi ? 'good' : ''}"><b>${P}</b><span>${tr('prévu / semaine')}</span></div><div class="stat"><b>${lo}–${hi}</b><span>${tr('conseillé')}</span></div></div></div>
+      <div class="stat"><b>${n}</b><span>${tr('ces 7 jours')}</span></div><div class="stat ${P >= lo && P <= hi ? 'good' : ''}"><b>${P}</b><span>${tr('prévu / sem.')}</span></div><div class="stat"><b>${lo}–${hi}</b><span>${tr('conseillé')}</span></div></div></div>
     <div class="section-label" style="margin:14px 0 6px">${tr('Objectif pour ce muscle')}</div>
     <div class="seg mv-prio">${Object.entries(PRIO).map(([k, [l]]) => `<button class="${cur === k ? 'on' : ''}" data-action="mv-prio" data-g="${esc(g)}" data-v="${k}">${tr(l)}</button>`).join('')}</div>
     <p class="small muted" style="margin-top:6px">${tr('{x} : {a} à {b} séries par semaine.', { x: tr(PRIO[cur][1]).replace(/^./, (c) => c.toUpperCase()), a: lo, b: hi })}</p>

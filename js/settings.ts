@@ -8,7 +8,7 @@ import { avatar } from './amis.ts';
 import { CARDIO, editCardioView, stageLabel, tplDuration, trackOf } from './cardio.ts';
 import { cloudOn, cloudState, cloudUser } from './cloud.ts';
 import { APP_VERSION, BU, bwv, beforeAt, bwN, bwT, dk, equipPickHTML, esc, fmtDate, groupOf, heightT, kg, muscleBadge, S, tplById, U, UI, z2, PLACES, placeOf, haveOf, haveChips, save, glue } from './core.ts';
-import { importNote } from './importcsv.ts';
+import { csvPick } from './importcsv.ts';
 import { AVOID, DIETS } from './home.ts';
 import { cycleSettingsHTML, cycleSummary, cycleOn } from './cycle.ts';
 import { accountHTML, accountSummary, agoTxt, syncLine, othersHTML, shareOn } from './friends.ts';
@@ -149,7 +149,7 @@ VIEWS.settings = () => {
     <div class="set-g"><button class="set-h" data-action="days-open" data-rm="1">${ic('calendar')}<span class="grow"><b>${tr('Mes jours et rappels')}</b><small>${daysSum()}</small></span>${ic('chevR', 'chev')}</button></div>
     ${cyFirst ? cyRow : ''}
     ${cloudUser() ? group('others', 'eye', 'Ce que voient les autres', shareOn() ? tr('tes séances, jamais tes charges') : tr('rien : tes séances restent pour toi'), othersHTML()) : ''}
-    ${cloudOn() ? group('account', 'users', 'Compte et données', accountSummary(), accountHTML(`<div class="set-sub">${tr('Tes données')}</div>${dataHTML(true)}`) + (cloudUser() ? '' : `<div class="set-sub" style="margin-top:16px">${tr('Tes données')}</div>${dataHTML(true)}`)) : ''}   <!-- v0.9.73 : sans compte aussi, exporter et importer -->
+    ${cloudOn() ? group('account', 'users', 'Compte et données', accountSummary(), accountHTML(`<div class="set-sub">${tr('Copie de tes données')}</div>${dataHTML(true)}`) + (cloudUser() ? '' : `<div class="set-sub" style="margin-top:16px">${tr('Tes données')}</div>${dataHTML(true)}`)) : ''}   <!-- v0.9.73 : sans compte aussi, exporter et importer -->
     ${cloudOn() ? '' : group('data', 'database', 'Données', dataSummary(), data)}
     ${cyFirst ? '' : cyRow}
   </div>
@@ -181,12 +181,16 @@ export function undoImportHTML() {
     <p class="small muted center" style="margin:4px 0 0">${tr('Copie du {d}, gardée 14 jours.', { d: fmtDate(dk(new Date(at)), { day: 'numeric', month: 'long' }) })}</p>`;
 }
 export function dataHTML(inAccount = false) {
-  const file = `<p class="small muted" style="margin:14px 0 8px">${tr(cloudUser() ? 'Fichier : une copie complète (photos comprises), à garder où tu veux. Importer un fichier remplace les données, ici et sur ton compte.' : 'Fichier : une copie complète (photos comprises), à garder où tu veux. Importer un fichier remplace les données.')}</p>
-    <div class="grid3"><button data-action="export">${tr('Exporter')}</button><button data-action="import">${tr('Importer')}</button><button class="danger" data-action="reset">${tr('Effacer')}</button></div>
-    <button class="plain block with-ic csv-b" data-action="export-csv" style="margin-top:8px">${ic('share')}${tr('Tout en tableau (CSV) : séances, repas, pesées')}</button>${importNote()}${undoImportHTML()}`;
+  // v0.10.300 : une ligne par geste, avec ce qu'il fait ; « Effacer » n'est plus collé à « Exporter », il est tout en bas
+  const row = (a: string, icon: string, l: string, s: string) => `<button class="set-h dt-row" data-action="${a}">${icon}<span class="grow"><b>${tr(l)}</b><small>${tr(s)}</small></span></button>`;
+  const file = `<div class="dt-rows">${row('export', ic('share'), 'Exporter', 'copie complète, photos comprises')}
+    ${row('import', ic('up', 'flip'), 'Importer', cloudUser() ? 'remplace tes données, ici et en ligne' : 'remplace tes données')}
+    ${row('export-csv', ic('database'), 'Tableau (CSV)', 'séances, repas et pesées')}
+    ${row('imp-pick', ic('history'), 'Importer depuis Strong ou Hevy', 's\'ajoute, sans rien remplacer')}</div>${csvPick}${undoImportHTML()}`;
+  const wipe = `<button class="plain block danger-text" data-action="reset" style="margin-top:8px">${tr('Effacer mes données')}</button>`;
   if (!cloudUser()) {
     return `<p class="small muted" style="margin-bottom:12px">${tr('Sans compte, tout reste sur ce téléphone, photos comprises : rien n\'est envoyé. Si tu le perds ou changes de téléphone, seul un fichier exporté permet de tout retrouver.')}</p>
-      ${cloudOn() && !inAccount ? `<button class="tinted block" data-action="fr-signin">${tr(S.owner ? 'Me reconnecter à mon compte' : 'Créer un compte : tout sera sauvegardé')}</button>` : ''}${file}`;
+      ${cloudOn() && !inAccount ? `<button class="tinted block" data-action="fr-signin">${tr(S.owner ? 'Me reconnecter à mon compte' : 'Créer un compte : tout sera sauvegardé')}</button>` : ''}${file}${wipe}`;
   }
   const cy = hasSecret(), ok = S.settings.healthCloud === true, bl = S.settings.bodyLocal === true;
   const online = ['Séances, programme et charges', ...(bl ? [] : ['Nutrition et repas', 'Pesées et mensurations']), 'Sports en plus', 'Photos de progression', 'Réglages'];
@@ -196,9 +200,11 @@ export function dataHTML(inAccount = false) {
   if (cy && !ok) here.push(inAccount ? 'Ton cycle : « Sauvegarder mon cycle » est coupé, plus haut' : 'Ton cycle : tu n\'as pas accepté de le sauvegarder (Compte et données)');
   const li = (xs) => `<ul class="data-list">${xs.map((x) => `<li>${esc(tr(x))}</li>`).join('')}</ul>`;
   return `${inAccount ? '' : `<p class="small muted" style="margin-bottom:12px">${tr('Tes données vivent sur ton compte. Ce téléphone en garde une copie pour s\'ouvrir tout de suite et marcher sans réseau ; chaque appareil connecté voit les mêmes données.')}</p>`}
-    <div class="data-where"><b>${tr('Sur ton compte')}</b>${li(online)}<b>${tr('Seulement sur ce téléphone')}</b>${li(here)}</div>
-    <label class="switch-row" style="margin-top:6px"><span><b>${tr('Garder poids, mensurations et repas sur ce téléphone')}</b><small>${tr(bl ? 'Ils ne partent plus en ligne : seul un fichier exporté les garde si tu changes de téléphone.' : 'Ce sont des données de santé : coche pour qu\'elles ne quittent plus ce téléphone.')}</small></span><input type="checkbox" class="switch" data-action="body-local" ${bl ? 'checked' : ''}></label>
-    ${inAccount ? '' : syncLine()}${file}`;
+    ${file}
+    <div class="set-sub">${tr('Confidentialité')}</div>
+    <label class="switch-row"><span><b>${tr('Garder poids, mensurations et repas sur ce téléphone')}</b><small>${tr(bl ? 'Ils ne partent plus en ligne : seul un fichier exporté les garde si tu changes de téléphone.' : 'Ce sont des données de santé : coche pour qu\'elles ne quittent plus ce téléphone.')}</small></span><input type="checkbox" class="switch" data-action="body-local" ${bl ? 'checked' : ''}></label>
+    <details class="stage-fold dt-where"><summary>${ic('database')}<span class="grow">${tr('Où sont mes données ?')}</span>${ic('chevR', 'chev')}</summary><div class="data-where"><b>${tr('Sur ton compte')}</b>${li(online)}<b>${tr('Seulement sur ce téléphone')}</b>${li(here)}</div></details>
+    ${inAccount ? '' : `${syncLine()}${wipe}`}`;
 }
 
 /** Réglage des rappels, à modifier. v0.10.282 : plus de jours d'office (« lundi, mercredi, vendredi » s'allumaient ici, et rien dans « Mes jours »). */

@@ -582,8 +582,9 @@ export function accountHTML(extra = '') {
     ${o.vaultLocked ? `<button class="tinted block" data-action="rc-enter" style="margin-top:8px">${tr('Entrer mon ancien code de récupération')}</button>` : ''}
     ${extra}
     <span class="small acc-privacy"><a href="confidentialite.html" target="_blank" rel="noopener">${tr('Confidentialité')}</a> · <a href="conditions.html" target="_blank" rel="noopener">${tr('Conditions d\'utilisation')}</a></span>
-    <button class="plain block" data-action="acc-out" style="margin-top:8px">${tr('Me déconnecter')}</button>
-    <button class="plain block danger-text" data-action="acc-del">${tr('Supprimer mon compte')}</button>`;
+    <div class="dt-end"><button class="plain block" data-action="acc-out">${tr('Me déconnecter')}</button>
+    <button class="plain block danger-text" data-action="reset">${tr('Effacer mes données')}</button>
+    <button class="plain block danger-text" data-action="acc-del">${tr('Supprimer mon compte')}</button></div>`;
 }
 /** Champ ou interrupteur du groupe Compte (main.ts renvoie ici les « change » avec data-cloud). */
 export async function accountChange(t) {

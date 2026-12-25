@@ -561,8 +561,6 @@ export default {
   'sur ton compte': 'on your account',
   'sur ce téléphone · exporté le {d}': 'on this phone · exported on {d}',
   'sur ce téléphone · jamais exporté': 'on this phone · never exported',
-  'Fichier : une copie complète (photos comprises), à garder où tu veux. Importer un fichier remplace les données, ici et sur ton compte.': 'File: a full copy (photos included), to keep wherever you like. Importing a file replaces your data, here and on your account.',
-  'Fichier : une copie complète (photos comprises), à garder où tu veux. Importer un fichier remplace les données.': 'File: a full copy (photos included), to keep wherever you like. Importing a file replaces your data.',
   'Exporter': 'Export',
   // Séance ou programme reçus avant la présentation (v0.10.99)
   'Un programme pour toi': 'A program for you',
@@ -602,7 +600,6 @@ export default {
   'Tes données ne sont pas touchées. Par précaution, exporte une sauvegarde, puis réessaie.': 'Your data is untouched. Just in case, export a backup, then try again.',
   'Importer': 'Import',
   'Effacer': 'Erase',
-  'Tout en tableau (CSV) : séances, repas, pesées': 'Everything as a spreadsheet (CSV): workouts, meals, weigh-ins',
   'Sans compte, tout reste sur ce téléphone, photos comprises : rien n\'est envoyé. Si tu le perds ou changes de téléphone, seul un fichier exporté permet de tout retrouver.': 'Without an account, everything stays on this phone, photos included: nothing is sent. If you lose it or change phones, only an exported file lets you get everything back.',
   'Créer un compte : tout sera sauvegardé': 'Create an account: everything will be backed up',
   // Mon plan (v0.10.20)
@@ -1702,6 +1699,16 @@ export default {
   'Ton coach de salle, gratuit': 'Your gym coach, free',
   '{n} semaines d\'affilée': '{n} weeks in a row',
   'exercices': 'exercises',
+  // v0.10.300
+  'copie complète, photos comprises': 'full copy, photos included',
+  'remplace tes données, ici et en ligne': 'replaces your data, here and online',
+  'remplace tes données': 'replaces your data',
+  'Tableau (CSV)': 'Table (CSV)',
+  'séances, repas et pesées': 'workouts, meals and weigh-ins',
+  'Importer depuis Strong ou Hevy': 'Import from Strong or Hevy',
+  's\'ajoute, sans rien remplacer': 'added, nothing replaced',
+  'Effacer mes données': 'Erase my data',
+  'Copie de tes données': 'Copy of your data',
   // v0.10.299
   'Faire': 'Start',
   'Nom et place dans le programme': 'Name and place in the program',
@@ -5876,7 +5883,6 @@ export default {
   'Importer mon historique': 'Import my history',
   '{n} séances ajoutées à ton historique': '{n} workouts added to your history',
   '{n} séance ajoutée à ton historique': '{n} workout added to your history',
-  'Importer depuis Strong ou Hevy (CSV)': 'Import from Strong or Hevy (CSV)',
   'Fichier invalide': 'Invalid file',
   'Fichier trop lourd': 'File too large',
   // Import Strong et Hevy, pluriels (v0.10.32)
@@ -6857,7 +6863,7 @@ export default {
   'Moyenne par semaine.': 'Weekly average.',
   'Un peu juste en moyenne : {x}.': 'A bit low on average: {x}.',
   'ces 7 jours': 'last 7 days',
-  'prévu / semaine': 'planned / week',
+  'prévu / sem.': 'planned / wk',
   'conseillé': 'recommended',
   'Objectif pour ce muscle': 'Goal for this muscle',
   'plus de séries pour le faire grossir': 'more sets to make it grow',
