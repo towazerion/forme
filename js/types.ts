@@ -123,6 +123,8 @@ export interface CloudOpts {
   blob?: boolean;
   auth?: boolean;
   headers?: Record<string, string>;
+  /** temps laissé au serveur pour répondre, en ms (sinon netWait, js/cloud.ts) */
+  wait?: number;
 }
 
 /* ---------- Données sauvegardées (S, localStorage « forme.v3 » et sauvegarde en ligne) ---------- */

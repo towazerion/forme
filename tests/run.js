@@ -5551,7 +5551,7 @@ test('valeurs en texte et allers-retours d\'unités (v0.10.185) : pesée « 80,5
 test('comptes et fil (v0.10.186) : « Ne pas partager » pendant l\'envoi efface quand même, rien de l\'ancien compte rangé chez le nouveau, profil et défis jamais depuis les données d\'un autre', () => {
   const cl = fs.readFileSync(path.join(root, 'js/cloud.ts'), 'utf8'), fr = fs.readFileSync(path.join(root, 'js/friends.ts'), 'utf8'), pr = fs.readFileSync(path.join(root, 'js/profile.ts'), 'utf8');
   for (const [cond, what] of [
-    [/cloudSendingId = q\.id;\s*try \{ await cloudRpc\(q\.fn, q\.args\);/.test(cl) && /if \(o\.queue\.length < before && !sending\) return true;/.test(cl), 'ligne en cours d\'envoi'],
+    [/cloudSendingId = q\.id;\s*(?:\/\/[^\n]*\n\s*)?try \{ await cloudRpc\(q\.fn, q\.args[,)]/.test(cl) && /if \(o\.queue\.length < before && !sending\) return true;/.test(cl), 'ligne en cours d\'envoi'],
     [/if \(cloudUser\(\)\?\.id !== me\) throw new CloudError\(401, 'not_signed_in'\);\s*const o = cloudState\(\); o\.loc = cloudLoc\([^;]*\); o\.cache = cache;/.test(cl), 'rafraîchissement d\'un ancien compte'],
     [/export function cloudPushChallenge\(c\) \{\s*if \(foreignData\(\)\) return false;/.test(cl), 'défi depuis un autre compte'],
     [/\(foreignData\(\) \? '' : myName\(\)\)/.test(cl), 'pseudo pris chez un autre'],
@@ -9716,6 +9716,121 @@ test('circuit laissé en route, relecture (v0.10.288) : une zone ménagée ou un
   const leave = () => { T.startCircuit('full', false); const o = T.FL.o; let i = 0, s = 0; while (s + o.blocks[i].s <= 500) s += o.blocks[i++].s; Object.assign(T.FL, { i, sec: s, t0: Date.now() - (500 - s) * 1000, last: Date.now() }); T.ACTIONS['flow-pause'](); T.FL.o = null; T.FL.pause = 0; };
   leave(); expect(seen(), [true, true, true]); T.flowForget(); leave(); T.S.care = { zones: [{ z: 'wrist', s: today, e: null }, { z: 'knee', s: today, e: null }], sick: null, after: 0 }; expect(seen(), [true, false, true], 'poignet et genou :'); T.S.care = undefined; T.flowForget();
   const keep = T.S.cycle; try { T.S.cycle = { on: true, asked: true, mode: 'preg', periods: [], log: {}, preg: { due: T.addDays(today, 250), term: 287, since: day(10) } }; leave(); expect(seen(), [true, true, true], 'enceinte :'); T.flowForget(); leave(); T.S.cycle.log[today] = { sym: ['bleed'] }; expect([!!T.mamaAlert(), ...seen()], [true, true, false, true], 'signe d\'alerte :'); } finally { T.S.cycle = keep; T.flowForget(); T.S.activities = {}; }
+});
+// v0.10.289 · démarrage, téléphone lent, sans réseau
+const guard289 = (view, langs = ['fr-FR'], saved = '') => {   // le petit script d'index.html, joué dans une fausse page
+  const src = [...fs.readFileSync(path.join(root, 'index.html'), 'utf8').matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]).find((x) => x.includes('load-err'));
+  const on = {}, later = [], mk = () => ({ textContent: '' }), part = {}, v = { children: view ? [1] : [], querySelector: (q) => (part[q] ||= mk()), set innerHTML(h) { this.html = h; this.children = [1]; } }; let reloads = 0;
+  const O = 'https://f.test'; new Function('document', 'navigator', 'localStorage', 'location', 'addEventListener', 'setTimeout', src)({ readyState: 'complete', getElementById: (id) => (id === 'view' ? v : /load-err/.test(v.html || '') ? {} : null), addEventListener: () => {} },
+    { languages: langs }, { getItem: () => saved }, { origin: O, reload: () => { reloads++; } }, (k, f) => { (on[k] ||= []).push(f); }, (f, ms) => later.push([f, ms]));
+  return { v, part, later, fire: (k, e = {}) => (on[k] || []).forEach((f) => f(e)), n: () => reloads };
+};
+test('première visite coupée (v0.10.289) : un message et « Réessayer », et ça repart quand le réseau revient ; rien tant que ça charge', () => {
+  const js = { target: { tagName: 'SCRIPT', type: 'module' } }, a = guard289(false); expect([a.v.html, a.n()], [undefined, 0], 'pendant le chargement, rien ne change :'); a.fire('online'); expect(a.n(), 0);
+  a.fire('error', js); expect([a.part.h2.textContent, a.part.button.textContent, a.n()], ['Forme n\'a pas fini de se charger', 'Réessayer', 0]); a.fire('online'); expect(a.n(), 1, 'réseau revenu :'); a.part.button.onclick(); expect(a.n(), 2);
+  for (const [langs, saved, h] of [[['en-US'], '', 'Forme didn\'t finish loading'], [['fr-FR'], '{"settings":{"lang":"en"}}', 'Forme didn\'t finish loading'], [['en-US'], '{"settings":{"lang":"fr"}}', 'Forme n\'a pas fini de se charger']]) { const b = guard289(false, langs, saved); b.fire('error', js); expect(b.part.h2.textContent, h, langs + saved); }
+  const c = guard289(true); c.fire('error', js); expect(c.v.html, undefined, 'l\'app est déjà là :');
+  // une feuille de style ratée se redemande ; une erreur au lancement : dite après 3 s, seulement si l'écran est toujours vide
+  const d = guard289(false), put = []; d.fire('error', { target: { tagName: 'LINK', rel: 'stylesheet', href: 'https://f.test/forme/assets/a.css', cloneNode: () => 'copie', parentNode: { replaceChild: (n) => put.push(n) } } }); d.later[0][0](); expect([put, d.v.html], [['copie'], undefined]);
+  const mine = { message: 'x', filename: 'https://f.test/forme/assets/index-abc.js' };
+  // une panne qui ne vient pas de l'app (script glissé par le navigateur d'Instagram, feuille de style de Google) : ni message pendant un chargement lent, ni nouvelle demande
+  for (const e of [{ message: 'x' }, { message: 'x', filename: 'https://f.test/forme/' }, { message: 'x', filename: 'https://autre.test/a.js' }, { target: { tagName: 'LINK', rel: 'stylesheet', href: 'https://accounts.google.com/gsi/style', cloneNode: () => '' } }]) { const f = guard289(false); f.fire('error', e); expect([f.later.length, f.v.html], [0, undefined], JSON.stringify(e)); }
+  d.fire('error', { target: d, ...mine }); expect([d.v.html, d.later[1][1]], [undefined, 3000]); d.later[1][0](); expect([d.part.h2.textContent, d.part.p.textContent], ['Forme n\'a pas pu s\'ouvrir', 'Mets ton navigateur à jour, puis réessaie.']);
+  const e = guard289(false, ['fr-FR'], '{}'); e.fire('error', mine); e.later[0][0](); expect(e.part.p.textContent, 'Ce que tu as noté est toujours sur ce téléphone.');
+});
+atest('réseau muet (v0.10.289) : la requête est abandonnée, la suivante passe ; une réponse coupée est « pas de réseau »', async () => {
+  cloudConf(); const set = ctx.setTimeout, clr = ctx.clearTimeout, T0 = []; ctx.setTimeout = (f, ms) => T0.push([f, ms]); ctx.clearTimeout = (n) => { if (T0[n - 1]) T0[n - 1][0] = () => {}; };
+  try {
+    ctx.fetch = (u, o) => new Promise((ok, ko) => o.signal.addEventListener('abort', () => ko(new Error('abort'))));
+    const err = async (p) => p.then(() => '', (e) => e.code), a = err(T.cloudFetch('/x', { auth: false })); await 0; expect([T0.length, T0[0][1]], [1, T.netWait()]); T0[0][0](); expect(await a, 'offline', 'sans réponse :');
+    // téléphone en veille : la minuterie n'a pas couru, le retour dans l'app coupe ce qui est trop vieux, et seulement ça
+    const b = err(T.cloudFetch('/x', { auth: false })); await 0; expect([T.cloudLate(), T.cloudLate(Date.now() + 6e5)], [0, 1]); expect(await b, 'offline', 'au réveil :'); expect(T.cloudLate(Date.now() + 6e5), 0, 'plus rien en attente :');
+    expect([T.netWait() <= 3e4, T.netWait(1e6) >= 12e4], [true, true], 'une grosse sauvegarde a le temps de partir :');
+    ctx.fetch = async () => ({ ok: true, status: 200, text: async () => { throw new TypeError('terminated'); } }); expect(await err(T.cloudFetch('/x', { auth: false })), 'offline', 'coupé pendant la réponse :');
+    ctx.fetch = async () => ({ ok: true, status: 200, text: async () => '[1]' }); expect(await T.cloudFetch('/x', { auth: false }), [1]);
+  } finally { ctx.setTimeout = set; ctx.clearTimeout = clr; cloudReset(); }
+});
+atest('Amis sans réseau (v0.10.289) : on le dit avec « Réessayer », et ce qui attendait part dès que ça répond', async () => {
+  cloudConf(); T.cloudSaveSession(tok()); T.S.owner = 'u1'; ctx.fetch = () => Promise.reject(new TypeError('Failed to fetch')); const wait = () => T.waitCard('Chargement');
+  await T.onlineSync(true); expect([T.onlineErr, /data-action="net-retry"/.test(wait()), /Pas de réseau/.test(wait()), T.onlineLast], ['offline', true, true, 0]); expect([/net-retry/.test(T.VIEWS.friends()), typeof T.ACTIONS['net-retry']], [true, 'function']);
+  const o = T.cloudState(); o.backupErr = 'offline'; o.queue = [{ id: 'q1', fn: 'post_event', args: {}, key: '' }]; T.cloudPut(o);
+  const log = fakeServer({ '/rest/v1/rpc/': () => [200, null], '/rest/v1/': () => [200, []] }); const set = ctx.setTimeout, ms = []; ctx.setTimeout = (f, m) => { ms.push(m); return 0; };
+  try { await T.onlineSync(true); } finally { ctx.setTimeout = set; } await T.cloudFlushing; expect([T.onlineErr, /net-retry/.test(wait()), T.cloudState().queue.length, log.some((x) => /post_event/.test(x.u)), ms.includes(1500)], ['', false, 0, true, true]); cloudReset(); await T.onlineSync(true);
+});
+test('mémoire refusée ou pleine (v0.10.289) : on passe l\'écran du compte, la connexion tient jusqu\'à la fermeture, et l\'accueil le dit', () => {
+  const real = ctx.localStorage, no = () => { throw new Error('SecurityError'); }, off = { getItem: no, setItem: no, removeItem: no, get length() { return no(); } }; cloudConf(); T.S.settings.lang = 'fr'; const g0 = T.CLOUD.google; T.CLOUD.google = 'x';
+  try {
+    T.save(); T.saveFlush(); expect([T.NOSTORE, T.storeCard(), T.gateNeeded()], ['', '', true]);
+    ctx.localStorage = off; expect([T.phoneLangFresh(), T.gateNeeded()], [true, true]); T.ACTIONS['gate-skip'](); expect(T.gateNeeded(), false, '« Continuer sans compte » :');
+    T.save(); T.saveFlush(); expect([T.NOSTORE, /Rien ne s'enregistre ici/.test(T.VIEWS.home()), /data-action="fr-signin"/.test(T.storeCard())], ['off', true, true]);
+    T.cloudSaveSession(tok()); expect([T.cloudUser()?.id, /reconnecte-toi/.test(T.storeCard()), /Ne part pas/.test(T.storeCard())], ['u1', true, false], 'connecté :');
+    // ce qui ne part jamais en ligne est dit ; un compte qui ne répond plus n'est pas une sauvegarde
+    T.S.settings.bodyLocal = true; T.S.weights = [{ date: today, kg: 70 }]; expect(/Ne part pas\s:\stes pesées, mensurations et repas\./.test(T.storeCard()), true); { const o = T.cloudState(); o.backupErr = 'offline'; T.cloudPut(o); } expect([/partent sur ton compte/.test(T.storeCard()), /data-action="export"/.test(T.storeCard()), /fr-signin/.test(T.storeCard())], [false, true, false]); T.S.settings.bodyLocal = false; T.cloudForget(); expect(T.cloudUser(), null);
+    // pleine : la lecture marche, l'écriture non ; ce qu'une autre fenêtre écrit ensuite l'emporte
+    ctx.localStorage = { ...real, setItem: () => { throw new Error('QuotaExceededError'); } }; T.cloudSaveSession(tok()); expect(T.cloudUser()?.id, 'u1'); T.S.meals = { [day(500)]: [{ id: 'a', kcal: 1 }, { id: 'b', kcal: 2 }] }; const st0 = ctx.setTimeout, L = []; ctx.setTimeout = (f, ms) => { L.push(ms); return 0; }; try { T.save(); T.saveFlush(); T.save(); T.saveFlush(); } finally { ctx.setTimeout = st0; }
+    expect([T.NOSTORE, /data-action="acc-slim"/.test(T.storeCard()), L.filter((x) => x === 60).length], ['full', true, 1], 'dit une fois, après le message du geste :');
+    store.set(T.CLOUD_STORE, JSON.stringify({ session: { user: { id: 'u2' } }, queue: [] })); expect(T.cloudUser()?.id, 'u2', 'autre fenêtre :');
+    ctx.localStorage = real; T.save(); T.saveFlush(); expect([T.NOSTORE, T.storeCard()], ['', ''], 'de la place : la carte part');
+  } finally { ctx.localStorage = real; T.CLOUD.google = g0; T.UI.gate = null; T.UI.ob = 0; cloudReset(); T.save(); T.saveFlush(); }
+});
+test('mise à jour prête pendant une séance (v0.10.289) : la barre attend la fin au lieu de couvrir le repos', () => {
+  const css = fs.readFileSync(path.join(root, 'styles.css'), 'utf8'), mn = fs.readFileSync(path.join(root, 'js/main.ts'), 'utf8'); expect(/body\.in-session \.update-bar:not\(\.again\), body\[data-screen="session"\] \.update-bar, body\.mini \.update-bar \{ display: none; \}/.test(css), true);
+  expect([/export function showReload\(\)[\s\S]{0,500}classList\.add\('again'\)/.test(mn), /export function showUpdate\(worker\) \{[\s\S]{0,400}classList\.add\('again'\)/.test(mn)], [true, false], '« Recharger » reste au bilan :');
+});
+test('ouverture (v0.10.289) : le résumé pour les amis se calcule après l\'écran, et la largeur se lit avant de remplir la page', () => {
+  cloudConf(); T.cloudSaveSession(tok()); T.S.owner = 'u1'; const o = T.cloudState(); o.syncAt = new Date().toISOString(); T.cloudPut(o); const set = ctx.setTimeout, L = []; ctx.setTimeout = (f, ms) => { L.push([f, ms]); return L.length; };
+  try { T.cloudBoot(); expect([T.cloudState().queue.length, L.length], [0, 1], 'à l\'ouverture :'); L[0][0](); expect(T.cloudState().queue.map((q) => q.fn), ['put_summary'], 'juste après :'); } finally { ctx.setTimeout = set; cloudReset(); }
+  let read = 0, order = ''; const doc = globalThis.document; Object.defineProperty(globalThis, 'innerWidth', { configurable: true, get: () => { if (!read++) order += 'largeur '; return 375; } });
+  try { box278((b, mk) => { mk('#view'); b['#view'] = new Proxy({}, { get: (t, k) => (k === 'innerHTML' ? '' : stub), set: (t, k) => { if (k === 'innerHTML') order += 'page'; return true; } }); T.render(); }); expect(/^(largeur )?page/.test(order), true); } finally { delete globalThis.innerWidth; globalThis.document = doc; }
+  expect(/function renderN\([^)]*\) \{\n?\r?\s*winW\(\);/.test(fs.readFileSync(path.join(root, 'js/render.ts'), 'utf8')), true);
+});
+atest('photos (v0.10.289) : base fermée par le téléphone, on la rouvre et la photo est rangée ; plus de place, on ne s\'entête pas', async () => {
+  const pdb = Object.fromEntries(Object.entries(T.PDB).filter(([, v]) => typeof v === 'function')), idb = ctx.indexedDB; let opens = 0, tries = 0, dead = false, full = false; const kept = [];
+  const db = () => ({ transaction: () => { tries++; if (dead) { dead = false; throw Object.assign(new Error('closing'), { name: 'InvalidStateError' }); } if (full) throw Object.assign(new Error('plein'), { name: 'QuotaExceededError' }); const tx = { objectStore: () => ({ put: (p) => { kept.push(p.id); return {}; } }) }; queueMicrotask(() => tx.oncomplete()); return tx; } });
+  ctx.indexedDB = { open: () => { opens++; const r = { result: db() }; queueMicrotask(() => r.onsuccess()); return r; } };
+  try {
+    const P = Object.assign(Object.create(T.PDB), { p: null, put(p) { return this.run('readwrite', (s) => s.put(p)); } }); await P.put({ id: 'a' }); dead = true; await P.put({ id: 'b' }); expect([kept, opens], [['a', 'b'], 2]);
+    full = true; tries = 0; expect([await P.put({ id: 'c' }).then(() => '', (e) => e.name), tries], ['QuotaExceededError', 1]);
+  } finally { ctx.indexedDB = idb; Object.assign(T.PDB, pdb); }
+});
+test('recherche d\'aliment (v0.10.289) : la grande liste pas encore arrivée n\'est pas « rien trouvé »', () => {
+  try { T.useCiqual(null); expect([/pas encore arrivée/.test(T.mealListHTML('zzqx')), /Rien trouvé/.test(T.mealListHTML('zzqx'))], [true, false]); } finally { T.useCiqual(M.ciqual.CIQUAL); }
+  expect([/Rien trouvé/.test(T.mealListHTML('zzqx')), /pas encore arrivée/.test(T.mealListHTML('zzqx'))], [true, false]);
+  expect(/setTimeout\(\(\) => toast\(tr\('Chargement…'\)\), 700\)[\s\S]{0,120}clearTimeout\(slow\)/.test(fs.readFileSync(path.join(root, 'js/content.ts'), 'utf8')), true, 'recettes sur réseau lent :');
+});
+test('deux fenêtres (v0.10.289) : après la mise à jour, le même onglet, et un mot si un geste s\'est perdu', () => {
+  const ss = new Map(), was = ctx.sessionStorage; ctx.sessionStorage = { getItem: (k) => ss.get(k) ?? null, setItem: (k, v) => ss.set(k, v), removeItem: (k) => ss.delete(k) };
+  try { ss.set('forme.again', '{"tab":"food","tap":true}'); expect([T.againFrom(), T.againFrom()], [{ tab: 'food', tap: true }, null], 'une seule fois :'); ss.set('forme.again', '{"tab":5}'); expect(T.againFrom(), null); } finally { ctx.sessionStorage = was; }
+  const co = fs.readFileSync(path.join(root, 'js/core.ts'), 'utf8'), mn = fs.readFileSync(path.join(root, 'js/main.ts'), 'utf8'); expect([/const refresh = \(e\) => \{ if \(!OUTDATED\) return; try \{ sessionStorage\.setItem\(AGAIN, JSON\.stringify\(\{ tab: UI\.tab, tap: !!e \}\)\)/.test(co), /const again = againFrom\(\);[^\n]*UI\.tab = again\.tab;\r?\n\s*render\(false, 'zoom'\)/.test(mn)], [true, true]);
+});
+
+atest('photos (v0.10.289, relecture) : base vidée par le téléphone, app ouverte : les photos encore à l\'écran y retournent, et une photo ajoutée n\'efface pas les autres du compte', async () => {
+  const pdb = Object.fromEntries(Object.entries(T.PDB).filter(([, v]) => typeof v === 'function')), idb = ctx.indexedDB, was = T.PHOTOS, kept = new Map(), st = { put: (p) => { kept.set(p.id, p); return {}; }, getAll: () => ({ result: [...kept.values()] }) };
+  const db = { createObjectStore: () => st, transaction: () => { const tx = { objectStore: () => st }; queueMicrotask(() => tx.oncomplete()); return tx; } };
+  ctx.indexedDB = { open: () => { const r = { result: db }; queueMicrotask(() => { r.onupgradeneeded(); r.onsuccess(); }); return r; } };
+  try {
+    cloudConf(); T.cloudSaveSession(tok()); T.S.owner = 'u1'; const o = T.cloudState(); o.photoKnown = { uid: 'u1', ids: ['p1', 'p2'] }; T.cloudPut(o); T.setPhotos([{ id: 'p1', date: day(40), data: 'x' }, { id: 'p2', date: day(9), data: 'x' }]);
+    const P = Object.assign(Object.create(T.PDB), { p: null, put(p) { return this.run('readwrite', (s) => s.put(p)); } }); await P.put({ id: 'n', date: today, data: 'x' }); expect([[...kept.keys()], T.cloudState().photoKnown], [['p1', 'p2', 'n'], undefined]);
+  } finally { ctx.indexedDB = idb; Object.assign(T.PDB, pdb); T.setPhotos(was); cloudReset(); }
+  expect(/!read \? 'Impossible de lire cette photo' : \/quota\/i\.test\(e\?\.name \|\| ''\) \? '[^']*plus assez de place[^']*' : 'Photo pas enregistrée sur ce téléphone'/.test(fs.readFileSync(path.join(root, 'js/main.ts'), 'utf8')), true, 'mémoire bloquée : pas « plus de place » :');
+});
+atest('réseau muet (v0.10.289, relecture) : parti sur un autre onglet, pas de « Chargement… » gardé au retour ; « Réessayer » se rallume et ne redessine pas une séance', async () => {
+  cloudConf(); T.cloudSaveSession(tok()); T.S.owner = 'u1'; ctx.fetch = () => Promise.reject(new TypeError('Failed to fetch')); T.UI.tab = 'home'; const doc = globalThis.document, gate = T.UI.gate;
+  try {
+    T.PAGES.friends = { nodes: [1], v: T.DATA_V, day: today }; await T.onlineSync(true); expect([T.onlineErr, T.PAGES.friends], ['offline', undefined], 'Amis :');
+    T.PAGES.friends = { nodes: [1], v: T.DATA_V, day: today }; await T.loadPub('discover', true); expect(T.PAGES.friends, undefined, 'Découvrir :');
+    globalThis.document = new Proxy(stub, { get: (t, k) => (k === 'activeElement' ? null : stub), set: () => true }); const el = { disabled: false, classList: { toggle() {} } }; let l = T.LAST;
+    await T.ACTIONS['net-retry'](el); expect([el.disabled, T.LAST === l], [false, false], 'sur un onglet :'); l = T.LAST; T.S.active = { id: 'a1', name: 'A', start: Date.now(), items: [] }; T.UI.mini = null; await T.ACTIONS['net-retry'](el); expect([el.disabled, T.LAST === l], [false, true], 'en séance :');
+  } finally { globalThis.document = doc; T.S.active = null; T.UI.gate = gate; T.resetPub(); cloudReset(); }
+});
+atest('réseau très lent (v0.10.289, relecture) : une séance publiée a 2 min pour partir, elle ne part pas deux fois ; le reste garde sa limite', async () => {
+  cloudConf(); T.cloudSaveSession(tok()); const set = ctx.setTimeout, seen = []; let last = 0; ctx.setTimeout = (f, ms) => { last = ms; return 0; };
+  ctx.fetch = async (u) => { seen.push([u.split('/').pop(), last]); return { ok: true, status: 200, text: async () => 'null' }; };
+  try { const o = T.cloudState(); o.queue = [{ id: 'q1', fn: 'post_event', args: {}, key: '' }, { id: 'q2', fn: 'set_score', args: {}, key: '' }]; T.cloudPut(o); await T.cloudFlush(); expect(seen, [['post_event', 12e4], ['set_score', T.netWait(2)]]); } finally { ctx.setTimeout = set; cloudReset(); }
+});
+test('recette (v0.10.289, relecture) : ingrédient cherché avant l\'arrivée de la grande liste : ce n\'est pas « aucun aliment »', () => {
+  const see = () => { let t = ''; box278((b, mk) => { mk('#rc-hits'); T.recInput({ id: 'rc-iq', value: 'zzqx', dataset: {} }); t = b['#rc-hits'].innerHTML; }); return t; };
+  try { T.useCiqual(null); expect(/pas encore arrivée/.test(see()), true); } finally { T.useCiqual(M.ciqual.CIQUAL); } expect(/Aucun aliment trouvé/.test(see()), true);
 });
 
 // v0.10.186 : un test asynchrone qui ne finit jamais (minuteur bloqué) faisait sortir Node en silence avec le code 0, sans résumé : la publication passait quand même

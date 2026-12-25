@@ -9,7 +9,7 @@ import { CloudError, cloudCache, cloudFetch, cloudFlush, cloudGet, cloudMsg, clo
 import { clubsTabHTML } from './clubs.ts';
 import { $, addDays, daysBetween, distT, dk, DU, esc, MI, S, UI, weekStart, summarySession, perWeekAt } from './core.ts';
 import { commentsHTML, dayOf, groupsOf, momentCard, reactBar, recOf, visChip, workedFigure } from './feedlife.ts';
-import { agoTxt, duelHTML, duelProposals, duelPropsHTML, friendChallengeRows, friendsOnly, idleDays, nameOf, onlineCard, openFriendChallenges, recruitHTML, watched } from './friends.ts';
+import { agoTxt, duelHTML, duelProposals, duelPropsHTML, friendChallengeRows, friendsOnly, idleDays, nameOf, onlineCard, openFriendChallenges, recruitHTML, watched, waitCard } from './friends.ts';
 import { friendLv, lvEmblem, lvLabel } from './level.ts';
 import { goTo } from './main.ts';
 import { avatarHTML } from './profile.ts';
@@ -373,7 +373,7 @@ function markFeed(src, me) {
 export function amisFeedHTML() {
   const c = cloudCache(), me = cloudUser().id;
   markFeed(feedSrc(c), me);
-  if (!c) return `<div class="card social-card"><p class="small muted center">${tr('Chargement de tes amis…')}</p></div>`;
+  if (!c) return waitCard(tr('Chargement de tes amis…'));
   const src = feedSrc(c), F = feedList(c, me, src), seen = UI.feedMark.seen, fresh = F.list.filter((e) => dk(new Date(e.created_at)) >= addDays(dk(), -1) || (seen > 0 && e.user_id !== me && Date.parse(e.created_at) > seen)).length, shown = F.list.slice(0, UI.feedAll ? 40 : Math.min(8, Math.max(3, fresh)));   // v0.10.269 : aujourd'hui, hier et ce que je n'ai pas encore vu, trois cartes au moins (le fil faisait quatre écrans)
   const empty = src === 'clubs' ? tr('Pas encore de séance dans tes clubs.') : tr('Rien pour l\'instant. La prochaine séance de chacun apparaîtra ici.');
   // v0.10.264 : les demandes d'amis sont en tête d'« À toi de jouer »

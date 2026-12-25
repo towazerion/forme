@@ -55,23 +55,33 @@ export function cloudSummary(p: any = profileSummary()) {
 export const cloudState = () => once('cs', cloudStateN);
 function cloudStateN(): any {
   let o = null;
-  try { o = JSON.parse(localStorage.getItem(CLOUD_STORE)); } catch (e) { /* illisible : on repart de zéro */ }
+  try { o = JSON.parse(cloudRaw()); } catch (e) { /* illisible : on repart de zéro */ }
   if (!o || typeof o !== 'object') o = {};
   if (!Array.isArray(o.queue)) o.queue = [];
   return o;
+}
+/** v0.10.289 · l'état qui n'a pas pu s'écrire (mémoire pleine, ou refusée par le navigateur) vaut jusqu'à la fermeture. Avant, « Continuer sans compte »
+    ne faisait rien et la connexion se perdait aussitôt. Une autre fenêtre a écrit depuis : c'est elle qui compte. */
+let kept: { json: string, was: string | null } | null = null;
+function cloudRaw(): string | null {
+  let raw: string | null = null; try { raw = localStorage.getItem(CLOUD_STORE); } catch (e) { /* refusé */ }
+  if (kept && kept.was !== raw) kept = null;
+  return kept ? kept.json : raw;
 }
 export function cloudPut(o) {
   forget('cs');
   const json = JSON.stringify(o);
   // v0.10.266 : mémoire pleine : on libère les copies de confort, comme pour la base de synchro (sync.ts) ; avant, l'onglet Amis restait sur « Chargement… » sans un mot
   for (const drop of [[], ['forme.v3.avant', 'forme.v3.avant.at', 'forme.v3.avant.why'], ['forme.v3.bak']]) {
-    try { for (const k of drop) localStorage.removeItem(k); localStorage.setItem(CLOUD_STORE, json); return true; } catch (e) { /* encore plein : la suivante */ }
+    try { for (const k of drop) localStorage.removeItem(k); localStorage.setItem(CLOUD_STORE, json); kept = null; return true; } catch (e) { /* encore plein : la suivante */ }
   }
+  let was: string | null = null; try { was = localStorage.getItem(CLOUD_STORE); } catch (e) { /* refusé */ }
+  kept = { json, was };
   return false;
 }
 /** Compte connecté sur ce téléphone : { id, email } ou null. */
 let uRaw: string | null = null, uVal: any = null;
-export const cloudUser = () => { if (!cloudOn()) return null; let raw = null; try { raw = localStorage.getItem(CLOUD_STORE); } catch (e) { return null; } if (raw !== uRaw) { uRaw = raw; const u = cloudState().session?.user; uVal = u?.id ? u : null; } return uVal; };
+export const cloudUser = () => { if (!cloudOn()) return null; const raw = cloudRaw(); if (raw !== uRaw) { uRaw = raw; const u = cloudState().session?.user; uVal = u?.id ? u : null; } return uVal; };
 
 /* ---------- Erreurs : un code court, traduit pour l'écran ---------- */
 export class CloudError extends Error {
@@ -126,26 +136,42 @@ export function cloudCode(status, data) {
 }
 
 /* ---------- Requêtes ---------- */
-export async function cloudFetch(path: string, { method = 'GET', body, raw, blob = false, auth = true, headers = {} }: CloudOpts = {}) {   // raw : fichier à envoyer ; blob : fichier à recevoir
+/* v0.10.289 · un réseau peut être là et ne jamais répondre (wifi de salle, parking) : sans limite, la synchro et l'onglet Amis attendaient
+   jusqu'à la fermeture de l'app, même une fois le réseau revenu. 25 s pour répondre, plus le temps d'envoyer (4 Ko par seconde suffisent), puis 2 min pour tout recevoir. */
+export const netWait = (size = 0) => 25e3 + Math.round(size / 4);
+const waiting = new Set<{ end: number, stop: () => void }>();
+function netLimit(ms0: number) {
+  const c = typeof AbortController === 'function' ? new AbortController() : null, j = { end: 0, stop: () => c?.abort() };
+  let t: any = 0;
+  const more = (ms: number) => { clearTimeout(t); j.end = Date.now() + ms; t = setTimeout(j.stop, ms); };
+  waiting.add(j); more(ms0);
+  return { signal: c?.signal, more, done: () => { clearTimeout(t); waiting.delete(j); } };
+}
+/** De retour dans l'app : ce qui attend depuis trop longtemps (téléphone en veille) est abandonné. Rend le nombre d'attentes coupées. */
+export function cloudLate(now = Date.now()) { const l = [...waiting].filter((j) => now >= j.end); for (const j of l) j.stop(); return l.length; }
+export async function cloudFetch(path: string, { method = 'GET', body, raw, blob = false, auth = true, headers = {}, wait = 0 }: CloudOpts = {}) {   // raw : fichier à envoyer ; blob : fichier à recevoir
   if (!cloudOn()) throw new CloudError(0, 'cloud_off');
   const bearer = auth ? await cloudToken() : CLOUD.key;
-  let res;
+  const send: any = raw !== undefined ? raw : body !== undefined ? JSON.stringify(body) : undefined, lim = netLimit(wait || netWait(send?.size || send?.length || 0));
+  let res, txt;
   try {
     res = await fetch(CLOUD.url.replace(/\/+$/, '') + path, {
       method,
       headers: { apikey: CLOUD.key, Authorization: `Bearer ${bearer}`, ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}), ...headers },
-      body: raw !== undefined ? raw : body !== undefined ? JSON.stringify(body) : undefined,
+      body: send, signal: lim.signal,
     });
-  } catch (e) { throw new CloudError(0, 'offline'); }
-  if (blob && res.ok) return res.blob();
-  const txt = await res.text();
+    lim.more(120e3);
+    if (blob && res.ok) return await res.blob();
+    txt = await res.text();
+  } catch (e) { throw new CloudError(0, 'offline'); }   // coupé pendant la réponse : aussi « pas de réseau »
+  finally { lim.done(); }
   let data = null;
   try { data = txt ? JSON.parse(txt) : null; } catch (e) { data = txt; }
   if (!res.ok) throw new CloudError(res.status, cloudCode(res.status, data), (data && data.message) || `HTTP ${res.status}`);
   return data;
 }
 /** Appelle une fonction d'écriture du schéma (put_summary, request_friend…). */
-export const cloudRpc = (fn, args = {}) => cloudFetch(`/rest/v1/rpc/${fn}`, { method: 'POST', body: args });
+export const cloudRpc = (fn, args = {}, wait = 0) => cloudFetch(`/rest/v1/rpc/${fn}`, { method: 'POST', body: args, wait });
 /** Aperçu d'une invitation (sans compte) : prénom de l'invitant, ou club (nom, membres, défi en cours). */
 export const cloudInvitePreview = (kind, code) => cloudFetch('/rest/v1/rpc/invite_preview', { method: 'POST', body: { p_kind: kind, p_code: code }, auth: false });
 /** Lit une table (les règles du schéma ne renvoient que ce qu'on a le droit de voir). */
@@ -294,7 +320,8 @@ export function cloudFlush() {
       const q = cloudState().queue[0];
       if (!q) break;
       cloudSendingId = q.id;
-      try { await cloudRpc(q.fn, q.args); sent++; } catch (e) {
+      // v0.10.289 : une séance publiée n'a pas de deuxième essai sans risque (le serveur l'ajoute à chaque fois) : 2 min pour répondre, sinon elle paraissait 3 ou 4 fois chez les amis sur un réseau très lent
+      try { await cloudRpc(q.fn, q.args, q.fn === 'post_event' ? 12e4 : 0); sent++; } catch (e) {
         cloudSendingId = null;
         const retry = !e.status || e.status === 401 || e.status === 408 || e.status === 429 || e.status >= 500;
         if (retry) break;
@@ -473,7 +500,8 @@ export function cloudBoot() {
   if (!cloudOn()) return false;
   try { addEventListener('online', () => cloudFlush()); } catch (e) { /* hors navigateur */ }
   // v0.10.263 : appareil resté fermé plus d'un jour : son résumé attend la synchro (sinon les amis voyaient un instant de vieilles semaines)
-  if (cloudUser()) cloudPushFresh();
+  // v0.10.289 : calculé une fois l'écran affiché (0,15 s de moins avant « Démarrer » avec trois ans de séances sur un téléphone lent)
+  setTimeout(() => { if (cloudUser()) cloudPushFresh(); }, 600);
   return true;
 }
 

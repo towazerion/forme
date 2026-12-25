@@ -25,7 +25,7 @@ import type { State, UiState } from './types.ts';
 
 export const KEY = 'forme.v3';
 /** Version de l'app, affichée en bas du Profil : majeure.mineure.correctif (à monter à chaque mise en ligne ; la construction en tire la VERSION du service worker). */
-export const APP_VERSION = '0.10.288';
+export const APP_VERSION = '0.10.289';
 export const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 
 /** Premier élément qui correspond (typé comme un champ : value, checked, dataset… sont disponibles). */
@@ -810,11 +810,17 @@ export function phoneLang(langs = (typeof navigator !== 'undefined' && (navigato
   return /^fr\b/i.test(String(langs[0] || 'fr')) ? 'fr' : 'en';
 }
 /** Rien d'enregistré sur ce téléphone (ni données, ni copie de secours) : vraie première ouverture. */
-export function phoneLangFresh() { try { return !localStorage.getItem(KEY) && !localStorage.getItem(BAK); } catch (e) { return false; } }
+export function phoneLangFresh() { try { return !localStorage.getItem(KEY) && !localStorage.getItem(BAK); } catch (e) { return true; } }   // v0.10.289 : mémoire refusée = rien d'enregistré non plus (un téléphone en anglais restait en français)
+/** v0.10.289 · '' quand tout s'enregistre ; 'full' : mémoire pleine ; 'off' : le navigateur refuse. L'accueil le dit tant que ça dure (js/home.ts › storeCard). */
+export let NOSTORE: '' | 'full' | 'off' = '';
+let toldFull = 0;
+const whyNoStore = () => { try { return localStorage.length === 0 ? 'off' : 'full'; } catch (e) { return 'off'; } };
+const storeIs = (v: '' | 'full' | 'off') => { if (v === NOSTORE) return; NOSTORE = v; try { globalThis.dispatchEvent?.(new Event('forme:store')); } catch (e) { /* hors navigateur */ } };
 /** v0.10.184 · copie de la donnée abîmée : si la mémoire est pleine, on libère d'abord les copies de moindre valeur (jamais la copie de secours, lue juste après) */
 const keepCorrupt = (raw) => { for (const drop of [null, KEY + '.avant', KEY + '.base']) { try { if (drop) localStorage.removeItem(drop); localStorage.setItem(KEY + '.corrupt', raw); return; } catch (e) { /* encore pleine */ } } };
 export function load() {
   LOAD_FAILED = false;
+  try { localStorage.getItem(KEY); } catch (e) { NOSTORE = 'off'; }
   for (const k of [KEY, BAK]) {
     const d = readStore(k);
     if (!d) {
@@ -1069,7 +1075,10 @@ const STORE_WARN = 3.5e6;
 /** v0.10.233 · base de synchro gardée en mémoire quand elle ne tient plus dans le téléphone (js/sync.ts) : sans elle, chaque synchro défaisait les réglages d'ici. */
 export const MEM: { base: string | null } = { base: null };
 let OUTDATED = false;
-const refresh = (e) => { if (!OUTDATED) return; try { e?.preventDefault?.(); e?.stopPropagation?.(); location.reload(); } catch (e2) { /* rien */ } };
+/** v0.10.289 : le rechargement avalait l'appui et ramenait à l'accueil sans un mot ; l'onglet est gardé, et s'il y avait un geste, on le dit (js/main.ts › boot). */
+const AGAIN = 'forme.again';
+export const againFrom = (): { tab: string, tap: boolean } | null => { try { const r = JSON.parse(sessionStorage.getItem(AGAIN) || 'null'); sessionStorage.removeItem(AGAIN); return r && typeof r.tab === 'string' ? { tab: r.tab, tap: r.tap === true } : null; } catch (e) { return null; } };
+const refresh = (e) => { if (!OUTDATED) return; try { sessionStorage.setItem(AGAIN, JSON.stringify({ tab: UI.tab, tap: !!e })); } catch (e2) { /* rien */ } try { e?.preventDefault?.(); e?.stopPropagation?.(); location.reload(); } catch (e2) { /* rien */ } };
 if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
   window.addEventListener('storage', (e) => { if (e.key === KEY && e.newValue) OUTDATED = true; });
   window.addEventListener('pointerdown', refresh, true);
@@ -1099,6 +1108,7 @@ function writeNow() {
       for (const k of extra) { if (k === KEY + '.base') MEM.base = localStorage.getItem(k) || MEM.base; localStorage.removeItem(k); try { localStorage.setItem(KEY, json); done = true; break; } catch (e2) { /* encore pleine : la suivante */ } }
       if (!done) throw e;
     }
+    storeIs('');
     if (prev) {
       try { localStorage.setItem(BAK, prev); }
       catch (e) { localStorage.removeItem(BAK); }
@@ -1106,7 +1116,9 @@ function writeNow() {
     }
   } catch (e) {
     // mémoire du navigateur pleine : on prévient au lieu de perdre la saisie en silence
-    if (typeof toast === 'function') toast(tr('Mémoire pleine : exporte une sauvegarde dans Profil › Réglages › Compte et données'));
+    // v0.10.289 : dit après le message du geste (« Pesée enregistrée » le recouvrait), à la première fois puis toutes les 5 min ; le détail est sur l'accueil
+    const was = NOSTORE; storeIs(whyNoStore());
+    if (NOSTORE === 'full' && (was !== 'full' || Date.now() - toldFull > 3e5)) { toldFull = Date.now(); setTimeout(() => toast(tr('Mémoire pleine, plus rien ne s\'enregistre : regarde l\'accueil')), 60); }
   } finally {
     if (typeof backupSoon === 'function') backupSoon();   // sauvegarde en ligne, si un compte est connecté (sync.ts)
   }

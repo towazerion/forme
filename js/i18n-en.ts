@@ -1754,6 +1754,23 @@ export default {
   '{x}, le {d} : c\'est noté': '{x}, {d}: logged',
   'kcal en plus ce jour-là': 'extra kcal that day',
   'Une séance est déjà notée ce jour-là : cette activité ajoute des calories et des points de sport.': 'A workout is already logged that day: this activity adds calories and activity points.',
+  'La grande liste d\'aliments n\'est pas encore arrivée. Réessaie avec du réseau.': 'The full food list hasn\'t arrived yet. Try again when you\'re online.',
+  // relecture 0.10.289
+  'Photo pas enregistrée sur ce téléphone': 'Photo not saved on this phone',
+  'Mémoire pleine, plus rien ne s\'enregistre : regarde l\'accueil': 'Storage full, nothing is being saved. Check the home screen.',
+  'Ne part pas : {x}.': 'Not sent: {x}.',
+  'À jour avec ton autre fenêtre : refais ton geste': 'Synced with your other window. Tap again.',
+  // démarrage et réseau (v0.10.289)
+  'Ce navigateur bloque la mémoire de Forme. Tes notes partent sur ton compte : reconnecte-toi à la prochaine ouverture.': 'This browser blocks Forme\'s storage. What you log goes to your account: sign in again next time you open the app.',
+  'Ce navigateur bloque la mémoire de Forme. Ce que tu notes disparaît à la fermeture, sauf avec un compte.': 'This browser blocks Forme\'s storage. What you log is gone when you close the app, unless you have an account.',
+  'Tes nouvelles notes partent sur ton compte, mais ne tiennent plus sur ce téléphone.': 'What you log now goes to your account but no longer fits on this phone.',
+  'Ce que tu notes maintenant disparaît à la fermeture.': 'What you log now is gone when you close the app.',
+  'Alléger les vieux repas': 'Trim old meals',
+  'Rien ne s\'enregistre ici': 'Nothing is being saved here',
+  'Mémoire de Forme pleine': 'Forme\'s storage is full',
+  'Garder une copie': 'Save a copy',
+  'La grande liste d\'aliments n\'est pas encore arrivée. Réessaie avec du réseau, ou crée-le avec « Repas perso ».': 'The full food list hasn\'t arrived yet. Try again when you\'re online, or add it with “Custom meal”.',
+  'Photo pas enregistrée : plus assez de place sur ce téléphone': 'Photo not saved: not enough space on this phone',
   // relecture 0.10.281
   '{n} exercices avec moins d\'aide': '{n} exercises with less assistance',
   '{n} exercice avec moins d\'aide': '{n} exercise with less assistance',

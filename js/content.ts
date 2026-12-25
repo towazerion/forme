@@ -21,5 +21,6 @@ export function loadContent(): Promise<void> {
 export function withContent(fn: () => void) {
   if (contentOk) return fn();
   const at = `${UI.tab}|${!!S.active}|${$('#sheet')?.hidden}`;   // parti ailleurs entre-temps (réseau lent) : on n'ouvre rien
-  loadContent().then(() => { if (at === `${UI.tab}|${!!S.active}|${$('#sheet')?.hidden}`) fn(); }, () => toast(tr('Contenu pas encore chargé : réessaie avec du réseau')));
+  const slow = setTimeout(() => toast(tr('Chargement…')), 700);   // v0.10.289 : réseau lent, le bouton semblait mort
+  loadContent().finally(() => clearTimeout(slow)).then(() => { if (at === `${UI.tab}|${!!S.active}|${$('#sheet')?.hidden}`) fn(); }, () => toast(tr('Contenu pas encore chargé : réessaie avec du réseau')));
 }

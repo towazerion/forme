@@ -209,6 +209,7 @@ export function safeView(fn: () => string): string {
 
 export function render(scrollTop = false, anim = null) { duringRender(() => renderN(scrollTop, anim)); }
 function renderN(scrollTop = false, anim = null) {
+  winW();   // v0.10.289 : largeur lue avant de remplir la page (après, le navigateur devait tout mettre en page deux fois : 0,1 à 0,2 s à l'ouverture sur un téléphone lent)
   // v0.10.12 · la langue suit le réglage (il peut aussi arriver d'un autre appareil par la synchro) : pages gardées et onglets à refaire
   if (getLang() !== (S.settings.lang === 'en' ? 'en' : 'fr')) { setLang(S.settings.lang); for (const k of Object.keys(PAGES)) delete PAGES[k]; const tb = document.getElementById('tabs'); if (tb) tb.dataset.ready = ''; }
   // v0.10.75 · anglais arrivé par la synchro sans dictionnaire chargé : on le charge, puis on redessine (pages gardées refaites)

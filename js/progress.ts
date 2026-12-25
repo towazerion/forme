@@ -10,7 +10,7 @@ import { mobWeekTxt } from './mobility.ts';
 import { LOC, own, pl, tr, nf } from './i18n.ts';
 import { AFTER, VIEWS } from './consts.ts';
 import { CARDIO, cardioCard, paceTxt, stageTxt, trackOf } from './cardio.ts';
-import { cloudUser } from './cloud.ts';
+import { cloudPut, cloudState, cloudUser } from './cloud.ts';
 import { sessOf, MUSCLES, bodySvg, catalogOf, muscleColor, timed, $, addDays, avg7, BU, bwN, daysBetween, dec, distT, distV, dk, DU, esc, fmtDate, fmtMin, foodStatus, fromKey, groupOf, kg, LB, LEN, lenK, lenV, muscleBadge, norm, num, progressList, round1, S, save, stagnation, targetAt, U, UI, weekStart, weightStatus, weightTxt, bwv, actsOf } from './core.ts';
 import { PHASES, cycleDay, cycleTracks, cycleUsual, cycleWater } from './cycle.ts';
 import { demoSvg } from './demo.ts';
@@ -364,13 +364,26 @@ export let PHOTOS = [];
 export function setPhotos(v) { PHOTOS = v; }
 export const PDB = {
   open() {
-    return (this.p ??= new Promise<any>((res, rej) => {
+    if (this.p) return this.p;
+    const p = this.p = new Promise<any>((res, rej) => {
       const r = indexedDB.open('forme', 1);
-      r.onupgradeneeded = () => r.result.createObjectStore('photos', { keyPath: 'id' });
-      r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
-    }));
+      // v0.10.289 : base neuve (vidée par le téléphone, parfois app ouverte) : les photos encore à l'écran y retournent, et la liste commune avec le compte s'oublie.
+      // Sinon, à la première photo ajoutée, toutes les autres passaient pour supprimées ici et partaient du compte
+      r.onupgradeneeded = () => {
+        const s = r.result.createObjectStore('photos', { keyPath: 'id' }); for (const p of PHOTOS) s.put(p);
+        const o = cloudState(); if (o.photoKnown) { delete o.photoKnown; cloudPut(o); }
+      };
+      r.onsuccess = () => { const db = r.result; db.onclose = () => { if (this.p === p) this.p = null; }; res(db); }; r.onerror = () => rej(r.error);
+    });
+    p.catch(() => { if (this.p === p) this.p = null; });
+    return p;
   },
+  /** v0.10.289 · app ouverte depuis des jours : le téléphone ferme parfois cette base (iPhone surtout) et plus aucune photo ne s'enregistrait avant de relancer l'app. On rouvre et on refait, une fois. */
   async run(mode, fn) {
+    try { return await this.once(mode, fn); }
+    catch (e) { if (/quota/i.test(e?.name || '')) throw e; this.p = null; return this.once(mode, fn); }
+  },
+  async once(mode, fn) {
     const db = await this.open();
     return new Promise<any>((res, rej) => {
       const tx = db.transaction('photos', mode); const req = fn(tx.objectStore('photos'));

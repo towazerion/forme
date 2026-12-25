@@ -1,3 +1,4 @@
+import { onlyHere } from './sync.ts';
 import { homeSocial } from './moves.ts';
 import { GOALS } from './plan.ts';
 import { miniHero } from './pace.ts';
@@ -8,7 +9,7 @@ import { CARDIO, cardioGroups, stageLabel, stageRows, stageTxt, timelineHTML, tp
 import { careHeroNote, sickOn, recovLeft } from './care.ts';
 import { LOC, getLang, pl, tr, nf } from './i18n.ts';
 import { cloudState, cloudUser, cloudOn } from './cloud.ts';
-import { avg7, $, BU, S, U, UI, addDays, bwN, daysBetween, dk, esc, fday, fmtDate, fold, foodStatus, fromKey, groupOf, kcalGoalOf, kcalToday, kg, mealsOf, muscleBadge, nextTemplate, norm, nutritionAdvice, round1, save, weekStart, weightStatus, weightTxt } from './core.ts';
+import { avg7, $, BU, S, U, UI, addDays, bwN, daysBetween, dk, esc, fday, fmtDate, fold, foodStatus, fromKey, groupOf, kcalGoalOf, kcalToday, kg, mealsOf, muscleBadge, nextTemplate, norm, nutritionAdvice, round1, save, weekStart, weightStatus, weightTxt, NOSTORE } from './core.ts';
 import { cycleCard, cycleLead, cycleOn, cycleRough, cycleStrip } from './cycle.ts';
 import { BASE, EN_FOOD_WORDS } from './foods.ts';
 import { RECIPES, WORDS, contentOk, loadContent } from './content.ts';
@@ -164,10 +165,22 @@ ${foot}
   const duo = pregInfo() ? `${cycleCard()}${mamaWeightCard()}`
     : cycleOn() && !mamaOn() ? (cycleLead() ? cycleCard(mamaNoGoal(today) ? '' : weightFoot) + (mamaNoGoal(today) ? postWeightCard() : '') : mamaNoGoal(today) ? postWeightCard(cycleStrip()) : weightCard(cycleStrip()))
     : mamaNoGoal(today) ? `${cycleCard()}${postWeightCard()}` : `${cycleCard()}${weightCard()}`;
-  return `${urgent ? backupCard() : ''}${hero}${skillHomeCard()}${streakCard}${weekCard(today)}
+  return `${storeCard() || (urgent ? backupCard() : '')}${hero}${skillHomeCard()}${streakCard}${weekCard(today)}
   ${duo}
-  ${backupDue() && !urgent && !covered ? backupCard() : ''}`;
+  ${backupDue() && !urgent && !covered && !NOSTORE ? backupCard() : ''}`;
 };
+/** v0.10.289 · rien ne tient plus sur ce téléphone (mémoire pleine, ou refusée par le navigateur) : dit en haut de l'accueil tant que ça dure.
+    Avant : un message de quelques secondes, aussitôt recouvert par celui de la série validée, ou rien du tout. */
+export function storeCard() {
+  if (!NOSTORE) return '';
+  const user = !!cloudUser(), on = user && !cloudState().backupErr, off = NOSTORE === 'off', here = on ? onlyHere() : [], year = addDays(dk(), -365), slim = !off && Object.keys(S.meals || {}).some((k) => k < year && S.meals[k]?.length > 1);
+  const txt = off && on ? tr('Ce navigateur bloque la mémoire de Forme. Tes notes partent sur ton compte : reconnecte-toi à la prochaine ouverture.')
+    : off && !user ? tr('Ce navigateur bloque la mémoire de Forme. Ce que tu notes disparaît à la fermeture, sauf avec un compte.')
+    : tr(on ? 'Tes nouvelles notes partent sur ton compte, mais ne tiennent plus sur ce téléphone.' : 'Ce que tu notes maintenant disparaît à la fermeture.');
+  const act = slim ? ['acc-slim', tr('Alléger les vieux repas')] : !user && cloudOn() ? ['fr-signin', tr(S.owner ? 'Me reconnecter' : 'Créer mon compte')] : null;
+  return `<div class="card soft backup-card urgent row two">${ic('shield', 'big-ic')}<div class="grow"><b>${tr(off ? 'Rien ne s\'enregistre ici' : 'Mémoire de Forme pleine')}</b><br><span class="small muted">${txt}${here.length ? ` ${tr('Ne part pas : {x}.', { x: here.join(', ') })}` : ''}</span></div>
+    <span class="bk-acts">${act ? `<button class="tinted" data-action="${act[0]}">${act[1]}</button><button class="plain mini" data-action="export">${tr('ou un fichier')}</button>` : `<button class="tinted" data-action="export">${tr('Garder une copie')}</button>`}</span></div>`;
+}
 
 /* Sauvegarde : rappel chaque semaine, en haut de l'accueil (et en orange) au-delà de 2 semaines. */
 export const backupAge = () => (S.lastBackup ? daysBetween(S.lastBackup, dk()) : Infinity);
@@ -338,7 +351,8 @@ export function mealListHTML(q = '') {
     base.length ? `<div class="section-label">${tr('Aliments')}</div>${base.map(row).join('')}` : '',
     ciq.length ? `<div class="section-label">${tr(getLang() === 'en' ? 'Table Ciqual · noms officiels en français' : 'Table Ciqual')}</div>${ciq.map(row).join('')}` : '',
   ].join('');
-  return out || (f ? mealTextHTML(q, true) : '') || `<p class="empty">${tr('Rien trouvé. Crée-le avec « Repas perso ».')}</p>`;
+  // v0.10.289 : la grande liste pas encore arrivée (première visite, réseau coupé) n'est pas « rien trouvé »
+  return out || (f ? mealTextHTML(q, true) : '') || `<p class="empty">${tr(f && (!ciqualRows || !contentOk) ? 'La grande liste d\'aliments n\'est pas encore arrivée. Réessaie avec du réseau, ou crée-le avec « Repas perso ».' : 'Rien trouvé. Crée-le avec « Repas perso ».')}</p>`;
 }
 /** v0.10.209 · aliments trouvés pour une recette : [nom, kcal, prot., gluc., lip. pour 100 g, portion habituelle], aliments courants d'abord. */
 export function foodHits(q: string, limit = 12): any[][] {
@@ -357,6 +371,7 @@ export let ciqualLoading = false;
 let ciqualRows = null;
 /** Donne la table une fois chargée (aussi utilisé par les tests). */
 export function useCiqual(rows) { ciqualRows = rows; }
+export const bigFoods = () => !!ciqualRows;
 export function loadCiqual() {
   if (ciqualLoading) return;
   ciqualLoading = true;

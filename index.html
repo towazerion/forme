@@ -6,6 +6,29 @@
   <meta name="theme-color" content="#f4f3f7">
   <!-- Thème choisi dans Réglages (ou celui du téléphone), appliqué avant l'affichage pour éviter un flash -->
   <script>try { var t = localStorage.getItem('forme.theme') || 'auto'; if (t === 'dark' || (t === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches)) { document.documentElement.classList.add('dark'); document.querySelector('meta[name=theme-color]').content = '#050506'; } } catch (e) {}</script>
+  <!-- v0.10.289 · le réseau coupe avant la fin du chargement : un message et « Réessayer » (avant : une page vide, sans un mot), et ça repart tout seul quand il revient. La feuille de style, elle, se redemande. Rien ne change tant que ça charge. -->
+  <script>(function () {
+    var told = 0, css = 0;
+    // seulement ce qui vient de l'app : un navigateur intégré (Instagram…) glisse son propre script, et sa panne faisait dire « n'a pas pu s'ouvrir » pendant un chargement lent
+    function ours(u) { return String(u || '').indexOf(location.origin + '/') === 0; }
+    function saved() { try { return localStorage.getItem('forme.v3') || ''; } catch (e) { return ''; } }
+    function english(old) { var m = /"lang":"(en|fr)"/.exec(old); return m ? m[1] === 'en' : !/^fr\b/i.test((navigator.languages && navigator.languages[0]) || navigator.language || 'fr'); }
+    function say(net) {
+      if (document.readyState === 'loading') return document.addEventListener('DOMContentLoaded', function () { say(net); });
+      var v = document.getElementById('view'), old = saved(), en = english(old), b; if (told || !v || v.children.length) return; told = 1;
+      v.innerHTML = '<div class="card view-err" id="load-err" role="alert"><h2></h2><p class="muted"></p><button class="tinted block"></button></div>';
+      v.querySelector('h2').textContent = net ? (en ? "Forme didn't finish loading" : "Forme n'a pas fini de se charger") : (en ? "Forme couldn't open" : "Forme n'a pas pu s'ouvrir");
+      v.querySelector('p').textContent = net ? (en ? "The connection dropped. Forme starts again on its own when it's back." : "Le réseau a coupé. Ça repart tout seul dès qu'il revient.") : old ? (en ? "What you've logged is still on this phone." : 'Ce que tu as noté est toujours sur ce téléphone.') : (en ? 'Update your browser, then try again.' : 'Mets ton navigateur à jour, puis réessaie.');
+      b = v.querySelector('button'); b.textContent = en ? 'Try again' : 'Réessayer'; b.onclick = function () { b.disabled = true; location.reload(); };
+      if (net) addEventListener('online', function () { if (document.getElementById('load-err')) location.reload(); });
+    }
+    addEventListener('error', function (e) {
+      var t = e.target, n;
+      if (t && t.tagName === 'LINK' && t.rel === 'stylesheet' && ours(t.href) && css < 6) { n = t.cloneNode(); setTimeout(function () { if (t.parentNode) t.parentNode.replaceChild(n, t); }, 1500 * ++css); }
+      else if (t && t.tagName === 'SCRIPT' && t.type === 'module') say(1);
+      else if (e.message && ours(e.filename) && /\.[jt]s\b/.test(e.filename)) setTimeout(function () { say(0); }, 3000);
+    }, true);
+  })();</script>
   <meta name="description" content="Ton coach de salle : il te dit quoi faire, tu valides.">
   <title>Forme</title>
   <link rel="manifest" href="/manifest.webmanifest">

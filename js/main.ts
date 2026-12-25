@@ -19,7 +19,7 @@ import { ACTIONS_CARDS_LAZY, cardChange, openCard } from './cardsLazy.ts';
 import { ACTIONS_CARE, careLoad } from './care.ts';
 import { CLOUD, CloudError, cloudMsg, cloudOn, cloudPushScores, cloudPushSummary, cloudState, cloudUser, dropLost, resetOnline } from './cloud.ts';
 import { ACTIONS_CLUBS } from './clubs.ts';
-import { timed, $, actsOf, addDays, APP_VERSION, avg7, BU, bwk, bwN, bwT, bwv, capacityOf, CATALOG, convertLoads, daysBetween, defaults, distK, dk, DU, equipPickHTML, esc, equipSet, exerciseSetup, exFiltersHTML, exListHTML, fits, equipTxt, fday, fmtDate, foodStatus, forgetLocal, gear, groupOf, haveToggle, kg, LEN, mealsOf, MODELS, muscleBadge, newExercise, nextTemplate, norm, num, nutritionAdvice, phoneImperial, setUnits, openCustomEx, openExPicker, openGear, openPlates, placeDefaults, placeOf, PLATES, PLATES_LB, platesList, RESTORED, round1, round2, S, save, saveCustomEx, setKcal, setPerWeek, setS, smooth, SWAP_RESET, tplById, U, UI, uid, weightStatus, summarySession, dbGear, catalogOf, onePair, addToRotation, moveRotation, setRotation, pickedTxt } from './core.ts';
+import { timed, $, actsOf, addDays, APP_VERSION, avg7, BU, bwk, bwN, bwT, bwv, capacityOf, CATALOG, convertLoads, daysBetween, defaults, distK, dk, DU, equipPickHTML, esc, equipSet, exerciseSetup, exFiltersHTML, exListHTML, fits, equipTxt, fday, fmtDate, foodStatus, forgetLocal, gear, groupOf, haveToggle, kg, LEN, mealsOf, MODELS, muscleBadge, newExercise, nextTemplate, norm, num, nutritionAdvice, phoneImperial, setUnits, openCustomEx, openExPicker, openGear, openPlates, placeDefaults, placeOf, PLATES, PLATES_LB, platesList, RESTORED, round1, round2, S, save, saveCustomEx, setKcal, setPerWeek, setS, smooth, SWAP_RESET, tplById, U, UI, uid, weightStatus, summarySession, dbGear, catalogOf, onePair, addToRotation, moveRotation, setRotation, pickedTxt, againFrom } from './core.ts';
 import { ACTIONS_CYCLE, CY, cyPeriods, cyc, periodStart } from './cycle.ts';
 import { errorsBoot, logAppError } from './errors.ts';
 import { ACTIONS_FEEDLIFE, findPost, refreshPost, setPostPhoto } from './feedlife.ts';
@@ -1484,6 +1484,7 @@ export function showReload() {
   if ($('#update')) return;
   const el = document.createElement('div');
   el.id = 'update'; el.className = 'update-bar'; el.setAttribute('role', 'status'); el.setAttribute('aria-live', 'polite');   // v0.10.144 : annoncée par les lecteurs d'écran
+  el.classList.add('again');
   el.innerHTML = `<span>${ic('zap')}${tr('Nouvelle version installée')}</span><button class="primary">${tr('Recharger')}</button>`;
   el.querySelector<HTMLInputElement>('button').onclick = () => location.reload();
   document.body.appendChild(el);
@@ -1674,11 +1675,12 @@ export function boot() {
       const f = t.files[0];
       t.value = '';
       if (!f) return;
+      let read = false;   // v0.10.289 : une photo lisible mais pas rangée n'est pas « impossible à lire »
       compressPhoto(f).then(async (data) => {
-        await PDB.put({ id: uid(), date: dk(), data });
+        read = true; await PDB.put({ id: uid(), date: dk(), data });
         await loadPhotos(); render(); toast(tr('Photo ajoutée'));
         photoSync();
-      }).catch(() => toast(tr('Impossible de lire cette photo')));
+      }).catch((e) => toast(tr(!read ? 'Impossible de lire cette photo' : /quota/i.test(e?.name || '') ? 'Photo pas enregistrée : plus assez de place sur ce téléphone' : 'Photo pas enregistrée sur ce téléphone')));
       return;
     }
     if (t.id === 'stat-ex') { UI.statEx = t.value; render(); }
@@ -1736,6 +1738,7 @@ export function boot() {
   document.addEventListener('click', () => setTimeout(syncBack, 0));
   addEventListener('forme:sheet', () => setTimeout(syncBack, 0));
   addEventListener('forme:nav', () => setTimeout(syncBack, 0));   // v0.10.170 : onglet changé par un balayage (pas de clic)
+  addEventListener('forme:store', () => setTimeout(() => { if (UI.tab === 'home' && canRerender()) render(); }, 0));   // v0.10.289 : la carte « rien ne s'enregistre » arrive et part tout de suite
   addEventListener('forme:fx', () => { if (canRerender()) render(); });   // v0.9.95 : fond coupé car trop lent : on redessine sans la 3D
   window.addEventListener('popstate', () => {
     if (NAV.skip) { NAV.skip = 0; syncBack(); return; }
@@ -1760,8 +1763,10 @@ export function boot() {
   window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => !inSess() && AFTER[UI.tab]?.(), 150); });
   applyTheme();
   watchHeadings();
+  const again = againFrom(); if (again && S.onboarded && TAB_ORDER.includes(again.tab)) UI.tab = again.tab;
   render(false, 'zoom');
   renderOnboard();
+  if (again?.tap) toast(tr('À jour avec ton autre fenêtre : refais ton geste'));
   if (RESTORED) { save(); toast(tr('Données récupérées depuis la copie de secours')); }
   // Lien de défi ou de résumé d'un ami : à l'ouverture, ou quand l'app est déjà ouverte
   // v0.10.99 · l'écran du compte est dessiné avant la lecture du lien : on le redessine pour annoncer le défi, la séance ou le programme reçus

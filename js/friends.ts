@@ -6,7 +6,7 @@ import { actCounts } from './rank.ts';
 import { inSess, dropSession } from './pace.ts';
 import { LANGS, getLang, pl, tr } from './i18n.ts';
 import { AV_COLORS, amisFeedHTML, avatar, dropSessionPhoto, weeksOf } from './amis.ts';
-import { cleanEmail, CLOUD, cloudAddFriend, cloudAnswerFriend, cloudBlock, cloudBoot, cloudCache, cloudCheer, cloudDeleteAccount, cloudGoogle, cloudInvitePreview, cloudJoinChallenge, cloudMsg, cloudNonce, cloudNudge, cloudOn, cloudPostSession, cloudPushScores, cloudPushSummary, cloudPut, cloudQueue, cloudRefresh, cloudRemoveFriend, cloudReport, cloudRpc, cloudSendCode, cloudSignOut, cloudState, cloudUnpost, cloudUser, cloudVerify, foreignData, validEmail, lateOnline } from './cloud.ts';
+import { cleanEmail, CLOUD, cloudAddFriend, cloudAnswerFriend, cloudBlock, cloudBoot, cloudCache, cloudCheer, cloudDeleteAccount, cloudGoogle, cloudInvitePreview, cloudJoinChallenge, cloudMsg, cloudNonce, cloudNudge, cloudOn, cloudPostSession, cloudPushScores, cloudPushSummary, cloudPut, cloudQueue, cloudRefresh, cloudRemoveFriend, cloudReport, cloudRpc, cloudSendCode, cloudSignOut, cloudState, cloudUnpost, cloudUser, cloudVerify, foreignData, validEmail, lateOnline, cloudLate } from './cloud.ts';
 import { confirmClubJoin } from './clubs.ts';
 import { $, S, UI, addDays, daysBetween, defaults, dk, esc, exName, fmtDate, forgetLocal, fromKey, round1, save, setS, weekStart } from './core.ts';
 import { cyc } from './cycle.ts';
@@ -67,20 +67,26 @@ export const friendsOnly = (c = cloudCache()) => (c?.friends || []).filter((f) =
 /* ---------- Rafraîchir : au démarrage, au retour dans l'app (2 min au plus souvent), après une action ---------- */
 export let onlineBusy = null, onlineLast = 0;
 let onlineNext = null;
+/** v0.10.289 · pourquoi la dernière lecture a raté ('' : elle est passée). Avant, un premier passage sans réseau laissait « Chargement… » pour toujours. */
+export let onlineErr = '';
+export const waitCard = (txt) => (onlineErr ? `<div class="card view-err"><p class="small muted">${cloudMsg({ code: onlineErr })}</p><button class="tinted block" data-action="net-retry">${tr('Réessayer')}</button></div>`
+  : `<div class="card social-card"><p class="small muted center">${txt}</p></div>`);
 export function onlineSync(force = false) {
   if (!cloudUser()) return Promise.resolve(null);
   // v0.10.157 : synchro demandée juste après une action (rejoindre un club, accepter un ami) pendant une synchro déjà partie : on en relance une après, sinon on rendait les données d'avant l'action
   if (onlineBusy) return !force ? onlineBusy : (onlineNext ||= onlineBusy.then(() => { onlineNext = null; return onlineSync(true); }));
   if (!force && Date.now() - onlineLast < 120e3) return Promise.resolve(cloudCache());
-  onlineLast = Date.now();
+  onlineLast = Date.now(); onlineErr = '';
   const who = cloudUser()?.id;
   onlineBusy = cloudRefresh()
     // v0.10.186 : rien n'est appliqué si le compte a changé entre-temps, ni sur les données d'un autre compte (défis du club, profil copié dans les réglages)
-    .then((c) => { if (cloudUser()?.id !== who || foreignData()) return c; syncChallenges(c); settleChallenges(); syncDuos(c); syncAdult();   // v0.10.118 : un âge passé sous 18 ans retire aussi le profil public (Découvrir n'est alors plus ouvert pour le faire)
+    .then((c) => { if (cloudUser()?.id !== who || foreignData()) return c;
+      if (cloudState().backupErr === 'offline') backupSoon(1500);   // v0.10.289 : le réseau répond de nouveau : la sauvegarde ratée repart, même si le téléphone n'a pas annoncé son retour
+      syncChallenges(c); settleChallenges(); syncDuos(c); syncAdult();   // v0.10.118 : un âge passé sous 18 ans retire aussi le profil public (Découvrir n'est alors plus ouvert pour le faire)
       syncProfile(c?.me).then(() => { onlineLevel(c?.me, true); if (UI.tab === 'settings' && canRerender()) render(); }).catch(() => {}); photoSync().then((n) => { if (n && UI.tab === 'progress' && !inSess()) render(); }); healthAskSoon();
       delete (PAGES as any).friends;   // v0.9.90 : la page Amis gardée en mémoire sera refaite avec le fil frais
       if (['home', 'settings', 'friends'].includes(UI.tab) && canRerender()) render(); return c; })
-    .catch(() => null)
+    .catch((e) => { onlineErr = e?.code || 'error'; onlineLast = 0; delete (PAGES as any).friends; if (UI.tab === 'friends' && !cloudCache() && canRerender()) render(); return null; })   // onlineLast : le prochain retour dans l'app réessaie tout de suite
     .finally(() => { onlineBusy = null; });
   return onlineBusy;
 }
@@ -641,6 +647,7 @@ export const ACTIONS_FRIENDS = {
   'fr-signin': () => openSignIn(),
   'si-back': () => openSignIn('email'),
   'gate-retry': () => renderGate(),
+  'net-retry': async (el) => { busy(el); await onlineSync(true); busy(el, false); if (canRerender()) render(); },   // 25 s sur un réseau muet : parti ailleurs entre-temps, rien ne se redessine sous les doigts
   'gate-skip': () => {
     const o = cloudState(); o.skip = true; cloudPut(o);
     UI.gateOpen = false; UI.gate = null; syncGate();
@@ -840,9 +847,9 @@ export function onlineBoot() {
     // au retour dans l'app : on relit le compte (un autre appareil a pu changer quelque chose) ; en partant : on envoie
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'hidden') backupNow();
-      else { backupNow(); onlineSync(); }
+      else { const go = () => { backupNow(); onlineSync(); }; if (cloudLate()) setTimeout(go, 0); else go(); }   // v0.10.289 : une attente morte pendant la veille laisse la place
     });
-    addEventListener('online', () => backupNow());
+    addEventListener('online', () => { backupNow(); if (onlineErr) onlineSync(true); });
   } catch (e) { /* hors navigateur */ }
   // une fusion a changé ce téléphone : on redessine, sauf au milieu d'une séance ou d'une feuille ouverte
   // v0.9.89 : une séance faite sur l'autre appareil change les scores et le résumé : on les renvoie

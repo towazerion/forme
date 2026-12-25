@@ -1,7 +1,7 @@
 import { pl, tr } from './i18n.ts';
 import { $, S, UI, dec, esc, fold, norm, num, round1, save, uid, U, dk } from './core.ts';
 import { BASE } from './foods.ts';
-import { AVOID, DIETS, SLOT_CODE, foodHits, slotNow } from './home.ts';
+import { AVOID, DIETS, SLOT_CODE, foodHits, slotNow, bigFoods } from './home.ts';
 import { pregInfo } from './mama.ts';
 import { macroLine, openPortion } from './nutrition.ts';
 import { RECIPES, contentOk, withContent } from './content.ts';
@@ -158,7 +158,7 @@ export function recInput(el: HTMLInputElement) {
   else if (el.dataset.rc != null) { recRead(); $('#rc-tot').innerHTML = totHTML(perPortion(UI.rcE)); }
   else if (el.id === 'rc-iq') {
     const hits = foodHits(el.value, 12);
-    $('#rc-hits').innerHTML = hits.map((h) => `<button class="food-row" data-action="rc-iadd" data-x="${esc(JSON.stringify(h))}"><span class="grow"><b>${esc(tr(h[0]))}</b><br><span class="small muted">${Math.round(h[1])} kcal · ${tr('{n} g prot.', { n: dec(round1(h[2])) })} · 100 ${unitOf(h[0])}</span></span>${ic('plus')}</button>`).join('') || (el.value.trim() ? `<p class="empty">${tr('Aucun aliment trouvé.')}</p>` : '');
+    $('#rc-hits').innerHTML = hits.map((h) => `<button class="food-row" data-action="rc-iadd" data-x="${esc(JSON.stringify(h))}"><span class="grow"><b>${esc(tr(h[0]))}</b><br><span class="small muted">${Math.round(h[1])} kcal · ${tr('{n} g prot.', { n: dec(round1(h[2])) })} · 100 ${unitOf(h[0])}</span></span>${ic('plus')}</button>`).join('') || (el.value.trim() ? `<p class="empty">${tr(bigFoods() ? 'Aucun aliment trouvé.' : 'La grande liste d\'aliments n\'est pas encore arrivée. Réessaie avec du réseau.')}</p>` : '');
   }
 }
 export function saveRecipe() {

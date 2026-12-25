@@ -5,7 +5,7 @@ import { LOC, pl, tr } from './i18n.ts';
 import { AV_COLORS, FRIEND_WEEKS, avatar, weeksOf, fairWeeks } from './amis.ts';
 import { cloudCache, cloudCreateGuild, cloudGuildCode, cloudGuildColor, cloudInvitePreview, cloudJoinGuild, cloudKick, cloudLeaveGuild, cloudMsg, cloudOn, cloudPut, cloudQueue, cloudRenameGuild, cloudReport, cloudRpc, cloudState, cloudUser } from './cloud.ts';
 import { $, addDays, daysBetween, distT, dk, esc, fmtDate, round1, save, UI, weekStart, S } from './core.ts';
-import { agoTxt, busy, isFriendCode, nameOf, onlineSync, openSignIn, andList } from './friends.ts';
+import { agoTxt, busy, isFriendCode, nameOf, onlineSync, openSignIn, andList, waitCard } from './friends.ts';
 import { go, goTo } from './main.ts';
 import { countedActDays } from './rank.ts';
 import { render } from './render.ts';
@@ -138,7 +138,7 @@ function clubCard({ g, ms, wk }) {
     <span class="cl-line"><span><b>${wk.done}/${wk.goal}</b> ${tr('séances cette semaine')}</span><span>${wk.now ? tr('objectif atteint') : `${tr('encore {n}', { n: wk.need })} · ${leftTxt(wk.left)}`}</span></span>`}</button>`;
 }
 export function clubsListHTML(c = cloudCache()) {
-  if (!c) return `<div class="card social-card"><p class="small muted center">${tr('Chargement…')}</p></div>`;
+  if (!c) return waitCard(tr('Chargement…'));
   const list = myClubs(c);
   const intro = `<div class="card cl-empty">
       <span class="cl-ico" style="${colorVars(AV_COLORS[2])}" aria-hidden="true">${ic('users')}</span>

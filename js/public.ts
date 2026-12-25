@@ -7,7 +7,7 @@ import { friendLv, lvLabel } from './level.ts';
 import { profileOf } from './plan.ts';
 import { avatarHTML, heroHTML, monthYear, noteAvs, showcaseHTML } from './profile.ts';
 import { emblem } from './rank.ts';
-import { render } from './render.ts';
+import { render, PAGES } from './render.ts';
 import { feedNums } from './social.ts';
 import { closeSheet, ic, showSheet, toast } from './ui.ts';
 /* Forme · public.ts : le fil public, préparé en v0.9.49, ouvert en v0.9.51 (CLOUD.publicFeed ; faux = tout disparaît).
@@ -99,7 +99,7 @@ export async function loadPub(mode, force = false) {
     noteAvs([...(Array.isArray(rows) ? rows.map((r) => ({ id: r.user_id, av: r.av, av_v: r.av_v })) : []), ...(PUB.people || [])]);
     await loadExtras(PUB[mode].rows.map((r) => r.id));
   } catch (e) { if (cloudUser()?.id === who) PUB[mode] = { rows: [], at: Date.now(), err: cloudMsg(e) }; }
-  finally { PUB.busy[mode] = false; }
+  finally { PUB.busy[mode] = false; delete (PAGES as any).friends; }   // v0.10.289 : parti sur un autre onglet pendant la lecture, la page gardée disait « Chargement… » au retour, sans fin
   if (UI.tab === 'friends') render();
 }
 export async function loadExtras(ids) {
