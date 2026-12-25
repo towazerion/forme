@@ -268,7 +268,7 @@ const lagOf = (L) => { const A = L.fams.filter((f) => !f.top).sort((a, b) => a.t
 /** Ligne du profil. */
 export function levelRow() {
   const L = levelState();
-  const who = tr({ none: 'visible par toi seul', friends: 'visible par tes amis', all: 'visible par tous' }[lvlShow() || 'none']);
+  const who = tr({ none: 'visible par toi', friends: 'visible par tes amis', all: 'visible par tous' }[lvlShow() || 'none']);
   return `<button class="me-rank small-rank" data-action="rank-open">${emblem(Math.max(0, L.t), 34, L.t < 0 ? 'off' : '')}
     <span class="grow"><b class="p-rank">${levelName(L.t)}</b><span class="small muted">${tr('niveau de force')} · ${who}</span></span>${ic('chevR', 'chev')}</button>`;
 }

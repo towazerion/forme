@@ -104,7 +104,7 @@ export function strengthTab() {
       <canvas class="chart" id="ch-ex" style="margin-top:12px"></canvas>
       <div class="legend"><span><i style="background:var(--brand)"></i>${tr('force max estimée')}</span><span><i class="dash"></i>${tr('charge utilisée')}</span></div>
       <button class="tinted block with-ic" data-action="ex-sheet" data-name="${esc(UI.statEx)}" style="margin-top:12px">${ic('trophy')}${tr('Records par reps et historique')}</button>
-  </div>` : S.sessions.length ? '' : `<div class="card"><p class="empty">${tr('Tes progrès apparaîtront après ta première séance.')}</p></div>`}
+  </div>` : S.sessions.length ? '' : firstCard('Tes charges s\'afficheront ici', 'La courbe de chaque exercice et tes records : tout se remplit dès ta première séance.')}
   ${stuck.length ? `<div class="card"><h2>${tr('À surveiller')}</h2><p class="small muted" style="margin:2px 0 4px">${tr(pl(stuck.length) ? '{n} exercices sans progrès depuis 4 séances' : '{n} exercice sans progrès depuis 4 séances', { n: stuck.length })}</p>
     ${(UI.allStuck || stuck.length < 5 ? stuck : stuck.slice(0, 3)).map((n) => `<button class="list-item as-row" data-action="ex-sheet" data-name="${esc(n)}">${muscleBadge(groupOf(n), 28)}<span class="grow">${esc(tr(n))}</span>${ic('chevR', 'chev')}</button>`).join('')}
     ${stuck.length > 4 ? `<button class="plain block mini" data-action="more" data-k="allStuck" aria-expanded="${!!UI.allStuck}">${UI.allStuck ? tr('Voir moins') : tr('Voir les {n} exercices', { n: stuck.length })}</button>` : ''}
@@ -139,7 +139,7 @@ export function bodyTab() {
   const gained = W.now != null && W.start ? W.now - W.start.kg : 0, toGo = W.final && W.start ? W.final.kg - W.start.kg : 0;
   const free = mamaNoGoal();   // v0.10.246 : enceinte ou tout juste maman, rien à viser
   return `<div class="card">
-    <div class="row between nowrap"><div><div class="sub">${tr('Poids')}</div><div class="metric">${W.now != null ? bwN(W.now) : '–'}<small>${BU()}</small></div></div>
+    <div class="row between nowrap"><div><div class="sub">${tr(S.weights.length > 1 && avg7(dk()) != null ? 'Poids · moyenne 7 jours' : 'Poids')}</div><div class="metric">${W.now != null ? bwN(W.now) : '–'}<small>${BU()}</small></div></div>
       ${free ? '' : `<div style="text-align:right"><div class="sub">${tr('Objectif')}</div><div class="metric dim">${W.final ? bwN(W.final.kg) : '–'}<small>${BU()}</small></div></div>`}</div>
     ${free ? (pregInfo() ? '' : `<p class="small muted" style="margin-top:8px">${tr('Rien à viser pour l\'instant : la récupération d\'abord.')}</p>`) : `<div style="margin:12px 0 6px">${bar(gained, toGo)}</div>
     <div class="row between small muted"><span>${toGo ? tr('{a} sur {b}', { a: `${round1(gained) > 0 ? '+' : ''}${bwN(gained)} ${BU()}`, b: `${toGo > 0 ? '+' : ''}${bwN(toGo)}` }) : W.now == null ? '' : tr('{a} depuis le départ', { a: `${round1(gained) > 0 ? '+' : ''}${bwN(gained)} ${BU()}` })}</span>

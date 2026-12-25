@@ -9966,6 +9966,16 @@ test('feuille qui change de taille (v0.10.292) : elle glisse, sauf à l\'ouvertu
   for (const k of Object.keys(s)) expect(T.sizeGlides(400, 600, { ...s, [k]: true }), false, k);
 });
 
+test('retour du téléphone (v0.10.293) : la page garde sa place, et l\'on revient d\'où l\'on vient', () => {
+  const src = fs.readFileSync(path.join(root, 'js/main.ts'), 'utf8'); expect(/history\.scrollRestoration = 'manual'/.test(src), true, 'défilement gardé par l\'app :');
+  expect(/'rank-open': [^\n]*UI\.tab = 'home'/.test(src), false, 'le niveau ne change pas d\'onglet :');
+  // l'ordre compte : Profil et club avant le retour général à l'accueil (essayé dans un vrai navigateur, le faux DOM garde toujours une présentation ouverte)
+  const fn = T.backTarget.toString(), at = ['profile-back', 'club-back', "go('home')"].map((x) => fn.indexOf(x)); expect(at.every((x, i) => x > 0 && (!i || x > at[i - 1])), true, 'ordre des retours :');
+});
+test('barres à choix (v0.10.293) : la même pastille partout, claire en clair et visible en sombre', () => {
+  const css = fs.readFileSync(path.join(root, 'styles.css'), 'utf8'); for (const c of ['portion-mode', 'unit-seg', 'gear-bar', 'gear-db', 'care-len', 'mv-prio']) for (const d of ['', 'html.dark ']) expect(css.includes(`${d}.seg.${c} button.on, `) || css.includes(`${d}.seg.${c} button.on {`), true, d + c);
+});
+
 // v0.10.186 : un test asynchrone qui ne finit jamais (minuteur bloqué) faisait sortir Node en silence avec le code 0, sans résumé : la publication passait quand même
 let ended = false, running = '';
 process.on('exit', (code) => { if (!ended && code === 0) { console.log(`\n  ✗ tests interrompus : « ${running} » n'a jamais fini\n`); process.exitCode = 1; } });

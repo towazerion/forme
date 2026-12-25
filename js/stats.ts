@@ -139,9 +139,9 @@ export function muscleVolumeCard() {
   return `<div class="card">
     <h2 style="margin-bottom:8px">${tr('Séries par muscle')}</h2>
     <div class="seg mini portion-mode mv-span" role="group" aria-label="${tr('Période')}">${MV_SPANS.map(([v, l]) => `<button class="${span === v ? 'on' : ''}" data-action="mv-span" data-v="${v}" aria-pressed="${span === v}">${tr(l)}</button>`).join('')}</div>
-    <p class="small muted" style="margin:8px 0 10px">${span > 7 ? `${tr('Moyenne par semaine.')} ` : ''}${tr('La zone claire est la fourchette conseillée pour progresser.')}${S.settings.advanced ? ' ' + tr('Le trait : ce que ton programme prévoit par semaine. Touche un muscle pour régler son objectif.') : ''}</p>
-    ${groups.map(row).join('')}
-    ${S.sessions.length >= 3 && low.length && low.length < groups.length ? `<div class="hint with-ic" style="margin-top:12px">${ic('info', 'blue')}<span>${tr(span > 7 ? 'Un peu juste en moyenne : {x}.' : 'Un peu juste cette semaine : {x}.', { x: esc(low.slice(0, 3).map((g) => tr(g)).join(', ')) })}</span></div>` : ''}
+    ${S.sessions.length >= 3 && low.length && low.length < groups.length ? `<div class="hint with-ic mv-low">${ic('info', 'blue')}<span>${tr(span > 7 ? 'Un peu juste en moyenne : {x}.' : 'Un peu juste cette semaine : {x}.', { x: esc(low.slice(0, 3).map((g) => tr(g)).join(', ')) })}</span></div>` : ''}
+    <div class="mv-rows">${groups.map(row).join('')}</div>
+    <p class="small muted" style="margin:10px 0 0">${span > 7 ? `${tr('Moyenne par semaine.')} ` : ''}${tr('La zone claire est la fourchette conseillée pour progresser.')}${S.settings.advanced ? ' ' + tr('Le trait : ce que ton programme prévoit par semaine. Touche un muscle pour régler son objectif.') : ''}</p>
     <button class="plain block learn-link" data-action="learn" data-id="volume">${tr('Combien de séries par semaine ?')}</button>
   </div>`;
 }

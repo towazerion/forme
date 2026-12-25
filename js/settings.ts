@@ -122,7 +122,7 @@ VIEWS.settings = () => {
       <div><b>${sk.n}</b><small>${tr(pl(sk.n) ? 'semaines d\'affilée' : 'semaine d\'affilée')}</small></div>
       <button data-action="more" data-k="badgesAll" aria-expanded="${!!UI.badgesAll}"><b>${bDone}<i>/${BADGES.length}</i></b><small>${tr('badges')} ${ic('chevR', UI.badgesAll ? 'chev open' : 'chev')}</small></button>
     </div>
-    <div class="p-edit"><button class="tinted" data-action="prof-edit">${tr('Modifier le profil')}</button>${cloudUser() ? `<button class="plain" data-action="prof-preview">${tr('Aperçu')}</button>` : ''}<button class="plain" data-action="profile-card">${tr('Partager')}</button></div>
+    <div class="p-edit"><button class="tinted" data-action="prof-edit" aria-label="${tr('Modifier le profil')}">${tr('Modifier')}</button>${cloudUser() ? `<button class="plain" data-action="prof-preview">${tr('Aperçu')}</button>` : ''}<button class="plain" data-action="profile-card">${tr('Partager')}</button></div>
   </div>
   ${UI.badgesAll ? badgesCard() : ''}
   <div class="section-label">${tr('Programme et objectif')}</div>

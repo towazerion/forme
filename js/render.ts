@@ -2,7 +2,7 @@ import { inSess, syncMini } from './pace.ts';
 import { newsNew } from './news.ts';
 import { AFTER, TITLES, VIEWS } from './consts.ts';
 import { avatar } from './amis.ts';
-import { $, DATA_V, S, UI, dk, esc, fmtDate, fmtDur, kg, duringRender } from './core.ts';
+import { $, DATA_V, S, smooth, UI, dk, esc, fmtDate, fmtDur, kg, duringRender } from './core.ts';
 import { LOC, enLoaded, getLang, loadEN, nf, setLang, tr } from './i18n.ts';
 import { syncBell } from './feedlife.ts';
 import { logAppError } from './errors.ts';
@@ -99,6 +99,13 @@ export function chart(id, o) {
    (même défilement, graphiques et objets 3D déjà là). Elle n'est reconstruite que si les données ont changé
    (save() incrémente DATA_V) ou si le jour a changé. */
 export const PAGES = {}, SCROLL = {};
+/** v0.10.293 · passer d'une partie à l'autre dans Progrès ou Amis : chacune garde sa place, comme les onglets. Toucher la partie ouverte remonte en haut. */
+const PART_Y: Record<string, number> = {};
+export function switchPart(from: string, to: string, set: () => void) {
+  if (from === to) { window.scrollTo({ top: 0, behavior: smooth() }); return; }
+  PART_Y[`${UI.tab}:${from}`] = window.scrollY || 0; set(); render(true);
+  const y = PART_Y[`${UI.tab}:${to}`]; if (y > 0) window.scrollTo(0, y);
+}
 export let LAST = { key: null, v: -1, day: '' };
 export const pageKey = () => (!inSess() && !UI.summary && !UI.rank ? UI.tab + (UI.editTpl ? `:${UI.editTpl}` : '') : null);
 export const pageValid = (k) => { const c = k && PAGES[k]; return !!c && c.v === DATA_V && c.day === dk() && c.nodes.length > 0; };

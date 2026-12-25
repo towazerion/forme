@@ -25,7 +25,7 @@ import type { State, UiState } from './types.ts';
 
 export const KEY = 'forme.v3';
 /** Version de l'app, affichée en bas du Profil : majeure.mineure.correctif (à monter à chaque mise en ligne ; la construction en tire la VERSION du service worker). */
-export const APP_VERSION = '0.10.292';
+export const APP_VERSION = '0.10.293';
 export const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 
 /** Premier élément qui correspond (typé comme un champ : value, checked, dataset… sont disponibles). */
@@ -1279,8 +1279,9 @@ export function gearHTML() {
 /** Mes haltères : aussi seule, depuis un exercice aux haltères. */
 export function dbHTML() {
   const db = dbGear();
-  return `<div class="section-label">${tr('Mes haltères')}</div>
-    <div class="seg gear-db">${[['all', tr('Tous')], ...DB_STEPS[U()].map((s) => [String(s), tr('tous les {w}', { w: `${kgP(s)} ${U()}` })])].map(([v, l]) => `<button class="${String(db?.step ?? 'all') === v ? 'on' : ''}" aria-pressed="${String(db?.step ?? 'all') === v}" data-action="gear-db" data-k="step" data-v="${v}">${l}</button>`).join('')}</div>
+  const steps = [['all', tr('Tous'), tr('Tous')], ...DB_STEPS[U()].map((s) => [String(s), `${kgP(s)} ${U()}`, tr('tous les {w}', { w: `${kgP(s)} ${U()}` })])], cur = String(db?.step ?? 'all');
+  return `<div class="section-label">${tr('Mes haltères')} <span class="muted" style="text-transform:none;letter-spacing:0;font-weight:500">· ${tr('écart entre deux paires')}</span></div>
+    <div class="seg gear-db" style="--cols:${steps.length}" role="group" aria-label="${tr('Mes haltères')}">${steps.map(([v, l, full]) => `<button class="${cur === v ? 'on' : ''}" aria-pressed="${cur === v}" aria-label="${full}" data-action="gear-db" data-k="step" data-v="${v}">${l}</button>`).join('')}</div>
     ${db ? `<p class="small muted" style="margin:10px 0 6px">${tr('La plus lourde')}</p><div class="chips">${[...new Set([...DB_MAX[U()], db.max])].sort((a, b) => a - b).map((m) => `<button class="chip ${db.max === m ? 'on' : ''}" aria-pressed="${db.max === m}" data-action="gear-db" data-k="max" data-v="${m}">${kgP(m)} ${U()}</button>`).join('')}</div><button class="chip db-one ${onePair() ? 'on' : ''}" aria-pressed="${onePair()}" data-action="gear-db" data-k="one">${db.step === db.max ? ic('check') : ''}${tr('C\'est ma seule paire')}</button>` : ''}
     <p class="small muted" style="margin-top:6px">${db && db.step === db.max ? tr('Une seule paire : l\'app fait monter les reps, pas la charge.') : db ? tr('Paires de {a} à {b} : l\'app propose la paire la plus proche quand la charge prévue n\'existe pas.', { a: kgP(db.step), b: `${db.max} ${U()}` }) : tr('Salle bien équipée : toutes les charges sont possibles.')}</p>`;
 }

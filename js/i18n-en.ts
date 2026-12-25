@@ -205,7 +205,6 @@ export default {
   'Depuis le début': 'Since you started',
   'Voir moins': 'Show less',
   'Voir les {n} exercices': 'Show all {n} exercises',
-  'Tes progrès apparaîtront après ta première séance.': 'Your progress will show up after your first workout.',
   'Records': 'Records',
   'À surveiller': 'Keep an eye on',
   'À ta prochaine séance, l\'app te proposera d\'alléger ou de changer d\'exercice. Vérifie aussi ton sommeil et tes calories.': 'At your next workout, the app will suggest lightening the load or switching exercises. Also check your sleep and calories.',
@@ -1609,7 +1608,6 @@ export default {
   // Écran du niveau (v0.10.26)
   'Pour garder {l}, refais {b} ({e}) avant le {d}.': 'To keep {l}, redo {b} ({e}) before {d}.',
   'compte jusqu\'au {d}': 'counts until {d}',
-  'visible par toi seul': 'visible only to you',
   'visible par tes amis': 'visible to your friends',
   'visible par tous': 'visible to everyone',
   'niveau de force': 'strength level',
@@ -1704,6 +1702,12 @@ export default {
   'Ton coach de salle, gratuit': 'Your gym coach, free',
   '{n} semaines d\'affilée': '{n} weeks in a row',
   'exercices': 'exercises',
+  // v0.10.293
+  'visible par toi': 'visible to you',
+  'Tes charges s\'afficheront ici': 'Your loads will show up here',
+  'La courbe de chaque exercice et tes records : tout se remplit dès ta première séance.': 'The curve of each exercise and your records: everything fills in from your first workout.',
+  // v0.10.293
+  'écart entre deux paires': 'gap between two pairs',
   // 0.10.288
   'Le nombre et la durée de tes séances : ton programme s\'adapte d\'un geste, tes charges suivent.': 'How many workouts and how long: your program adapts in one tap, and your loads carry over.',
   'Tes amis te répondent': 'Your friends reply',

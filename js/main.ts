@@ -52,10 +52,10 @@ import { ACTIONS_MOB, holdBlocks } from './mobility.ts';
 import { demoSvg, demoSlot, fillDemos } from './demo.ts';
 import { ACTIONS_IMPORT, openImport } from './importcsv.ts';
 import { ACTIONS_PROFILE, onAvFile, watchAvatars } from './profile.ts';
-import { PDB, historyListHTML, PHOTOS, compressPhoto, isPhoto, loadPhotos, openExPeek, openExSheet, openMeasures, openSession, saveMeasures, setPhotos, switchRecap } from './progress.ts';
+import { PDB, PTABS, historyListHTML, PHOTOS, compressPhoto, isPhoto, loadPhotos, openExPeek, openExSheet, openMeasures, openSession, saveMeasures, setPhotos, switchRecap } from './progress.ts';
 import { ACTIONS_PUBLIC } from './public.ts';
 import { pauseOn, pauseSet } from './rank.ts';
-import { canRerender, countUp, render, repaintColors, PAGES } from './render.ts';
+import { canRerender, countUp, render, repaintColors, switchPart, PAGES } from './render.ts';
 import { CELEB, chainOf, closeCeleb, finishSession, levelAfter, logOutcome, openMemo, openSetEdit, roundTo, sessionEnough, sessionItem, setEditHTML, setWeight, startFree, startSession, streak, streakAfter, takeSuggested, uniOf, upLoad, downLoad, freeVariant, partOf, startNow, settleItems, liveW, sugFor, deloadOn, dropNow, dropLine, addedNew, czKeep } from './session.ts';
 import { bugInfo, downloadReminders, xSummary, undoable } from './settings.ts';
 import { shareSend, shareSession } from './share.ts';
@@ -390,6 +390,7 @@ export function renderTabs() {
 export function goTo(tab) { delete PAGES[tab]; if (tab === UI.tab && !UI.editTpl && !UI.rank) { render(true); window.scrollTo({ top: 0 }); } else go(tab); }
 export function go(tab) {
   // toucher l'onglet où l'on est déjà : retour en haut de l'écran
+  if (tab === UI.tab && !UI.editTpl && !UI.rank && tab === 'friends' && UI.club) { ACTIONS['club-back'](); return; }   // v0.10.293 : dans un club, l'onglet Amis en sort
   if (tab === UI.tab && !UI.editTpl && !UI.rank) { window.scrollTo({ top: 0, behavior: smooth() }); return; }
   const dir = TAB_ORDER.indexOf(tab) >= TAB_ORDER.indexOf(UI.tab) ? 'fwd' : 'back';
   if (tab === 'food' && UI.tab !== 'food') UI.foodDay = null;
@@ -870,7 +871,7 @@ export const ACTIONS = {
   // v0.10.164 : « Annuler » remet seulement la mesure supprimée (une synchro ou une saisie pendant le message reste)
   'measure-del': () => { const k = UI.mDay || dk(), gone = S.measures.find((m) => m.date === k); S.measures = S.measures.filter((m) => m.date !== k); save(); closeSheet(); render(); toast(tr('Mesure supprimée'), () => { if (gone && !S.measures.some((m) => m.date === k)) S.measures = [...S.measures, gone].sort((a, b) => a.date.localeCompare(b.date)); save(); render(); }); },
   'measure-key': (el) => { UI.mKey = el.dataset.k; render(); },
-  ptab: (el) => { UI.pTab = el.dataset.t; buzz(6); render(true); },
+  ptab: (el) => { buzz(6); switchPart(PTABS.some(([k]) => k === UI.pTab) ? UI.pTab : 'activity', el.dataset.t, () => { UI.pTab = el.dataset.t; }); },
   'my-ex': (el) => { UI.myEx = el.dataset.k; buzz(6); render(); },
   // bilan : semaine ou mois (v0.9.58) ; v0.9.78 : changé sur place, sans redessiner la page
   recap: (el) => { if (UI.recap === el.dataset.k || (!UI.recap && el.dataset.k === 'week')) return; UI.recap = el.dataset.k; buzz(6); if (!switchRecap(el, el.dataset.k)) render(); },
@@ -1331,7 +1332,7 @@ export const ACTIONS = {
   'meal-del': (el) => delMeal(fday(), el.dataset.id),   // v0.9.90 : « Annuler » pendant 5 s
   'hero-toggle': () => { S.settings.heroOpen = !S.settings.heroOpen; save(); const h = $('#hero'); h?.classList.toggle('open', S.settings.heroOpen); { const b = h?.querySelector('.fold-body') as HTMLElement | null; if (b) b.inert = !S.settings.heroOpen; } h?.querySelector('.fold-head')?.setAttribute('aria-expanded', S.settings.heroOpen); buzz(10); },
   'hero-open': () => { if (!nextTemplate()) return ACTIONS['other-session'](); if (!S.settings.heroOpen) ACTIONS['hero-toggle'](); $('#hero')?.scrollIntoView({ behavior: smooth(), block: 'start' }); },
-  'rank-open': () => { closeSheet(); UI.summary = null; UI.tab = 'home'; UI.rank = true; render(true, 'fwd'); },
+  'rank-open': () => { closeSheet(); UI.summary = null; UI.editTpl = null; UI.rank = true; render(true, 'fwd'); },   // v0.10.293 : l'onglet reste le même, « Retour » y ramène (avant : toujours l'accueil)
   'rank-close': () => { UI.rank = false; render(true, 'back'); },
   // qui voit le niveau de force (v0.9.55) : personne, les amis, tout le monde
   'lvl-show': (el) => { S.settings.lvlShow = el.dataset.k; save(); render(); onlineLevel(); if (cloudUser()) cloudPushSummary(); toast(tr({ none: 'Niveau visible par toi seul', friends: 'Niveau visible par tes amis', all: 'Niveau visible par tous' }[el.dataset.k])); },
@@ -1441,6 +1442,9 @@ export function backTarget() {
   if (UI.summary) return () => ACTIONS['summary-close']();
   if (UI.rank) return () => ACTIONS['rank-close']();
   if (UI.editTpl) return () => { UI.editTpl = null; render(true, 'back'); };
+  // v0.10.293 : comme les boutons « Retour » de l'écran : du Profil à l'onglet d'avant, d'un club à la liste des clubs
+  if (UI.tab === 'settings') return () => ACTIONS['profile-back']();
+  if (UI.tab === 'friends' && UI.club) return () => ACTIONS['club-back']();
   if (UI.tab !== 'home') return () => go('home');
   return null;
 }
@@ -1740,6 +1744,8 @@ export function boot() {
   addEventListener('forme:nav', () => setTimeout(syncBack, 0));   // v0.10.170 : onglet changé par un balayage (pas de clic)
   addEventListener('forme:store', () => setTimeout(() => { if (UI.tab === 'home' && canRerender()) render(); }, 0));   // v0.10.289 : la carte « rien ne s'enregistre » arrive et part tout de suite
   addEventListener('forme:fx', () => { if (canRerender()) render(); });   // v0.9.95 : fond coupé car trop lent : on redessine sans la 3D
+  // v0.10.293 : fermer une feuille avec le retour du téléphone renvoyait la page tout en haut (le navigateur remettait le défilement de l'entrée d'avant) ; l'app garde elle-même la place de chaque écran
+  try { history.scrollRestoration = 'manual'; } catch (e) { /* hors navigateur */ }
   window.addEventListener('popstate', () => {
     if (NAV.skip) { NAV.skip = 0; syncBack(); return; }
     const fn = backTarget();

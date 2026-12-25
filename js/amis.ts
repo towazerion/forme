@@ -16,7 +16,7 @@ import { avatarHTML } from './profile.ts';
 import { compressPhoto } from './progress.ts';
 import { PUB, PUB_PHOTOS, feedChips, feedSrc, followBtn, loadPub, pubCache, pubFeedHTML, pubForMe } from './public.ts';
 import { actWeekDays } from './rank.ts';
-import { render } from './render.ts';
+import { render, switchPart } from './render.ts';
 import { shortGroup } from './session.ts';
 import { activeChallenges, chTemplatesHTML, challengeRow, cleanStr, feedNums, friendsTab, isDay, medalSvg, medalsHTML, myName, settleChallenges, social, liveDuels } from './social.ts';
 import { dataUrlBlob } from './sync.ts';
@@ -447,7 +447,9 @@ export const ACTIONS_AMIS = {
       <div class="card duo-card">${duoAll(c).map((x) => duoRow(x, cloudUser()?.id)).join('') || `<p class="empty">${tr('Ajoute d\'abord un ami')}</p>`}</div>`;
     showSheet();
   },
-  'am-tab': (el) => { if (el.closest?.('#sheet')) closeSheet(); UI.amisTab = el.dataset.k; UI.club = null; if (UI.tab !== 'friends') { goTo('friends'); return; } render(); window.scrollTo({ top: 0 }); },
+  'am-tab': (el) => {
+    if (el.closest?.('.am-seg') && UI.tab === 'friends' && !UI.club) { switchPart(['challenges', 'clubs'].includes(UI.amisTab) ? UI.amisTab : 'feed', el.dataset.k, () => { UI.amisTab = el.dataset.k; }); return; }
+    if (el.closest?.('#sheet')) closeSheet(); UI.amisTab = el.dataset.k; UI.club = null; if (UI.tab !== 'friends') { goTo('friends'); return; } render(); window.scrollTo({ top: 0 }); },
   'sum-photo-del': () => {
     const s = UI.summary; if (!s) return;
     if (s.photo) sumPhotoFeed(false);
