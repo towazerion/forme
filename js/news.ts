@@ -1,13 +1,16 @@
 import { tr } from './i18n.ts';
 import { $, S, esc, save, APP_VERSION } from './core.ts';
+import { isMinor, profileOf } from './plan.ts';
 import { render } from './render.ts';
 import { ic, showSheet } from './ui.ts';
 /* Forme · news.ts (v0.10.214) : « Quoi de neuf », pour trouver les nouveautés sans fouiller.
    Une pastille sur l'avatar tant qu'on ne l'a pas ouvert (seulement si on a déjà utilisé l'app), jamais de fenêtre qui s'impose.
    n : numéro de la dernière livraison de nouveautés ; à augmenter quand on ajoute une ligne en tête de liste.
    a : le bouton qui y mène [data-action, attributs]. */
-export const NEWS_N = 14;
+export const NEWS_N = 15;
 export const NEWS: { ic: string; t: string; d: string; a: [string, Record<string, string>?] }[] = [
+  { ic: 'plus', t: 'Forme+, à l\'essai', d: 'Séance sur mesure, menu de la semaine, bilans. Un appui l\'active, rien n\'est payé.', a: ['plus-open'] },
+  { ic: 'trophy', t: 'Ton année en images', d: 'Ton année mois par mois, et une image à partager. Le détail est dans Forme+.', a: ['by-open'] },
   { ic: 'progress', t: 'Touche une courbe', d: 'La valeur et la date du point s\'affichent : ta force, ton poids, tes mesures.', a: ['goto', { tab: 'progress', p: 'strength' }] },
   { ic: 'swap', t: 'Tout suit ton doigt', d: 'Balaie pour changer d\'écran, tire une feuille vers le bas pour la fermer.', a: ['goto', { tab: 'progress' }] },
   { ic: 'undo', t: 'Rien de tapé ne se perd', d: 'Une feuille fermée par erreur ? « Reprendre » remet ce que tu avais écrit.', a: ['meal-add'] },
@@ -47,12 +50,15 @@ export const NEWS: { ic: string; t: string; d: string; a: [string, Record<string
   { ic: 'clock', t: 'Minuteur', d: 'Tabata, EMOM, AMRAP ou à ta façon', a: ['tm-open'] },
   { ic: 'bulb', t: 'Comprendre', d: '33 fiches d\'une minute, avec les études.', a: ['learn-list'] },
 ];
+/** v0.10.311 · avant 18 ans, la ligne Forme+ n'est pas là, comme dans le Profil : on n'y vient que depuis une fonction ou la loupe. */
+export const newsList = () => NEWS.filter((x) => x.a[0] !== 'plus-open' || !isMinor(profileOf()));
 export const newsNew = () => S.onboarded && S.sessions.length > 0 && (+S.settings.news || 0) < NEWS_N;
 export function openNews() {
+  const L = newsList();
   S.settings.news = NEWS_N; save();
   const row = (x) => `<button class="food-row mob-row" data-action="${x.a[0]}" ${Object.entries(x.a[1] || {}).map(([k, v]) => `data-${k}="${esc(v)}"`).join(' ')}><span class="learn-ic">${ic(x.ic)}</span><span class="grow"><b>${esc(tr(x.t))}</b><br><span class="small muted">${esc(tr(x.d))}</span></span>${ic('chevR', 'chev')}</button>`;
   $('#sheet-title').textContent = tr('Quoi de neuf');
-  $('#sheet-body').innerHTML = `<div class="news">${NEWS.slice(0, 8).map(row).join('')}<details class="lr-more"><summary>${tr('Voir les plus anciennes')}${ic('chevR', 'chev')}</summary>${NEWS.slice(8).map(row).join('')}</details></div>
+  $('#sheet-body').innerHTML = `<div class="news">${L.slice(0, 8).map(row).join('')}<details class="lr-more"><summary>${tr('Voir les plus anciennes')}${ic('chevR', 'chev')}</summary>${L.slice(8).map(row).join('')}</details></div>
     <div class="app-version"><span>Forme v${APP_VERSION}</span><button class="tinted" data-action="force-update">${ic('history')}${tr('Mettre à jour')}</button></div>`;
   showSheet();
 }

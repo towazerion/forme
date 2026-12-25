@@ -4,7 +4,7 @@ Le projet est branché (`CLOUD` dans `js/cloud.ts`). L'app s'ouvre sur l'écran 
 
 ## Ce qui est prêt
 - `supabase/schema.sql` : tables, règles d'accès, fonctions d'écriture. Vérifié sur Postgres (PGlite) : amis, fil, encouragements, relances, blocage, défis d'équipe, sauvegarde, suppression de compte, accès interdits. **Rejouer le fichier entier après chaque mise à jour** : il n'efface rien.
-- `js/cloud.ts` (connexion, file d'envoi), `js/sync.ts` (sauvegarde, chiffrement), `js/friends.ts` (écrans). Testés dans `tests/run.js`.
+- `js/cloud.ts` (connexion, file d'envoi), `js/sync.ts` (sauvegarde), `js/friends.ts` (écrans). Testés dans `tests/run.js`.
 - Pas encore d'écran pour les guildes (le schéma les prévoit).
 
 ## Ce qui part en ligne, et rien d'autre
@@ -16,10 +16,10 @@ Le projet est branché (`CLOUD` dans `js/cloud.ts`). L'app s'ouvre sur l'écran 
 | Relances « Motiver » | L'ami concerné |
 | Défis et scores | Les participants (et les amis de celui qui l'a lancé, pour le rejoindre) |
 | Sauvegarde : entraînement, nutrition, réglages | Moi seul (lisible techniquement par le service) |
-| Sauvegarde : cycle, grossesse, post-partum | Personne : chiffré sur le téléphone avec le code de récupération |
+| Sauvegarde : cycle, grossesse, post-partum (seulement avec un accord explicite, demandé à part) | Moi seul (lisible techniquement par le service) |
 | Adresse e-mail | Personne (seulement Supabase, pour envoyer le code) |
 
-Jamais montré aux amis : les charges, le tonnage, le poids du corps, les repas, les mensurations, les photos, le cycle. Les photos ne partent pas du tout.
+Jamais montré aux amis : les charges, le tonnage, le poids du corps, les repas, les mensurations, les photos, le cycle. Les photos de progrès sont seulement sauvegardées, dans un espace privé que seul le compte peut ouvrir.
 
 ## Créer le projet (environ 10 minutes)
 1. Créer un compte sur supabase.com, puis **New project** :

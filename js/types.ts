@@ -4,10 +4,16 @@
 export interface UiState {
   tab: string;
   mvSpan?: number;
+  bmM?: string; bmAll?: boolean; byY?: number; byI?: number;   // v0.10.311 : bilans, mois ou année ouverts, page de l'année
+  pcA?: string; pcB?: string; pcSide?: string; pcX?: number;   // v0.10.311 : photos comparées, celle qu'on change, place du curseur
+  plusPlan?: string; plusFrom?: string;   // v0.10.311 : formule choisie, fonction qui a ouvert l'offre
+  lf?: any; wmDay?: string; wmSeen?: Record<string, string[]>;   // v0.10.311 : idées de repas montrées, jour ouvert du menu, plats déjà vus en remplaçant (js/menu.ts)
+  rcQ?: { id: string; q: number } | null;   // v0.10.311 : portion prévue par le menu pour la recette ouverte
   rcF?: string; rcN?: { id: string; n: number } | null; rcE?: any;   // v0.10.209 : recettes (filtre, portions affichées, saisie)
   hE?: any; noteFor?: string | null; histQ?: string;   // v0.10.208 : séance de l'historique en cours de saisie, note, recherche
   ciId?: string | null; ciSoft?: boolean;   // v0.10.213 : circuit ouvert, version douce
   tray?: { day: string; ids: string[]; adds: { name: string; ids: string[] }[]; ok: boolean; eve?: boolean } | null; cmPer?: string; cmCode?: string; cmSure?: string;   // v0.10.237 (js/foodlog.ts)
+  sm?: any;   // v0.10.311 : « Séance sur mesure », ce qui est choisi (js/made.ts)
   away?: { tpl: string; at: any } | null;   // v0.10.241 : feuille « La même séance, ailleurs »
   mini?: string | null;   // v0.10.239 : séance réduite (son identifiant)
   pace?: number;   // minutes choisies dans « Finir plus vite »
@@ -221,6 +227,7 @@ export interface Settings {
   profile?: any;         // réponses de la présentation (js/plan.ts)
   goal?: string;
   remind?: any;          // rappel d'entraînement (agenda) ; picked : jours choisis par la personne (js/day.ts)
+  plus?: { on: boolean; plan: 'year' | 'month'; since: string; at: number };   // v0.10.311 : Forme+ (js/plus.ts)
   prevProg?: { ids: string[]; n: number };   // v0.10.278 : séances en rotation avant le dernier changement de programme
   goalAsk?: string;      // v0.10.276 : jour de la réponse à « Viser 2 par semaine ? »
   bkTop?: string;        // v0.10.276 : jour où la carte de sauvegarde a été montrée en haut
@@ -238,6 +245,7 @@ export interface Settings {
   sharePhotoLink?: boolean;   // v0.9.85 · sur ta photo : lien en bas (non par défaut)
   photoStyle?: string;   // v0.9.85 · 'chiffres' | 'bandeau'
   photoRatio?: string;   // v0.9.85 · 'story' | 'post'
+  pcHide?: boolean;   // v0.10.311 · « Avant / après » : poids masqué
   photoToFeed?: boolean;   // v0.9.85 · photo de fin de séance aussi dans le fil (oui par défaut)
   socialHide?: boolean;
   feedVis?: 'a' | 'f' | 'p';
@@ -283,6 +291,7 @@ export interface State {
   scans?: Record<string, any>;   // v0.10.237 : codes-barres retenus (js/foodlog.ts)
   mealSets?: any[];              // v0.10.237 : repas types
   shop?: { id: string; n: string; g?: number; u?: string; ok?: boolean }[];   // liste de courses
+  menu?: { s: string; g: number; at: number; d: Record<string, Partial<Record<'P' | 'D' | 'C' | 'S', [string, number]>>>; sh?: Record<string, Partial<Record<'P' | 'D' | 'C' | 'S', [string, number]>>> };   // v0.10.311 : menu de la semaine (js/menu.ts)
   mob?: Record<string, { id: string; r: string; min: number }[]>;   // v0.10.206 : routines de mobilité faites, par jour
   social: { pid: string; challenges: any[]; friends: any[]; chLeft?: Record<string, string>, duos?: Record<string, string>, meetOk?: Record<string, string> };
   cycle: Cycle;

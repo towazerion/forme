@@ -25,7 +25,7 @@ import type { State, UiState } from './types.ts';
 
 export const KEY = 'forme.v3';
 /** Version de l'app, affichée en bas du Profil : majeure.mineure.correctif (à monter à chaque mise en ligne ; la construction en tire la VERSION du service worker). */
-export const APP_VERSION = '0.10.310';
+export const APP_VERSION = '0.10.311';
 export const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 
 /** Premier élément qui correspond (typé comme un champ : value, checked, dataset… sont disponibles). */
@@ -752,6 +752,7 @@ export function defaults() {
     measures: [],   // { date, arm, chest, waist, thigh, hips, calf } en cm, une fois par mois environ
     activities: {}, // { 'AAAA-MM-JJ': [{ id, sport, name, min, int, kcal, own }] } : sports en plus du programme
     social: { pid: uid(), challenges: [], friends: [] },   // défis et résumés d'amis reçus par lien (voir social.ts)
+    // menu : menu de la semaine (menu.ts). Absent tant qu'il n'y en a pas : une valeur vide ici passerait pour un choix et effacerait celui du compte à la première synchro
     cycle: { on: false },   // cycle menstruel (voir cycle.ts) : { on, mode, len, plen, periods: [{ s, e }], log: { 'AAAA-MM-JJ': { flow, sym, en } } }
     onboarded: false,
   };
@@ -948,6 +949,7 @@ export function sanitize(d) {
     if (st.plan !== undefined && !Array.isArray(st.plan)) delete st.plan;   // v0.10.128 : null aussi
     // v0.10.166 : prénom, langue, thème, unité… qui ne sont pas du texte → valeur par défaut (un prénom abîmé bloquait tous les onglets)
     for (const k of ['name', 'lang', 'theme', 'unit', 'goal', 'kcalSince', 'seasonStart']) if (st[k] != null && typeof st[k] !== 'string') delete st[k];
+    if (st.plus !== undefined) { const p = st.plus; if (!obj(p) || typeof p.on !== 'boolean') delete st.plus; else st.plus = { on: p.on, plan: p.plan === 'month' ? 'month' : 'year', since: /^\d{4}-\d\d-\d\d$/.test(p.since) ? p.since : '', at: Number.isFinite(+p.at) ? +p.at : 0 }; }   // v0.10.311
     if (st.prevProg !== undefined && !(obj(st.prevProg) && Array.isArray(st.prevProg.ids) && st.prevProg.ids.every((x) => typeof x === 'string'))) delete st.prevProg;
     if (st.badgesWon !== undefined) { if (!Array.isArray(st.badgesWon)) delete st.badgesWon; else if (!st.badgesWon.every((b) => typeof b === 'string')) st.badgesWon = st.badgesWon.filter((b) => typeof b === 'string'); }
     // v0.10.184 : journaux des objectifs et pauses du rang : une liste d'objets, sinon l'accueil plantait (« .find is not a function »)
@@ -979,6 +981,12 @@ export function sanitize(d) {
     const fin = (v, max = 1e4) => Math.min(max, Math.max(0, num(v))), food = (x) => ({ n: String(x.n).slice(0, 80), k: fin(x.k), p: fin(x.p, 1000), ...(x.c != null ? { c: fin(x.c, 1000), f: fin(x.f, 1000) } : {}), ...(num(x.g) > 0 ? { g: fin(x.g, 3000), u: x.u === 'ml' ? 'ml' : 'g' } : {}), ...(num(x.q) > 0 ? { q: Math.min(100, num(x.q)) } : {}), ...(x.m === 'g' || x.m === 'q' ? { m: x.m } : {}), ...(x.pu ? { pu: 1 } : {}) });
     if (out.scans !== undefined) { const o = {}; if (obj(out.scans)) for (const [k, x] of Object.entries<any>(out.scans)) if (/^\d{8,14}$/.test(k) && obj(x) && typeof x.n === 'string') o[k] = { ...food(x), g: fin(x.g, 3000), at: num(x.at), ...(x.own ? { own: true } : {}) }; out.scans = o; }
     if (out.mealSets !== undefined) out.mealSets = (Array.isArray(out.mealSets) ? out.mealSets : []).filter((s) => obj(s) && typeof s.name === 'string' && Array.isArray(s.items)).map((s) => ({ id: typeof s.id === 'string' && /^[\w-]{1,64}$/.test(s.id) ? s.id : uid(), name: s.name.slice(0, 40), slot: ['Petit-déj', 'Déjeuner', 'Collation', 'Dîner'].includes(s.slot) ? s.slot : 'Déjeuner', items: s.items.filter((x) => obj(x) && typeof x.n === 'string').map(food) })).filter((s) => s.items.length).slice(0, 60);
+  }
+  // v0.10.311 · menu de la semaine : des jours, des identifiants et des portions, rien d'autre ; illisible, il s'oublie
+  if (out.menu !== undefined) {
+    const m = out.menu, days = (D) => { const d = {}; if (obj(D)) for (const k of Object.keys(D).filter((x) => day(x) && obj(D[x])).sort().slice(-7)) { const o = {}; for (const c of ['P', 'D', 'C', 'S']) { const e = D[k][c]; if (Array.isArray(e) && typeof e[0] === 'string' && e[0] && num(e[1]) > 0) o[c] = [e[0].slice(0, 80), Math.min(6, num(e[1]))]; } if (Object.keys(o).length) d[k] = o; } return d; };
+    const d = obj(m) ? days(m.d) : {}, sh = obj(m) ? days(m.sh) : {};
+    if (day(m?.s) && Object.keys(d).length) out.menu = { s: m.s, g: num(m.g), at: num(m.at), d, ...(Object.keys(sh).length ? { sh } : {}) }; else delete out.menu;
   }
   for (const k of ['recipes', 'shop'] as const) if (out[k] !== undefined) out[k] = Array.isArray(out[k]) ? out[k].filter(obj) : [];
   if (out.recipes) out.recipes = out.recipes.map((r) => ({ id: typeof r.id === 'string' && r.id ? r.id : uid(), name: typeof r.name === 'string' ? r.name : '', n: Math.max(1, num(r.n)), ing: (Array.isArray(r.ing) ? r.ing : []).filter((x) => Array.isArray(x) && typeof x[0] === 'string').map((x) => [x[0], ...[1, 2, 3, 4, 5].map((i) => num(x[i]))]), steps: (Array.isArray(r.steps) ? r.steps : []).filter((x) => typeof x === 'string') }));

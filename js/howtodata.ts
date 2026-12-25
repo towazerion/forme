@@ -1,5 +1,5 @@
 /* Forme · howtodata.ts (v0.10.222) : « Bien se placer », un texte par exercice. Module « feuille », chargé juste après l'ouverture (js/content.ts).
-   Source des ajouts : docs/forme/outils/donnees/placements*.  */
+   Source des ajouts : doc interne, placements*.  */
 export const HOWTO_SETUP: Record<string, string> = {
   'Squat barre': 'Barre sur le haut du dos, pas sur la nuque. Pieds écartés à la largeur des épaules, pointes légèrement ouvertes. Recule d\'un ou deux pas du rack, pas plus.',
   'Front squat': 'Barre posée sur l\'avant des épaules, près du cou, coudes hauts devant toi. Pieds à la largeur des épaules.',
@@ -24,7 +24,7 @@ export const HOWTO_SETUP: Record<string, string> = {
   'Good morning barre': 'Charge légère : c\'est un exercice de contrôle et de souplesse des ischios, pas de force.',
   'Rowing haltère un bras': 'Main et genou du même côté sur le banc, dos plat et parallèle au sol. L\'haltère monte vers la hanche.',
   'Goblet squat': 'Haltère tenu debout contre la poitrine, coudes sous l\'haltère. Pieds un peu plus écartés que les épaules.',
-  // v0.10.216 (source : docs/forme/outils/donnees/placements.py)
+  // v0.10.216 (source : doc interne, placements.py)
   'Développé militaire haltères': 'Banc presque vertical, dos calé, pieds à plat. Monte les haltères sur les cuisses, puis aux épaules l\'un après l\'autre. Coudes un peu en avant du corps, pas sur les côtés.',
   'Développé incliné haltères': 'Banc à 30° environ : plus haut, ce sont les épaules qui travaillent. Omoplates serrées et basses, pieds au sol.',
   'Chest press': 'Siège réglé pour que les poignées arrivent au milieu de la poitrine. Dos et tête contre le dossier, omoplates serrées.',

@@ -1,4 +1,5 @@
 import { calm } from './duo.ts';
+import { compareDoor } from './compare.ts';
 import { isStack, stepsTxt } from './steps.ts';
 import { weekFacts, weekSpan, upsOf } from './day.ts';
 import { versusLine, setsLine } from './live.ts';
@@ -23,6 +24,7 @@ import { pauseCap, pauseOn, perWeekOf, weekLog, actCounts } from './rank.ts';
 import { chart, render } from './render.ts';
 import { shortGroup, bestE1rm, bestWeight, e1rm, loadTxt, memoOf, recoveryCard, repsOf, sideGap, comeback } from './session.ts';
 import { activityGrid, fmtTons, monthCard, muscleVolumeCard, sessionRecords, sessionSets, sessionVolume, weekStreak } from './stats.ts';
+import { spendRow } from './spend.ts';
 import { bar, buzz, closeSheet, ic, showSheet, toast } from './ui.ts';
 
 /* Forme · progress.ts : Progrès et photos.
@@ -168,6 +170,7 @@ export function bodyTab() {
     ${mamaGainNote()}
     ${cycleWater() ? `<p class="note info cy-water">${ic('drop')}<span>${tr('Jours de rétention d\'eau (avant et au début des règles) : le poids peut monter sans que ce soit du gras.')}</span></p>` : ''}
   </div>
+  ${spendRow()}
   ${cycleTracks() ? `<button class="card cy-link" data-action="cycle-open">${ic('drop', 'big-ic')}<span class="grow"><b>${tr('Mon cycle')}</b><small>${(() => { const U = cycleUsual(), C = cycleDay(); return C && !C.hormonal ? `${tr(PHASES[C.phase].name)} · ${tr('jour {n}', { n: C.day })} · ${tr('cycle de {n} j', { n: U.len })}${U.n ? '' : ` (${tr('réglage')})`}` : tr('{n} règles notées', { n: U.known }); })()}</small></span>${ic('chevR', 'chev')}</button>` : ''}
   ${weighListHTML()}
   ${typeof measuresCard === 'function' ? measuresCard() : ''}
@@ -448,6 +451,7 @@ export function photosCard() {
     ${!thisMonth ? `<p class="small muted" style="margin-bottom:${PHOTOS.length ? 12 : 0}px">${PHOTOS.length ? tr('Pas encore de photo ce mois-ci.') : tr('Une photo par mois, même pose, même lumière : c\'est la meilleure mesure de ta transformation.') + ' ' + tr(cloudUser() ? 'Elles sont sauvegardées avec ton compte.' : 'Elles restent sur ton téléphone.')}</p>` : ''}
     ${PHOTOS.length >= 2 ? `<div class="compare">${fig(first, tr('Avant'))}${fig(last, tr('Maintenant'))}</div>` : ''}
     ${PHOTOS.length ? `<div class="thumbs">${[...PHOTOS].reverse().map((p) => `<button class="thumb" data-action="photo-open" data-id="${esc(p.id)}"><img src="${esc(p.data)}" alt="" loading="lazy"></button>`).join('')}</div>` : ''}
+    ${compareDoor()}
   </div>`;
 }
 

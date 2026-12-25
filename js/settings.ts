@@ -1,3 +1,5 @@
+import { plusRowHTML } from './plus.ts';
+import { spendRow, spendVs } from './spend.ts';
 import { formeProg, daysSum, myDays } from './day.ts';
 import { oldProg } from './proglib.ts';
 import { render } from './render.ts';
@@ -57,6 +59,7 @@ VIEWS.settings = () => {
   // v0.9.31 : « Mon plan » est replié sur une ligne (objectif et chiffres) ; on l'ouvre pour tout régler
   const planHead = `<button class="plan-head" data-action="more" data-k="planOpen" aria-expanded="${!!UI.planOpen}">${ic(preg ? 'heart' : G.icon)}
     <span class="grow"><i class="plan-eye">${tr('Mon objectif')}</i><b>${esc(tr(preg ? 'Grossesse' : G.name))}</b><small>${unsafe ? ic('lock') : ''}${nf(kcalShown)} kcal · ${st.protein} g${end ? ` · ${tr('{w} vers le {d}', { w: bwT(end.kg), d: fmtDate(end.date, { day: 'numeric', month: 'short' }) })}` : ''}</small>${off ? `<small class="plan-off">${tr('Calcul conseillé : {k} kcal', { k: nf(adv.kcal) })}</small>` : ''}</span>${ic('chevR', UI.planOpen ? 'chev open' : 'chev')}</button>`;
+  const vs = UI.planOpen && adv ? spendVs() : '';   // v0.10.311 : la dépense mesurée contredit la formule
   const planCard = !UI.planOpen ? `<div class="card plan-card shut">${planHead}</div>` : `<div class="card plan-card">${planHead}
     ${preg ? '' : `<div class="chips goal-chips">${Object.entries<any>(GOALS).map(([k, g]) => `<button class="chip ${pf.goal === k ? 'on' : ''}" data-action="goal-set" data-g="${k}">${ic(g.icon)}${tr(g.name)}</button>`).join('')}</div>`}
     ${mk != null ? `<div style="height:${preg ? 0 : 12}px"></div>` : `<p class="small muted" style="margin:8px 0 12px">${esc(tr(adv?.recomp ? 'Des charges qui montent, beaucoup de protéines, et tu manges ce que tu dépenses : le muscle se construit.' : G.desc))}</p>`}
@@ -68,13 +71,14 @@ VIEWS.settings = () => {
     ${unsafe ? `<p class="ob-limit max">${ic('info')}<span><b>${tr('Au-delà de la limite de Forme.')}</b> ${adv.minor ? tr('Avant 18 ans, Forme reste dans la zone conseillée : ton corps grandit encore.') + ' ' : ''}${st.kcal < adv.lo ? tr('Sous {k} kcal par jour, tu perdrais surtout du muscle et de l\'énergie.', { k: nf(adv.lo) }) : tr('Au-delà de {k} kcal par jour, c\'est surtout du gras.', { k: nf(adv.hi) })} ${tr('Pour un objectif aussi poussé, parles-en à un professionnel de santé.')}</span></p>` : ''}
     ${mk != null ? `<div class="note info plan-why">${preg ? tr('Grossesse : ce que tu dépenses, plus le supplément de ton trimestre. Pas de perte de poids ni de poids visé : ton objectif reprendra ensuite.') : postInfo()?.breast ? (postInfo().stage === 'done' || (postInfo().wk >= 8 && postInfo().ok)) ? tr(G.dir < 0 ? 'Allaitement : ce que tu dépenses, plus l\'énergie du lait, moins un peu pour une perte de poids lente.' : 'Allaitement : ce que tu dépenses, plus l\'énergie du lait.') : tr('Allaitement : ce que tu dépenses, plus l\'énergie du lait. Une perte de poids lente sera possible après 8 semaines et le feu vert postnatal.') : tr((postInfo() as any)?.loss ? 'Pour l\'instant, tu manges de quoi garder ton poids : la récupération d\'abord.' : 'Après l\'accouchement : tu manges de quoi garder ton poids. La perte de poids attend 8 semaines et le feu vert postnatal.')}</div>` : ''}
     ${recompChoiceHTML(adv, 'plan-bulk')}
-    ${adv ? `<div class="note ${off ? 'warn' : 'info'} plan-why">${off ? `<b>${tr('Calcul conseillé : {k} kcal', { k: nf(adv.kcal) })}</b> ${tr('({d} par rapport à ton objectif actuel).', { d: `${adv.kcal > st.kcal ? '+' : '−'}${nf(Math.abs(adv.kcal - st.kcal))}` })} ` : ''}${tuned ? `<b>${tr('Ajusté d\'après ta balance.')}</b> ${tr('Le calcul de départ donnait {k} kcal.', { k: nf(adv.kcal) })} ` : ''}${esc(kcalWhy(off || tuned ? adv : { ...adv, kcal: st.kcal }, G))}</div>
+    ${adv ? `<div class="note ${off ? 'warn' : 'info'} plan-why">${off ? `<b>${tr('Calcul conseillé : {k} kcal', { k: nf(adv.kcal) })}</b> ${tr('({d} par rapport à ton objectif actuel).', { d: `${adv.kcal > st.kcal ? '+' : '−'}${nf(Math.abs(adv.kcal - st.kcal))}` })} ` : ''}${tuned ? `<b>${tr('Ajusté d\'après ta balance.')}</b> ${tr('Le calcul de départ donnait {k} kcal.', { k: nf(adv.kcal) })} ` : ''}${esc(kcalWhy(off || tuned ? adv : { ...adv, kcal: st.kcal }, G))}</div>${vs ? `<p class="note info plan-why plan-vs">${vs}</p>` : ''}
       ${off ? `<button class="tinted block" style="margin-top:8px" data-action="kcal-advised">${tr('Appliquer {k} kcal · {p} g', { k: nf(adv.kcal), p: adv.protein })}</button>` : ''}` : ''}
     <div class="plan-lab">${tr('Ta journée, hors sport')}</div>
     <div class="seg mini portion-mode daily-seg" role="group" aria-label="${tr('Activité de la journée')}">${Object.entries<any>(DAILY).map(([k, d]) => `<button class="${(pf.daily || 'sit') === k ? 'on' : ''}" data-action="daily-set" data-v="${k}">${tr(d.short)}</button>`).join('')}</div>
     <p class="small muted" style="margin-top:6px">${tr('Foot, course, vélo… : note-les le jour même dans Nutrition › Sport, ils s\'ajoutent aux calories de ce jour-là.')}</p>
     <button class="prof-line plan-prof" data-action="pf-edit"><span class="grow"><b>${tr('Mon âge et ma taille')}</b><small>${[pf.age ? tr('{n} ans', { n: pf.age }) : '', pf.height ? heightT(pf.height) : '', esc(tr(LEVELS[pf.level]?.name || 'Débutant'))].filter(Boolean).join(' · ')}</small>
       ${pf.cardio && pf.cardio !== 'none' ? `<small>${tr(pf.cardio === 'main' ? 'Surtout du cardio' : 'Cardio en complément')}${tr(' :')} ${esc(tr((CARDIO[pf.cardioAct] || CARDIO.walk).name).toLowerCase())}</small>` : ''}</span>${ic('chevR', 'chev')}</button>
+    ${mk != null ? '' : spendRow('line')}
     <div class="set-g plan-hand ${UI.planHand ? 'open' : ''}"><button class="set-h" data-action="more" data-k="planHand" aria-expanded="${!!UI.planHand}">${ic('sliders')}<span class="grow"><b>${tr('Régler à la main')}</b><small>${[...(mamaNoGoal() ? [] : [tr('dates, poids visé')]), ...(mk != null ? [] : [tr('calories')]), tr('protéines')].join(', ')}</small></span>${ic('chevR', 'chev')}</button>
       ${UI.planHand ? `<div class="set-b">${goal}</div>` : ''}</div>
   </div>`;
@@ -125,6 +129,7 @@ VIEWS.settings = () => {
     <div class="p-edit"><button class="tinted" data-action="prof-edit" aria-label="${tr('Modifier le profil')}">${tr('Modifier')}</button>${cloudUser() ? `<button class="plain" data-action="prof-preview">${tr('Aperçu')}</button>` : ''}<button class="plain" data-action="profile-card">${tr('Partager')}</button></div>
   </div>
   ${UI.badgesAll ? badgesCard() : ''}
+  ${plusRowHTML()}
   <div class="section-label">${tr('Programme et objectif')}</div>
   <div class="card list prog-card ${UI.progOpen ? '' : 'shut'}">
     <button class="plan-head prog-head" data-action="more" data-k="progOpen" aria-expanded="${!!UI.progOpen}"><span class="prog-ic">${ic('dumbbell')}</span>

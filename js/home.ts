@@ -14,7 +14,8 @@ import { cycleCard, cycleLead, cycleOn, cycleRough, cycleStrip } from './cycle.t
 import { BASE, EN_FOOD_WORDS } from './foods.ts';
 import { RECIPES, WORDS, contentOk, loadContent } from './content.ts';
 import { mealTextHTML, tableRow, usualRow } from './mealtext.ts';
-import { forme, mineRecs, recFits, recRow } from './recipes.ts';
+import { lfLineHTML } from './menu.ts';
+import { forme, mineRecs, recOk, recRow } from './recipes.ts';
 import { onlineHomeInvite } from './friends.ts';
 import { levelChip } from './level.ts';
 import { mamaOn, mamaRestHero, mamaWeightCard, pregInfo, mamaAlertHero, mamaNoGoal, postWeightCard, mamaHold, mamaQuiet, mamaAlert } from './mama.ts';
@@ -346,8 +347,8 @@ export function mealListHTML(q = '') {
   const copy = y.length ? `<button class="copy-meal" data-action="meal-copy" data-s="${slot}">${ic('history')}<span class="grow"><b>${tr(on === dk() ? 'Comme hier' : 'Comme la veille')}</b><br><span class="small muted">${esc(y.map((m) => tr(m.name)).join(' + '))} · ${y.reduce((s, m) => s + m.kcal, 0)} kcal</span></span>${ic('plus')}</button>` : '';
   // v0.10.223 : un repas écrit en une phrase (js/mealtext.ts) ; les recettes qui portent ces mots
   if (f && !contentOk) loadContent().then(() => { const i = $('#meal-q'); if (i?.value?.trim?.()) i.dispatchEvent(new Event('input', { bubbles: true })); }).catch(() => {});
-  const recs = f.length > 2 ? [...mineRecs(), ...RECIPES.map(forme)].filter((r) => match(r.name) && (r.mine || recFits(r.tags))).slice(0, 5) : [];
-  const out = setsHTML(slot, q) + copy + text + [
+  const recs = f.length > 2 ? [...mineRecs(), ...RECIPES.map(forme)].filter((r) => match(r.name) && (r.mine || recOk(r))).slice(0, 5) : [];
+  const out = (f ? '' : lfLineHTML()) + setsHTML(slot, q) + copy + text + [
     rec.length ? `<div class="section-label">${tr('Tes repas')}</div>${rec.map((m) => row(fromMeal(m))).join('')}` : '',
     top ? `<div class="section-label">${tr('Le plus courant')}</div>${row(top)}` : '',
     fit.length ? `<div class="section-label">${tr('Pour {x}', { x: lower })}</div>${fit.map(row).join('')}` : '',

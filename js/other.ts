@@ -6,6 +6,7 @@ import { pl, tr } from './i18n.ts';
 import { sickOn } from './care.ts';
 import { CARDIO, cdSoft, stageLabel, tplDuration, tplReady, trackOf, cdToday, cdName } from './cardio.ts';
 import { groupsTxt, recovery, shortGroup, tplFatigue } from './session.ts';
+import { plusTag } from './plus.ts';
 import { ic, showSheet } from './ui.ts';
 
 /** [action, icône, titre, ce que c'est (lu par le lecteur d'écran)]. v0.10.263 : neuf portes en trois colonnes, les plus simples d'abord ; tout tient sans défiler ou presque. */
@@ -42,7 +43,7 @@ export function openOther() {
   $('#sheet-body').innerHTML = `${cold ? `<button class="block choice menu-item" data-action="start-soft" data-tpl="${esc(cold.id)}"><b>${ic(cold.cardio && !cs ? 'steps' : 'heart', 'cd-ic-in')}${tr(cold.cardio && !cs ? 'Marche tranquille' : 'Version douce')} <span class="pill green">${tr('conseillée')}</span></b><span class="small muted">${esc(tr(cdName(cold)))} · ${tr(!cold.cardio ? 'Une série de moins, charges gardées.' : cs ? 'Un palier plus facile' : '20 minutes suffisent, ton palier t\'attend.')}</span></button>` : ''}${(fold ? on : list).map(row).join('')}${fold ? `<details class="lr-more"><summary>${tr('Autres séances · {n}', { n: rest.length })}${ic('chevR', 'chev')}</summary>${rest.map(row).join('')}</details>` : ''}
     <div class="oth-links"><button class="plain with-ic" data-action="days-open">${ic('calendar')}${tr('Mes jours')}</button><button class="plain with-ic" data-action="prog-go">${ic('sliders')}${tr('Mon programme')}</button></div>
     <div class="section-label" style="margin:14px 0 8px">${tr('Envie d\'autre chose ?')}</div>
-    <div class="oth-grid">${OTHERS.filter(([a]) => a !== 'away-open' || list.some(({ t }) => !t.cardio && !t.emergency)).map(([a, i, t, d]) => `<button class="oth" data-action="${a}" aria-label="${esc(`${tr(t)}, ${tr(d)}`)}"><span class="learn-ic">${ic(i)}</span><b>${tr(t)}</b></button>`).join('')}</div>
+    <div class="oth-grid"><button class="oth sm-tile" data-action="sm-open"><span class="learn-ic">${ic('zap')}</span><span class="grow"><b>${tr('Séance sur mesure')}${plusTag()}</b><small>${tr('Déjà prête : ton temps, tes muscles')}</small></span>${ic('chevR', 'chev')}</button>${OTHERS.filter(([a]) => a !== 'away-open' || list.some(({ t }) => !t.cardio && !t.emergency)).map(([a, i, t, d]) => `<button class="oth" data-action="${a}" aria-label="${esc(`${tr(t)}, ${tr(d)}`)}"><span class="learn-ic">${ic(i)}</span><b>${tr(t)}</b></button>`).join('')}</div>
     `;
   showSheet();
 }

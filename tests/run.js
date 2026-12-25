@@ -10702,6 +10702,598 @@ test('livres (v0.10.309) : une ancienne charge revenue à 79,999 lb après un ch
   } finally { T.S = S0; }
 });
 
+test('Forme+ (v0.10.311) : actif seulement si la personne l\'a activé ; une valeur abîmée ne l\'active pas et ne casse rien', () => {
+  expect(T.plusOn(), false, 'neuf :');
+  const S0 = (plus) => { const o = T.sanitize({ ...JSON.parse(JSON.stringify(T.defaults())), settings: { ...T.defaults().settings, plus } }); return o.settings.plus ?? null; };
+  expect([S0('oui'), S0([]), S0({ on: 'true' }), S0(null)], [null, null, null, null], 'abîmé :');
+  expect(S0({ on: true, plan: 'vie', since: 'hier', at: 'x', bonus: 1 }), { on: true, plan: 'year', since: '', at: 0 }, 'réparé :');
+  T.ACTIONS['plus-start'](); expect([T.plusOn(), T.S.settings.plus.plan, T.S.settings.plus.since], [true, 'year', T.dk()], 'activé :');
+  T.ACTIONS['plus-stop-ok'](); expect([T.plusOn(), T.S.settings.plus.since], [false, T.dk()], 'arrêté :');
+});
+test('Forme+ (v0.10.311) : entre deux appareils, le dernier changement gagne en entier, même sans passé commun', () => {
+  const A = { on: true, plan: 'year', since: day(30), at: 100 }, B = { on: false, plan: 'month', since: day(30), at: 200 }, w = (p) => ({ settings: { plus: p } });
+  for (const [base, l, r] of [[w(A), w({ ...A, at: 150 }), w(B)], [w(A), w(B), w({ ...A, at: 150 })], [undefined, w(A), w(B)], [undefined, w(B), w(A)]])
+    for (const side of ['local', 'remote']) expect(T.merge3(base, l, r, side).settings.plus, B, side);
+});
+test('Forme+ (v0.10.311) : programmes et cycles, un nouveau départ le demande ; ce qui est lancé va à son terme ; six programmes restent libres', () => {
+  T.S.profile = { ...T.S.profile, level: 'adv', age: 30, sex: 'm', place: 'gym' };
+  const n = T.S.templates.length; T.ACTIONS['pl-take']({ dataset: { id: 'pb4' } }); expect(T.S.templates.length, n, 'verrouillé :');
+  T.ACTIONS['pl-take']({ dataset: { id: 'mach3' } }); expect(T.S.templates.length > n, true, 'libre :');
+  T.ACTIONS['pz-start']({ dataset: { n: '8' } }); expect(T.S.settings.period ?? null, null, 'cycle verrouillé :');
+  T.S.settings.plus = { on: true, plan: 'year', since: T.dk(), at: 1 };
+  const m = T.S.templates.length; T.ACTIONS['pl-take']({ dataset: { id: 'pb4' } }); expect(T.S.templates.length > m, true, 'avec Forme+ :');
+  T.ACTIONS['pz-start']({ dataset: { n: '8' } }); const on = JSON.stringify(T.periodAt(T.addDays(T.S.settings.period.start, 8)));
+  T.ACTIONS['plus-stop-ok'](); expect([T.S.settings.period.len, JSON.stringify(T.periodAt(T.addDays(T.S.settings.period.start, 8)))], [8, on], 'le cycle lancé continue :');
+  for (const pl of ['gym', 'home', 'bw']) expect(T.PROGS.some((P) => P.place === pl && T.progFree(P.id)), true, `un programme libre (${pl}) :`);
+  expect(T.PROG_FREE.every((id) => T.PROGS.some((P) => P.id === id)), true, 'ids :');
+});
+test('Forme+ (v0.10.311) : objectif par muscle verrouillé, le retour à la normale jamais ; un fichier importé n\'active ni n\'arrête rien', () => {
+  T.ACTIONS['mv-prio']({ dataset: { g: 'Dos', v: 'up' } }); expect(T.S.settings.musclePrio?.Dos ?? null, null, 'verrouillé :');
+  T.S.settings.musclePrio = { Dos: 'up' }; T.ACTIONS['mv-prio']({ dataset: { g: 'Dos', v: 'norm' } }); expect(T.S.settings.musclePrio.Dos ?? null, null, 'normal :');
+  const f = JSON.parse(JSON.stringify(T.S)); f.settings.plus = { on: true, plan: 'year', since: day(3), at: 9e12 };
+  T.importState(f); expect(T.plusOn(), false, 'fichier :');
+  const ids = T.PLUS.map((x) => x.k); expect([new Set(ids).size, T.PLUS.filter((x) => typeof T.ACTIONS[x.a[0]] !== 'function').map((x) => x.a[0])], [ids.length, []], 'chaque outil s\'ouvre :');
+});
+
+test('Forme+ (v0.10.311) : la ligne de fin de présentation, une seule fois, jamais avant 18 ans, sans âge, enceinte ou après une naissance', () => {
+  T.S.onboarded = false; const h = (d) => T.plusHello(d);
+  expect([h({ age: 30 }), h({ age: 17 }), h({ age: '15' }), h({}), h({ age: 30, cycle: 'preg' }), h({ age: 30, cycle: 'post' }), h({ age: 30, cycle: 'natural' })], [true, false, false, false, false, false, true]);
+  T.S.onboarded = true; expect(h({ age: 30 }), false, 'présentation revue :');
+});
+// v0.10.311 · Séance sur mesure (js/made.ts)
+const smGym = (over = {}, plan = {}) => { T.S = T.defaults(); T.S.onboarded = true; T.UI.sm = null; T.applyPlan({ sex: 'm', age: 30, height: 178, level: 'mid', goal: 'muscle', days: 3, minutes: 60, equip: 'gym', cardio: 'none', ...plan }, 75, null, 6); Object.assign(T.S.settings, over); T.S.active = null; };
+const smDone = (n, d, sets = 3) => ({ id: `${n}${d}`, date: T.addDays(T.dk(), d), name: 'X', tplId: 'zz', end: new Date(`${T.addDays(T.dk(), d)}T18:00:00`).getTime(), results: [{ name: n, sets, reps: 10, w: 40, outcome: 'done' }] });
+const smOpen = (o = {}) => { T.ACTIONS['sm-open'](); Object.assign(T.UI.sm, o); return T.smNow(); };
+const smKeepS = (fn) => { const S0 = T.S; try { fn(); } finally { T.S = S0; T.UI.sm = null; } };
+
+test('séance sur mesure (v0.10.311) : un muscle travaillé hier n\'est pas proposé d\'office, les moins travaillés de la semaine passent devant, et tout le corps au repos donne un vrai conseil', () => smKeepS(() => {
+  smGym(); T.S.sessions = [smDone('Presse à cuisses', -1), smDone('Curl biceps haltère', -1, 1)];
+  for (const m of T.SM_MIN) { const z = T.smAuto(m); expect(z.filter((x) => ['Quadriceps', 'Biceps'].includes(x)), [], `${m} min, travaillés hier :`); expect(z.length >= 3 && z.length <= 6, true, `${m} min : ${z}`); }
+  // hier tôt le matin, un petit muscle est déjà « prêt » (36 h) : il attend quand même un jour
+  const hier = new Date(`${T.addDays(T.dk(), -1)}T06:00:00`).getTime(), at6 = (t) => ({ Biceps: { t, need: 24, h: 40, left: 0, state: 'ready' } }); T.S.sessions = []; expect([T.smFresh('Biceps', at6(hier)), T.smFresh('Biceps', at6(hier - 864e5))], [false, true], 'prêt, mais fait hier :');
+  // récupérés tous les deux : celui qui a déjà eu ses séries cette semaine attend
+  smGym(); T.S.sessions = [smDone('Chest press', -5, 9), smDone('Presse à cuisses', -5, 9), smDone('Développé Arnold', -5, 9)]; const z = T.smAuto(15); expect(['Pectoraux', 'Quadriceps', 'Épaules'].filter((x) => z.includes(x)), [], `déjà bien travaillés : ${z}`);
+  smGym(); T.S.sessions = ['Chest press', 'Presse à cuisses', 'Tirage vertical'].map((n) => smDone(n, -5, 5)); expect(T.smAuto(15).sort(), ['Fessiers', 'Ischios', 'Épaules'].sort(), 'cinq séries chacun il y a cinq jours : les autres d\'abord');
+  smGym(); T.S.sessions = Object.keys(T.SM_Z).flatMap((k) => T.SM_Z[k].s.map(([p, g]) => smDone(T.candidates(p, g, T.profileOf())[0][0], -1))); expect(T.smAuto(45), []); expect(smOpen().items.length, 0);
+  const h = T.smHTML(T.smNow()); expect([h.includes('sm-start"'), h.includes('mob-list'), T.UI.sm.open], [false, true, 'g'], 'rien à démarrer, une autre idée, et le choix ouvert :');
+  T.ACTIONS['sm-z']({ dataset: { z: 'Dos' } }); const M = T.smNow(); expect(M.items.length >= 2 && M.items.every((x) => /^Dos/.test(T.groupOf(x.name))), true); expect(T.smHTML(M).includes('sm-note'), true, 'choisi quand même : on prévient');
+}));
+
+test('séance sur mesure (v0.10.311) : dans le temps demandé, gros mouvements d\'abord, sans doublon, faisable avec le matériel choisi, à tout âge et tout niveau', () => smKeepS(() => {
+  const bad = [], place = T.placeDefaults;
+  for (const [age, level] of [[15, 'new'], [30, 'new'], [30, 'mid'], [40, 'adv'], [58, 'mid'], [71, 'new']]) for (const at of [null, place('home'), place('bw')]) {
+    smGym({}, { age, level }); const p = { ...T.profileOf(), ...(at || {}) }, allow = T.equipSet(p), K = T.capacityOf(p);
+    for (const min of T.SM_MIN) for (const mode of ['auto', 'full', 'up', 'low']) {
+      const M = T.smBuild({ min, at, zones: T.smZones({ mode, min, zones: [], at }) }), who = `${age} ans ${level} ${mode} ${min} min ${allow}`, X = M.items, pt = X.map((x) => T.catalogOf(x.name)?.pattern), big = pt.map((q) => T.COMPOUND.includes(q));
+      if (X.length < 2) bad.push(`${who} : ${X.length} exercice`); if (M.mins > min + 1) bad.push(`${who} : ${M.mins} min`); if (new Set(X.map((x) => x.name)).size !== X.length) bad.push(`${who} : doublon`);
+      if (big.lastIndexOf(true) > big.filter(Boolean).length - 1) bad.push(`${who} : ordre ${pt}`);
+      for (const x of X) { const c = T.catalogOf(x.name); if (!T.fits(allow, c.name, c.equip)) bad.push(`${who} : ${x.name}`); if ((c.lv > K.cap || (K.gentle && T.JOINT.has(x.name))) && !T.candidates(c.pattern, c.g, p).some((q) => q[0] === c.name)) bad.push(`${who} : trop dur, ${x.name}`); if (x.sets < 2 || x.sets > (K.kid || K.senior || level === 'new' ? 3 : 4)) bad.push(`${who} : ${x.sets} séries`); }
+      if (K.senior && min >= 45 && mode === 'full' && !pt.includes('balance')) bad.push(`${who} : pas d'équilibre`);
+      for (const n of M.from) for (const a of T.withGear(at, () => T.smAlts(n, min, at))) { const c = T.catalogOf(a); if (!T.fits(allow, c.name, c.equip) || c.lv > K.cap || (K.gentle && T.JOINT.has(a))) bad.push(`${who} : remplaçant ${a}`); }
+    }
+  }
+  expect(bad.slice(0, 6), []);
+}));
+
+test('séance sur mesure (v0.10.311) : mêmes charges que le programme ; jamais fait : la même première fois que le programme, jamais un chiffre à part', () => smKeepS(() => {
+  smGym(); const rot = T.S.templates.filter((t) => t.rotation).flatMap((t) => t.exercises); let i = 0; for (const x of rot) if (!x.bw) { x.w = 20 + 2.5 * (i++ % 9); x.reps = x.min; }
+  const M = smOpen({ mode: 'full', min: 60 }), known = M.tpl.exercises.filter((x) => rot.some((r) => r.name === x.name)); expect(known.length >= 4, true, `exercices du programme repris : ${known.length}`);
+  for (const x of known) { const r = rot.find((q) => q.name === x.name); expect([x.w, x.reps, x.min, x.max, x.inc], [r.w, r.reps, r.min, r.max, r.inc], x.name); expect(x.id !== r.id, true); }
+  // jamais fait : la séance n'invente rien (w vide), et propose ce que le programme proposerait
+  smGym(); T.S.sessions = []; for (const t of T.S.templates) for (const x of t.exercises) if (!x.bw) x.w = null; const N = smOpen({ mode: 'low', min: 45 }), n0 = N.items.find((x) => !x.bw); expect(n0.w, null);
+  T.S.templates.push({ id: 'same', name: 'Pareil', exercises: [{ ...N.tpl.exercises.find((x) => x.name === n0.name) }] }); T.startSession('same'); const want = T.loadTxt(T.sugFor(T.S.active.items[0]), false); T.S.active = null;
+  expect(T.smHTML(N).includes(want.replace(' ', '\u00a0')) && want !== '', true, `première fois : ${want}`);
+  // longue absence, semaine légère : allégé comme dans le programme
+  smGym(); for (const x of T.S.templates.flatMap((t) => t.exercises)) if (!x.bw) x.w = 40; T.S.sessions = [smDone('Chest press', -40)]; const B = smOpen({ mode: 'full', min: 45 }), raw = B.tpl.exercises; expect(B.items.every((x, k) => x.sets === Math.max(1, raw[k].sets - 1) && (raw[k].w == null || x.w < raw[k].w)), true, 'reprise :'); expect(!!B.day.back, true);
+}));
+
+test('séance sur mesure (v0.10.311) : faite, elle nourrit l\'historique et les charges, et ne décale pas la rotation du programme', () => smKeepS(() => {
+  smGym({ plus: { on: true } }); for (const x of T.S.templates.flatMap((t) => t.exercises)) if (!x.bw) { x.w = 40; x.reps = x.max; } T.S.templates[0].name = 'Séance sur mesure';   // même un programme qui porterait ce nom
+  const before = T.nextTemplate().id, M = smOpen({ mode: 'full', min: 45 }); T.ACTIONS['sm-fold']({ dataset: { k: 'g' } }); T.ACTIONS['sm-start'](); const A = T.S.active; expect([!!A, A.items.length], [true, M.items.length], 'abonné, elle part :');
+  for (const it of A.items) { it.w ??= it.bw ? null : 20; it.setsDone = it.sets; it.log = Array.from({ length: it.sets }, () => ({ reps: it.reps, w: it.w })); it.outcome = 'done'; } A.start = Date.now() - 45 * 6e4; T.finishSession();
+  const s = T.S.sessions[T.S.sessions.length - 1]; expect([T.S.sessions.length, s.results.length, T.S.active], [1, M.items.length, null]); expect(T.nextTemplate().id, before, 'rotation :');
+  const x = M.items.find((q) => q.w === 40 && q.reps === q.max), r = T.S.templates.filter((t) => t.rotation).flatMap((t) => t.exercises).find((q) => q.name === x.name); expect(r.w > 40, true, `${x.name} : réussi au maximum, la charge monte aussi dans le programme`);
+}));
+
+test('séance sur mesure (v0.10.311) : santé, comme partout (zone ménagée, grossesse, rhume, fièvre, après l\'accouchement, signe d\'alerte)', () => smKeepS(() => {
+  const z = (l) => { smGym(); T.S.care = { zones: l.map((k) => ({ z: k, s: T.dk(), e: null })), sick: null, after: 0 }; };
+  for (const k of ['shoulder', 'knee', 'back']) for (const mode of ['auto', 'full']) for (const min of [20, 60]) { z([k]); const M = smOpen({ mode, min }); expect(M.items.filter((x) => T.careLoad(x.name).l >= 2).map((x) => x.name), [], `${k} ${mode} ${min}`); for (const n of M.from) expect(T.smAlts(n, min).filter((a) => T.careLoad(a).l >= 2), [], `remplaçants, ${k}`); }
+  z(['shoulder']); expect(T.smAuto(60).includes('Épaules'), false, 'épaule ménagée : pas proposée d\'office');
+  smGym({}, { sex: 'f' }); T.S.cycle = { on: true, asked: true, mode: 'preg', periods: [], log: {}, preg: { due: T.addDays(T.dk(), 60), ok: true } };
+  for (const mode of ['auto', 'full', 'low']) { const M = smOpen({ mode, min: 60 }); expect(M.items.length >= 2, true); expect(M.items.filter((x) => T.mamaFlag(x.name)?.swap).map((x) => x.name), [], `grossesse ${mode}`); for (const n of M.from) expect(T.smAlts(n, 60).filter((a) => T.mamaFlag(a)?.swap), []); }
+  smGym({ plus: { on: true } }); const full = smOpen({ mode: 'full', min: 45 }).items.map((x) => x.sets); T.S.care = { zones: [], sick: { s: T.dk(), k: 'light' }, after: 0 }; expect(smOpen({ mode: 'full', min: 45 }).items.map((x) => x.sets), full.map((n) => Math.max(1, n - 1)), 'rhume : une série de moins'); T.ACTIONS['sm-fold']({ dataset: { k: 'e' } }); T.ACTIONS['sm-start'](); expect(T.S.active.soft, true); T.S.active = null;
+  const no = (what) => { smOpen({ mode: 'full', min: 45 }); T.ACTIONS['sm-fold']({ dataset: { k: 'e' } }); expect(/sm-start"|sm-keep/.test(T.smHTML(T.smNow())), false, `${what}, bouton :`); T.ACTIONS['sm-start'](); expect(T.S.active, null, what); };
+  T.S.care = { zones: [], sick: { s: T.dk(), k: 'heavy' }, after: 0 }; no('fièvre'); T.S.care = { zones: [], sick: null, after: 0 };
+  T.S.settings.profile.sex = 'f'; T.S.cycle = { on: true, asked: true, mode: 'post', periods: [], log: {}, post: { birth: T.addDays(T.dk(), -10), kind: 'v' } }; expect(T.postRest(), true); no('dix jours après la naissance');
+}));
+
+test('séance sur mesure (v0.10.311) : tout se regarde sans Forme+, seuls « Démarrer » et « La garder » passent par l\'offre ; gardée, elle reste après l\'arrêt', () => smKeepS(() => {
+  smGym(); const M = smOpen({ mode: 'up', min: 30 }), h = T.smHTML(M); for (const x of M.items) expect(h.includes(T.esc(x.name)), true); expect(h.split('plus-tag').length - 1, 2);
+  T.ACTIONS['sm-fold']({ dataset: { k: 'g' } }); const n = T.S.templates.length; T.ACTIONS['sm-start'](); expect(T.S.active, null, 'sans Forme+ :'); T.ACTIONS['sm-keep'](); expect(T.S.templates.length, n);
+  T.S.settings.plus = { on: true }; T.ACTIONS['sm-keep'](); const t = T.S.templates.find((x) => x.own && !x.rotation && /30 min/.test(x.name)); expect([!!t, t.exercises.length, T.S.templates.length], [true, M.tpl.exercises.length, n + 1]); expect(t.name, 'Haut du corps · 30 min'); expect(T.smName([], 'up', 30), 'Haut du corps · 30 min (2)', 'deux fois le même nom :');
+  const next = T.nextTemplate().id; T.S.settings.plus = { on: false }; T.startSession(t.id); expect(T.S.active?.tplId, t.id, 'gardée, elle part sans Forme+ :'); T.S.active = null; expect(T.nextTemplate().id, next);
+}));
+
+test('séance sur mesure (v0.10.311) : une séance en cours n\'est jamais remplacée ; un appui change d\'exercice sans toucher aux autres, et le tour revient au premier', () => smKeepS(() => {
+  smGym({ plus: { on: true } }); T.UI.tab = 'food'; const was = smOpen({ mode: 'full', min: 45 }).items.map((x) => x.name); T.ACTIONS['sm-fold']({ dataset: { k: 'g' } });
+  const seen = []; for (let i = 0; i < 8; i++) { T.ACTIONS['sm-swap']({ dataset: { i: '0' } }); const L = T.smNow().items.map((x) => x.name); seen.push(L[0]); expect(L.slice(1), was.slice(1), 'les autres :'); if (L[0] === was[0]) break; }
+  expect([seen.length > 1, seen[seen.length - 1], new Set(seen).size], [true, was[0], seen.length]); for (const n of seen) expect(T.shortGroup(T.groupOf(n)), T.shortGroup(T.groupOf(was[0])));
+  T.startSession(T.nextTemplate().id); T.S.active.mini = true; T.UI.mini = T.S.active.id; const id = T.S.active.id, name = T.S.active.name; T.UI.sm = { min: 45, mode: 'full', zones: [], at: null, sw: {}, open: '', kept: '' }; T.ACTIONS['sm-fold']({ dataset: { k: 'g' } }); T.ACTIONS['sm-start'](); expect([T.S.active.id, T.S.active.name], [id, name], 'réduite :');
+  T.UI.mini = null; T.UI.tab = 'home'; T.UI.sm = { min: 45, mode: 'full', zones: [], at: null, sw: {}, open: '', kept: '' }; T.ACTIONS['sm-fold']({ dataset: { k: 'g' } }); T.ACTIONS['sm-start'](); expect(T.S.active.id, id, 'à l\'écran :');
+  T.S.active = null; T.UI.mini = null; T.UI.tab = 'home';
+}));
+
+test('séance sur mesure (v0.10.311) : le muscle qui a beaucoup aidé hier attend aussi, et la consolidation « à la limite » du programme n\'est pas refaite', () => smKeepS(() => {
+  smGym(); T.S.sessions = [smDone('Presse à cuisses', -1, 4), smDone('Soulevé de terre roumain haltères', -1, 3)]; expect(T.smAuto(60).includes('Fessiers'), false, 'fessiers le lendemain de sept séries de squat et de soulevé de terre :');
+  T.S.sessions = [smDone('Presse à cuisses', -2, 4), smDone('Soulevé de terre roumain haltères', -2, 3)]; T.S.sessions.push(...['Chest press', 'Tirage vertical', 'Développé Arnold'].map((n) => smDone(n, -1, 1))); expect(T.smAuto(60).includes('Fessiers'), true, 'deux jours après :');
+  // série à zéro rep en réserve, déjà consolidée une fois : la charge monte, qu'on passe par le programme ou par ici
+  smGym({ plus: { on: true }, advanced: true }); for (const x of T.S.templates.flatMap((t) => t.exercises)) if (!x.bw) { x.w = 40; x.reps = x.max; x.limit = true; } const M = smOpen({ mode: 'full', min: 60 }), x = M.items.find((q) => q.w === 40); expect(x.limit, true, x.name);
+  T.ACTIONS['sm-fold']({ dataset: { k: 'g' } }); T.ACTIONS['sm-start'](); for (const it of T.S.active.items) { it.w ??= it.bw ? null : 20; it.setsDone = it.sets; it.log = Array.from({ length: it.sets }, () => ({ reps: it.reps, w: it.w, rir: 0 })); it.outcome = 'done'; } T.S.active.start = Date.now() - 45 * 6e4; T.finishSession();
+  expect(T.S.templates.flatMap((t) => t.exercises).find((q) => q.name === x.name).w > 40, true, `${x.name} : la charge monte après une seule consolidation`);
+}));
+
+test('séance sur mesure (v0.10.311) : noms entiers, deuxième exercice vraiment différent sans matériel, conseil possible à suivre, et l\'offre ramène à la séance', () => smKeepS(() => {
+  smGym(); const Z = Object.keys(T.SM_Z), W = new Set(Z.map((z) => T.tr(z).toLowerCase())), bad = []; for (const a of Z) for (const b of Z) for (const c of Z) if (a !== b && b !== c && a !== c) { const n = T.smName([a, b, c], 'own', 60).replace(/ · 60 min.*/, ''); if (n.length > 30 || !n.split(', ').every((w) => W.has(w.toLowerCase()))) bad.push(n); } expect(bad.slice(0, 3), [], 'mot coupé :');
+  smGym({}, { equip: 'none', level: 'new' }); for (const zones of [['Quadriceps'], ['Quadriceps', 'Dos']]) { const P = T.smBuild({ min: 45, zones }).items.filter((x) => T.groupOf(x.name) === 'Quadriceps').slice(0, 2).map((x) => T.catalogOf(x.name).pattern); expect(new Set(P).size, 2, `${zones} : ${P}`); }
+  // une heure sans matériel, tous les muscles déjà choisis : on ne demande pas d'en ajouter un
+  const h = (o) => T.smHTML(smOpen(o)); const F = h({ mode: 'full', min: 60 }); expect([F.includes('Ajoutes-en un'), F.includes('assez pour aujourd')], [false, true]); expect(h({ mode: 'own', zones: ['Mollets'], min: 60 }).includes('Ajoutes-en un'), true);
+  expect(['sm-start', 'sm-keep'].filter((a) => !T.OPENS.includes(a)), [], 'refuser l\'offre rend la séance réglée :');
+}));
+
+/* ---------- v0.10.311 · Que manger maintenant ? et menu de la semaine (js/menu.ts) ---------- */
+const menu311 = (set = {}, fn) => { const S0 = T.S, U0 = { ...T.UI }; T.S = T.defaults(); T.S.onboarded = true; Object.assign(T.S.settings, { kcal: 2300, protein: 130 }, set); T.UI.tray = null; try { return fn(); } finally { T.S = S0; for (const k of ['lf', 'wmDay', 'wmSeen', 'tray', 'mealSlot']) T.UI[k] = U0[k]; } };
+/** L'écran dessiné : le HTML de la feuille après l'appui. */
+const feuille311 = (fn) => { const doc = globalThis.document, box = {}, mk = (q) => (box[q] ||= new Proxy({ innerHTML: '', textContent: '' }, { get: (o, k) => (k in o ? o[k] : stub), set: (o, k, v) => { o[k] = v; return true; } })); globalThis.document = new Proxy(stub, { get: (t, k) => (k === 'querySelector' ? mk : k === 'getElementById' ? (q) => mk('#' + q) : stub) }); try { fn(); } finally { globalThis.document = doc; } return { h: box['#sheet-body']?.innerHTML || '', t: box['#sheet-title']?.textContent || '' }; };
+const appui311 = (a, d = {}) => feuille311(() => T.ACTIONS_MENU[a]({ dataset: d, closest: () => null }));
+const repas311 = (kcal, p, slot, name = 'Plat') => ({ id: T.uid(), name, kcal, p, slot });
+const jours311 = (M) => Object.entries(M.d).map(([d, x]) => ({ d, x, R: Object.values(x).map((e) => T.recOf(e[0])), k: Object.values(x).reduce((n, e) => n + T.perPortion(T.recOf(e[0])).k * e[1], 0) }));
+// mots interdits écrits ici à la main, sans passer par les étiquettes du code
+const NON311 = { m: /poulet|dinde|bœuf|steak|porc|jambon|lardon|sauciss|chipolata|merguez|saumon|thon|cabillaud|crevette|sardine|maquereau|colin|surimi/i, k: /porc|jambon|lardon|chipolata|sauciss/i, a: /œuf|lait\b|yaourt|skyr|fromage|feta|mozzarella|emmental|comté|beurre$|crème fraîche|whey|miel|parmesan|chèvre/i, g: /pain|pâtes|semoule|boulgour|avoine|tortilla|granola|muesli|seitan|gnocchi|biscotte|baguette/i, l: /lait (demi|entier|écrémé)|yaourt|skyr|fromage|feta|mozzarella|emmental|comté|beurre$|crème fraîche|whey|chèvre/i, n: /amande|noix|cajou|cacahuète|pistache|noisette|pesto/i };
+
+test('menu (v0.10.311) : les repas simples sont faits d\'aliments connus, traduits, et chaque ingrédient de recette a les étiquettes de sa recette', () => {
+  const base = new Set(T.BASE.map((b) => b[0]));
+  for (const r of T.wmEasy()) { for (const [n] of r.ing) expect(base.has(n), true, `${r.name}, ${n} :`); for (const s of [r.name, ...r.steps]) expect(!!T.DICT_EN[s], true, `anglais de « ${s} » :`); expect(T.recOf(r.id)?.name, r.name); }
+  for (const r of T.RECIPES) { const extra = [...new Set(r.ing.map(([n]) => T.wmTags(n) ?? '?').join(''))].filter((c) => c !== 'h' && !r.tags.includes(c)); expect(extra, [], `${r.name} :`); }
+  expect([T.wmTags('Plat de mamie'), T.wmTags('Lasagnes').includes('g'), T.wmTags('Banane')], [null, true, '']);
+});
+
+test('menu (v0.10.311) : aucun régime ni allergie ne laisse passer une recette contraire, dans les idées, le menu et après un remplacement', () => {
+  for (const diet of ['all', 'vege', 'vegan', 'nopork']) for (const avoid of [[], ['g'], ['l'], ['n'], ['g', 'l', 'n']]) menu311({ diet, avoid }, () => {
+    const no = [...(diet === 'vege' ? ['m'] : diet === 'vegan' ? ['m', 'a'] : diet === 'nopork' ? ['k'] : []), ...avoid], bad = (r) => r.ing.map((x) => x[0]).filter((n) => no.some((c) => NON311[c].test(n))), who = `${diet} ${avoid} :`;
+    let M = T.wmMake(today); expect(Object.keys(M.d).length, 7, who); expect(Object.values(M.d).every((x) => x.P && x.D && x.S), true, who);
+    for (const c of ['P', 'D', 'C', 'S']) if (M.d[today][c]) M = T.wmSwapIn(M, today, c) || M;
+    for (const j of jours311(M)) for (const r of j.R) expect(bad(r), [], who);
+    for (const s of T.SLOTS) { const L = T.lfIdeas(s); expect(L.length >= 4 && L.length <= 6, true, `${who} ${s}, ${L.length} idées`); for (const x of L) expect(x.t === 'rec' ? bad(T.recOf(x.id)) : [], [], who); }
+  });
+});
+
+test('menu (v0.10.311) : chaque jour tombe sur l\'objectif, sans passer sous le plancher de la personne', () => {
+  for (const [kcal, protein, profile] of [[0, 0, {}], [1300, 80, { sex: 'f', age: 30, height: 160 }], [1900, 110, { sex: 'f', age: 30, height: 168 }], [900, 60, { sex: 'm', age: 30, height: 180 }], [1500, 80, { sex: 'm', age: 16, height: 178 }], [3600, 170, {}]]) menu311({ kcal, protein }, () => {
+    T.S.settings.profile = { ...T.S.settings.profile, ...profile }; T.S.weights = [{ date: today, kg: 70 }];
+    const G = T.wmGoal(today), F = T.kcalFloor(); expect(G.k >= F, true, 'l\'objectif du menu ne descend pas sous le plancher :');
+    for (const j of jours311(T.wmMake(today))) expect(j.k >= G.k * 0.9 && j.k <= G.k * 1.12 && j.k >= F * 0.97, true, `${kcal} : ${Math.round(j.k)} pour ${G.k}, plancher ${F}`);
+  });
+});
+
+test('menu (v0.10.311) : enceinte, ni charcuterie, ni thon, ni œufs coulants ; pas de poudre protéinée enceinte, en allaitant ou avant 18 ans', () => {
+  const whey = () => { T.S.meals[T.addDays(today, -1)] = [repas311(120, 24, 'Collation', 'Whey (poudre)')]; }, all = () => ['P', 'D', 'C', 'S'].flatMap((c) => T.wmPool(c)).map((x) => x.r), has = (L, re) => L.filter((r) => [r.name, ...r.ing.map((x) => x[0])].some((n) => re.test(n))).map((r) => r.name);
+  menu311({}, () => { whey(); expect([has(all(), /whey/i).length > 0, has(all(), /thon/i).length > 0, has(all(), /jambon/i).length > 0], [true, true, true], 'sans précaution, elles y sont :'); });
+  menu311({}, () => { whey(); T.S.settings.profile = { ...T.S.settings.profile, sex: 'f', age: 30, height: 168 }; T.S.cycle = { on: true, asked: true, mode: 'preg', periods: [], log: {}, preg: { due: T.addDays(today, 85) } }; expect(!!T.pregInfo(), true);
+    expect(has(all(), /whey|thon|jambon|fumé|surimi|camembert|chèvre/i), []); expect(all().filter((r) => T.recPreg(r).some((s) => /coulant|charcuterie|fumé|Thon/.test(s) && !/^Bœuf|^Fromage/.test(s))).map((r) => r.name), []); expect(T.lfIdeas('Dîner').length >= 4, true); });
+  for (const preg of [false, true]) menu311({}, () => { for (let i = 1; i < 6; i++) T.S.meals[day(i)] = [repas311(600, 40, 'Dîner', 'Sushis'), repas311(620, 40, 'Dîner', 'Saumon fumé')]; if (preg) T.S.cycle = { on: true, asked: true, mode: 'preg', periods: [], log: {}, preg: { due: T.addDays(today, 85) } };
+    expect([0, 1, 2, 3, 4, 5].flatMap((n) => T.lfIdeas('Dîner', n)).some((x) => /Sushis|Saumon fumé/.test(x.name)), !preg, 'plat habituel à éviter enceinte :'); });
+  menu311({}, () => { whey(); postAt(10, { breast: true }); expect(T.postInfo().breast, true); expect(has(all(), /whey/i), []); });
+  menu311({}, () => { whey(); T.S.settings.profile = { ...T.S.settings.profile, sex: 'm', age: 16, height: 178 }; expect(has(all(), /whey/i), []); });
+});
+
+test('que manger (v0.10.311) : journée remplie ou dépassée, une idée légère dite gentiment, sans nombre négatif ; enceinte ou mineur, un vrai repas ; malade, petit', () => {
+  const full = (kcal) => { T.S.meals[today] = [repas311(kcal, 60, 'Déjeuner')]; }, txt = () => appui311('lf-open', { s: 'Dîner' }).h;
+  for (const k of [2300, 2900, 5000]) menu311({}, () => { full(k); const h = txt(), L = T.lfIdeas('Dîner'); expect(/Si tu as faim, mange/.test(h), true); expect(/[-−]\s?\d/.test(h.replace(/<[^>]*>/g, ' ')), false, 'nombre négatif :'); expect(/ne mange (pas|plus)|trop mangé|dépass/i.test(h), false); expect(L.length >= 4 && L[0].k >= 150 && L[0].k <= 420, true, `${L[0].k} kcal`); });
+  menu311({}, () => { T.S.settings.profile = { ...T.S.settings.profile, sex: 'm', age: 16, height: 178 }; T.S.weights = [{ date: today, kg: 65 }]; full(2900); expect(/Si tu as faim, mange/.test(txt()), false); expect(T.lfIdeas('Dîner')[0].k >= 400, true); });
+  menu311({}, () => { T.S.care = { zones: [], sick: { s: today, k: 'heavy' }, after: 0 }; const h = txt(); expect([/mange ce qui passe/.test(h), /Il te manque/.test(h)], [true, false]); expect(T.lfIdeas('Dîner')[0].k <= 480, true); });
+  menu311({ kcal: 0, protein: 0 }, () => { for (const s of T.SLOTS) expect(T.lfIdeas(s).length >= 4, true, 'sans objectif :'); });
+  menu311({}, () => { T.S.meals[today] = [repas311(1400, 60, 'Petit-déj')]; expect(T.lfNow('Dîner').mode, 'ok', 'un gros repas noté ne cache pas ce qui reste :'); });
+});
+
+test('que manger (v0.10.311) : ce que la personne mange d\'habitude est proposé ; avec une allergie, un plat au contenu inconnu ne l\'est plus', () => {
+  const usual = () => { for (let i = 1; i < 6; i++) T.S.meals[day(i)] = [repas311(700, 40, 'Dîner', 'Gratin de mamie'), repas311(150, 1, 'Dîner', 'Bière')]; T.S.mealSets = [{ id: 'a', name: 'Pâtes du soir', slot: 'Dîner', items: [{ n: 'Pâtes cuites', k: 500, p: 18, c: 100, f: 3, q: 1 }, { n: 'Blanc de poulet cuit', k: 200, p: 40, c: 0, f: 3, q: 1 }] }]; T.S.meals[today] = [repas311(1300, 60, 'Déjeuner')]; };
+  const all = () => [0, 1, 2, 3, 4, 5].flatMap((n) => T.lfIdeas('Dîner', n)).filter((x) => x.t !== 'rec').map((x) => x.name);
+  menu311({}, () => { usual(); const L = all(); expect([L.includes('Gratin de mamie') || L.includes('Pâtes du soir'), L.includes('Bière')], [true, false]); for (let n = 0; n < 6; n++) expect(T.lfIdeas('Dîner', n).slice(0, 3).some((x) => x.t !== 'rec'), true, 'dans les trois premières :'); });
+  menu311({ avoid: ['g'] }, () => { usual(); expect(all(), []); });
+});
+
+test('que manger, menu (v0.10.311) : sans Forme+, la première idée et le repas du jour s\'ajoutent, avec « Annuler » ; le reste mène à l\'offre et n\'ajoute rien', () => menu311({}, () => {
+  const n = () => T.mealsOf(today).length, h = appui311('lf-open', { s: 'Dîner' }).h, L = T.UI.lf.list; expect([h.includes(T.esc(L[0].name)), h.includes(`${T.nf(L[0].k)} kcal`), h.includes(T.esc(L[1].name)), (h.match(/data-action="lf-add"/g) || []).length], [true, true, true, 1]);
+  appui311('lf-add', { i: '1' }); expect(n(), 0, 'deuxième idée sans Forme+ :');
+  const undo = annuler279(() => T.ACTIONS_MENU['lf-add']({ dataset: { i: '0' } })); expect([n(), T.mealsOf(today)[0].slot, T.kcalOf(today)], [1, 'Dîner', L[0].k]); undo(); expect(n(), 0);
+  const w = appui311('wm-open').h; expect([/Voir toute la semaine/.test(w), T.S.menu], [true, undefined], 'l\'aperçu ne s\'enregistre pas :'); const next = T.addDays(today, 1);
+  expect(/Forme\+/.test(appui311('wm-day', { d: next }).t), true); expect(T.UI.wmDay, today); appui311('wm-swap', { d: today, s: 'S' }); appui311('wm-shop'); expect([T.S.menu, (T.S.shop || []).length], [undefined, 0]);
+  const M = T.wmMake(today), u2 = annuler279(() => T.ACTIONS_MENU['wm-add']({ dataset: { s: 'S' } })); expect([n(), T.kcalOf(today)], [1, Math.round(T.perPortion(T.recOf(M.d[today].S[0])).k * M.d[today].S[1])]); u2(); expect(n(), 0);
+}));
+
+test('menu (v0.10.311) : gardé avec Forme+, le même que l\'aperçu ; après l\'arrêt il se lit et part aux courses ; les courses n\'écrasent rien et ne comptent pas deux fois', () => menu311({}, () => {
+  const seen = JSON.stringify(T.wmShown().d); T.S.settings.plus = { on: true, at: 1 }; appui311('wm-open'); expect(JSON.stringify(T.S.menu.d), seen); T.S.settings.plus = { on: false, at: 2 };
+  const next = T.addDays(today, 1), h = appui311('wm-day', { d: next }).h, r = T.recOf(T.S.menu.d[next].D[0]); expect([h.includes(T.esc(r.name)), T.UI.wmDay], [true, next]);
+  T.S.shop = [{ id: 'z', n: 'Piles' }]; const undo = annuler279(() => appui311('wm-shop')), one = JSON.stringify(T.S.shop.map(({ n, g }) => [n, g])); expect([T.S.shop.some((x) => x.n === 'Piles'), T.S.shop.length > 15], [true, true]);
+  appui311('wm-shop'); expect(JSON.stringify(T.S.shop.map(({ n, g }) => [n, g])), one, 'deuxième appui :'); expect(T.wmNeed(T.S.menu).size, 0);
+  T.S.settings.plus = { on: true, at: 3 }; const M0 = JSON.stringify(T.S.menu.d); appui311('wm-swap', { d: next, s: 'S' }); expect(JSON.stringify(T.S.menu.d) !== M0, true); expect(T.wmNeed(T.S.menu).size > 0, true, 'le nouveau plat est à acheter :');
+}));
+
+test('menu (v0.10.311) : changer un dîner cuisiné pour deux jours change aussi le déjeuner du lendemain ; une allergie notée après coup refait les repas contraires', () => menu311({}, () => {
+  const M = T.wmMake(today), next = T.addDays(today, 1); expect(M.d[next].D[0], M.d[today].S[0], 'cuisiné une fois :');
+  const N = T.wmSwapIn(M, today, 'S'); expect([N.d[today].S[0] !== M.d[today].S[0], N.d[next].D[0] !== M.d[next].D[0], N.d[today].P[0], JSON.stringify(M) === JSON.stringify(T.wmMake(today)).replace(/"g":\d+,"at":\d+/, `"g":${M.g},"at":${M.at}`)], [true, true, M.d[today].P[0], true]);
+  expect(T.wmHeal(M), M, 'rien à refaire, le même objet :'); T.S.settings.avoid = ['g', 'l']; const H = T.wmHeal(M); for (const j of jours311(H)) for (const r of j.R) expect(r.ing.filter(([n]) => NON311.g.test(n) || NON311.l.test(n)).map((x) => x[0]), [], j.d);
+  T.S.settings.avoid = []; T.S.settings.kcal = 3400; for (const j of jours311(T.wmHeal(M))) expect(j.k >= 3400 * 0.84, true, `nouvel objectif, ${Math.round(j.k)}`);
+}));
+
+test('menu (v0.10.311) : une sauvegarde abîmée s\'oublie sans rien perdre d\'autre ; entre deux appareils, le dernier changement gagne ; « gardé sur le téléphone » le garde aussi', () => {
+  const h = (menu) => T.hydrate({ ...T.defaults(), onboarded: true, menu }).menu, d = { [today]: { P: ['e-yaourt-pomme', 1.5], S: ['x', 99], D: [3, 1], Z: ['a', 1] }, 'pas un jour': { P: ['a', 1] } };
+  expect([h(undefined), h('oui'), h({ s: today, d: [] }), h({ s: 'x', d }), h({ s: today, d: { [today]: { P: 4 } } })], [undefined, undefined, undefined, undefined, undefined]); expect('menu' in T.defaults(), false);
+  expect(h({ s: today, g: 5, at: 9, d, sh: { [today]: { P: ['x', 2], S: 'non' }, y: 3 } }), { s: today, g: 5, at: 9, d: { [today]: { P: ['e-yaourt-pomme', 1.5], S: ['x', 6] } }, sh: { [today]: { P: ['x', 2] } } });
+  const m = (id, at, sh, g = 1) => ({ s: today, g, at, d: { [today]: { P: [id, 1] } }, sh }), go = (b, l, r) => T.merge3({ menu: b }, { menu: l }, { menu: r }, 'local').menu;
+  expect(go(m('a', 1), m('b', 2), m('c', 3)), m('c', 3)); expect(go(m('a', 1), m('b', 5, undefined, 2), m('c', 3)), m('b', 5, undefined, 2)); expect(go(undefined, m('b', 5), undefined), m('b', 5));
+  expect(T.BODY_KEYS.includes('menu'), true);
+});
+
+/* v0.10.311 · relecture du menu */
+const perso311 = (o) => ({ id: 'perso', name: 'Mon plat', n: 2, steps: [], ...o, ing: o.ing.map(([n, g]) => { const b = T.BASE.find((x) => x[0] === n); return [n, g, ...(b ? b.slice(1, 5) : [150, 5, 20, 5])]; }) });
+test('menu, relecture (v0.10.311) : une recette perso dont le nom ou les étapes parlent d\'un aliment évité n\'est jamais proposée, même si ses ingrédients vont bien', () => {
+  const ing = [['Blanc de poulet cuit', 300], ['Riz cru', 160], ['Brocoli', 300]], veg = [['Pois chiches cuits', 400], ['Riz cru', 160], ['Brocoli', 300]];
+  const goes = (set, r) => menu311(set, () => { T.S.recipes = [perso311(r)]; return ['D', 'S'].some((c) => T.wmPool(c).some((x) => x.id === 'perso')); });
+  expect(goes({}, { ing, steps: ['Assaisonne de sauce soja.'] }), true, 'sans allergie, elle y est :');
+  for (const [set, r] of [[{ avoid: ['g'] }, { ing, steps: ['Assaisonne de sauce soja.'] }], [{ avoid: ['g'] }, { ing, steps: ['Lie avec un peu de farine.'] }], [{ avoid: ['n'] }, { ing, name: 'Poulet aux cacahuètes' }], [{ avoid: ['l'] }, { ing, steps: ['Ajoute la crème et le parmesan.'] }],
+    [{ diet: 'vegan' }, { ing: veg, steps: ['Finis avec une cuillère de miel.'] }], [{ diet: 'vegan' }, { ing: veg, steps: ['Casse deux œufs dessus.'] }], [{ diet: 'vege' }, { ing: veg, steps: ['Ajoute les lardons.'] }], [{ diet: 'nopork' }, { ing, name: 'Poulet au chorizo' }]]) expect(goes(set, r), false, `${JSON.stringify(set)}, ${r.name || r.steps} :`);
+  expect(goes({ diet: 'vegan' }, { ing: veg, name: 'Curry au lait de coco', steps: ['Verse le lait de coco, laisse cuire 20 minutes.'] }), true, 'le lait de coco n\'est pas du lait :'); expect(goes({ diet: 'vege' }, { ing: veg, steps: ['Ajoute un steak végétal émietté.'] }), true);
+  // adaptée depuis une recette de Forme : la sauce soja n'est que dans les étapes
+  menu311({ avoid: ['g'] }, () => { const r = T.RECIPES.find((x) => x.tags.includes('g') && x.steps.some((y) => /sauce soja/.test(y)) && T.wmTags(x.ing[0][0]) !== 'g'); T.openRecEdit(r.id); T.UI.rcE.name = 'Mon bol'; const mine = T.saveRecipe(); expect([T.recOf(mine.id).mine, T.wmFits(T.recOf(mine.id))], [true, false]); });
+  menu311({ diet: 'vegan' }, () => { const h = T.recListHTML(''); expect(T.RECIPES.filter((r) => r.ing.some((x) => x[0] === 'Miel') && h.includes(`data-id="${r.id}"`)).map((r) => r.name), [], 'miel dans la liste d\'un végan :'); });
+});
+
+test('que manger, relecture (v0.10.311) : enceinte, un plat habituel aux œufs crus ou servi rosé n\'est pas proposé, une recette perso crue non plus ; le fromage garde son rappel', () => {
+  const preg = () => { T.S.cycle = { on: true, asked: true, mode: 'preg', periods: [], log: {}, preg: { due: T.addDays(today, 85) } }; }, seen = (name) => { for (let i = 1; i < 6; i++) T.S.meals[day(i)] = [repas311(650, 35, 'Dîner', name)]; return [0, 1, 2, 3].flatMap((n) => T.lfIdeas('Dîner', n)).find((x) => x.t === 'food' && x.id === T.norm(name)); };
+  for (const n of ['Pâtes carbonara', 'Rôti de bœuf']) { menu311({}, () => expect(!!seen(n), true, `${n}, sans grossesse :`)); menu311({}, () => { preg(); expect(!!seen(n), false, `${n}, enceinte :`); }); }
+  menu311({}, () => { preg(); expect(/pasteurisé/.test(seen('Mozzarella')?.note || ''), true); });
+  menu311({}, () => { preg(); T.S.recipes = [perso311({ ing: [['Pommes de terre vapeur', 500], ['Pois chiches cuits', 300]], steps: ['Ajoute le poisson cru en dés.'] })]; expect(T.wmPool('S').some((x) => x.id === 'perso'), false); });
+});
+
+test('menu, relecture (v0.10.311) : les courses suivent le menu : un repas déjà noté n\'est pas compté, un deuxième appui n\'ajoute rien, « Autre menu » retire ce qui ne sert plus sans toucher au reste', () => menu311({ plus: { on: true, at: 1 } }, () => {
+  T.S.menu = T.wmMake(today); const P = T.recOf(T.S.menu.d[today].P[0]); T.S.meals[today] = [repas311(400, 20, 'Petit-déj', P.name)]; T.S.shop = [{ id: 'z', n: 'Piles' }];
+  const list = () => JSON.stringify(T.S.shop.map(({ n, g, ok }) => [n, g, !!ok]).sort()), send = () => annuler279(() => T.ACTIONS_MENU['wm-shop']({ dataset: {}, closest: () => null }));
+  send(); const one = list(); expect([T.wmNeed(T.S.menu).size, T.S.menu.sh[today]?.P], [0, undefined]); send(); expect(list(), one, 'deuxième appui :');
+  const got = T.S.shop.find((x) => x.g > 200); got.ok = true; const bought = got.g, before = list();
+  appui311('wm-new'); expect(list(), before, 'un nouveau menu ne touche pas la liste tout seul :'); const undo = send(), M = T.S.menu;
+  // chaque aliment non coché : ce que demande le nouveau menu, aux arrondis près
+  const sum = (days) => { const m = {}; for (const d of days) for (const e of Object.values(M.d[d])) { const r = T.recOf(e[0]); for (const [a, g] of r.ing) { const [nm, w] = T.rawOf(a, (g * e[1]) / r.n); m[nm] = (m[nm] || 0) + w; } } return m; }, all = sum(Object.keys(M.d));
+  for (const x of T.S.shop.filter((y) => y.g && !y.ok)) expect(x.g <= (all[x.n] || 0) * 1.1 + 25, true, `${x.n} : ${x.g} g dans la liste, ${Math.round(all[x.n] || 0)} g au menu`);
+  const later = sum(Object.keys(M.d).filter((d) => d > today)); for (const [n, w] of Object.entries(later)) if (n !== got.n) expect((T.S.shop.find((x) => x.n === n && !x.ok)?.g || 0) >= w * 0.9 - 25, true, `${n} manque, ${Math.round(w)} g :`);
+  expect([T.S.shop.some((x) => x.n === 'Piles'), T.S.shop.find((x) => x.ok)?.g, T.wmNeed(M).size], [true, bought, 0]);
+  undo(); expect(list(), before, 'Annuler :'); expect(T.wmNeed(T.S.menu).size > 0, true);
+}));
+
+test('menu, relecture (v0.10.311) : deux appareils, ce qui est sorti des courses sur l\'un ne revient pas ; ce qui a été ajouté sur l\'un ou l\'autre reste', () => {
+  const m = (at, sh) => ({ s: today, g: 1, at, d: { [today]: { P: ['a', 1] } }, ...(sh ? { sh: { [today]: sh } } : {}) }), go = (b, l, r) => T.merge3({ menu: b }, { menu: l }, { menu: r }, 'local').menu.sh?.[today];
+  const A = ['a', 2], B = ['b', 1], X = ['x', 1]; expect(go(m(1), m(3), m(2, { P: A })), { P: A }, 'envoyé sur l\'autre appareil :'); expect(go(m(1, { P: A, C: X }), m(3, { P: B }), m(2, { P: A, C: X, S: X })), { P: B, S: X }); expect(go(m(1, { P: A }), m(2, { P: A, S: X }), m(3, { P: B })), { P: B, S: X });
+});
+
+test('que manger, relecture (v0.10.311) : « D\'autres idées » en donne d\'autres, et revenir en arrière rend les mêmes ; la recette ouverte garde la portion et le moment prévus', () => menu311({ plus: { on: true, at: 1 } }, () => {
+  for (const s of T.SLOTS) { appui311('lf-open', { s }); let was = T.UI.lf.list.map((x) => x.id); for (let i = 0; i < 3; i++) { appui311('lf-again'); const L = T.UI.lf.list.map((x) => x.id); expect(L.filter((x) => was.includes(x)), [], `${s}, page ${i + 2} :`); was = L; } T.ACTIONS_MENU['lf-open']({ back: true, dataset: { s } }); expect(T.UI.lf.list.map((x) => x.id), was, 'retour :'); expect(T.UI.mealSlot, s); }
+  menu311({ plus: { on: true, at: 1 }, diet: 'vegan', avoid: ['g', 'n'] }, () => expect(/lf-again/.test(appui311('lf-open', { s: 'Collation' }).h), T.wmPool('C').length > T.UI.lf.list.length, 'plus rien de nouveau, pas de bouton :'));
+  T.S.menu = T.wmMake(today); const h = appui311('wm-open').h, [id, q] = T.S.menu.d[today].S; expect(h.includes(`data-action="rc-view" data-id="${id}" data-q="${q}" data-s="Dîner"`), true);
+  feuille311(() => { T.ACTIONS_REC['rc-view']({ dataset: { id, q: String(q), s: 'Dîner' } }); T.ACTIONS_REC['rc-eat']({ dataset: { id } }); }); expect([T.UI.portion.q, T.UI.mealSlot], [q, 'Dîner']);
+  feuille311(() => { T.ACTIONS_REC['rc-view']({ dataset: { id } }); T.ACTIONS_REC['rc-eat']({ dataset: { id } }); }); expect(T.UI.portion.q, 1, 'ouverte d\'ailleurs, une portion :');
+  // feuille restée ouverte après minuit : le plat affiché va au jour affiché
+  const y = T.addDays(today, -1); annuler279(() => appui311('wm-add', { s: 'S', d: y, id, q: String(q) })); expect([T.mealsOf(today).length, T.mealsOf(y).map((x) => [x.q, x.slot])], [0, [[q, 'Dîner']]]);
+}));
+
+/* ---------- Ta vraie dépense (v0.10.311) ---------- */
+/** n jours notés jusqu'à hier. eat(i), burn : énergie ; water(i) : eau en plus (kg) ; i = jours avant aujourd'hui. */
+const R311 = { put({ n = 50, eat = () => 2200, burn = 2500, water = () => 0, slots = () => ['Petit-déj', 'Déjeuner', 'Dîner'], skip = () => false, w = 80, prof = {}, kcal = 2100, goal = 'fat' } = {}) {
+  T.S = T.defaults(); const S = T.S; S.onboarded = true; S.settings.goal = goal; S.settings.kcal = kcal; S.settings.kcalSince = day(90); S.settings.plan = []; S.settings.kcalLog = [];
+  Object.assign(S.settings.profile ||= {}, { sex: 'm', age: 32, height: 180, daily: 'mixed', goal, level: 'mid', days: 3, minutes: 45, ageAt: today, ...prof });
+  let kg = w; for (let i = n; i >= 0; i--) { S.weights.push({ date: day(i), kg: T.round1(kg + water(i) + (i % 3 - 1) * 0.3) }); if (!i) break; const L = slots(i), k = eat(i); kg += ((L.length < 3 || k < 900 ? 2200 : k) - burn) / 7700; if (!skip(i)) S.meals[day(i)] = L.map((slot, j) => ({ id: `${i}${j}`, name: 'x', kcal: Math.round(k / 3), p: 10, q: 1, slot })); }
+  return S;
+} };
+const near311 = (v, want, tol, what) => { if (!(Math.abs(v - want) <= tol)) throw new Error(`${what} attendu ${want} ± ${tol}, obtenu ${v}`); };
+
+test('vraie dépense : la bonne valeur, même quand les calories changent en route, et une faute de frappe sur la balance ne compte pas', () => {
+  R311.put(); near311(T.spendAt(day(1)).e, 2500, 60, 'régulier :');
+  R311.put({ eat: (i) => (i > 32 ? 3300 : 2000) }); near311(T.spendAt(day(1)).e, 2500, 60, 'dix grosses journées, puis des petites :');
+  R311.put(); T.S.weights.find((w) => w.date === day(6)).kg += 9; near311(T.spendAt(day(1)).e, 2500, 80, 'une pesée à +9 kg :');
+});
+test('vraie dépense : une journée à 600 kcal ne fait jamais croire à une petite dépense, elle élargit la marge', () => {
+  R311.put(); const r = T.spendAt(day(1)); R311.put({ eat: (i) => (i % 5 === 2 ? 600 : 2200) }); const p = T.spendAt(day(1));
+  expect([T.spendDay(day(2)), T.spendDay(day(3))], ['part', 'ok']); near311(p.e, 2500, 80, 'huit journées à 600 :'); if (!(p.half > r.half && p.hi > r.hi)) throw new Error(`marge ${p.half} et ${r.half}`);
+  T.S.settings.kcal = 1400; expect(T.spendDay(day(2)), 'part', 'même avec un petit objectif :');
+  const W = Array.from({ length: 41 }, (_, t) => ({ t, kg: 80 })), full = Array(40).fill(2200), holes = full.map((x, i) => (i % 4 ? x : null)); if (!(T.spendFit(holes, W).half > T.spendFit(full, W).half + 12)) throw new Error('dix jours manquants n\'élargissent pas la marge');
+  // un déjeuner et un dîner notés, mais très loin des autres jours : écartés aussi
+  R311.put({ kcal: 2100, eat: (i) => (i % 6 === 2 ? 1180 : 2300), burn: 2500 }); const q = T.spendAt(day(1)); if (q.n > 36) throw new Error(`${q.n} jours comptés`);
+});
+test('vraie dépense : jamais sous le métabolisme de base ni au-delà du plausible, et un aperçu gratuit sans aucun chiffre du résultat', () => {
+  const b = T.bmr({ sex: 'm', age: 32, height: 180 }, 80), num = /\d[\s\u202f\u00a0]\d{3}/;
+  R311.put({ eat: () => 1800, burn: 1800, kcal: 1850 }); expect([T.spendState().k, num.test(T.spendHTML().H.split('sp-how')[0])], ['odd', false], 'à peine plus qu\'au lit :');
+  R311.put({ eat: () => 3300, burn: 4900, kcal: 3000, w: 95 }); expect(T.spendState().k, 'odd', 'plus qu\'un champion :');
+  R311.put({ eat: () => 2050, burn: 2120, kcal: 2050 }); const s = T.spendState(); expect(s.k, 'ready'); if (s.r.lo < b) throw new Error(`${s.r.lo} sous ${b}`);
+  R311.put(); T.cyc(); const was = JSON.stringify(T.S), free = T.spendHTML().H, r = T.spendState().r, nums = [r.lo, r.hi, Math.round(r.e / 50) * 50].map((x) => T.nf(x));
+  expect([/Ton résultat est prêt/.test(free), nums.some((x) => free.includes(x)), num.test(free.split('sp-how')[0]), T.spendRow().includes(nums[2])], [true, false, false, false]); expect(JSON.stringify(T.S) === was, true, 'rien d\'écrit :');
+  T.S.settings.plus = { on: true, plan: 'year', since: today, at: 1 }; const on = T.spendHTML().H; expect(nums.every((x) => on.includes(x)), true, 'Forme+ :'); expect(T.S.settings.kcal, 2100);
+});
+test('vraie dépense : pas de chiffre avant 18 ans, enceinte, après une naissance, malade, sans règles depuis trois mois ou en mangeant trop peu, même avec Forme+', () => {
+  const f = { prof: { sex: 'f', age: 30, height: 168 }, w: 70, eat: () => 1900, burn: 2150, kcal: 1850 }, cyc = (o) => ({ on: true, asked: true, mode: 'natural', periods: [], log: {}, ...o });
+  const C = { age: [{ prof: { age: 16 } }], preg: [f, { cycle: cyc({ mode: 'preg', preg: { due: T.addDays(today, 120), ok: true } }) }], post: [f, { cycle: cyc({ mode: 'post', post: { birth: day(200), ok: true, breast: true } }) }], loss: [f, { cycle: cyc({ mode: 'post', post: { birth: day(90), loss: 1, ok: true } }) }], sick: [{}, { care: { zones: [], sick: { s: day(1), k: 'light' }, after: 0 } }], red: [f, { cycle: cyc({ periods: [day(190), day(160), day(130)].map((s) => ({ s, e: T.addDays(s, 4) })) }) }], low: [{ eat: (i) => (i < 9 ? 1300 : 2200) }] };
+  for (const [k, [o, more]] of Object.entries(C)) {
+    R311.put(o); Object.assign(T.S, more || {}); T.S.settings.plus = { on: true, plan: 'year', since: today, at: 1 }; const st = T.spendState(), h = T.spendHTML();
+    expect([st.k, st.why, /kcal|\d{3}/.test(h.H), h.W, T.spendRow(), T.spendRow('line')], ['block', k === 'loss' ? 'post' : k, false, null, '', ''], `${k} :`);
+  }
+  R311.put(f); expect(T.spendState().k, 'ready', 'la même personne, sans rien de tout ça :');
+});
+test('vraie dépense : l\'eau des premiers jours, une absence et une maladie ne comptent pas ; le résultat d\'avant reste, avec sa date', () => {
+  // 600 kcal de moins depuis 6 jours, et 2 kg d'eau perdus : la dépense ne s'envole pas
+  R311.put({ eat: (i) => (i > 6 ? 2500 : 1900), water: (i) => (i > 6 ? 0 : -2), kcal: 1900 }); T.S.settings.kcalLog = [{ until: day(7), kcal: 2500 }];
+  let s = T.spendState(); expect([T.spendAt(day(1)), s.k, s.r.end <= day(7), !!s.need], [null, 'ready', true, true]); near311(s.r.e, 2500, 80, 'avant le changement :');
+  R311.put({ n: 20, eat: () => 1900, water: (i) => -2 * (1 - Math.exp((i - 20) / 4)), kcal: 1900 }); T.S.settings.plan = [{ date: day(20), kg: 80 }, { date: T.addDays(today, 90), kg: 74 }]; expect([T.spendState().k, T.spendState().D.from >= day(10)], ['need', true], 'premier régime :');
+  // deux semaines sans rien noter : on repart trois jours après le retour
+  R311.put({ n: 60, skip: (i) => i > 22 && i < 35 }); expect(T.spendAt(day(1))?.from >= day(20) || T.spendState().D.from >= day(20), true, 'absence :');
+  R311.put(); T.S.care = { zones: [], sick: null, after: 0, at: day(4) }; T.S.settings.rankPauses = [{ s: day(11), e: day(4), care: true }]; s = T.spendState(); expect([s.k, s.r.end < day(11)], ['ready', true], 'après une grippe :');
+});
+test('vraie dépense : « encore n jours complets et m pesées » dit vrai, et le cycle élargit la marge', () => {
+  R311.put({ n: 9 }); const N = T.spendState().need; expect(T.spendState().k, 'need'); if (!(N.days >= 5 && N.days <= 20 && N.weighs > 0)) throw new Error(JSON.stringify(N));
+  R311.put({ n: 9 + N.days }); expect(T.spendState().k, 'ready', 'une fois faits :'); R311.put({ n: 13 }); expect(T.spendState().k, 'need', 'moins de deux semaines :');
+  const f = { prof: { sex: 'f', age: 30, height: 168 }, w: 70, eat: () => 1900, burn: 2150, kcal: 1850, n: 30 }, half = (mode) => { R311.put(f); T.S.cycle = { on: true, asked: true, mode, periods: [], log: {} }; return T.spendAt(day(1)).half; };
+  if (!(half('natural') > half('hormonal') + 10)) throw new Error(`${half('natural')} et ${half('hormonal')}`);
+});
+test('vraie dépense : la phrase suit l\'objectif, et le bouton ne vient que si l\'écart est net ; jamais pour baisser sur une dépense douteuse', () => {
+  const M = (o) => { R311.put(o); const r = T.spendAt(day(1)); return { r, ...T.spendMeans(r) }; };
+  let m = M({}); expect([/sous ta dépense/.test(m.t), /0,[345] kg de moins par semaine/.test(m.t)], [true, true], m.t);
+  m = M({ goal: 'muscle', kcal: 2900, eat: () => 2900, burn: 3250 }); expect([/ne montera presque pas/.test(m.t), m.go], [true, true], m.t);
+  m = M({ kcal: 1800, eat: () => 1900, burn: 2700 }); expect([/c'est beaucoup/.test(m.t), m.go, m.tone], [true, true, 'warn'], m.t);
+  m = M({ goal: 'fit', kcal: 2750, eat: () => 2030, burn: 2030 }); expect([m.r.e < 2150, m.go], [true, false], 'bien plus bas que l\'estimation :');
+  const old = (age) => M({ prof: { age, height: 175 }, eat: () => 1900, burn: 2100, kcal: 1850 }).go; expect([old(60), old(72)], [true, false], 'à 72 ans, jamais vers moins :');
+  m = M({ goal: 'muscle', w: 56, eat: () => 2100, burn: 2100, kcal: 2300 }); expect(/au moins ça|au-dessus|ne dépasse/.test(m.t), true, m.t);
+});
+
+test('vraie dépense, relecture : maigre, en reprise, juste après un changement ou sur un vieux résultat, rien ne pousse à manger moins', () => {
+  const M = (o, more = () => {}) => { R311.put(o); more(T.S); return T.spendMeans(T.spendState().r); }, base = { goal: 'muscle', prof: { height: 185, daily: 'sit' }, w: 60, eat: () => 1950, burn: 1950 };
+  // 1,85 m, 60 kg (IMC 17,5), prise de muscle : « surtout du gras » et « Revoir mon objectif » s'affichaient
+  let m = M({ ...base, kcal: 2450 }); expect([m.go, /de plus par mois/.test(m.t)], [false, true], m.t); m = M({ ...base, kcal: 2800 }); expect([m.go, /gras/.test(m.t), m.tone], [false, false, 'info'], m.t);
+  m = M({ goal: 'fit', prof: { sex: 'f', height: 172 }, w: 52, eat: () => 1550, burn: 1850, kcal: 1600 }); expect([/mange au moins ça/.test(m.t), m.go], [true, false], m.t);
+  // corpulence habituelle : le même écart mène à l'objectif, sauf en reprise, après un changement récent ou sur un résultat arrêté
+  const o = { goal: 'muscle', prof: { height: 172, daily: 'sit' }, w: 72, eat: () => 2000, burn: 2000, kcal: 2650 }; expect(M(o).go, true, 'témoin :');
+  expect([M(o, (S) => { S.care = { zones: [], sick: null, after: 2, at: day(1) }; }).go], [false], 'en reprise :');
+  expect(M(o, (S) => { S.settings.kcalSince = day(5); }).go, false, 'changé il y a 5 jours :');
+  R311.put(o); const r = T.spendAt(day(1)); expect([T.spendMeans(r).go, T.spendMeans({ ...r, end: day(20) }).go], [true, false], 'résultat arrêté :');
+});
+test('vraie dépense, relecture : objectif sous le métabolisme de base signalé, débutant et jeûne pris en compte, promesse avec sa condition', () => {
+  const f = { prof: { sex: 'f', height: 166 }, w: 66, eat: () => 1350, burn: 1950 };
+  R311.put({ ...f, kcal: 1300 }); let m = T.spendMeans(T.spendAt(day(1))); expect([/même au repos/.test(m.t), m.tone, m.go], [true, 'warn', true], m.t);
+  R311.put({ ...f, kcal: 1550, eat: () => 1550 }); m = T.spendMeans(T.spendAt(day(1))); expect([/même au repos/.test(m.t), m.tone], [false, 'info'], m.t);
+  R311.put({ w: 160, prof: { height: 178 }, eat: () => 2400, burn: 3500, kcal: 2450 }); m = T.spendMeans(T.spendAt(day(1))); expect(/même au repos/.test(m.t), false, 'forte corpulence :');
+  // première séance de sa vie il y a 20 jours : on compte une semaine plus tard ; pas pour qui s'entraîne depuis longtemps
+  const first = (level) => { R311.put({ goal: 'fit', n: 24, kcal: 2500, eat: () => 2500, prof: { level } }); T.S.sessions = [20, 18, 15, 12].map((i) => ({ id: 's' + i, date: day(i), results: [] })); return T.spendState().D; };
+  expect([first('new').from, first('new').why, first('mid').from <= day(24)], [day(13), 'start', true]);
+  // deux vrais jours de jeûne par semaine : le chiffre penche vers le haut, c'est écrit
+  const five = (on) => { R311.put({ eat: (i) => (on && (i % 7 === 2 || i % 7 === 5) ? 600 : 2500), kcal: 2100 }); T.S.settings.plus = { on: true, plan: 'year', since: today, at: 1 }; return T.spendHTML().H; };
+  expect([/c'était du jeûne/.test(five(true)), /c'était du jeûne/.test(five(false)), /quand presque tout est noté/.test(five(false))], [true, false, true]);
+  // nettement plus bas que l'estimation : les oublis d'abord
+  R311.put({ goal: 'fat', eat: () => 2100, burn: 2300 }); T.S.settings.plus = { on: true, plan: 'year', since: today, at: 1 }; expect(/vient souvent d'oublis/.test(T.spendHTML().H), true, 'écart :');
+});
+
+/* ---------- v0.10.311 : bilan du mois, bilan de l'année, avant / après ---------- */
+// un mois fini (mars 2026, vu le 10 avril 2026), un mois d'avant pour comparer ; dates fixes : rien ne dépend du jour où les tests tournent
+const R311b = {
+  r: (name, w, reps, outcome = 'done', sets = 3) => ({ name, sets, reps, w, outcome, log: Array.from({ length: sets }, () => ({ w, reps })) }),
+  s: (date, results, o = {}) => ({ id: `r${date}${results.length}`, date, name: 'A', end: +new Date(`${date}T19:30:00`), duration: 3600, results, ...o }),
+  go(fn) { const S0 = T.S, U0 = { ...T.UI }; try { T.S = T.defaults(); T.S.onboarded = true; T.S.settings.profile = { ...T.S.settings.profile, sex: 'f', age: 30, height: 168 }; T.S.settings.perWeek = 2; fn(); } finally { T.S = S0; for (const k of ['bmM', 'bmAll', 'byY', 'byI', 'pcA', 'pcB', 'pcSide', 'pcX']) T.UI[k] = U0[k]; } },
+  two() { const { r, s } = R311b; T.S.sessions = ['2026-02-03', '2026-02-10', '2026-02-17'].map((d) => s(d, [r('Chest press', 40, 10), r('Leg curl', 30, 10)])).concat(['2026-03-03', '2026-03-10', '2026-03-17', '2026-03-24'].map((d, i) => s(d, [r('Chest press', 40 + i * 2.5, 10), r('Leg curl', 30, 10)]))); T.S.weights = [['2026-03-02', 70], ['2026-03-30', 68]].map(([date, kg]) => ({ date, kg })); },
+  preg() { T.S.cycle = { on: true, asked: true, mode: 'preg', periods: [], log: {}, preg: { due: '2026-09-20', ok: true, since: '2026-01-10' } }; },
+};
+
+test('bilan (v0.10.311) : ce qui monte se compare au meilleur d\'avant ; poids du corps en répétitions, lest à part, assistance et exercice passé jamais comptés', () => R311b.go(() => {
+  const { r, s } = R311b; T.S.sessions = [
+    s('2026-02-03', [r('Chest press', 50, 10), r('Pompes', 0, 8), r('Dips', 5, 8), r('Leg curl', 30, 10)]), s('2026-02-10', [r('Chest press', 40, 10)]),
+    s('2026-03-03', [r('Chest press', 45, 10), r('Pompes', 0, 12), r('Dips', 10, 8), r('Leg curl', 60, 10, 'skip'), r('Tractions', -20, 8), r('Crunch poulie', 20, 10)]), s('2026-03-10', [r('Chest press', 60, 10), r('Tractions', -10, 8), r('Crunch poulie', 25, 10)]), s('2026-03-17', [r('Crunch poulie', 30, 10)])];
+  const L = T.reviewEx('2026-03-01', '2026-03-31'), g = (n) => { const p = L.find((x) => x.name === n)?.prog; return p ? [p.k, Math.round(p.p)] : null; };
+  expect([g('Chest press'), g('Pompes'), g('Dips'), g('Tractions'), g('Crunch poulie')], [['kg', 20], ['reps', 50], ['lest', 100], null, ['kg', 50]]);
+  expect(L.some((x) => x.name === 'Leg curl'), false, 'passé, il n\'a pas été fait :');
+  expect(T.reviewEx('2026-03-01', '2026-03-10').find((x) => x.name === 'Crunch poulie').prog, null, 'deux séances sans rien avant : trop tôt pour parler de progrès :');
+}));
+
+test('bilan du mois (v0.10.311) : enceinte, ni force comparée, ni record, ni poids ; avant 18 ans, pas de poids ; adulte, le poids du début et de la fin', () => R311b.go(() => {
+  R311b.two(); const M = () => T.monthDeep('2026-03-15', '2026-04-10'), html = () => T.monthReviewHTML('2026-03-15', true);
+  let m = M(); expect([m.st.n, m.up.map((g) => g.n), m.weight && [m.weight.a, m.weight.b], m.mama], [4, ['Chest press'], [70, 68], false]); expect([/Ce qui monte/.test(html()), /70 → 68/.test(html())], [true, true]);
+  T.S.settings.profile.age = 16; m = M(); expect([m.weight, m.up.length], [null, 1], '16 ans :'); expect(/70 → 68|Poids/.test(html()), false);
+  T.S.settings.profile.age = 30; R311b.preg(); m = M(); expect([m.mama, m.quiet, m.up.length, m.weight], [true, true, 0, null], 'enceinte :');
+  const h = html(); expect([/Ce que tu as travaillé/.test(h), /Ce qui monte|records?<|70 → 68|kg|mv-zone|\/2</.test(h)], [true, false], 'enceinte, à l\'écran :');
+}));
+
+test('bilan du mois (v0.10.311) : la phrase ne reproche jamais rien, un mois vide ou malade se dit gentiment', () => R311b.go(() => {
+  const { r, s } = R311b, say = (d, t = '2026-04-10') => T.monthSay(T.monthDeep(d, t)).replace(/\s/g, ' '), x = [r('Leg curl', 30, 10)];
+  R311b.two(); expect(say('2026-03-15'), '4 séances : 1 de plus qu\'en février.'); expect(/^Un mois calme\./.test(say('2026-04-05', '2026-05-02')), true, 'mois passé sans séance :');
+  T.S.sessions = [s('2026-01-05', x), ...['2026-02-03', '2026-02-10', '2026-02-17'].map((d) => s(d, x)), s('2026-03-03', x)];
+  expect(/moins|manqu|raté|seulement|baisse/i.test(say('2026-03-15')), false, 'moins de séances que le mois d\'avant :');
+  T.S.sessions = [s('2026-01-05', x), s(today, x)]; T.S.care = { zones: [], sick: { k: 'light', s: today }, after: 0 }; expect(/à ton rythme/.test(say(today, today)), true, 'malade :');
+}));
+
+test('bilan du mois (v0.10.311) : les choses à faire passent la santé d\'abord, trois au plus, et mènent à des écrans qui existent', () => R311b.go(() => {
+  R311b.two(); const M = () => T.monthDeep('2026-03-15', '2026-04-10'), acts = (st = []) => T.monthActs(M(), st).map((a) => a.a), push = /mv-open|lg-new|ex-sheet|out-open|days-open|deload-ask/;
+  T.S.sessions.push(R311b.s(today, [R311b.r('Chest press', 40, 10)]), R311b.s(day(2), [R311b.r('Chest press', 40, 10)]), R311b.s(day(4), [R311b.r('Chest press', 40, 10)]));
+  const free = acts(['Leg curl']); expect([free.length <= 3, free.includes('ex-sheet'), free.every((a) => typeof T.ACTIONS[a] === 'function')], [true, true, true], 'rien ne retient :');
+  T.S.care = { zones: [{ z: 'knee', s: today }], sick: null, after: 0 }; if (T.careZones().length) { const c = acts(['Leg curl']); expect([c.includes('care-open'), c.some((a) => push.test(a))], [true, false], 'zone ménagée :'); } else throw new Error('zone ménagée non reconnue par le test');
+  T.S.care = { zones: [], sick: { k: 'light', s: today }, after: 0 }; expect(acts(['Leg curl']), ['sick-open'], 'malade :');
+  T.S.care = null; T.S.cycle = { on: true, asked: true, mode: 'preg', periods: [], log: {}, preg: { due: T.addDays(today, 100), ok: true, since: day(60) } }; expect(acts(['Leg curl']), ['goto', 'cycle-open'], 'enceinte :');
+}));
+
+test('bilan du mois (v0.10.311) : sans Forme+, la phrase, les chiffres et les titres ; le détail et ses boutons avec Forme+ ; l\'entrée est dans la carte « Bilan »', () => R311b.go(() => {
+  R311b.two(); const a = T.monthReviewHTML('2026-03-15', false), b = T.monthReviewHTML('2026-03-15', true);
+  expect([/4 séances\s: 1 de plus/.test(a), /Ce qui monte/.test(a), /data-action="bm-full"/.test(a), /ex-sheet|→ \d|mv-row/.test(a)], [true, true, true, false], 'gratuit :');
+  expect([/data-name="Chest press"/.test(b), /mv-row/.test(b), /bm-full/.test(b)], [true, true, false], 'Forme+ :'); expect(/€|flou|blur|offre/i.test(a), false);
+  T.S.sessions.push(R311b.s(today, [R311b.r('Chest press', 40, 10)])); const c = T.monthCard(''); expect((c.match(/data-action="bm-open"/g) || []).length, 1);
+  expect([T.reviewMonth('2026-04-03'), T.reviewMonth('2026-04-10')], ['2026-03-01', '2026-04-01'], 'les premiers jours, le mois qui vient de finir :');
+}));
+
+test('bilan de l\'année (v0.10.311) : vide, presque vide ou commencé en route, il se lit ; le 25 décembre c\'est l\'année en cours ; une séance ajoutée après coup ne donne pas d\'heure', () => R311b.go(() => {
+  const { r, s } = R311b, x = (w) => [r('Chest press', w, 10), r('Leg curl', 30, 10)], keys = (Y) => T.yearPages(Y).map((p) => p.k);
+  expect([T.reviewYear('2026-12-25'), T.reviewYear('2026-06-10')], [2026, 2026]);
+  T.S.activities = { '2026-12-01': [{ id: 'z', sport: 'walk', name: 'Marche', min: 60, int: 'mid', kcal: 200, out: 1 }] };
+  expect(keys(T.yearDeep(2026, '2026-12-25')), ['cover'], 'aucune séance :'); T.S.sessions = [s('2026-12-20', x(40))]; let Y = T.yearDeep(2026, '2026-12-25'); expect(keys(Y), ['cover', 'months', 'muscles', 'end'], 'une séance :'); expect([/Un début, et il compte/.test(T.yearSay(Y)), T.reviewYear('2027-01-04'), Y.weeks], [true, 2026, 1], 'en janvier, l\'année finie ; une marche n\'est pas une semaine de séances :');
+  T.S.sessions = ['2026-09-07', '2026-09-14', '2026-09-21', '2026-09-28', '2026-10-05', '2026-10-07'].map((d, i) => s(d, x(40 + i * 2.5))); Y = T.yearDeep(2026, '2026-12-25');
+  expect([keys(Y), Y.week.n, Y.months[8], Y.days[0], Y.hour], [['cover', 'months', 'best', 'up', 'fav', 'muscles', 'habits', 'end'], 2, 4, 5, 18 * 60 + 30]); expect(/Tu as commencé en septembre/.test(T.yearSay(Y)), true);
+  for (const q of T.S.sessions) q.end = +new Date(`${q.date}T18:00:00`); expect(T.yearDeep(2026, '2026-12-25').hour, null, 'ajoutées après coup :');
+  const free = T.yearReviewHTML(2026, false), plus = T.yearReviewHTML(2026, true); expect([(free.match(/class="by-page"/g) || []).length, /data-action="year-card"/.test(free), /→ \d/.test(free), /→ \d/.test(plus)], [3, true, false, true], 'l\'image reste gratuite, le détail non :');
+  R311b.preg(); T.S.cycle.preg.since = '2026-09-01'; Y = T.yearDeep(2026, '2026-12-25'); expect([Y.mama, keys(Y).includes('up'), /records?</.test(T.yearPages(Y)[0].h)], [true, false, false], 'enceinte dans l\'année :');
+}));
+
+test('avant / après (v0.10.311) : 0, 1 ou 2 photos ; le curseur avec Forme+ ; le poids se masque, jamais avant 18 ans ni enceinte ; aucun partage', () => R311b.go(() => {
+  const P = (id, date) => ({ id, date, data: `data:${id}` }), A = P('a', day(200)), B = P('b', day(100)), C = P('c', day(2)); T.S.weights = [{ date: day(200), kg: 80 }, { date: day(2), kg: 77 }]; T.UI.pcA = T.UI.pcB = undefined;
+  expect([/pc-add/.test(T.compareHTML(true, [])), /reprends la même pose|deuxième/.test(T.compareHTML(true, [A]))], [true, true]);
+  const free = T.compareHTML(false, [A, B, C]), plus = T.compareHTML(true, [A, B, C]);
+  expect([/data:a/.test(free) && /data:c/.test(free), /data:b|type="range"/.test(free), /pc-full/.test(free)], [true, false, true], 'gratuit, la première et la dernière :'); expect([/type="range"[^>]*aria-label/.test(plus), (plus.match(/data-action="pc-pick"/g) || []).length], [true, 3]);
+  expect(/80 kg/.test(plus) && /77 kg/.test(plus), true); T.S.settings.pcHide = true; expect(/80 kg|77 kg/.test(T.compareHTML(true, [A, C])), false, 'masqué :'); expect(T.hydrate(JSON.parse(JSON.stringify(T.S))).settings.pcHide, true, 'le choix reste :'); T.S.settings.pcHide = false;
+  T.S.settings.profile.age = 16; expect(/80 kg|Masquer le poids/.test(T.compareHTML(true, [A, C])), false, '16 ans :'); T.S.settings.profile.age = 30;
+  T.S.cycle = { on: true, asked: true, mode: 'preg', periods: [], log: {}, preg: { due: T.addDays(today, 100), ok: true, since: day(60) } }; expect(/80 kg|77 kg/.test(T.compareHTML(true, [A, C])), false, 'enceinte :');
+  expect(/share|fetch\(|upload|PUB\./.test(fs.readFileSync(path.join(root, 'js/compare.ts'), 'utf8')), false);
+}));
+
+test('bilans (v0.10.311) : trois ans d\'historique, moins d\'un dixième de seconde', () => R311b.go(() => {
+  const { r, s } = R311b, N = ['Chest press', 'Leg curl', 'Presse à cuisses', 'Tirage vertical', 'Crunch poulie', 'Pompes']; T.S.sessions = Array.from({ length: 468 }, (_, i) => { const d = T.addDays('2024-01-01', Math.floor((i * 7) / 3)); return s(d, N.map((n, k) => r(n, k === 5 ? 0 : 20 + (i >> 3), 10)), { id: `p${i}` }); });
+  T.S.weights = Array.from({ length: 400 }, (_, i) => ({ date: T.addDays('2024-01-01', i * 2), kg: 70 })); const best = (fn) => Math.min(...[1, 2, 3, 4].map(() => { const t = process.hrtime.bigint(); fn(); return Number(process.hrtime.bigint() - t) / 1e6; }));
+  const m = best(() => T.monthReviewHTML('2026-11-15', true)), y = best(() => T.yearReviewHTML(2026, true)); expect([m < 100, y < 100], [true, true], `mois ${m.toFixed(0)} ms, année ${y.toFixed(0)} ms :`);
+}));
+
+test('bilan du mois (v0.10.311, relecture) : trop peu mangé, règles absentes ou semaine légère proposée, rien ne pousse à soulever plus ni à bouger plus', () => R311b.go(() => {
+  R311b.two(); T.S.sessions = Array.from({ length: 6 }, (_, i) => R311b.s(day(18 - i * 3), [R311b.r('Chest press', 40 + i * 2.5, 10), R311b.r('Leg curl', 30, 10)])); T.S.weights = [];
+  const acts = () => { T.forget(); return T.monthActs(T.monthDeep(today), ['Leg curl']).map((a) => a.a); }, push = /mv-open|lg-new|ex-sheet|out-open|days-open/;
+  expect(acts().some((a) => push.test(a)), true, 'rien ne retient :');
+  T.S.cycle = { on: true, asked: true, mode: 'natural', log: {}, periods: [196, 168, 140].map((n) => ({ s: day(n), e: day(n - 4) })) };
+  expect(T.cycleRedFlag(), true); const a = acts(); expect([a[0], a.some((x) => push.test(x))], ['cycle-open', false], 'plus de règles depuis trois mois :');
+  T.S.cycle = null; T.S.settings.kcal = 2800; T.S.settings.goal = 'muscle'; for (let i = 1; i < 8; i++) T.S.meals[day(i)] = [['Petit-déj', 400], ['Déjeuner', 700], ['Dîner', 700]].map(([slot, kcal], k) => ({ id: `m${i}${k}`, name: 'Repas', slot, kcal, p: 30, c: 60, f: 15 }));
+  T.S.weights = [15, 13, 11, 9, 7, 5, 3, 1].map((n) => ({ date: day(n), kg: 70 - (15 - n) * 0.3 }));
+  T.forget(); expect(T.nutritionAdvice()?.low, 1, 'le test doit vraiment être en manque :'); const b = acts(); expect([b[0], b.some((x) => push.test(x))], ['goto', false], 'trop peu mangé :');
+}));
+
+test('bilan du mois (v0.10.311, relecture) : un mois de sorties sans séance n\'est pas « vide » ; malade ou de retour, le texte dit ce que l\'app fait vraiment', () => R311b.go(() => {
+  const out = (n) => ({ [day(n)]: [{ id: `o${n}`, sport: 'run', name: 'Course', min: 40, int: 'mid', kcal: 300, km: 6, out: 1 }] }); T.S.activities = { '2026-03-04': [{ id: 'q', sport: 'run', name: 'Course', min: 40, int: 'mid', kcal: 300, km: 6, out: 1 }], '2026-03-11': [{ id: 'q2', sport: 'tennis', name: 'Tennis', min: 80, int: 'mid', kcal: 500 }] };
+  expect(T.monthSay(T.monthDeep('2026-03-15', '2026-04-10')).replace(/\s/g, ' '), '2 activités, 2 h 00 en tout : bouger, ça compte.');
+  T.S.activities = out(0); const A = () => { T.forget(); return T.monthActs(T.monthDeep(today), []); }; expect(A()[0].t, 'Faire une séance', 'aucune séance ce mois-ci :');
+  R311b.two(); T.S.sessions.push(R311b.s(day(1), [R311b.r('Leg curl', 30, 10)]));
+  T.S.care = { zones: [], sick: { k: 'light', s: today }, after: 0 }; expect([/marche/.test(A()[0].d), /repos/i.test(A()[0].d)], [true, false], 'rhume :'); T.S.care.sick.k = 'heavy'; expect(/repos/i.test(A()[0].d), true, 'fièvre :');
+  T.S.care = { zones: [], sick: null, after: 2, at: today }; expect(/2 prochaines séances/.test(A()[0].d), true, 'deux séances allégées, pas une :');
+}));
+
+test('bilan de l\'année (v0.10.311, relecture) : deux mois ou deux jours à égalité se disent tous les deux ; après « Suivant », un glissement du doigt change bien les points et le bouton', () => R311b.go(() => {
+  const { r, s } = R311b; T.S.sessions = ['2026-03-02', '2026-03-04', '2026-05-04', '2026-05-06'].map((d) => s(d, [r('Chest press', 40, 10)])); const P = T.yearPages(T.yearDeep(2026, '2026-12-25')), h = (k) => P.find((p) => p.k === k).h;
+  expect([/Tes mois les plus remplis : 2 séances/.test(h('months').replace(/\s/g, ' ')), (h('months').match(/class="best /g) || []).length, /Lundi et mercredi/.test(h('habits'))], [true, 2, true]);
+  const d = { to: '2' }; expect([T.yearMoved(d, 1, 2), T.yearMoved(d, 2, 2), T.yearMoved(d, 3, 2), T.yearMoved(d, 3, 3)], [false, false, true, false]);
+}));
+
+test('bilan du mois (v0.10.311, relecture) : « Un peu plus pour » seulement quand le programme lui-même en prévoit trop peu (sinon la fiche du muscle répond « dans la fourchette »)', () => R311b.go(() => {
+  const { r, s } = R311b; T.S.settings.profile.level = 'new'; T.S.sessions = Array.from({ length: 12 }, (_, i) => s(day(1 + i * 3), [r('Chest press', 40, 10, 'done', 4), r('Leg curl', 30, 10, 'done', 1)])).reverse();
+  const go = (sets) => { T.S.templates = [{ id: 'a', name: 'A', rotation: true, exercises: [ex({ id: 'x1', name: 'Chest press', sets: 4 }), ex({ id: 'x2', name: 'Leg curl', sets })] }]; T.forget(); return T.monthActs({ ...T.monthDeep(today), days: 30, weeks: [] }, []).filter((a) => a.a === 'mv-open').map((a) => a.v.g); };
+  expect([go(1), go(3)], [['Ischios'], []]);
+}));
+
+test('fiche d\'un muscle (v0.10.311, relecture) : hors mode avancé, pas de réglage de priorité (l\'app ne le lit pas)', () => R311b.go(() => {
+  const src = fs.readFileSync(path.join(root, 'js/stats.ts'), 'utf8'), f = src.slice(src.indexOf('export function openMuscle'), src.indexOf('const weekEnd')); expect(/S\.settings\.advanced \? `<div class="section-label"[^`]*\$\{tr\('Objectif pour ce muscle'\)/.test(f), true);
+}));
+
+test('avant / après (v0.10.311, relecture) : en anglais « Before » et « After » ; une photo sans vraie date ne montre ni « Invalid Date » ni poids', () => R311b.go(() => {
+  const P = (id, date) => ({ id, date, data: `data:${id}` }); T.UI.pcA = T.UI.pcB = undefined; T.S.weights = [{ date: day(2), kg: 77 }];
+  expect(/Invalid|NaN/.test(T.compareHTML(true, [P('a', 'zz'), P('b', day(2))])), false);
+  T.setLang('en'); try { const h = T.compareHTML(true, [P('a', day(40)), P('b', day(2))]); expect([/>Before</.test(h), />After</.test(h), /Later/.test(h)], [true, true, false]); } finally { T.setLang('fr'); }
+}));
+
+/* ---------- Santé, relecture d'ensemble (v0.10.311) ---------- */
+test('séance sur mesure, relecture (v0.10.311) : enceinte, malade, de retour ou en semaine légère, jamais une série de plus que la même séance du programme, ni des repos plus courts', () => smKeepS(() => {
+  const bad = [], S0 = { zones: [], sick: null, after: 0 }, F = { sex: 'f', level: 'adv' };
+  const states = { rhume: () => { T.S.care = { ...S0, sick: { s: T.dk(), k: 'light' } }; }, 'retour de maladie': () => { T.S.care = { ...S0, after: 2 }; }, 'cinq semaines d\'arrêt': () => { T.S.sessions = [smDone('Chest press', -36)]; }, 'semaine légère': () => { T.S.settings.deload = { start: T.dk(), end: T.addDays(T.dk(), 6) }; },
+    ...Object.fromEntries([240, 130, 40].map((n) => [`enceinte, J-${n}`, () => { T.S.cycle = { on: true, asked: true, mode: 'preg', periods: [], log: {}, preg: { due: T.addDays(T.dk(), n), ok: true } }; }])), 'dix semaines après': () => { T.S.cycle = { on: true, asked: true, mode: 'post', periods: [], log: {}, post: { birth: T.addDays(T.dk(), -70), ok: true, okAt: T.addDays(T.dk(), -5) } }; } };
+  let seen = 0; for (const [k, go] of Object.entries(states)) for (const equip of ['gym', 'none']) { smGym({}, { ...F, equip }); for (const x of T.S.templates.flatMap((t) => t.exercises)) x.sets = Math.min(3, x.sets); go(); const rot = T.S.templates.filter((t) => t.rotation).flatMap((t) => t.exercises);
+    for (const min of [20, 60]) { const M = smOpen({ mode: 'full', min }); for (const x of M.items) { const y = rot.find((q) => q.name === x.name), D = y && T.dayItems({ id: 'p', name: 'p', exercises: [y] }, { soft: M.soft }).items[0]; if (!D) continue; seen++; if (x.sets > D.sets) bad.push(`${k} ${min} min : ${x.name} ${D.sets} → ${x.sets}`); if (x.rest < Math.min(90, D.rest)) bad.push(`${k} ${min} min : ${x.name}, repos ${x.rest}`); } } }
+  expect(seen > 40, true, `exercices comparés : ${seen}`); expect(bad.slice(0, 5), []);
+}));
+
+test('menu et idées, relecture (v0.10.311) : enceinte, avant 18 ans, maigre ou sans règles, rien de « léger » ni un menu sous ce qu\'elle dépense', () => {
+  const full = (set, go) => menu311(set, () => { T.S.weights = [{ date: today, kg: 60 }]; go(); const k = T.wmGoal().k; T.S.meals[today] = ['Petit-déj', 'Déjeuner', 'Collation', 'Dîner'].map((s) => repas311(k * 0.27, 40, s)); const N = T.lfNow('Dîner'), h = appui311('lf-open', { s: 'Dîner' }).h; return [N.mode, h.includes('Tes repas du jour'), h.includes('Léger, et ça cale') || h.includes('restent légères')]; });
+  const P = (o) => { T.S.settings.profile = { sex: 'f', age: 28, height: 168, level: 'mid', goal: 'fit', days: 3, minutes: 45, equip: 'gym', cardio: 'none', ageAt: today, ...o }; };
+  expect(full({}, () => { P({}); T.S.cycle = { on: true, asked: true, mode: 'preg', periods: [], log: {}, preg: { due: T.addDays(today, 100), ok: true } }; }), ['full', true, false], 'enceinte :');
+  expect(full({}, () => P({ age: 15 })), ['full', true, false], '15 ans :'); expect(full({}, () => P({ height: 185 })), ['full', true, false], 'maigre :'); expect(full({}, () => P({})), ['light', false, true], 'adulte en forme :');
+  // un ancien objectif de perte de gras, devenu trop bas : le menu suit le conseil de Nutrition
+  for (const [who, go] of [['maigre', () => P({ height: 185, goal: 'fat' })], ['sans règles', () => { P({ goal: 'fat' }); T.S.cycle = { on: true, asked: true, mode: 'natural', len: 28, plen: 5, periods: [{ s: day(160), e: day(156) }, { s: day(130), e: day(126) }], log: {} }; }]]) menu311({ kcal: 1500, goal: 'fat' }, () => { T.S.weights = [{ date: today, kg: 60 }]; go(); const A = T.advisedNutrition(); expect([!!(A.under || A.red), T.wmGoal().k >= A.kcal, A.kcal > 1700], [true, true, true], who); const M = T.wmMake(today, 'x'); expect(jours311(M).every((x) => x.k >= A.kcal * 0.9), true, `${who}, les jours du menu :`); });
+});
+
+test('vraie dépense, relecture (v0.10.311) : « Mon objectif » dit quand sa formule contredit la dépense mesurée, sans jamais pousser une personne maigre ou âgée à manger moins', () => {
+  const vs = (o, plus = true) => { R311.put(o); T.S.settings.plus = { on: plus }; const r = [/dépenses plus/.test(T.spendVs()), /Inutile de baisser/.test(T.spendVs()), /dépenses moins/.test(T.spendVs())]; return r; };
+  expect(vs({ burn: 3300, eat: () => 2500, kcal: 2500 }), [true, true, false], 'dépense plus, la formule dit de baisser :'); expect(vs({ burn: 3300, eat: () => 2100, kcal: 2100 }), [true, false, false], 'dépense plus, objectif déjà bas :');
+  expect(vs({ burn: 2600, eat: () => 2000, kcal: 2000 }), [false, false, false], 'd\'accord :'); expect(vs({ burn: 3300, eat: () => 2500, kcal: 2500 }, false), [false, false, false], 'sans Forme+, aucun chiffre :');
+  expect(vs({ burn: 1900, eat: () => 2000, kcal: 2000, w: 56, goal: 'muscle' })[2], false, 'maigre :'); expect(vs({ burn: 1900, eat: () => 2000, kcal: 2100, w: 75, prof: { age: 72 } })[2], false, '72 ans :'); expect(vs({ burn: 3300, eat: () => 2500, kcal: 2500, prof: { age: 16 } }), [false, false, false], '16 ans :');
+  R311.put({ burn: 3300, eat: () => 2500, kcal: 2500 }); T.S.settings.plus = { on: true }; T.UI.planOpen = true; try { expect(T.VIEWS.settings().includes('Inutile de baisser'), true, 'à l\'écran :'); } finally { T.UI.planOpen = false; }
+});
+
+test('cycle de progression, relecture (v0.10.311) : enceinte ou en reprise, ni lancement ni Forme+ proposés ; un cycle déjà lancé reste affiché', () => {
+  const S = T.S; S.settings.advanced = true; expect(T.periodHTML().includes('pz-start'), true); S.cycle = { on: true, asked: true, mode: 'preg', periods: [], log: {}, preg: { due: T.addDays(today, 100), ok: true } };
+  expect([/pz-start|plus-tag/.test(T.periodHTML()), T.periodHTML().includes('Pas de cycle pendant la grossesse')], [false, true]); S.settings.period = { start: T.weekStart(today), len: 8 }; expect(T.periodHTML().includes('period-stop'), true, 'déjà lancé :');
+  delete S.settings.period; S.cycle = { on: true, asked: true, mode: 'post', periods: [], log: {}, post: { birth: day(60), ok: true, okAt: day(5) } }; expect(/pz-start|plus-tag/.test(T.periodHTML()), false, 'reprise :');
+});
+
+test('menu de la semaine, relecture (v0.10.311) : enceinte, les protéines suivent l\'objectif, ni bien plus ni bien moins', () => {
+  const R = []; menu311({ protein: 100 }, () => { T.S.weights = [{ date: today, kg: 62 }]; T.S.settings.profile = { sex: 'f', age: 30, height: 166, level: 'mid', goal: 'fit', days: 3, minutes: 45, equip: 'gym', cardio: 'none', ageAt: today };
+    for (const left of [230, 130, 30]) { T.S.cycle = { on: true, asked: true, mode: 'preg', periods: [], log: {}, preg: { due: T.addDays(today, left), ok: true } }; for (let i = 0; i < 6; i++) { const M = T.wmMake(today, 'p' + i); for (const [d, x] of Object.entries(M.d)) { const p = Object.values(x).reduce((a, e) => a + T.perPortion(T.recOf(e[0])).p * e[1], 0); R.push(p / T.wmGoal(d).p); } } } });
+  const q = (f) => R.sort((a, b) => a - b)[Math.floor((R.length - 1) * f)]; expect(R.length > 100, true, `jours : ${R.length}`); expect([q(0.5) <= 1.15, q(0.9) <= 1.25, q(0.05) >= 0.88, q(0) >= 0.7], [true, true, true, true], `médiane ${q(0.5).toFixed(2)}, 90 % ${q(0.9).toFixed(2)}, 5 % ${q(0.05).toFixed(2)}, min ${q(0).toFixed(2)} :`);
+});
+
+test('Forme+ (v0.10.311, relecture des écrans) : Retour rend la feuille d\'avant (priorité d\'un muscle, « Arrêter Forme+ ? », image de l\'année) et la page du bilan de l\'année où l\'on était', () => {
+  expect(['mv-prio', 'plus-stop', 'year-card'].filter((a) => !T.OPENS.includes(a) || !T.ACTIONS[a]), [], 'feuille d\'avant :');
+  expect(T.BACK.includes('plus-open'), true, '« Le garder » revient, sans laisser « Arrêter Forme+ ? » derrière :');
+  const src = fs.readFileSync(path.join(root, 'js/saisie.ts'), 'utf8'); expect([/e\.scrollTop, e\.scrollLeft\]/.test(src), /e\.scrollLeft = x/.test(src)], [true, true], 'place dans une liste de côté :');
+});
+
+test('bilan de l\'année (v0.10.311, relecture des écrans) : la hauteur des barres suit les nombres, sans être tassée en haut', () => R311b.go(() => {
+  const { r, s } = R311b, Y = +today.slice(0, 4), M = [`${Y}-01-05`, `${Y}-01-07`, `${Y}-01-09`, `${Y}-01-12`]; T.S.sessions = [...M.map((d) => s(d, [r('Chest press', 40, 10, 'done', 3)])), ...M.slice(0, 3).map((d) => s(d.replace('-01-', '-02-'), [r('Chest press', 40, 10, 'done', 3)]))];
+  const h = T.yearReviewHTML(Y); expect([/--h:1"/.test(h), /--h:0\.75"/.test(h)], [true, true]);
+  const css = fs.readFileSync(path.join(root, 'styles.css'), 'utf8'); expect(/\.by-bars i \{ flex: none; height: calc\([^;]*var\(--h/.test(css), true, 'une barre ne rétrécit pas :');
+}));
+
+test('bilan de l\'année (v0.10.311, relecture des écrans) : deux appuis vifs sur « Suivant » n\'ouvrent ni l\'offre ni le partage', () => {
+  const src = fs.readFileSync(path.join(root, 'js/review.ts'), 'utf8'), f = src.slice(src.indexOf('function yearAt'), src.indexOf('const slideTo')); expect(/if \(say\) \{ b\.style\.pointerEvents = 'none'; setTimeout\([^]*?, 400\)/.test(f), true);
+});
+
+test('Forme+ (v0.10.311, relecture des écrans) : avant 18 ans, pas de ligne Forme+ dans « Quoi de neuf » ; « un objectif par muscle » dit qu\'il est en mode avancé', () => {
+  const n = (age) => { T.S.settings.profile = { ...T.S.settings.profile, age }; return T.newsList().filter((x) => x.a[0] === 'plus-open').length; }; expect([n(16), n(30)], [0, 1]);
+  expect(/mode avancé/.test(T.PLUS.find((x) => x.k === 'muscles').d), true);
+});
+
+test('Forme+ (v0.10.311, relecture des écrans) : avant 18 ans, l\'offre ne promet pas « Ta vraie dépense », qui ne donne jamais de chiffre', () => {
+  const n = (age) => { T.S.settings.profile = { ...T.S.settings.profile, age }; return T.plusList().map((x) => x.k); }; expect([n(16).includes('spend'), n(16).length, n(30).length], [false, T.PLUS.length - 1, T.PLUS.length]);
+  const src = fs.readFileSync(path.join(root, 'js/plus.ts'), 'utf8'); expect(src.slice(src.indexOf('export function openPlus(')).includes('PLUS.filter('), false, 'l\'offre et « Forme+ est actif » lisent plusList :');
+});
+
+/* ---------- v0.10.311 · relecture d'ensemble : données, synchro, promesses ---------- */
+test('séance sur mesure (v0.10.311) : un exercice choisi à cause d\'une zone ménagée ne part pas dans le fil (il dirait la blessure)', () => smKeepS(() => {
+  const run = (zones) => { smGym({ plus: { on: true } }, { level: 'new' }); T.S.care = { zones, sick: null, after: 0 }; const M = smOpen({ mode: 'full', min: 45 }); T.ACTIONS['sm-fold']({ dataset: { k: 'g' } }); T.ACTIONS['sm-start']();
+    for (const it of T.S.active.items) { it.w ??= it.bw ? null : 20; it.setsDone = it.sets; it.log = Array.from({ length: it.sets }, () => ({ reps: it.reps, w: it.w })); it.outcome = 'done'; } T.S.active.start = Date.now() - 45 * 6e4; T.finishSession();
+    return { names: M.items.map((x) => x.name), hide: T.UI.summary.hide, said: JSON.stringify(T.cloudSessionEvent(T.S.sessions[T.S.sessions.length - 1], T.UI.summary.hide)) }; };
+  const plain = run([]), knee = run([{ z: 'knee', s: day(1) }]);
+  expect(plain.hide, [], 'rien à cacher sans zone ménagée :'); expect([knee.names.includes('Squat sur chaise (assis-debout)'), plain.names.includes('Squat sur chaise (assis-debout)')], [true, false], 'le genou doit vraiment changer un exercice :');
+  expect([knee.said.includes('Squat sur chaise'), knee.said.includes(knee.names.find((n) => !knee.hide.includes(n)))], [false, true], 'dit aux amis :'); expect(plain.said.includes(plain.names[0]), true, 'sans blessure, les noms partent comme avant :');
+}));
+test('Forme+ (v0.10.311) : un cycle lancé hors du mode avancé marche vraiment (il s\'annonçait lancé et ne changeait rien)', () => {
+  T.S.settings.plus = { on: true, plan: 'year', since: T.dk(), at: 1 }; T.S.settings.advanced = false; expect(T.periodHTML().includes('active aussi le mode avancé'), true);
+  T.ACTIONS['pz-start']({ dataset: { n: '8' } }); expect([T.S.settings.advanced, !!T.periodAt(T.addDays(T.S.settings.period.start, 8))], [true, true]);
+});
+test('Forme+ (v0.10.311) : un seul appareil a changé, c\'est lui, même si l\'horloge de l\'autre avance ; un appareil resté en 0.10.310 ne l\'efface pas', () => {
+  const on = { on: true, plan: 'year', since: day(3), at: 9e12 }, off = { ...on, on: false, at: 100 }, w = (p, name = 'Léa') => ({ settings: { name, ...(p ? { plus: p } : {}) } });   // un autre réglage a changé en face : la fusion descend jusqu'à Forme+
+  expect([T.merge3(w(on), w(off), w(on, 'Zoé')).settings.plus.on, T.merge3(w(on), w(on, 'Zoé'), w(off)).settings.plus.on], [false, false], 'l\'arrêt tient :');
+  T.S.settings.plus = { ...on }; T.ACTIONS['plus-stop-ok'](); expect(T.S.settings.plus.at > 9e12, true, 'le dernier geste est le plus récent :');
+  const m = (l, r) => T.keepPlus(w(l), w(r), T.merge3(w(on), w(l), w(r))).settings.plus; expect([m(on, null), m(null, on), m(off, null)], [on, on, off]);
+});
+atest('Forme+ (v0.10.311) : l\'autre téléphone, en 0.10.310, reprend un fichier sans Forme+ : il reste actif ici ; activé juste avant de se connecter, il le reste aussi', async () => {
+  cloudConf(); signedIn(); store.delete(T.baseKey()); const srv = backupServer(), plus = { on: true, plan: 'year', since: today, at: 5 };
+  T.S = { ...T.defaults(), onboarded: true, sessions: [sess('a1', '2026-12-01')] }; T.S.settings.plus = plus; expect(await T.backupNow(), true);
+  const old = JSON.parse(JSON.stringify(srv.row.data)); delete old.settings.plus; old.settings.name = 'Fichier'; srv.row = { ...srv.row, data: old, updated_at: '2026-12-13T11:00:00Z' };
+  await T.backupNow(); expect([T.S.settings.name, T.S.settings.plus?.on, srv.row.data.settings.plus?.on], ['Fichier', true, true]);
+  srv.row = { ...srv.row, data: old, updated_at: '2026-12-13T12:00:00Z' }; store.delete(T.baseKey()); T.S = T.defaults(); T.S.settings.plus = plus;
+  expect([await T.syncAfterSignIn(), T.S.settings.name, T.S.settings.plus?.on], ['restored', 'Fichier', true]);
+});
+
 // v0.10.186 : un test asynchrone qui ne finit jamais (minuteur bloqué) faisait sortir Node en silence avec le code 0, sans résumé : la publication passait quand même
 let ended = false, running = '';
 process.on('exit', (code) => { if (!ended && code === 0) { console.log(`\n  ✗ tests interrompus : « ${running} » n'a jamais fini\n`); process.exitCode = 1; } });

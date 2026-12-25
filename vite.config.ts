@@ -83,6 +83,9 @@ function attente(): Plugin {
 
 export default defineConfig({
   base: './',
+  // les documents de travail (doc interne) ne font ni recharger l'aperçu, ni partie de ce que Vite analyse au démarrage
+  server: { watch: { ignored: ['**/docs/**', '**/dist/**'] } },
+  optimizeDeps: { entries: ['index.html'] },
   // sourcemap 'hidden' : fichiers .map produits (pour relire les piles d'appels des erreurs reçues), jamais chargés par l'app
   build: { outDir: 'dist', emptyOutDir: true, target: 'es2022', assetsDir: 'assets', sourcemap: 'hidden' },
   plugins: [attente(), csp(), serviceWorker()],

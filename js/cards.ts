@@ -290,7 +290,7 @@ export function myInvite() {
   const code = cloudUser() ? cloudState().profile?.code : '';
   const name = (S.settings.name || '').trim();
   if (code) return { url: inviteLink(code), title: name ? tr('Rejoins {x} sur Forme', { x: name }) : tr('Rejoins-moi sur Forme'), sub: tr('Scanne pour t\'entraîner avec moi'), small: `${shortUrl(appUrl())} · ${tr('code {c}', { c: code })}` };
-  return { url: appUrl(), title: tr('Essaie Forme'), sub: tr('Ton coach de salle, gratuit'), small: shortUrl(appUrl()) };
+  return { url: appUrl(), title: tr('Essaie Forme'), sub: tr('Ton coach de salle'), small: shortUrl(appUrl()) };
 }
 // v0.9.85 · sur une photo, pas de QR par défaut : la photo d'abord
 const photoFmt = (f = CARD.fmt) => f === 'photo' || f === 'sticker';

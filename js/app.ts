@@ -48,6 +48,12 @@ import './foodlog.ts';   // v0.10.237 : ajouts à la suite, codes retenus, repas
 import './demogear.ts';   // v0.10.243 : matériel et muscle dans les démos
 import './find.ts';   // v0.10.247 : chercher dans Forme
 import './other.ts';   // v0.10.242 : la feuille « Autre séance »
+import './plus.ts';   // v0.10.311 : Forme+
+import './made.ts';   // v0.10.311 : « Séance sur mesure » (Forme+)
+import './menu.ts';   // v0.10.311 : « Que manger maintenant ? » et menu de la semaine
+import './spend.ts';   // v0.10.311 : « Ta vraie dépense »
+import './review.ts';   // v0.10.311 : bilan du mois et de l'année
+import './compare.ts';   // v0.10.311 : photos avant / après
 import './rhythm.ts';   // v0.10.282 : « Mon rythme »
 import './away.ts';   // v0.10.241 : la même séance avec le matériel du jour
 import './pace.ts';   // v0.10.239 : temps restant, finir plus vite, séance réduite

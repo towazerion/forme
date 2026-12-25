@@ -3,6 +3,7 @@ import { inSess } from './pace.ts';
 import { pl, tr } from './i18n.ts';
 import { $, JOINT, S, UI, capacityOf, catalogOf, equipSet, equipTxt, esc, fits, groupOf, lvOf, muscleBadge, norm, placeOf, save, setPerWeek, smooth, glue } from './core.ts';
 import { LEVELS, altFor, profileOf, tplMinutes } from './plan.ts';
+import { plusAsk, plusOn, plusTag } from './plus.ts';
 import { render } from './render.ts';
 import { acceptTemplate, undoAccept } from './social.ts';
 import { buzz, closeSheet, ic, showSheet, toast } from './ui.ts';
@@ -129,15 +130,18 @@ export function fitProg(P: Prog, p = profileOf()) {
 const HARD = new Set(['ppl6', 'pb4']);
 export const progOk = (P: Prog, p = profileOf()) => { const { kid, senior } = capacityOf(p); return !(HARD.has(P.id) && (kid || senior)); };
 const place = () => UI.plPlace || placeOf(profileOf());
+/** v0.10.311 · Programmes gratuits : au moins un par lieu (salle, maison, sans matériel) et par niveau de départ. Les autres se lisent en entier et se prennent avec Forme+. */
+export const PROG_FREE = ['mach3', 'soft2', 'ul4', 'ppl3', 'db3', 'bw3'];
+export const progFree = (id: string) => PROG_FREE.includes(id);
 export const progMin = (P: Prog) => { const m = P.s.map(([, l]) => tplMinutes(l.map(parse))); return Math.round(m.reduce((a, b) => a + b, 0) / m.length / 5) * 5; };
 const daysTxt = (n) => tr('{n} séances / sem.', { n });
 
 export function openProgs() {
   const cur = place(), rank = { new: 0, mid: 1, adv: 2 }, me = rank[profileOf().level] ?? 0;
-  const list = PROGS.filter((P) => P.place === cur && progOk(P)).sort((a, b) => Math.abs(rank[a.lv] - me) - Math.abs(rank[b.lv] - me));
+  const list = PROGS.filter((P) => P.place === cur && progOk(P)).sort((a, b) => Math.abs(rank[a.lv] - me) - Math.abs(rank[b.lv] - me) || (plusOn() ? 0 : +progFree(b.id) - +progFree(a.id)));
   $('#sheet-title').textContent = tr('Programmes tout prêts');
   $('#sheet-body').innerHTML = `<div class="seg mini portion-mode pl-seg" role="radiogroup" aria-label="${tr('Où t\'entraînes-tu ?')}">${[['gym', 'Salle'], ['home', 'Maison'], ['bw', 'Poids du corps']].map(([k, l]) => `<button class="${cur === k ? 'on' : ''}" role="radio" aria-checked="${cur === k}" data-action="pl-place" data-v="${k}">${tr(l)}</button>`).join('')}</div>
-    ${list.map((P) => `<button class="food-row pl-row" data-action="pl-open" data-id="${P.id}"><span class="grow"><b>${tr(P.name)}</b><br><span class="small muted">${tr(P.sub)}</span><br><span class="small muted">${daysTxt(P.days)} · ~${progMin(P)} min · ${tr(LEVELS[P.lv].name)}</span></span>${ic('chevR', 'chev')}</button>`).join('')}`;
+    ${list.map((P) => `<button class="food-row pl-row" data-action="pl-open" data-id="${P.id}"><span class="grow"><b>${tr(P.name)}${progFree(P.id) ? '' : plusTag()}</b><br><span class="small muted">${tr(P.sub)}</span><br><span class="small muted">${daysTxt(P.days)} · ~${progMin(P)} min · ${tr(LEVELS[P.lv].name)}</span></span>${ic('chevR', 'chev')}</button>`).join('')}`;
   showSheet();
 }
 export function openProg(id: string) {
@@ -151,8 +155,8 @@ export function openProg(id: string) {
     ${F.tpls.filter((t) => t.ex.length).map((t) => `<details class="faq pl-s"><summary><span class="grow"><b>${esc(tr(t.name))}</b><small>${tr(pl(t.ex.length) ? '{n} exercices' : '{n} exercice', { n: t.ex.length })}</small></span><span class="mrow">${[...new Set<any>(t.ex.map((x) => groupOf(x.name)))].slice(0, 5).map((g) => muscleBadge(g, 22)).join('')}</span>${ic('chevR', 'chev')}</summary>
       <ul class="tpl-in-list">${t.ex.map((x) => `<li><b>${esc(tr(x.name))}</b><span class="small muted">${glue(`${x.sets} × ${x.min}–${x.max}${/\(secondes/.test(x.name) ? ' s' : ''} · ${equipTxt(catalogOf(x.name)?.equip)} · ${restT(x.rest)}`)}</span></li>`).join('')}</ul></details>`).join('')}
     <p class="small muted" style="margin:12px 0 14px">${tr('Tes charges connues sont reprises. Tes séances actuelles restent dans la liste.')}</p>
-    <button class="primary block big" data-action="pl-take" data-id="${P.id}">${tr('En faire mon programme')}</button>
-    <button class="tinted block" data-action="pl-take" data-id="${P.id}" data-add="1" style="margin-top:8px">${tr('Juste ajouter les séances')}</button>
+    <button class="primary block big" data-action="pl-take" data-id="${P.id}">${tr('En faire mon programme')}${progFree(P.id) ? '' : plusTag('on-btn')}</button>
+    <button class="tinted block" data-action="pl-take" data-id="${P.id}" data-add="1" style="margin-top:8px">${tr('Juste ajouter les séances')}${progFree(P.id) ? '' : plusTag()}</button>
     <button class="plain block" data-action="pl-list" style="margin-top:6px">${tr('Voir les autres programmes')}</button>`;
   showSheet();
 }
@@ -186,6 +190,7 @@ export const ACTIONS_PROG: Record<string, (el: any) => any> = {
   'pl-place': (el) => { UI.plPlace = el.dataset.v; buzz(6); openProgs(); },
   'pl-open': (el) => openProg(el.dataset.id),
   'pl-take': (el) => {
+    if (!progFree(el.dataset.id) && !plusOn()) return plusAsk('programs', () => ACTIONS_PROG['pl-take'](el));
     const add = el.dataset.add === '1', r = takeProg(el.dataset.id, add);
     if (!r) return;
     closeSheet(); buzz(20);

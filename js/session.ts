@@ -7,12 +7,13 @@ import { demoThumb, moveTxt } from './demo.ts';
 import { nf, own, pl, tr } from './i18n.ts';
 import { sumPhotoHTML, sumPhotoChip } from './amis.ts';
 import { cardioGroups, cdSoft, cardioSummaryView, cardioView, isCardio, startCardio, cdName } from './cardio.ts';
-import { careAdjust, careHint, careNote, careZones, recovLeft, careLoad } from './care.ts';
+import { careAdjust, careHint, careNote, careZones, recovLeft, careLoad, sickOn } from './care.ts';
 import { startOuting } from './outing.ts';
 import { bornAt, sessOf, timed, $, MUSCLES, S, U, UI, addDays, barOf, barW, bodySvg, capacityOf, catalogOf, daysBetween, dk, esc, fmtDate, fold, fromKg, groupOf, kg, muscleBadge, nearLoads, newExercise, nextTemplate, norm, platesFor, platesHTML, plateTxt, round1, round2, save, stagnation, summarySession, tplById, uid, variantOf, warmupSets, weekStart, dumbTxt, nearLoad, upOk, topW, repsAt, ld } from './core.ts';
-import { cycleGentle } from './cycle.ts';
+import { cycleGentle, cycleRedFlag } from './cycle.ts';
 import { postMoment } from './feedlife.ts';
 import { SHORT_N } from './feel.ts';
+import { foodLow } from './foodlog.ts';
 import { onlineAfterSession } from './friends.ts';
 import { backupCard, glassSlot, lumi, backupEnd } from './home.ts';
 import { LV_NAMES, levelBest, levelForFriends, levelGainHTML, levelKeep, levelState, onlineLevel, levelEarly } from './level.ts';
@@ -429,6 +430,8 @@ export function trainWeeks(today = dk()) {
   return n;
 }
 export const deloadOn = (today = dk()) => { const d = S.settings.deload; return !!(d?.start && today >= d.start && today <= d.end) || periodAt(today)?.ph === 'dl'; };
+/** v0.10.311 · Aujourd'hui, pas une série de plus que dans le programme ni des repos plus courts : séance que l'app allège, grossesse, trop peu mangé, plus de règles depuis 3 mois (« Séance sur mesure »). */
+export const easedDay = () => !!(sickOn() || mamaHold() || mamaSoft() || mamaReset() || comeback() || deloadOn() || recovLeft() || cycleRedFlag() || foodLow());
 /** Fin de la décharge en cours (semaine posée à la main, ou semaine de décharge du cycle). */
 export const deloadEnd = (today = dk()) => (periodAt(today)?.ph === 'dl' ? addDays(weekStart(today), 6) : S.settings.deload?.end || today);
 /** v0.10.309 : le message d'une série ratée dit ce que la fin de séance dira (« un peu plus léger », puis « moins de reps : 6 → 4 » à la même charge ; « on ajuste », puis « on retente 35 kg »). Mêmes réglages que finishSession : séance douce, semaine légère, zone ménagée, progression manuelle */
@@ -970,7 +973,7 @@ export function finishSession(light = false) {
         max: p.far ? tr('ta paire est encore trop lourde : garde {n} reps', { n: p.reps }) : p.top ? tr('c\'est ta plus lourde paire : garde {n} reps', { n: p.reps }) : tr('haut de fourchette : monte la charge'),
         range: /secondes/i.test(it.name) ? tr('fourchette relevée : {a}-{b} s', { a: p.min, b: p.max }) : tr('fourchette relevée : {a}-{b} reps', { a: p.min, b: p.max }),
         calib: !it.w || it.bw ? tr('1re fois : objectif recalé, {a} → {b}', { a: it.reps, b: p.reps }) : tr('1re fois : charge recalée sur ta série, {a} → {b} · {r} reps', { a: kg(it.w), b: `${kg(p.w)} ${U()}`, r: p.reps }),
-        deload: !it.w || p.w === it.w ? tr('moins de reps : {a} → {b}', { a: it.reps, b: p.reps }) + (p.easier ? ` · ${tr('essaie {x}', { x: tr(p.easier) })}` : '') : it.w < 0 ? tr('plus d\'assistance : {a} → {b}', { a: loadTxt(it.w, true), b: loadTxt(p.w, true) }) : tr('on allège : {a} → {b}', { a: kg(it.w), b: `${kg(p.w)} ${U()}` }),
+        deload: !it.w || p.w === it.w ? tr(timed(it.name) ? 'moins longtemps : {a} s → {b} s' : 'moins de reps : {a} → {b}', { a: it.reps, b: p.reps }) + (p.easier ? ` · ${tr('essaie {x}', { x: tr(p.easier) })}` : '') : it.w < 0 ? tr('plus d\'assistance : {a} → {b}', { a: loadTxt(it.w, true), b: loadTxt(p.w, true) }) : tr('on allège : {a} → {b}', { a: kg(it.w), b: `${kg(p.w)} ${U()}` }),
         retry: tr('on retente {x}', { x: it.w ? `${kg(it.w)} ${U()}`  : `${it.reps} ${timed(it.name) ? 's' : 'reps'}` }),
         soft: tr('séance douce : inchangé'),
         rest: tr(a.recov ? 'séance allégée : ton programme ne change pas' : it.w > 0 ? 'semaine légère : charge d\'avant gardée' : 'semaine légère : ton programme ne change pas'),
@@ -1015,7 +1018,7 @@ export function finishSession(light = false) {
   const stage = mamaHold() ? null : levelUpApply(); if (stage) save();   // v0.9.58 : débutant → intermédiaire → confirmé (js/plan.ts)
   const badges = earnedBadges().filter((id) => !badgesBefore.includes(id));
   UI.sumAll = false;
-  UI.summary = { id: a.id, hide: [...(a.mamaSw || []), ...(a.care || [])].map((x) => x?.to).filter(Boolean), free: !!a.free, added, tpl: a.tplId, name: a.name, date: a.date, changes, records, strength, badges, results, rests: restChanges(a), duration: sessionDuration(a), next: cdName(nextTemplate()), lvBefore, lvAfter, lvAgain };
+  UI.summary = { id: a.id, hide: [...[...(a.mamaSw || []), ...(a.care || [])].map((x) => x?.to), ...((a as any).hid || [])].filter(Boolean), free: !!a.free, added, tpl: a.tplId, name: a.name, date: a.date, changes, records, strength, badges, results, rests: restChanges(a), duration: sessionDuration(a), next: cdName(nextTemplate()), lvBefore, lvAfter, lvAgain };
   onlineAfterSession(S.sessions[S.sessions.length - 1]);   // amis, défis en ligne (js/friends.ts)
   if (promo) onlineLevel();
   if ((!promo || levelEarly()) && records.length) { buzz([60, 60, 60, 60, 120]); beep(880, 0.12); setTimeout(() => beep(1175, 0.12), 130); setTimeout(() => beep(1568, 0.3), 260); }

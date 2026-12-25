@@ -1,5 +1,5 @@
 /* Forme · mealwords.ts (v0.10.225) : le vocabulaire du repas écrit en une phrase (js/mealtext.ts). Module « feuille », chargé après l'ouverture
-   (js/content.ts). Fabriqué par docs/forme/outils/mkwords.py. Valeurs pour 100 g : table Ciqual 2025 (Anses) ; portions, pièces et tranches : estimations.
+   (js/content.ts). Fabriqué par mkwords.py (doc interne). Valeurs pour 100 g : table Ciqual 2025 (Anses) ; portions, pièces et tranches : estimations.
    v0.10.283, absents de Ciqual : naan, yaourt grec égoutté, jerky, taco, tarte à la citrouille, farce au pain, edamame (USDA FoodData Central) ;
    sandwich beurre de cacahuète et confiture : calculé (54 g de pain de mie, 32 g de beurre de cacahuète, 20 g de confiture) ; pain de viande : comme les boulettes de bœuf. */
 /** Aliments courants absents de BASE (js/foods.ts) : [nom, kcal, prot., gluc., lip., portion, unité?]. */

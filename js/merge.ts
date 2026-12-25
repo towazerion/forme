@@ -95,6 +95,17 @@ export function merge3(base, local, remote, prefer: Side = 'local', path = '') {
   if (path.startsWith('steps.') && isObj(local) && isObj(remote) && !same(base, remote)) return prefer === 'local' ? local : remote;
   // v0.10.278 : l'ancien programme et son nombre de séances vont ensemble
   if (path === 'settings.prevProg' && isObj(local) && isObj(remote) && !same(base, remote)) return prefer === 'local' ? local : remote;
+  // v0.10.311 : Forme+ se prend en entier, le dernier changement des deux appareils (actif d'un côté, arrêté de l'autre)
+  // sauf si un seul des deux a changé : c'est lui, même quand l'horloge de l'autre avance (un arrêt était défait à la synchro suivante)
+  if (path === 'settings.plus' && isObj(local) && isObj(remote) && !same(base, remote)) return (remote.at || 0) > (local.at || 0) ? remote : local;
+  // v0.10.311 : le menu de la semaine se prend en entier, le dernier changement (deux menus mélangés ne tombent plus juste) ; ce qui est déjà parti aux courses se garde des deux côtés
+  if (path === 'menu' && isObj(local) && isObj(remote) && !same(base, remote)) {
+    const [a, b]: any[] = ((remote as any).at || 0) > ((local as any).at || 0) ? [remote, local] : [local, remote]; if (!isObj(b.sh)) return a;
+    // un repas parti aux courses sur l'autre appareil compte aussi, sauf s'il en est sorti depuis sur celui-ci
+    const old = isObj(base) && isObj((base as any).sh) ? (base as any).sh : {}, sh: any = { ...(a.sh || {}) };
+    for (const d of Object.keys(b.sh)) for (const c of Object.keys(b.sh[d] || {})) if (!sh[d]?.[c] && !(a.sh && same(old[d]?.[c], b.sh[d][c]))) sh[d] = { ...(sh[d] || {}), [c]: b.sh[d][c] };
+    return Object.keys(sh).length ? { ...a, sh } : a;
+  }
   if (/^scans\.\d+$/.test(path) && isObj(local) && isObj(remote) && !same(base, remote)) return (remote.at || 0) > (local.at || 0) ? remote : local;
   if (base !== undefined && same(base, remote)) return local;
   if (path === 'settings.remind' && isObj(local) && isObj(remote)) return mergeRemind(isObj(base) ? base : undefined, local, remote, prefer, path);

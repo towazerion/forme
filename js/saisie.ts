@@ -14,15 +14,15 @@ import { buzz, hideToast, ic, showSheet, toast } from './ui.ts';
 /** Champs qui ne sont pas une saisie à garder : recherches, réglages à − et +, calculatrice, codes reçus, article à ajouter. */
 const NOT_KEPT = '[type="search"], [type="password"], [type="file"], [type="checkbox"], [type="radio"], [type="range"], [type="date"], [type="time"], [readonly], #step-val, #mx-w, #mx-r, #scan-code, #si-code, #rc-in, #fr-code, #club-code, #link-in, #shop-in';
 /** Boutons « Retour à la liste », « Tous les circuits »… : Retour et Échap les suivent. */
-export const BACK = ['meal-back', 'ci-list', 'mob-list', 'learn-list', 'sk-list', 'pl-list', 'ex-peek-back', 'ex-browse-back', 'rc-open'];
+export const BACK = ['meal-back', 'ci-list', 'mob-list', 'learn-list', 'sk-list', 'pl-list', 'ex-peek-back', 'ex-browse-back', 'rc-open', 'plus-open'];
 /** Boutons qui ouvrent une feuille de lecture ou une liste par-dessus une autre : Retour rend celle d'avant, à la même place. Depuis la loupe : tous.
     Jamais une feuille qui enregistre (série, charge, repas) : revenir dessus la validerait deux fois. */
-export const OPENS = ['ex-sheet', 'ex-peek', 'learn', 'rc-view', 'rc-new', 'rc-edit', 'ci-open', 'mob-open', 'sk-open', 'pl-open', 'session-open', 'act-see', 'away-open', 'out-open', 'ci-list', 'mob-list', 'sk-list', 'learn-list', 'pl-list', 'rc-open', 'act-other', 'he-past', 'tm-open', 'mv-open', 'pub-profile', 'pub-follows', 'note-open', 'shop-open', 'days-open', 'feel-sick', 'feel-help', 'care-open', 'rc-eat', 'he-edit', 'sk-test', 'sk-start'];
+export const OPENS = ['plus-open', 'period-open', 'ex-sheet', 'ex-peek', 'learn', 'rc-view', 'rc-new', 'rc-edit', 'ci-open', 'mob-open', 'sk-open', 'pl-open', 'session-open', 'act-see', 'away-open', 'out-open', 'ci-list', 'mob-list', 'sk-list', 'learn-list', 'pl-list', 'rc-open', 'act-other', 'he-past', 'tm-open', 'mv-open', 'pub-profile', 'pub-follows', 'note-open', 'shop-open', 'days-open', 'feel-sick', 'feel-help', 'care-open', 'rc-eat', 'he-edit', 'sk-test', 'sk-start', 'sm-open', 'sm-start', 'sm-keep', 'lf-open', 'lf-see', 'lf-more', 'wm-open', 'wm-day', 'wm-week', 'wm-swap', 'wm-new', 'wm-shop', 'sp-open', 'bm-open', 'by-open', 'pc-open', 'year-card', 'mv-prio', 'plus-stop'];
 /** Listes et bilans à refaire au retour si quelque chose a changé entre-temps (séance corrigée, recette renommée) ; les abonnements viennent du serveur : toujours. */
-export const REDO = ['ag-week', 'rc-open', 'rc-view', 'other-session', 'sk-list', 'sk-open', 'days-open', 'session-open', 'shop-open', 'pub-follows', 'feel-open', 'feel-sick', 'sick-open'];
+export const REDO = ['ag-week', 'rc-open', 'rc-view', 'other-session', 'sk-list', 'sk-open', 'days-open', 'session-open', 'shop-open', 'pub-follows', 'feel-open', 'feel-sick', 'sick-open', 'lf-open', 'wm-open', 'bm-open'];
 const ALWAYS = ['pub-follows', 'feel-open'];   // la feuille d'avant ne se devine pas de ses seuls boutons : réponses « Comment tu te sens ? », liste du serveur
 type By = { a: string; d: Record<string, string>; at: number };
-type Snap = { title: string; nodes: ChildNode[]; y: number; top: boolean; from: HTMLElement; at: number; by: By | null; v: number; ctx: Partial<typeof UI>; view: string; inner: [string, number][] };
+type Snap = { title: string; nodes: ChildNode[]; y: number; top: boolean; from: HTMLElement; at: number; by: By | null; v: number; ctx: Partial<typeof UI>; view: string; inner: [string, number, number][] };
 let stack: Snap[] = [], next: Snap | null = null, popping = false, tap: By | null = null, by: By | null = null;
 /** Ce qu'une feuille garde dans UI : l'assiette et son jour, la recette ou l'exercice en cours. Il revient avec elle (sinon l'assiette « d'hier soir » recevait le repas suivant). */
 const ctxNow = () => { const { tray, rcE, cx, pickFor, portion, customDay, mealSlot } = UI; return { tray, rcE, cx, pickFor, portion, customDay, mealSlot }; };
@@ -85,7 +85,7 @@ function popSheet() {
   try { if (again) ACTIONS[p.by.a]({ dataset: { ...p.by.d }, closest: () => null, back: true }); if (!again || titleNow() !== p.title) { $('#sheet-title').textContent = p.title; body.replaceChildren(...p.nodes); showSheet(); } } finally { popping = false; }
   const q = again && seek?.id ? document.getElementById(seek.id) as HTMLInputElement | null : null; if (q && q.value !== seek.value) { q.value = seek.value; q.dispatchEvent(new Event('input', { bubbles: true })); }   // liste refaite : la recherche aussi
   const fo: HTMLElement | null = again ? null : body.querySelector('[data-action="pub-follow"]'); if (fo) refreshFollowBtn(fo.dataset.id);   // suivi depuis la feuille quittée
-  body.scrollTop = p.y; for (const [id, y] of p.inner) { const e = document.getElementById(id); if (e) e.scrollTop = y; }
+  body.scrollTop = p.y; for (const [id, y, x] of p.inner) { const e = document.getElementById(id); if (e) { e.scrollTop = y; e.scrollLeft = x; } }   // v0.10.311 : de côté aussi (la page du bilan de l'année)
   if (p.from.isConnected) p.from.focus({ preventScroll: true });
   offer(back);
 }
@@ -121,7 +121,8 @@ if (typeof document !== 'undefined' && typeof document.addEventListener === 'fun
     // « Tous les circuits » en bas : la même chose que la flèche, à la même place dans la liste
     if (b.matches('button.plain') && BACK.includes(a) && stack.at(-1)?.by?.a === a) { e.stopPropagation(); buzz(6); popSheet(); return; }
     if (BACK.includes(a) && !OPENS.includes(a) || b.matches('button.plain') && BACK.includes(a)) { const back = takeDraft(); if (back) setTimeout(() => offer(back), 0); return; }
-    if (OPENS.includes(a) || (a === 'meal-pick' && !UI.tray) || (body.querySelector('#find-q') && a !== 'sheet-close')) next = { title: titleNow(), nodes: [...body.childNodes], y: body.scrollTop, top: $('#sheet').classList.contains('top'), from: b, at: Date.now(), by, v: DATA_V, ctx: ctxNow(), view: UI.feel?.view, inner: [...body.querySelectorAll('[id]')].filter((e) => e.scrollTop > 0).map((e): [string, number] => [e.id, e.scrollTop]) };
+    // v0.10.311 : un bouton marqué « Forme+ » ouvre l'offre par-dessus : Retour rend la feuille d'où l'on vient
+    if (OPENS.includes(a) || b.querySelector('.plus-tag') || (a === 'meal-pick' && !UI.tray) || (body.querySelector('#find-q') && a !== 'sheet-close')) next = { title: titleNow(), nodes: [...body.childNodes], y: body.scrollTop, top: $('#sheet').classList.contains('top'), from: b, at: Date.now(), by, v: DATA_V, ctx: ctxNow(), view: UI.feel?.view, inner: [...body.querySelectorAll('[id]')].filter((e) => e.scrollTop > 0 || e.scrollLeft > 0).map((e): [string, number, number] => [e.id, e.scrollTop, e.scrollLeft]) };
   }, true);
   // recherche : la feuille ne rétrécit plus à chaque lettre
   document.addEventListener('focusin', (e) => { const t = e.target as HTMLElement, p = t?.closest?.<HTMLElement>('.sheet-panel'); if (!p || !t.matches('[type="search"]') || p.classList.contains('hold')) return; p.style.setProperty('--hold', `${p.offsetHeight}px`); p.classList.add('hold'); });

@@ -1,3 +1,5 @@
+import { plusDot, plusTag } from './plus.ts';
+import { reviewDoors } from './review.ts';
 import { waterTxt } from './water.ts';
 import { actCounts } from './rank.ts';
 import { formeProg } from './day.ts';
@@ -94,9 +96,9 @@ export function openMuscle(g) {
   $('#sheet-title').textContent = tr(g);
   $('#sheet-body').innerHTML = `<div class="mv-sheet-head"><div class="stats three grow">
       <div class="stat"><b>${n}</b><span>${tr('ces 7 jours')}</span></div><div class="stat ${P >= lo && P <= hi ? 'good' : ''}"><b>${P}</b><span>${tr('prévu / sem.')}</span></div><div class="stat"><b>${lo}–${hi}</b><span>${tr('conseillé')}</span></div></div></div>
-    <div class="section-label" style="margin:14px 0 6px">${tr('Objectif pour ce muscle')}</div>
+    ${S.settings.advanced ? `<div class="section-label" style="margin:14px 0 6px">${tr('Objectif pour ce muscle')}${plusTag()}</div>
     <div class="seg mv-prio">${Object.entries(PRIO).map(([k, [l]]) => `<button class="${cur === k ? 'on' : ''}" data-action="mv-prio" data-g="${esc(g)}" data-v="${k}">${tr(l)}</button>`).join('')}</div>
-    <p class="small muted" style="margin-top:6px">${tr('{x} : {a} à {b} séries par semaine.', { x: tr(PRIO[cur][1]).replace(/^./, (c) => c.toUpperCase()), a: lo, b: hi })}</p>
+    <p class="small muted" style="margin-top:6px">${tr('{x} : {a} à {b} séries par semaine.', { x: tr(PRIO[cur][1]).replace(/^./, (c) => c.toUpperCase()), a: lo, b: hi })}</p>` : ''}
     <div class="section-label" style="margin:16px 0 4px">${adv === 'add' ? tr(pl(lo - P) ? 'Il manque {n} séries par semaine' : 'Il manque {n} série par semaine', { n: lo - P }) : adv === 'cut' ? tr(pl(P - hi) ? '{n} séries de trop par semaine' : '{n} série de trop par semaine', { n: P - hi }) : tr('Dans ton programme')}</div>
     ${exs.length ? exs.map(({ t, x }) => `<div class="list-item mv-ex" role="group" aria-label="${esc(tr(x.name))}"><span class="grow">${esc(tr(x.name))}<br><span class="small muted">${esc(tr(t.name))} · ${tr(pl(x.sets) ? '{n} séries' : '{n} série', { n: x.sets })}</span></span>
       <button class="icon" data-action="mv-set" data-id="${x.id}" data-d="-1" ${x.sets <= 1 ? 'disabled' : ''} aria-label="${tr('Une série de moins')}">${ic('minus')}</button>
@@ -121,6 +123,13 @@ export function muscleWeekly(span = 7, today = dk()) {
   for (const k of Object.keys(raw)) out[k] = Math.round((raw[k] * 7) / days);
   return out;
 }
+/** Les muscles sous le conseillé (et sous ce que le programme de Forme prévoit), pour des séries par semaine données : la carte « Séries par muscle » et le bilan du mois disent la même chose. */
+export function lowMuscles(sets, groups) {
+  // v0.10.309 : programme construit par Forme et suivi jusqu'au bout : rien n'est « un peu juste » (le bilan du lundi disait au même moment « Rien à changer »). Une séance manquée ou un programme à soi : on le dit toujours. Malade ou en pause (calm) : aucun compte à tenir
+  // Des séries retirées à la main, ou un muscle mis en priorité, comptent comme un choix à soi
+  const B = formeProg() && !progTouched() ? buildProgram(profileOf()) : null, less = !B || S.templates.some((t) => t.rotation && t.exercises?.some((x) => (B.find((b) => b.name === t.name)?.exercises.find((y) => norm(y.name) === norm(x.name))?.sets || 0) > x.sets));
+  const adv = !!S.settings.advanced, due = less ? null : plannedSets(); return groups.filter((g) => (sets[g] || 0) < Math.min(muscleRange(g)[0], due && !(adv && S.settings.musclePrio?.[g] === 'up') ? due[g] || 0 : Infinity));
+}
 export const MV_SPANS: [number, string][] = [[7, '7 jours'], [28, '4 semaines'], [84, '12 semaines']];
 export function muscleVolumeCard() {
   const span = [7, 28, 84].includes(UI.mvSpan) ? UI.mvSpan : 7;
@@ -135,16 +144,13 @@ export function muscleVolumeCard() {
     const full = Object.keys(MUSCLES).find((m) => shortGroup(m) === g);
     const inner = `${muscleBadge(full, 26)}<span class="mv-name">${esc(tr(g))}${adv && pr && pr !== 'norm' ? `<small class="mv-pr ${pr}">${tr(PRIO[pr][0])}</small>` : ''}</span>
       <span class="mv-bar"><i class="mv-zone" style="left:${(lo / max) * 100}%;width:${((hi - lo) / max) * 100}%"></i><i class="mv-fill" style="width:${(n / max) * 100}%"></i>${adv && plan[g] != null ? `<i class="mv-plan" style="left:${Math.min(100, (plan[g] / max) * 100)}%"></i>` : ''}</span>
-      <b class="mv-n">${n}</b>`;
+      <b class="mv-n">${n}<span class="sr-only"> ${tr(pl(n) ? 'séries' : 'série')}, ${tr('conseillé : {a} à {b}', { a: lo, b: hi })}</span></b>`;
     return adv ? `<button class="mv-row as-btn ${st}" style="--mc:${muscleColor(full)}" data-action="mv-open" data-g="${esc(g)}">${inner}</button>` : `<div class="mv-row ${st}" style="--mc:${muscleColor(full)}">${inner}</div>`;
   };
-  // v0.10.309 : programme construit par Forme et suivi jusqu'au bout : rien n'est « un peu juste » (le bilan du lundi disait au même moment « Rien à changer »). Une séance manquée ou un programme à soi : on le dit toujours. Malade ou en pause (calm) : aucun compte à tenir
-  // Des séries retirées à la main, ou un muscle mis en priorité, comptent comme un choix à soi
-  const B = formeProg() && !progTouched() ? buildProgram(profileOf()) : null, less = !B || S.templates.some((t) => t.rotation && t.exercises?.some((x) => (B.find((b) => b.name === t.name)?.exercises.find((y) => norm(y.name) === norm(x.name))?.sets || 0) > x.sets));
-  const due = less ? null : plannedSets(), low = groups.filter((g) => (sets[g] || 0) < Math.min(muscleRange(g)[0], due && !(adv && S.settings.musclePrio?.[g] === 'up') ? due[g] || 0 : Infinity));
+  const low = lowMuscles(sets, groups);
   return `<div class="card">
     <h2 style="margin-bottom:8px">${tr('Séries par muscle')}</h2>
-    <div class="seg mini portion-mode mv-span" role="group" aria-label="${tr('Période')}">${MV_SPANS.map(([v, l]) => `<button class="${span === v ? 'on' : ''}" data-action="mv-span" data-v="${v}" aria-pressed="${span === v}">${tr(l)}</button>`).join('')}</div>
+    <div class="seg mini portion-mode mv-span" role="group" aria-label="${tr('Période')}">${MV_SPANS.map(([v, l]) => `<button class="${span === v ? 'on' : ''}" data-action="mv-span" data-v="${v}" aria-pressed="${span === v}">${tr(l)}${v > 7 ? plusDot() : ''}</button>`).join('')}</div>
     ${S.sessions.length >= 3 && !calm() && low.length && low.length < groups.length ? `<div class="hint with-ic mv-low">${ic('info', 'blue')}<span>${tr(span > 7 ? 'Un peu juste en moyenne : {x}.' : 'Un peu juste cette semaine : {x}.', { x: esc(low.slice(0, 3).map((g) => tr(g)).join(', ')) })}</span></div>` : ''}
     <div class="mv-rows">${groups.map(row).join('')}</div>
     <p class="small muted" style="margin:10px 0 0">${span > 7 ? `${tr('Moyenne par semaine.')} ` : ''}${tr('La zone claire est la fourchette conseillée pour progresser.')}${S.settings.advanced ? ' ' + tr('Le trait : ce que ton programme prévoit par semaine. Touche un muscle pour régler son objectif.') : ''}</p>
@@ -245,7 +251,7 @@ export function monthCard(seg = '') {
   const today = dk(), ms = monthStart(today);
   const prevStart = monthStart(addDays(ms, -1)), prevSame = addDays(prevStart, daysBetween(ms, today));
   const a = periodStats(ms, today), b = periodStats(prevStart, [prevSame, addDays(ms, -1)].sort()[0]);
-  const delta = (x, y) => { if (!y) return ''; const p = Math.round(((x - y) / y) * 100); return p === 0 ? '<span class="muted">=</span>' : `<span class="${p > 0 ? 'up' : 'muted'}">${p > 0 ? '▲' : '▼'} ${Math.abs(p)}${tr(' %')}</span>`; };
+  const delta = (x, y) => { if (!y) return ''; const p = Math.round(((x - y) / y) * 100); return p === 0 ? '<span class="muted">=</span>' : `<span class="${p > 0 ? 'up' : 'muted'}"><span class="sr-only">${tr(p > 0 ? 'en hausse de' : 'en baisse de')} </span><span aria-hidden="true">${p > 0 ? '▲' : '▼'} </span>${Math.abs(p)}${tr(' %')}</span>`; };
   const name = fromKey(today).toLocaleDateString(LOC(), { month: 'long' });
   const total = S.sessions.length, allVol = S.sessions.reduce((t, s) => t + sessionVolume(s), 0);
   return `<div class="card">
@@ -258,8 +264,8 @@ export function monthCard(seg = '') {
       <div class="stat ${a.rec ? 'good' : ''}"><b>${a.rec}</b><span>${tr(pl(a.rec) ? 'records' : 'record')}</span></div>
     </div>
     ${total ? `<p class="small muted center" style="margin-top:12px">${allVol ? tr(total > 1 ? 'Depuis le début : {n} séances · {v} soulevés' : 'Depuis le début : {n} séance · {v} soulevés', { n: total, v: fmtTons(allVol) }) : tr(total > 1 ? 'Depuis le début : {n} séances' : 'Depuis le début : {n} séance', { n: total })}</p>` : ''}
+    ${total ? reviewDoors(yearToShare(today)) : ''}
     ${a.n || (+today.slice(8) <= 7 && periodStats(prevStart, addDays(ms, -1)).n) ? `<button class="plain block with-ic" data-action="month-card" style="margin-top:6px">${ic('share')}${tr('Partager le bilan du mois')}</button>` : ''}
-    ${yearToShare(today) ? `<button class="plain block with-ic" data-action="year-card" data-y="${yearToShare(today)}">${ic('trophy')}${tr('Partager le bilan de {y}', { y: String(yearToShare(today)) })}</button>` : ''}
   </div>`;
 }
 

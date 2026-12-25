@@ -160,7 +160,7 @@ export function sendable(d) {
 /** v0.9.73 · poids, mensurations et repas : en ligne par défaut, ou seulement sur ce téléphone (settings.bodyLocal). */
 /** v0.10.233 : le poids de départ et le poids visé (settings.plan) aussi sont des poids. */
 const noPlan = (s) => { if (!s || s.plan === undefined) return s; const { plan, ...x } = s; return x; };
-export const BODY_KEYS = ['weights', 'measures', 'meals', 'water', 'scans', 'mealSets'];
+export const BODY_KEYS = ['weights', 'measures', 'meals', 'water', 'scans', 'mealSets', 'menu'];
 /** Ce qui est encore sur le compte, dans une liste (pesées, repas types, règles) ou un journal par jour (repas, eau). */
 function stillThere(b, r) {
   if (Array.isArray(b)) return Array.isArray(r) ? b.filter((x) => r.some((y) => (x?.id ?? x?.date ?? x?.s) === (y?.id ?? y?.date ?? y?.s))) : [];
@@ -205,6 +205,8 @@ export function oneProgram(base, local, remote, merged) {
   if (st.profile) st.profile = take(st.profile, local.settings?.profile, ['days', 'minutes', 'cardio', 'cardioAct', 'cardioLv', 'cardioDays', 'renfoN', 'own']);
   return { ...merged, templates: next, settings: st };
 }
+/** v0.10.311 · Forme+ ne s'efface pas, il s'arrête (on: false) : absent, c'est qu'un appareil resté en 0.10.310 a repris un fichier ou tout effacé sans le connaître. */
+export const keepPlus = (l, r, m) => { const p = l?.settings?.plus || r?.settings?.plus; return p && m?.settings && !m.settings.plus ? { ...m, settings: { ...m.settings, plus: p } } : m; };
 /** Listes de mots (allergies) : ajoutées ou retirées de chaque côté, réunies à trois. */
 export function words3(base, l, r) {
   if (!Array.isArray(l) && !Array.isArray(r)) return undefined;
@@ -215,7 +217,7 @@ function applyMerged(m) {
   let cycle = m.settings?.healthCloud === true ? (m.cycle || { on: false }) : S.cycle;
   // v0.10.233 : mêmes règles notées à un jour près sur deux téléphones : une seule. Sur une copie : l'objet peut être celui du compte, comparé ensuite
   if (m.settings?.healthCloud === true && Array.isArray(cycle?.periods)) cycle = { ...cycle, periods: joinPeriods(cycle.periods) };
-  if (m.settings?.bodyLocal === true) m = { ...m, settings: { ...m.settings, plan: S.settings.plan }, weights: S.weights, measures: S.measures, meals: S.meals, water: S.water, scans: S.scans, mealSets: S.mealSets };   // v0.9.73 : jamais remplacés par le compte
+  if (m.settings?.bodyLocal === true) m = { ...m, settings: { ...m.settings, plan: S.settings.plan }, weights: S.weights, measures: S.measures, meals: S.meals, water: S.water, scans: S.scans, mealSets: S.mealSets, menu: S.menu };   // v0.9.73 : jamais remplacés par le compte
   setS(hydrate({ ...m, cycle, active: activeFor(m), owner: S.owner, lastBackup: S.lastBackup, care: S.care, outing: S.outing }));
   lossBefore(); save();
   onSynced?.();
@@ -314,7 +316,7 @@ async function syncOnce() {
     if (cut('bodyN')) b3 = { ...b3, ...Object.fromEntries(BODY_KEYS.filter((k) => b3[k]).map((k) => [k, stillThere(b3[k], r3[k])])) };
     if (cut('healthN') && b3.cycle) b3 = { ...b3, cycle: { ...b3.cycle, ...Object.fromEntries(['periods', 'log'].filter((k) => b3.cycle[k]).map((k) => [k, stillThere(b3.cycle[k], r3.cycle?.[k])])) } };   // accord pour le cycle retiré puis redonné : pareil
     // une copie : la fusion rend parfois l'objet du compte lui-même, et les retouches qui suivent faisaient croire qu'elles y étaient déjà
-    merged = { ...oneProgram(b3, l3, r3, merge3(b3, l3, r3, base ? 'local' : 'remote')) };
+    merged = { ...keepPlus(l3, r3, oneProgram(b3, l3, r3, merge3(b3, l3, r3, base ? 'local' : 'remote'))) };
     // seulement si les mots changent : l'ordre seul (décoché puis recoché) faisait se renvoyer la liste sans fin entre deux téléphones
     const avoid = words3(b3?.settings?.avoid, l3.settings?.avoid, r3.settings?.avoid), set = (l) => [...(l || [])].sort();
     if (avoid && merged.settings && !same(set(avoid), set(merged.settings.avoid))) merged.settings = { ...merged.settings, avoid };
@@ -369,7 +371,7 @@ export const phoneIsEmpty = () => !S.sessions.length && !S.weights.length && !Ob
 export const phoneHasPrivate = () => !!(S.cycle?.on || S.cycle?.periods?.length || S.measures?.length);
 /** v0.10.233 · le reste de ce qu'on peut avoir noté sans séance, ni pesée, ni repas : sport, recettes, objectifs, défis solo, fiches… */
 export const phoneHasMore = () => phoneHasPrivate() || Object.values(S.activities || {}).some((l: any) => l?.length > 0)
-  || ['mob', 'water', 'food', 'recipes', 'shop', 'goals', 'skills', 'customEx', 'exMemo', 'scans', 'mealSets'].some((k) => { const v = (S as any)[k]; return v && typeof v === 'object' && (Array.isArray(v) ? v.length : Object.keys(v).length) > 0; });
+  || ['mob', 'water', 'food', 'recipes', 'shop', 'goals', 'skills', 'customEx', 'exMemo', 'scans', 'mealSets', 'menu'].some((k) => { const v = (S as any)[k]; return v && typeof v === 'object' && (Array.isArray(v) ? v.length : Object.keys(v).length) > 0; });
 export const backupCount = (d) => (Array.isArray(d?.sessions) ? d.sessions.length : 0);
 
 /** Remplace les données du téléphone par la sauvegarde en ligne. Une copie de l'état d'avant reste à part. */
@@ -385,8 +387,10 @@ export async function restoreBackup(b, code = cloudState().rc) {
   // v0.10.106 : sauvegarde sans cycle lisible → le cycle suivi sur ce téléphone reste (il ne part jamais sans accord) ;
   // seulement si ce téléphone n'appartient pas à un autre compte
   const mine = !S.owner || S.owner === cloudUser()?.id;
+  const plus: any = S.settings.plus;
   setS(hydrate({ ...b.data, cycle: cycle || (mine && S.cycle?.on ? S.cycle : { on: false }), active: keepAct || null, care: S.care }));
   if (typeof health === 'boolean' && typeof S.settings.healthCloud !== 'boolean') S.settings.healthCloud = health;
+  if (mine && plus && plus.at > (S.settings.plus?.at || 0)) S.settings.plus = plus;   // v0.10.311 : Forme+ activé juste avant de se connecter (fin de la présentation) reste actif
   o.restoring = false; o.vaultLocked = locked; if (locked) delete o.rc; else if (code) { o.rc = code; o.rcAck = true; }
   o.backupAt = b.updated_at; cloudPut(o);
   lossBefore(); save();
@@ -512,7 +516,7 @@ export function importState(d): boolean | null {
   // v0.10.169 : les accords de ce téléphone (cycle en ligne, poids et repas gardés ici) ne viennent jamais d'un fichier
   const C = S.care, F = d.care && typeof d.care === 'object' && !Array.isArray(d.care) ? { ...d.care, ...(d.care.sick?.s >= addDays(dk(), -21) ? {} : { sick: null }) } : null;   // une maladie notée il y a des mois dans un vieux fichier ne revient pas
   const next = hydrate({ ...d, owner: S.owner, active: activeFor(d), care: !F || C?.zones?.length || C?.sick ? C : { ...C, ...F, ...(C?.after > 0 && (afterLeft() || !(F.after > 0)) ? { after: C.after, at: C.at } : { after: F.after, at: F.at }) },
-    settings: { ...(d.settings && typeof d.settings === 'object' ? d.settings : {}), healthN: S.settings.healthN, bodyN: S.settings.bodyN, healthCloud: S.settings.healthCloud, bodyLocal: S.settings.bodyLocal } });
+    settings: { ...(d.settings && typeof d.settings === 'object' ? d.settings : {}), healthN: S.settings.healthN, bodyN: S.settings.bodyN, plus: S.settings.plus, healthCloud: S.settings.healthCloud, bodyLocal: S.settings.bodyLocal } });
   const was = copyRead(), put = () => { try { localStorage.setItem(KEY, JSON.stringify(next)); return true; } catch (e) { return false; } };
   let kept = keepBefore(importWhy(), brought(next));   // v0.10.82 : l'import s'annule (Réglages › Données) ; avec un compte aussi
   if (!put()) { dropBefore(); kept = false; if (!put()) { copyBack(was); return null; } }   // la copie d'avant prenait la place (avant : « Fichier invalide »)
@@ -566,7 +570,7 @@ export function undoImport(): boolean {
   const no = new Set<string>(Array.isArray(imp) ? imp : []), c = S.care;
   const care = c && { ...c, zones: (c.zones || []).filter((z) => !no.has(`zone ${z.z} ${z.s}`)), sick: c.sick && no.has(`sick ${c.sick.s}`) ? null : c.sick, after: no.has('after') ? 0 : c.after };   // la zone d'un fichier repart avec lui
   // les accords de ce téléphone (cycle en ligne, poids et repas gardés ici) restent ceux d'aujourd'hui, jamais ceux de la copie
-  const next = hydrate({ ...addNoted({ ...prev }, now, new Set([...notedKeys(prev), ...no])), settings: { ...prev.settings, healthN: S.settings.healthN, bodyN: S.settings.bodyN, healthCloud: S.settings.healthCloud, bodyLocal: S.settings.bodyLocal }, owner: S.owner, active: activeFor(prev), care });
+  const next = hydrate({ ...addNoted({ ...prev }, now, new Set([...notedKeys(prev), ...no])), settings: { ...prev.settings, healthN: S.settings.healthN, bodyN: S.settings.bodyN, plus: S.settings.plus, healthCloud: S.settings.healthCloud, bodyLocal: S.settings.bodyLocal }, owner: S.owner, active: activeFor(prev), care });
   // l'état remis d'abord, puis la copie : jamais plus de place qu'il n'en faut à la fin
   const was = copyRead(), imp2 = brought(next); dropBefore();
   let ok = true; try { localStorage.setItem(KEY, JSON.stringify(next)); ok = keepBefore(importWhy(), imp2); } catch (e) { ok = false; }
