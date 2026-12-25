@@ -1,4 +1,4 @@
-import { meetRead, meets, whenTxt, openMeet, looseInvites, okd } from './meet.ts';
+import { meetRead, meets, whenTxt, openMeet, looseInvites, okd, meetFull, meetCut } from './meet.ts';
 import { thanks, known } from './moves.ts';
 import { dayPlan } from './day.ts';
 import { duoOf, duoSay, calm, calmTxt, halted, trainedOn, duoMe } from './duo.ts';
@@ -7,7 +7,7 @@ import { pl, tr, getLang } from './i18n.ts';
 import { FRIEND_WEEKS, avatar, dropSessionPhoto, feedPhotoPath, loadFeedPhotos, minPerKm, weeksOf } from './amis.ts';
 import { cloudCache, cloudMsg, cloudPut, cloudQueue, cloudRpc, cloudState, cloudUser } from './cloud.ts';
 import { $, bodySvg, daysBetween, distT, dk, DU, esc, fmtDate, muscleColor, MUSCLES, newExercise, S, smooth, UI, uid, weekStart, CATALOG, addDays } from './core.ts';
-import { ACTIONS_FRIENDS, agoTxt, duelProposals, idleDays, nameOf, shareOn, openFriendChallenges, andList, waitingFor } from './friends.ts';
+import { ACTIONS_FRIENDS, agoTxt, duelProposals, idleDays, nameOf, shareOn, openFriendChallenges, andList, waitingFor, friendsOnly } from './friends.ts';
 import { friendLv, levelForFriends, levelForPublic, lvLabel } from './level.ts';
 import { go, goTo } from './main.ts';
 import { PUB, isAdult, myPub, pubCache, pubOn, reportItem } from './public.ts';
@@ -59,26 +59,64 @@ export function commentsHTML(e, c, me, full = false) {   // full : le fil entier
 }
 export const cmCount = (id, c) => commentsOf(id, c).length;
 /* v0.10.264 · Phrases prêtes : un geste, trois au plus. Toujours enregistrées en français ; l'app les traduit à l'affichage (elles seules, jamais un texte écrit à la main). */
-export const SAY = ['Ce record, bravo !', 'Semaine bouclée, bien joué !', 'Ça fait plaisir de te revoir !', 'Belle sortie !', 'J\'y vais aussi aujourd\'hui !', 'Bien joué !', 'La prochaine, on la fait ensemble ?', 'Merci !', 'Et toi, c\'est quand la prochaine ?', 'Semaine bouclée à deux !', 'Merci à vous !'];
+export const SAY = ['Ce record, bravo !', 'Semaine bouclée, bien joué !', 'Ça fait plaisir de te revoir !', 'Belle sortie !', 'J\'y vais aussi aujourd\'hui !', 'Bien joué !', 'La prochaine, on la fait ensemble ?', 'Merci !', 'Et toi, c\'est quand la prochaine ?', 'Semaine bouclée à deux !', 'Merci à vous !', 'Oui, ça marche !', 'Pas cette fois', 'Tu l\'as senti comment, ce record ?', 'Plus facile que prévu !', 'Dur, mais c\'est passé !'];   // toujours ajouter à la fin : les places comptent
 /** Une question attend une réponse, pas un merci. */
 export const asks = (s) => String(s || '').includes('?');
-/** Ai-je répondu à ce mot ? « Merci Karim ! » ne répond pas à la question de Léa. */
-export const answered = (x, c = cloudCache(), me = cloudUser()?.id) => { const t = Date.parse(x.created_at), who = cleanStr(nameOf(x.user_id, c), 20); return (c?.comments || []).some((y) => { if (y.event_id !== x.event_id || y.user_id !== me || Date.parse(y.created_at) < t) return false; const m = asks(x.body) && /^Merci (.{1,60}) !$/.exec(String(y.body || '')); return !m || m[1].includes(who); }); };
+/** Ai-je répondu à ce mot ? « Merci Karim ! » ne répond pas à la question de Léa ; un rendez-vous proposé depuis répond à une question, et à « Oui, ça marche ! » (v0.10.286). */
+export const answered = (x, c = cloudCache(), me = cloudUser()?.id) => { const t = Date.parse(x.created_at), who = cleanStr(nameOf(x.user_id, c), 20); return (c?.comments || []).some((y) => { if (y.event_id !== x.event_id || y.user_id !== me || Date.parse(y.created_at) < t) return false; const m = asks(x.body) && /^Merci (.{1,60}) !$/.exec(String(y.body || '')); return !m || m[1].includes(who); }) || ((asks(x.body) || yesNo(x.body)) && (c?.nudges || []).some((n) => n.kind === 'duo' && n.from_user === me && n.to_user === x.user_id && Date.parse(n.created_at) >= t)); };
+/** « Merci ! », « Merci Léa et Tom ! », « merci beaucoup » : la conversation peut s'arrêter là. « Merci, pas samedi » répond à ma question : elle doit arriver. */
+export const isThanks = (s) => { const t = String(s || '').trim(); return /^(?:merci|thanks|thank you)(?!\p{L})(?!.*(?:\s\d|[,;!.…]\s*\p{L}|\s(?:mais|pas|non|plutôt|désolée?|but|not|sorry)(?!\p{L})))[^?]{0,23}$/iu.test(t) || /^Merci [^?!.]{1,20} et [^?!.]{1,20} !$/.test(t); };
+/** « Merci à toi ! » sous ma séance, alors que j'ai déjà parlé : c'est fini, rien à renvoyer. */
+export const closes = (x, c = cloudCache(), me = cloudUser()?.id) => isThanks(x.body) && (c?.comments || []).some((y) => y.event_id === x.event_id && y.user_id === me && Date.parse(y.created_at) < Date.parse(x.created_at));
+/** « Oui, ça marche ! » et « Pas cette fois » répondent sans clore : pas de « Merci » en face. */
+export const yesNo = (s) => [SAY[11], SAY[12]].includes(s);
+/** v0.10.286 · Les mots qui me répondent sous la séance d'un autre, du plus ancien au plus récent, trois jours au plus après mon geste. L'auteur : après mon bravo ou mon mot.
+    Un autre ami : s'il répond à ma question ou en pose une juste après moi ; son « Bien joué ! » est pour l'auteur. on : c'est à moi de répondre (personne d'autre n'a parlé entre nous deux). */
+export function toMe(c = cloudCache(), me = cloudUser()?.id) {
+  const at = (y) => Date.parse(y.created_at), hid = new Set<any>(cloudState().cmHidden || []), all = (c?.comments || []).filter((y) => !hid.has(y.id)), mine = new Set<any>([...all.filter((y) => y.user_id === me), ...(c?.cheers || []).filter((y) => y.from_user === me)].map((y) => y.event_id)), out: { x: any; e: any; on: boolean }[] = [];
+  for (const x of all) {
+    if (x.user_id === me || !mine.has(x.event_id) || !known(x.user_id, c)) continue;
+    const e = [...(c.feed || []), ...(c.gfeed || [])].find((y) => y.id === x.event_id); if (!e || e.user_id === me || thanksOther(x, e, c, me)) continue;   // « Merci Sofia ! » n'est pas pour moi
+    const t = at(x), own = x.user_id === e.user_id, before = all.filter((y) => y.event_id === e.id && at(y) < t).sort((p, q) => at(p) - at(q)), said = before.filter((y) => y.user_id === me).pop();
+    const last = Math.max(0, said ? at(said) : 0, ...(own ? cheersOf(e.id, c).filter((y) => y.from_user === me && at(y) < t).map(at) : [])); if (!last || t - last >= 3 * 864e5) continue;
+    const q = !!said && asks(said.body) && (own || !SAY.includes(said.body)), on = q || !before.some((y) => y.user_id !== me && y.user_id !== x.user_id && at(y) > last);
+    if (!own && (isThanks(x.body) || (SAY.includes(x.body) && !yesNo(x.body)) || !(q || (on && asks(x.body))))) continue;
+    out.push({ x, e, on });
+  }
+  return out.sort((p, q) => at(p.x) - at(q.x));
+}
+/** Le bouton sous un mot reçu : « Proposer un jour » quand on me propose la prochaine ensemble (sauf si je suis en pause, ou si une proposition est déjà partie), sinon « Répondre ». */
+export const replyTo = (x, id, c = cloudCache(), me = cloudUser()?.id) => (x.body === SAY[6] && !calm() && friendsOnly(c).some((f) => f.id === x.user_id) && !meetFull(x.user_id, c, me) ? { btn: tr('Proposer un jour'), act: 'duo-open', d: { id: x.user_id } } : { btn: tr('Répondre'), act: 'post-reply', d: { id: String(id) } }) as { btn: string; act: string; d: Record<string, string> };
+/** La question qui attend ma réponse sous cette séance ; jamais celle d'un inconnu du fil public. */
+const askedMe = (e, c, me) => (e.user_id === me ? commentsOf(e.id, c).filter((x) => x.user_id !== me && known(x.user_id, c)) : toMe(c, me).filter((y) => y.on && y.e.id === e.id).map((y) => y.x)).filter((x) => asks(x.body) && !answered(x, c, me)).pop();
+/** « Combien ? », « Quand ? » : ni oui ni non n'y répond. */
+const OPEN = /(?:^|[^\p{L}])(?:comment|combien|quand|où|quoi|qui|pourquoi|quel(?:le)?s?|qu.est|how|what|when|where|who|which|why)(?!\p{L})/iu;
 export const sayShown = (s, author = false) => { const t = String(s || ''), m = /^Merci (.{1,50}) !$/.exec(t); return SAY.includes(t) ? tr(t) : m && getLang() !== 'fr' && (m[1].split(' et ').every((n) => Object.values<any>(cloudCache()?.names || {}).some((y) => cleanStr(y, 20) === n)) || (author && m[1].split(' et ').every((n) => /^\p{Lu}/u.test(n)))) ? tr('Merci {x} !', { x: m[1].replace(' et ', ` ${tr('et')} `) }) : t; };
-export function sayFor(e, c, me, today = dk()): string[] {
-  const d = e.data || {}, L = [], said = new Set<string>(commentsOf(e.id, c).filter((x) => x.user_id === me).map((x) => x.body));
+export function sayFor(e, c, me, today = dk(), now = new Date()): string[] {
+  const d = e.data || {}, L = [], said = new Set<string>(commentsOf(e.id, c).filter((x) => x.user_id === me).map((x) => x.body)), q = askedMe(e, c, me);
+  if (q) return q.body === SAY[13] ? [SAY[14], SAY[15]] : OPEN.test(q.body) ? [] : [SAY[11], SAY[12]];   // v0.10.286 : on m'a posé une question, les phrases y répondent ; une question ouverte s'écrit
   if (e.user_id === me) L.push('Merci !', 'Et toi, c\'est quand la prochaine ?');
   else {
     const f = (c?.friends || []).find((x) => x.id === e.user_id && x.status === 'friend'); if (!f) return [];
-    const w = weeksOf(f.sum, today), day = dk(new Date(e.created_at)), prev = (c.feed || []).find((x) => x.user_id === e.user_id && ['session', 'cardio'].includes(x.kind) && x.created_at < e.created_at);
-    if (recOf(d).length) L.push(SAY[0]);
+    const w = weeksOf(f.sum, today), day = dk(new Date(e.created_at)), rec = recOf(d).length > 0;
+    if (backAgain(e, f, c, today)) L.push(SAY[2]);
+    if (rec) L.push(SAY[0], SAY[13]);
     if (w && w.wk[0] >= w.pw && f.sum?.last === day) L.push(SAY[1]);
-    if (prev && daysBetween(dk(new Date(prev.created_at)), day) >= 10) L.push(SAY[2]);
     if (e.kind === 'cardio') L.push(SAY[3]);
-    if (day === today && !calm(today) && !trainedOn(today) && ['go', 'late'].includes(dayPlan(today)?.k || '')) L.push(SAY[4]);
-    L.push(SAY[5], SAY[6]);
+    if (day === today && now.getHours() < 20 && !calm(today) && !trainedOn(today) && ['go', 'late'].includes(dayPlan(today)?.k || '')) L.push(SAY[4]);   // « J'y vais aussi aujourd'hui ! », pas à 21 h
+    if (!rec) L.push(SAY[5]);
+    if (!calm(today)) L.push(SAY[6]);
   }
   return L.filter((x) => !said.has(x)).slice(0, 3);
+}
+/** v0.10.286 · Cette séance est-elle un retour, après dix jours ou plus ? Un sport noté ou une séance gardée pour soi compte dans ses semaines sans passer par le fil : là, la personne n'était pas partie. */
+export function backAgain(e, f, c = cloudCache(), today = dk()) {
+  const w = weeksOf(f?.sum, today); if (!w || !['session', 'cardio'].includes(e?.kind)) return false;
+  const D = [...new Set<string>((c?.feed || []).filter((x) => x.user_id === e.user_id && ['session', 'cardio'].includes(x.kind)).map((x) => dk(new Date(x.created_at))))], k = dk(new Date(e.created_at)), p = D.filter((x) => x < k).sort().pop(), at = (x) => Math.max(0, Math.round(daysBetween(weekStart(x), weekStart(today)) / 7));
+  if (!p) return w.wk[at(k) + 1] === 0 && w.wk[at(k) + 2] === 0 && w.wk.slice(at(k) + 3).some((n) => n > 0);   // sa séance d'avant n'est plus dans le fil : deux semaines vides
+  // onze jours entre un mardi et un samedi, à deux séances par semaine : aucune semaine manquée, elle n'était pas partie
+  const kept = [...Array(at(p) - at(k) + 1)].every((_, i) => (w.wk[at(k) + i] || 0) + (i ? 0 : daysBetween(k, addDays(weekStart(k), 6))) >= w.pw);
+  return daysBetween(p, k) >= 10 && !kept && w.wk.slice(at(k), at(p) + 1).reduce((t, n) => t + n, 0) <= D.filter((x) => x >= weekStart(p) && x <= addDays(weekStart(k), 6)).length;
 }
 const sayHTML = (e, c, me, ask = false) => { const L = sayFor(e, c, me); return L.length ? `<div class="cm-say">${ask ? `<small>${tr('Un mot avec ?')}</small>` : ''}${L.map((t) => `<button class="chip" data-action="cm-quick" data-id="${e.id}" data-t="${esc(t)}">${esc(tr(t))}</button>`).join('')}</div>` : ''; };
 export async function sendComment(id, form = null, text = '') {
@@ -158,7 +196,7 @@ export function bravoTxt(cheers, c, me, owner) {
 }
 /** Pied d'une séance : Bravo, qui l'a dit, commentaires. */
 export function reactBar(e, c, me) {
-  const cheers = cheersOf(e.id, c), n = cmCount(e.id, c), txt = !cheers.length && Date.now() - Date.parse(e.created_at) > 864e5 ? '' : bravoTxt(cheers, c, me, e.user_id);   // « Félicite Julie en premier » : le jour même, pas six jours après
+  const cheers = cheersOf(e.id, c), n = cmCount(e.id, c), txt = !cheers.length && (UI.allBravo || Date.now() - Date.parse(e.created_at) > 864e5) ? '' : bravoTxt(cheers, c, me, e.user_id);   // « Félicite Julie en premier » : le jour même, pas six jours après, ni sous un « Bravo à tous »
   return `<div class="am-foot">${bravoBtn(e, cheers, me)}${bravoStack(cheers, c, me)}<span class="am-said">${txt}</span>
     <button class="am-cm${UI.cmOpen === e.id ? ' on' : ''}" data-action="cm-open" data-id="${e.id}" aria-label="${n ? tr(pl(n) ? '{n} commentaires, commenter' : '{n} commentaire, commenter', { n }) : tr('Commenter')}">${ic('chat')}${n ? `<small>${n}</small>` : ''}</button></div>`;
 }
@@ -172,7 +210,11 @@ export function dayOf(iso, today = dk()) {
   const w = fmtDate(k, n < 7 ? { weekday: 'long' } : { day: 'numeric', month: 'long' });
   return w.charAt(0).toUpperCase() + w.slice(1);
 }
-export const exOf = (d) => (Array.isArray(d?.ex) ? d.ex : []).filter((x) => typeof x === 'string').map((x) => cleanStr(x, 32)).filter(Boolean).slice(0, 10);
+/** Les noms voyagent coupés à 32 caractères : l'exercice entier du catalogue. v0.10.286 : à l'écran aussi (« Planche sur les genoux (secondes », jamais traduit). */
+export const wholeEx = (n: string) => { if (n.length < 30) return n; const all: string[] = Object.values<any>(CATALOG).flat().map((c) => c[0]); return all.includes(n) ? n : all.find((c) => cleanStr(c, 32).trim() === n) || n; };
+/** Coupé, ce nom convient à deux exercices, avec haltère ou au poids du corps : à l'écran, seulement ce qui est sûr. */
+export const TWIN: Record<string, string> = { 'Soulevé de terre roumain une jam': 'Soulevé de terre roumain une jambe' };
+export const exOf = (d) => (Array.isArray(d?.ex) ? d.ex : []).filter((x) => typeof x === 'string').map((x) => cleanStr(x, 32).trim()).filter(Boolean).slice(0, 10).map((x) => TWIN[x] || wholeEx(x));
 export const recOf = (d) => (Array.isArray(d?.rn) ? d.rn : []).map((x) => cleanStr(x, 60)).filter(Boolean);
 export const groupsOf = (d) => [...new Set<any>((Array.isArray(d?.g) ? d.g : []).map(String))].slice(0, 4);
 /** La séance où qu'elle soit : mon fil, un club, ou le fil public. */
@@ -189,7 +231,7 @@ export function postDetailHTML(e, c, me, pub = null) {
   const t = new Date(e.created_at), hm = `${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}`;
   const big = cardio ? [['Durée', `${v.min} min`], ...(v.km ? [['Distance', distT(v.km)], ['Allure', `${minPerKm(v.min, v.km)} /${DU()}`]] : [])]
     : [['Durée', `${v.min} min`], ['Séries', v.sets], ...(ex.length ? [['Exercices', ex.length]] : []), ...(v.rec ? [['Records', v.rec]] : [])];
-  const isRec = (n) => rn.some((r) => cleanStr(r, 32) === n);
+  const isRec = (n) => rn.some((r) => cleanStr(r, 32).trim() === cleanStr(n, 32).trim());
   const n = cheers.length;
   return `<div class="pd" data-post="${e.id}">
     <div class="am-post-h">${avatar(e.user_id, who, mine)}<span class="grow"><b>${mine ? tr('Toi') : esc(who)}</b><small>${tr('{d} à {t}', { d: dayOf(e.created_at), t: hm })} · ${tr(cardio ? 'Cardio' : 'Musculation')}</small></span>${mine && d.u ? visChip(e) : ''}</div>
@@ -246,9 +288,7 @@ export function openPostMenu(id) {
 /* ---------- « Faire cette séance » et séance à deux ---------- */
 /** Séance hors programme à partir de noms d'exercices : mes charges connues, sinon celles du catalogue. */
 export function startNamed(name, names) {
-  // v0.10.263 : les noms voyagent coupés à 32 caractères ; on retrouve l'exercice entier (27 du catalogue devenaient inconnus, sans charge)
-  const all: string[] = Object.values<any>(CATALOG).flat().map((c) => c[0]), whole = (n) => (n.length < 30 || all.includes(n) ? n : all.find((c) => cleanStr(c, 32).trim() === n) || n);
-  const ex = (Array.isArray(names) ? names : []).map((n) => whole(cleanStr(n, 60))).filter(Boolean).slice(0, 10).map((n) => newExercise(n));
+  const ex = (Array.isArray(names) ? names : []).map((n) => wholeEx(cleanStr(n, 60))).filter(Boolean).slice(0, 10).map((n) => newExercise(n));
   if (!ex.length) { toast(tr('Pas d\'exercices à reprendre')); return false; }
   startSession(null, { tpl: { id: `x-${uid()}`, name: cleanStr(name, 40) || 'Séance', exercises: ex } });
   return true;
@@ -328,19 +368,15 @@ export function notifs(c = cloudCache(), me = cloudUser()?.id) {
     const st = challengeState(d) as any, oid = d.mine ? d.x : Object.keys(d.peers || {})[0]; if (st.alone || !oid || (calm() && !st.won)) continue;
     out.push({ at: d.mdAt || new Date(`${addDays(d.e, 2)}T00:00`).toISOString(), ic: 'swords', txt: tr(st.perfect ? 'Duel avec {x} : 100 % chacun, match parfait' : 'Duel avec {x} : {a} % pour toi, {o} % en face', { x: b(nameOf(oid, c)), a: st.v, o: st.other }), act: 'ch-open', id: d.id });
   }
-  for (const x of openFriendChallenges(c, me)) out.push({ at: x.created_at, ic: 'flag', txt: tr('{x} a lancé « {c} »', { x: b(nameOf(x.owner, c)), c: esc(chName(x)) }), act: 'am-tab', k: 'challenges', btn: tr('Rejoindre'), bact: 'fr-join', bid: x.id });
+  for (const x of openFriendChallenges(c, me)) out.push({ at: x.created_at, ic: 'flag', txt: tr('{x} a lancé « {c} »', { x: b(nameOf(x.owner, c)), c: esc(chName(x)) }), act: 'am-tab', k: 'challenges', ...(calm() ? {} : { btn: tr('Rejoindre'), bact: 'fr-join', bid: x.id }) });
   const evs = (u) => c.feed.filter((e) => e.user_id === u && ['session', 'cardio'].includes(e.kind)).sort((p, q) => Date.parse(p.created_at) - Date.parse(q.created_at)), saw = new Set();
   for (const n of c.nudges.filter((y) => y.from_user === me && (y.kind || 'nudge') === 'nudge')) {
-    const t = Date.parse(n.created_at), e = evs(n.to_user).find((y) => Date.parse(y.created_at) > t); if (!e || Date.parse(e.created_at) - t > 72 * 36e5 || saw.has(e.id)) continue;
+    const t = Date.parse(n.created_at), e = evs(n.to_user).find((y) => Date.parse(y.created_at) > t); if (!e || Date.parse(e.created_at) - t > 30 * 864e5 || saw.has(e.id)) continue;   // v0.10.286 : la première séance après le signe, un mois au plus (qui a décroché le lit le jour où il revient)
     saw.add(e.id); const did = cheersOf(e.id, c).some((y) => y.from_user === me);
     out.push({ at: e.created_at, ic: 'check', txt: tr('{x} a fait sa séance après ton signe', { x: b(nameOf(n.to_user, c)) }), act: 'nt-post', id: e.id, ...(did ? {} : { btn: tr('Bravo'), bact: 'fr-cheer', bid: e.id, bk: 'bravo' }) });
   }
-  for (const x of c.comments || []) {
-    const e = c.feed.find((y) => y.id === x.event_id); if (!e || e.user_id === me || x.user_id !== e.user_id) continue;
-    if (thanksOther(x, e, c, me)) continue;   // « Merci Sofia ! » n'est pas pour moi
-    const t = Date.parse(x.created_at), mineAt = [...cheersOf(e.id, c).filter((y) => y.from_user === me), ...(c.comments || []).filter((y) => y.event_id === e.id && y.user_id === me)].map((y) => Date.parse(y.created_at)).filter((y) => y < t);
-    if (mineAt.length && t - Math.max(...mineAt) < 3 * 864e5) out.push({ at: x.created_at, ic: 'chat', txt: tr('{x} t\'a répondu : « {c} »', { x: b(nameOf(x.user_id, c)), c: esc(cleanStr(sayShown(x.body), 60)) }), act: 'nt-post', id: e.id });
-  }
+  const rep = (m) => ({ btn: m.btn, bact: m.act, bid: m.d.id });
+  for (const { x, e, on } of toMe(c, me)) out.push({ at: x.created_at, ic: 'chat', txt: tr('{x} t\'a répondu : « {c} »', { x: b(nameOf(x.user_id, c)), c: esc(cleanStr(sayShown(x.body), 60)) }), act: 'nt-post', id: e.id, ...(on && !isThanks(x.body) && !answered(x, c, me) ? rep(replyTo(x, e.id, c, me)) : {}) });
   /** « Merci » : tant que je n'ai rien écrit sous ma séance depuis leur dernier geste, pendant sept jours. */
   const merci = (id, at, who, ids, said = (c.comments || []).some((y) => y.event_id === id && y.user_id === me && y.created_at >= at)) => (Date.now() - Date.parse(at) < 7 * 864e5 && mineEv.has(id) && ids.some((u) => known(u, c)) && !said ? { btn: tr('Merci'), bact: 'cm-quick', bid: id, bt: thanks(who) } : {});
   for (const f of c.friends.filter((x) => x.status === 'received')) out.push({ at: f.since || f.at || new Date().toISOString(), ic: 'user', txt: tr('{x} veut t\'ajouter à ses amis', { x: b(f.name) }), act: 'am-tab', k: 'feed' });
@@ -351,11 +387,11 @@ export function notifs(c = cloudCache(), me = cloudUser()?.id) {
     const names = andList(who);
     out.push({ at: list.map((x) => x.created_at).sort().pop(), ic: 'heart', txt: tr(who.length > 1 ? '{x} ont réagi à {e}' : '{x} a réagi à {e}', { x: b(names), e: evName(id) }), act: 'nt-post', id, ...merci(id, list.map((x) => x.created_at).sort().pop(), who, list.map((x) => x.from_user)) });
   }
-  for (const x of (c.comments || []).filter((y) => y.to_user === me && y.user_id !== me)) out.push({ at: x.created_at, ic: 'chat', txt: tr('{x} a commenté {e} : « {c} »', { x: b(nameOf(x.user_id, c)), e: evName(x.event_id), c: esc(cleanStr(sayShown(x.body), 60)) }), act: 'nt-post', id: x.event_id, ...((m) => (m.btn && asks(x.body) ? { btn: tr('Répondre'), bact: 'post-reply', bid: x.event_id } : m))(merci(x.event_id, x.created_at, [nameOf(x.user_id, c)], [x.user_id], answered(x, c, me)) as any) });
+  for (const x of (c.comments || []).filter((y) => y.to_user === me && y.user_id !== me)) out.push({ at: x.created_at, ic: 'chat', txt: tr('{x} a commenté {e} : « {c} »', { x: b(nameOf(x.user_id, c)), e: evName(x.event_id), c: esc(cleanStr(sayShown(x.body), 60)) }), act: 'nt-post', id: x.event_id, ...((m) => (m.btn && (asks(x.body) || yesNo(x.body)) ? rep(replyTo(x, x.event_id, c, me)) : m))(merci(x.event_id, x.created_at, [nameOf(x.user_id, c)], [x.user_id], answered(x, c, me) || closes(x, c, me)) as any) });
   const MT = meets(c, me), amis = new Set<any>(c.friends.filter((x) => x.status === 'friend').map((x) => x.id));
   for (const n of c.nudges.filter((y) => y.to_user === me)) {
     if (!amis.has(n.from_user)) continue;
-    const md = n.kind === 'duo' ? meetRead(n.data?.n, n.created_at) : null;
+    const md = n.kind === 'duo' ? meetRead(n.data?.n, n.created_at) : null; if (md && meetCut(n, n.from_user)) continue;   // j'ai dit que je ne pouvais plus
     if (md && md.at + 2 * 36e5 < Date.now()) {   // v0.10.266 · passé sans que j'aie répondu : je l'apprends quand même, une semaine
       if (!calm() && Date.now() - md.at < 7 * 864e5 && !c.nudges.some((y) => y.from_user === me && y.to_user === n.from_user && y.kind === 'duo' && (y.data?.n === n.data.n || y.created_at > n.created_at)) && !okd(n.id))
         out.push({ at: n.created_at, ic: 'calendar', txt: tr('{x} t\'avait proposé une séance {d}', { x: b(nameOf(n.from_user, c)), d: md.day === addDays(dk(), -1) ? tr('hier') : md.day === dk() ? tr('aujourd\'hui') : fmtDate(md.day, { weekday: 'long' }) }), act: 'fr-open', id: n.from_user, btn: tr('Proposer un jour'), bact: 'duo-open', bid: n.from_user });
@@ -366,7 +402,7 @@ export function notifs(c = cloudCache(), me = cloudUser()?.id) {
       out.push({ at: n.created_at, ic: 'calendar', txt: asked ? tr('{x} vient {w}', { x: b(nameOf(n.from_user, c)), w }) : tr('{x} te propose « {s} » {w}', { x: b(nameOf(n.from_user, c)), s: esc(tr(md.name)), w }), act: 'fr-open', id: n.from_user, ...(m?.st === 'ask' ? { btn: tr('Je viens'), bact: 'meet-yes', bid: m.id } : m?.st === 'ok' && asked ? { btn: tr('Mon agenda'), bact: 'meet-ics', bid: m.id } : {}) });
     } else if (n.kind === 'duo') out.push({ at: n.created_at, ic: 'users', txt: tr('{x} te propose de faire « {s} » ensemble', { x: b(nameOf(n.from_user, c)), s: esc(n.data?.n ? tr(n.data.n) : tr('sa séance')) }), act: 'fr-open', id: n.from_user, ...(calm() || !looseInvites(c, me).some((y) => y.id === n.id) ? {} : { btn: tr('Faire la séance'), bact: 'duo-go', bid: n.id }) });
     else if (n.kind === 'club') out.push({ at: n.created_at, ic: 'users', txt: tr('{x} t\'invite dans le club « {c} »', { x: b(nameOf(n.from_user, c)), c: esc(n.data?.n || '') }), act: 'club-inv-see', id: n.id, btn: tr('Voir') });
-    else out.push({ at: n.created_at, ic: 'bell', txt: tr(calm() ? '{x} pense à toi' : '{x} t\'attend à la salle', { x: b(nameOf(n.from_user, c)) }), act: 'fr-open', id: n.from_user, ...(calm() || !waitingFor(c, me).includes(n) ? {} : { btn: tr('Proposer un jour'), bact: 'duo-open', bid: n.from_user }) });
+    else out.push({ at: n.created_at, ic: 'bell', txt: tr(calm() ? '{x} pense à toi' : '{x} t\'attend pour ta prochaine séance', { x: b(nameOf(n.from_user, c)) }), act: 'fr-open', id: n.from_user, ...(calm() || !waitingFor(c, me).includes(n) ? {} : { btn: tr('Proposer un jour'), bact: 'duo-open', bid: n.from_user }) });
   }
   if (!calm()) for (const x of duelProposals(c, me)) out.push({ at: x.created_at || new Date().toISOString(), ic: 'swords', txt: tr('{x} te propose un duel', { x: b(nameOf(x.owner, c)) }), act: 'am-tab', k: 'challenges' });
   return out.filter((x) => x.at).sort((a, b) => Date.parse(b.at) - Date.parse(a.at)).slice(0, 30);

@@ -5,9 +5,9 @@ import { clubMembers, clubWeek } from './clubs.ts';
 import { S, UI, addDays, daysBetween, dk, esc, weekStart, aside } from './core.ts';
 import { calm, duoAll, duoMe, nudgeable, weekLeft } from './duo.ts';
 import { commentsOf } from './feedlife.ts';
-import { friendsOnly, nameOf, nudgedToday, onlineSumLine, watched } from './friends.ts';
+import { friendsOnly, nameOf, nudgedToday, onlineSumLine, watched, andList, openFriendChallenges } from './friends.ts';
 import { meets, EARLY } from './meet.ts';
-import { activeChallenges, chGoal, chName, chVal, challengeState, ordSfx } from './social.ts';
+import { activeChallenges, chGoal, chName, chVal, challengeState, ordSfx, chSpan, social } from './social.ts';
 import { ic } from './ui.ts';
 
 /* Forme · after.ts (v0.10.264) : ce qui se passe avec les autres une fois l'effort fait.
@@ -33,7 +33,8 @@ export function socialGain(id: string, c = cloudCache(), today = dk()): Line[] {
   const lastOf = (u) => (c.feed || []).find((e) => e.user_id === u && SESS.includes(e.kind));
   // 0 · un rendez-vous tenu
   const rdv = meets(c, me, +new Date(`${today}T00:00`)).filter((m) => m.st === 'ok' && m.day === today && m.at <= Date.now() + EARLY && m.at > Date.now() - 4 * 36e5).pop();   // celui de cette séance, pas celui de ce soir
-  if (rdv) out.push({ html: tr('Ton rendez-vous avec {x}, c\'est fait.', { x: b(nameOf(rdv.u, c)) }), ...(quiet ? {} : { btn: tr('Remettre ça'), act: 'duo-open', d: { id: rdv.u } }) });
+  const la = rdv && (c.feed || []).some((e) => e.user_id === rdv.u && SESS.includes(e.kind) && Math.abs(Date.parse(e.created_at) - Date.now()) < 2 * 36e5);   // v0.10.286 : sa séance est arrivée ; sinon on ne dit pas « c'est fait » à qui y est allé seul
+  if (rdv) out.push({ html: la ? tr('Ton rendez-vous avec {x}, c\'est fait.', { x: b(nameOf(rdv.u, c)) }) : tr('Rendez-vous avec {x} : ta séance est notée.', { x: b(nameOf(rdv.u, c)) }), ...(quiet ? {} : { btn: tr('Remettre ça'), act: 'duo-open', d: { id: rdv.u } }) });
   // 1 · une semaine bouclée à deux
   for (const { f, d } of now.duos) {
     const p = old.duos.find((x) => x.f.id === f.id)?.d; if (!p || p.now || !d.now) continue;
@@ -41,8 +42,8 @@ export function socialGain(id: string, c = cloudCache(), today = dk()): Line[] {
     out.push({ html: tr(pl(d.n) ? 'Semaine bouclée avec {x} : {n} semaines à deux.' : 'Semaine bouclée avec {x} : {n} semaine à deux.', { x: b(f.name), n: d.n }), ...(e && !said ? { btn: tr('Lui dire'), act: 'cm-quick', d: { id: String(e.id), t: 'Semaine bouclée à deux !' } } : {}) });
   }
   // 2 · quelqu'un m'attendait
-  const wait = (c.nudges || []).find((n) => (n.kind || 'nudge') === 'nudge' && n.to_user === me && friendsOnly(c).some((f) => f.id === n.from_user) && Date.now() - Date.parse(n.created_at) < 72 * 36e5);
-  if (wait && shared) out.push({ html: tr('{x} t\'attendait. Ta séance est dans son fil.', { x: b(nameOf(wait.from_user, c)) }), feed: true });
+  const wait = (c.nudges || []).find((n) => (n.kind || 'nudge') === 'nudge' && n.to_user === me && friendsOnly(c).some((f) => f.id === n.from_user) && Date.now() - Date.parse(n.created_at) < 30 * 864e5 && !S.sessions.some((s) => s.id !== id && (s.end || 0) > Date.parse(n.created_at)));   // v0.10.286 : ma première séance depuis son signe, un mois au plus
+  if (wait && shared) out.push({ html: quiet ? `${tr('{x} pense à toi', { x: b(nameOf(wait.from_user, c)) })}.` : tr('{x} t\'attendait. Ta séance est dans son fil.', { x: b(nameOf(wait.from_user, c)) }), feed: true });
   if (!quiet) {
     // 3 · ma semaine est faite, la sienne peut encore l'être
     if (old.mine.wk[0] < old.mine.pw && now.mine.wk[0] >= now.mine.pw) {
@@ -99,10 +100,21 @@ export function lastWeekTxt(W) {
   const n = W.done.map((f) => f.name);
   return W.me ? tr('{x} avez bouclé la semaine.', { x: people([...n.slice(0, 2), ...(n.length > 2 ? [n.length === 3 ? n[2] : tr('{n} autres', { n: n.length - 2 })] : []), tr('toi')]) }) : tr(n.length > 1 ? '{x} ont bouclé la semaine.' : '{x} a bouclé la semaine.', { x: people(n) });
 }
+/** v0.10.286 · Le défi d'équipe qui vient de finir : ce qu'on a fait ensemble, puis de quoi repartir (d). Avant, un défi raté finissait sans un mot, et l'app reproposait le même.
+    Raté : ce qui a été fait plus un, trois au moins, jamais plus que l'ancien. En pause, on ne propose rien et on ne parle que d'une réussite. */
+export function teamEnd(c = cloudCache(), me = cloudUser()?.id, today = dk()) {
+  const x = c && me ? social().challenges.filter((y) => y.team && !y.guild && y.t === 's' && y.e < today && y.e >= addDays(weekStart(today), -7) && Object.keys(y.peers || {}).length).sort((p, q) => q.e.localeCompare(p.e))[0] : null;
+  if (!x || !((+c.at || 0) >= +new Date(`${addDays(x.e, 1)}T00:00`))) return null;   // les scores des autres n'ont pas été relus depuis la fin
+  const st: any = challengeState(x, today), len = daysBetween(x.s, x.e) + 1, quiet = calm(today); if (st.v < 1 || (quiet && !st.won)) return null;
+  const v = { x: andList(Object.keys(x.peers).map((id) => b(nameOf(id, c)))), v: st.v, g: x.g, d: chSpan(x.s, x.e) }, g = st.won ? x.g : Math.min(x.g, Math.max(3, st.v + 1)), s = weekStart(today);
+  const html = st.won ? tr('Avec {x} : {v} séances sur {g}, réussi.', v) : tr(pl(st.v) ? 'Avec {x} : {v} séances sur {g} {d}.' : 'Avec {x} : {v} séance sur {g} {d}.', v), live = activeChallenges();
+  const free = !quiet && weekLeft(today) >= 5 && len % 7 === 0 && live.length < 3 && !live.some((y) => y.team && !y.guild) && !openFriendChallenges(c, me).some((y) => y.team);   // quelqu'un a déjà relancé : on le rejoint
+  return { id: String(x.id), v: st.v, g: x.g, html, q: free ? st.won ? tr('On remet ça ?') : tr('On repart sur {n} ?', { n: g }) : '', d: free ? { t: 's', g: String(g), s, e: addDays(s, len - 1), team: '1' } : null };
+}
 /** Lundi et mardi, dans le bilan de la semaine de l'accueil. */
 export function weekFriendsRow(today = dk()) {
-  const W = lastWeek(cloudCache(), cloudUser()?.id, today), t = lastWeekTxt(W); if (!t) return '';
-  return `<div class="wk-row wk-fr">${ic('users')}<span class="grow">${t}</span>${W.ids.length ? `<button class="tinted mini" data-action="mv-all" data-ids="${W.ids.join(',')}">${tr('Bravo')}</button>` : ''}</div>`;
+  const W = lastWeek(cloudCache(), cloudUser()?.id, today), t = lastWeekTxt(W), E = teamEnd(undefined, undefined, today);
+  return `${t ? `<div class="wk-row wk-fr">${ic('users')}<span class="grow">${t}</span>${W.ids.length ? `<button class="tinted mini" data-action="mv-all" data-ids="${W.ids.join(',')}">${tr('Bravo')}</button>` : ''}</div>` : ''}${E ? `<div class="wk-row wk-fr">${ic('flag')}<span class="grow">${E.html}${E.q ? ` ${E.q}` : ''}</span>${E.d ? `<button class="tinted mini" data-action="ch-pick" ${attrs(E.d)}>${tr('Proposer')}</button>` : ''}</div>` : ''}`;
 }
 /** Lundi et mardi, en haut de Défis, à la place d'un classement où tout le monde est à zéro. */
 export function lastWeekCard(c, me, today = dk()) {

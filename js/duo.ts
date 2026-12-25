@@ -1,5 +1,5 @@
 import { lastWeek, lastWeekTxt } from './after.ts';
-import { pl, tr } from './i18n.ts';
+import { pl, tr, getLang } from './i18n.ts';
 import { FRIEND_WEEKS, avatar, weekBoard, weeksOf, fairWeeks } from './amis.ts';
 import { recovLeft, sickOn } from './care.ts';
 import { cloudCache, cloudUser, foreignData, cloudState } from './cloud.ts';
@@ -8,7 +8,7 @@ import { dayPlan } from './day.ts';
 import { friendsOnly, lastDay } from './friends.ts';
 import { mamaAlert, mamaQuiet, postRest } from './mama.ts';
 import { countedActDays, pauseOn } from './rank.ts';
-import { isDay, social } from './social.ts';
+import { isDay, social, ordSfx } from './social.ts';
 import { ic } from './ui.ts';
 
 /* Forme · duo.ts (v0.10.263) : ce qu'on tient à deux, semaine après semaine.
@@ -32,7 +32,7 @@ export const weekLeft = (today = dk()) => 7 - daysBetween(weekStart(today), toda
 /** Il manque « need » séances : est-ce encore possible d'ici dimanche, à une par jour ? */
 export const canDo = (need, trainedToday, today = dk()) => need <= weekLeft(today) - (trainedToday ? 1 : 0);
 /** Peut-on le demander ? Une séance, oui ; deux ou plus, seulement si elles tiennent avec du repos (trois en trois jours, non), au rythme du programme de la personne. */
-export const fairAsk = (need, trainedToday, pw, today = dk()) => { const days = weekLeft(today) - (trainedToday ? 1 : 0); return need <= days && (need <= 1 || need / days <= Math.max(2 / 3, pw / 7 + 0.05)); };
+export const fairAsk = (need, trainedToday, pw, today = dk(), left = weekLeft(today)) => { const days = left - (trainedToday ? 1 : 0); return need <= days && (need <= 1 || need / days <= Math.max(2 / 3, pw / 7 + 0.05)); };
 /** Relancer quelqu'un pour sa semaine : si c'est raisonnable, et si la personne n'a pas décroché. */
 export function nudgeable({ f, d }, today = dk(), c = cloudCache()) {
   const k = lastDay(f, c), idle = k ? daysBetween(k, today) : 99;
@@ -115,19 +115,21 @@ export function duoRow({ f, d }, me, today = dk()) {
   return `<button class="duo-row${warn ? ' warn' : ''}" data-action="fr-open" data-id="${esc(f.id)}"><span class="am-pod">${avatar(me, '', true)}${avatar(f.id, f.name)}</span>
     <span class="grow"><b>${t}</b>${plain ? '' : `<small>${s}</small>`}</span>${d.n ? `<span class="duo-n">${ic('flame')}</span>` : ic('chevR', 'chev')}</button>`;
 }
-/** Amis › Défis, « Cette semaine » : chacun sur son programme, puis les séries à deux. */
-export function weekBlock(c, me, today = dk()) {
-  const rows = weekBoard(c, today), left = weekLeft(today);
-  if (rows.length < 2) return '';
-  const i = rows.findIndex((r) => r.me), shown = rows.length <= 4 ? rows : i < 3 ? rows.slice(0, 3) : [...rows.slice(0, 2), rows[i]];   // trois lignes et « Voir tout » : lancer un défi reste visible sans défiler
-  const mine = rows[i], need = mine ? Math.max(0, mine.goal - mine.done) : 0;
+/** Sous le classement ouvert : ce qu'il me reste, quand c'est raisonnable de le dire. */
+export function weekSay(rows, today = dk()) {
+  const left = weekLeft(today), mine = rows.find((r) => r.me), need = mine ? Math.max(0, mine.goal - mine.done) : 0;
   const say = !mine || (need && calm(today)) ? '' : rows.every((r) => !r.done) && left > 5 ? tr('Nouvelle semaine : tout le monde repart ensemble.') : calm(today) ? '' : !need ? tr('Ta semaine est faite, bien joué.')
     : ['go', 'late'].includes(dayPlan(today)?.k || 'go') && fairAsk(need, trainedOn(today), mine.goal, today) && !tooLate(today) ? tr(pl(need) ? 'Encore {n} séances pour boucler ta semaine.' : 'Encore {n} séance pour boucler ta semaine.', { n: need }) : '';
-  const idle = left >= 6 && rows.every((r) => !r.done) && !!lastWeekTxt(lastWeek(c, me, today));   // lundi matin : la semaine finie suffit, pas un classement de zéros
-  if (idle && !say) return '';
-  return `<div class="section-label am-lbl"><span>${tr('Cette semaine')}</span><small class="muted">${left > 1 ? tr('{n} jours restants', { n: left }) : tr('dernier jour')}</small></div>
-    ${rows.length > 1 && idle ? `<p class="small muted wk-say wk-new">${say}</p>` : rows.length > 1 ? `<div class="card am-lb wk-lb">${shown.map((r) => boardRow(r, rows.length)).join('')}
-      ${say ? `<p class="small muted wk-say">${say}</p>` : ''}${rows.length > 4 ? `<button class="plain block mini" data-action="am-board">${tr('Voir tout ({n})', { n: rows.length })}</button>` : ''}</div>` : ''}`;
+  return say;
+}
+/** v0.10.286 · Amis › Défis, « Cette semaine » : ma place en une ligne, le classement entier s'ouvre d'un geste (« Classement », dans le Fil, ouvre le même). À deux, les deux scores ; à zéro, qui est en tête plutôt qu'un zéro. */
+export function weekBlock(c, me, today = dk()) {
+  const rows = weekBoard(c, today), r = rows.find((x) => x.me), zero = rows.every((x) => !x.done);
+  if (rows.length < 2 || !r || (zero && weekLeft(today) >= 6 && !!lastWeekTxt(lastWeek(c, me, today)))) return '';   // lundi matin : la semaine finie suffit, pas un classement de zéros
+  const names = (L) => (L.length > 2 ? tr('{n} amis', { n: L.length }) : L.map((x) => esc(x.name)).join(` ${tr('et')} `)), pair = rows.filter((x) => !x.me && !x.quiet && x.pos === r.pos), o = rows.find((x) => !x.me), n = { p: `${r.pos}<sup>${getLang() !== 'en' && r.pos === 1 && S.settings.profile?.sex === 'f' ? 're' : ordSfx(r.pos)}</sup>`, a: r.done, b: r.goal, x: names(pair) };
+  const txt = r.quiet ? tr('Cette semaine : {x}', { x: calmTxt(r.done, today) }) : zero ? tr(weekLeft(today) > 5 ? 'Nouvelle semaine : tout le monde repart ensemble.' : 'Classement de la semaine') : rows.length < 3 ? tr('Cette semaine : toi {a}/{b}, {x} {c}/{d}', { ...n, x: esc(o.name), c: o.done, d: o.goal })
+    : !r.done ? tr('Cette semaine : {x} en tête', { x: names(rows.filter((x) => x.pos === 1 && !x.quiet)) }) : tr(pair.length ? 'Cette semaine : tu es {p} avec {x}, {a}/{b}' : 'Cette semaine : tu es {p}, {a}/{b}', n);
+  return `<button class="ch-line wk-one" data-action="am-board">${ic('trophy')}<span class="grow">${txt}</span>${ic('chevR', 'chev')}</button>`;
 }
 /** Amis › Défis, « Semaines à deux » (v0.10.265 : « série » voulait déjà dire autre chose à la salle). */
 export function duoBlock(c, me, today = dk()) {
@@ -141,5 +143,5 @@ export function boardRow(r, n, av = avatar(r.id, r.name, r.me)) {
   const pos = r.ratio >= 1 ? `<span class="pos ok">${ic('check')}</span>` : `<span class="pos">${n > 2 && r.done ? r.pos : '·'}</span>`;
   const ami = !r.me && !!cloudCache()?.friends?.some((f) => f.id === r.id && f.status === 'friend'), tag = ami ? 'button' : 'div';
   return `<${tag} class="am-lb-row ${r.me ? 'me' : ''}"${ami ? ` data-action="fr-open" data-id="${esc(r.id)}"` : ''}>${pos}${av}<span class="grow">${esc(r.name)}</span>
-    <span class="am-bar" aria-hidden="true"><i style="width:${Math.round(r.ratio * 100)}%"></i></span><span class="pts" aria-label="${tr('{a} séances sur {b}', { a: r.done, b: r.goal })}">${r.done}/${r.goal}</span></${tag}>`;
+    <span class="am-bar" aria-hidden="true"><i style="width:${Math.round(r.ratio * 100)}%"></i></span><span class="pts" aria-label="${tr(pl(r.done) ? '{a} séances sur {b}' : '{a} séance sur {b}', { a: r.done, b: r.goal })}">${r.done}/${r.goal}</span></${tag}>`;
 }

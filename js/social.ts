@@ -1,4 +1,4 @@
-import { calm, trainedOn } from './duo.ts';
+import { calm, trainedOn, fairAsk } from './duo.ts';
 import { inSess } from './pace.ts';
 import { softAct } from './cardio.ts';
 import { LOC, getLang, own, pl, tr } from './i18n.ts';
@@ -184,10 +184,14 @@ export function challengeTitle(t, g, s, e, x?) {
   if (t === 'p') return 'Duel de la semaine';
   return `+${kg(g)} % sur ${x}`;
 }
+/** « en 2 semaines », « en décembre », « en 10 jours », dans la langue de l'écran. */
+export function chSpan(s, e) {
+  const d = daysBetween(s, e) + 1, month = s.slice(8) === '01' && addDays(e, 1).slice(8) === '01';
+  return month ? tr('en {m}', { m: fromKey(s).toLocaleDateString(LOC(), { month: 'long' }) }) : d % 7 === 0 && d <= 84 ? tr(pl(d / 7) ? 'en {n} semaines' : 'en {n} semaine', { n: d / 7 }) : tr(pl(d) ? 'en {n} jours' : 'en {n} jour', { n: d });
+}
 /** Le même titre, traduit pour l'affichage seulement : le titre enregistré (et envoyé aux amis) reste en français. */
 export function chTitleTr(t, g, s, e, x?) {
-  const d = daysBetween(s, e) + 1, month = s.slice(8) === '01' && addDays(e, 1).slice(8) === '01';
-  const span = month ? tr('en {m}', { m: fromKey(s).toLocaleDateString(LOC(), { month: 'long' }) }) : d % 7 === 0 && d <= 84 ? tr(pl(d / 7) ? 'en {n} semaines' : 'en {n} semaine', { n: d / 7 }) : tr(pl(d) ? 'en {n} jours' : 'en {n} jour', { n: d });
+  const span = chSpan(s, e);
   if (t === 's') return tr('{g} séances {span}', { g, span });
   if (t === 'v') return tr('{g} tonnes {span}', { g: kg(g), span });
   if (t === 'c') return tr('{g} min de cardio {span}', { g, span });
@@ -254,8 +258,9 @@ export function chBoard(c, mine = challengeValue(c)) {
 }
 const chAmount = (c, x) => (c.t === 's' ? tr(pl(Math.ceil(x)) ? '{n} séances' : '{n} séance', { n: Math.ceil(x) }) : c.t === 'v' ? `${kg(Math.ceil(x * 10) / 10)} t` : `${Math.ceil(x / 10) * 10} min`);
 /** Rythme (lancé en cours de mois « à ton rythme », il n'est pas « en retard » tant que le reste tient dans mon programme) : où il faudrait en être aujourd'hui pour finir à temps, et ce qu'il faut par semaine (séances, tonnes, minutes). */
-export function chPace(c, st = challengeState(c), today = dk()) {
-  if (!['s', 'v', 'c'].includes(c.t) || st.soon || st.over || st.won || (!c.team && calm(today))) return null;   // enceinte, malade, en pause : aucun retard à rattraper
+export function chPace(c, st = challengeState(c), today = dk(), now = new Date()) {
+  const n = Object.keys(c.peers || {}).length;
+  if (!['s', 'v', 'c'].includes(c.t) || st.soon || st.over || st.won || calm(today) || (c.team && !n)) return null;   // enceinte, malade, en pause : aucun rythme à tenir, même en équipe (« encore 4 séances en 5 jours ») ; seul dans l'équipe : on attend quelqu'un (v0.10.286)
   const total = daysBetween(c.s, c.e) + 1, done = Math.min(total, daysBetween(c.s, today) + 1), daysLeft = total - done + 1;
   const expect = (c.g * done) / total, rest = Math.max(0, c.g - st.v), slack = c.t === 's' ? 1 : c.g / total;
   const need = daysLeft <= 7 ? tr(pl(daysLeft) ? 'encore {a} en {n} jours' : 'encore {a} en {n} jour', { a: chAmount(c, rest), n: daysLeft }) : tr('{a} par semaine', { a: chAmount(c, (rest / daysLeft) * 7) });
@@ -263,7 +268,10 @@ export function chPace(c, st = challengeState(c), today = dk()) {
   let k = 'ok', txt = tr('Dans les temps · {x}', { x: need }), short = tr('Dans les temps · {x}', { x: wk });
   if (c.t === 's' && !c.team && rest > daysLeft) { k = 'out'; txt = tr(pl(daysLeft) ? 'Hors de portée : {a} pour {n} jours' : 'Hors de portée : {a} pour {n} jour', { a: chAmount(c, rest), n: daysLeft }); short = tr('Hors de portée'); }
   else if (st.v - expect >= slack) { k = 'ahead'; txt = tr(rest > 1 || c.t !== 's' ? 'En avance · {x} suffisent' : 'En avance · {x} suffit', { x: need }); short = tr('En avance'); }
-  else if (expect - st.v >= slack && !(c.t === 's' && !c.team && rest <= Math.round(((S.settings.perWeek || 3) * daysLeft) / 7))) { k = 'behind'; txt = c.team ? tr('En retard · il faut à l\'équipe {x}', { x: need }) : tr('En retard · il faut {x}', { x: need }); short = tr('En retard · {x}', { x: wk }); }
+  else if (expect - st.v >= slack && !(c.t === 's' && !c.team && rest <= Math.round(((S.settings.perWeek || 3) * daysLeft) / 7))) {
+    // v0.10.286 : le dernier soir, ou s'il faudrait à chacun plus qu'il n'est raisonnable de demander, on se tait
+    if ((daysLeft === 1 && now.getHours() >= 19) || (c.t === 's' && daysLeft <= 7 && !fairAsk(Math.ceil(rest / (c.team ? n + 1 : 1)), trainedOn(today), S.settings.perWeek || 3, today, daysLeft))) return null;
+    k = 'behind'; txt = c.team ? tr('En retard · il faut à l\'équipe {x}', { x: need }) : tr('En retard · il faut {x}', { x: need }); short = tr('En retard · {x}', { x: wk }); }
   return { mark: Math.min(1, done / total), k, txt, short };
 }
 const sup = (n) => `${n}<sup>${ordSfx(n)}</sup>`;

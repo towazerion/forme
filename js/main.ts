@@ -61,7 +61,7 @@ import { shareSend, shareSession } from './share.ts';
 import { ACTIONS_SOCIAL, handleIncoming, incomingFromUrl, social } from './social.ts';
 import { csvExport, openMuscle } from './stats.ts';
 import { cloudWipeData, forgetSync, photoForget, photoSync, importState, undoImport } from './sync.ts';
-import { SH, T, setSheetExit, applyTheme, buzz, closeSheet, ic, kbWatch, keepAwake, openChoices, openStepper, renderStep, stepAsk, stepClear, restWords, restoreRest, shiftTimer, showSheet, srSay, startRest, stopTimer, themeTxt, watchHeadings, toast, unfold, setModal, announceRest } from './ui.ts';
+import { SH, T, setSheetExit, applyTheme, buzz, closeSheet, ic, kbWatch, keepAwake, openChoices, openStepper, renderStep, stepAsk, stepClear, restWords, restoreRest, shiftTimer, showSheet, srSay, startRest, stopTimer, themeTxt, watchHeadings, toast, unfold, setModal, announceRest, sheetAt } from './ui.ts';
 import type { Ev } from './types.ts';
 
 /* Forme · main.ts : Présentation, actions (data-action) et démarrage de l'app.
@@ -1132,7 +1132,7 @@ export const ACTIONS = {
     const fn = SH.onOk; closeSheet(); fn?.(v);
   },
   // v0.10.211 : fermer la liste d'exercices pendant la saisie d'une séance passée ramène à la saisie (elle n'est pas perdue)
-  'sheet-close': () => { if (UI.pickFor === 'hist' && UI.hE) return edSheet(); edLeave(); closeSheet(); },
+  'sheet-close': (el?) => { if (el?.classList?.contains('sheet-backdrop') && Date.now() - sheetAt < 450) return; if (UI.pickFor === 'hist' && UI.hE) return edSheet(); edLeave(); closeSheet(); },
   'timer-add': (el) => {
     shiftTimer(+el.dataset.sec); if (T.on) announceRest(Math.max(0, Math.round((T.end - Date.now()) / 1000)));
     // v0.10.235 : le repos réglé vaut pour les séries suivantes du même exercice ; le programme, seulement si on le demande au bilan

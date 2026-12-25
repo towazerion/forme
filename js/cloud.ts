@@ -252,7 +252,7 @@ export const dropLost = () => { const o = cloudState(); if (o.lost) { delete o.l
 export function cloudForget() {
   const o = cloudState();
   for (const k of ['session', 'profile', 'cache', 'rc', 'rcAck', 'vaultLocked', 'backupAt', 'backupErr', 'backupSize', 'seenAt', 'sharedOnce', 'restoring', 'photoDel',
-    'notifSeen', 'syncAt', 'cmHidden', 'photoTidyAt', 'play', 'loc', 'inv', 'invAsk', 'meetOk', 'noadd', 'feedAt', 'lost', 'undone']) delete o[k];   // v0.9.89 : rien de l'ancien compte ne reste pour le suivant
+    'notifSeen', 'syncAt', 'cmHidden', 'photoTidyAt', 'play', 'loc', 'inv', 'invAsk', 'meetOk', 'cant', 'noadd', 'feedAt', 'lost', 'undone']) delete o[k];   // v0.9.89 : rien de l'ancien compte ne reste pour le suivant
   o.queue = [];
   cloudPut(o);
 }

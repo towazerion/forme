@@ -3,7 +3,7 @@ import { activeDuel, ordSfx } from './social.ts';
 import { meetOn, usualMin } from './meet.ts';
 import { calm } from './duo.ts';
 import { ACTIONS } from './main.ts';
-import { weekFriendsRow } from './after.ts';
+import { weekFriendsRow, teamEnd } from './after.ts';
 import { cardioGroups, trackOf } from './cardio.ts';
 import { CIRCUITS, circuitMoves } from './circuits.ts';
 import { GOALS, profileOf, buildProgram } from './plan.ts';
@@ -241,7 +241,8 @@ export function weekCard(today = dk()) {
   const line = (icon, txt, sub = '') => `<div class="wk-row">${ic(icon)}<span><b>${txt}</b>${sub ? `<small>${sub}</small>` : ''}</span></div>`;
   // v0.10.264 : une ligne d'abord (la carte entière repoussait calories et pesée d'un demi-écran) ; ouverte d'un geste
   const sum = [F.n ? ses(F) : '', F.foodDays >= 3 ? `${nf(F.kcal)} kcal` : '', F.dW != null && !mamaNoGoal() ? `${round1(F.dW) > 0 ? '+' : ''}${bwN(F.dW)} ${BU()}` : ''].filter(Boolean).join(' · ') || tr(pl(F.foodDays) ? '{n} jours de repas notés' : '{n} jour de repas noté', { n: F.foodDays });
-  if (!UI.weekOpen && !foodLow(today)) return `<button class="card week-line" data-action="more" data-k="weekOpen" aria-expanded="false">${ic('calendar')}<span class="grow"><b>${tr('La semaine dernière')}</b><small>${sum}</small></span>${ic('chevR', 'chev')}</button>`;
+  const E = teamEnd(undefined, undefined, today), eq = E ? ` · ${tr('en équipe, {a} sur {b}', { a: E.v, b: E.g })}` : '';   // v0.10.286 : replié, le bilan restait muet sur le défi d'équipe
+  if (!UI.weekOpen && !foodLow(today)) return `<button class="card week-line" data-action="more" data-k="weekOpen" aria-expanded="false">${ic('calendar')}<span class="grow"><b>${tr('La semaine dernière')}</b><small>${sum}${eq}</small></span>${ic('chevR', 'chev')}</button>`;
   return `<div class="card week-card"><div class="row between nowrap"><h2>${tr('Ta semaine {x}', { x: weekSpan(ws) })}</h2></div>
     ${F.n ? line('dumbbell', ses(F), `${nf(F.min)} min${F.recs && !mamaQuiet() ? ` · ${tr(pl(F.recs) ? '{n} records' : '{n} record', { n: F.recs })}` : ''}`) : ''}
     ${weekLog(today).find((w) => w.ws === ws)?.status === 'joker' && !calm(today) && streak(today).n > 0 ? line('flame', tr('Ta série continue'), tr('Une semaine incomplète par mois ne la coupe pas.')) : ''}

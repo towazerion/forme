@@ -1,7 +1,7 @@
 import { meetLines, metOn } from './meet.ts';
 import { lastWeekCard } from './after.ts';
 import { firstFriendHTML, movesCard } from './moves.ts';
-import { boardRow, weekLeft, lateAfter, duoAll, duoSay, weekBlock, duoRow, duoBlock, calm, calmTxt } from './duo.ts';
+import { boardRow, weekLeft, lateAfter, duoAll, duoSay, weekBlock, duoRow, duoBlock, calm, calmTxt, weekSay } from './duo.ts';
 import { pl, tr } from './i18n.ts';
 import { AFTER, VIEWS } from './consts.ts';
 import { drawCard, loadImg, openCard, sessionContent } from './cardsLazy.ts';
@@ -85,6 +85,7 @@ export function boardCard(c, card = true) {
   return `<div class="${card ? 'card ' : ''}am-lb">
     <div class="am-lb-h"><span>${card ? `<b>${tr('Classement de la semaine')}</b>` : ''}<small>${tr('séances faites sur prévues')} · ${left > 1 ? tr('fin dans {n} jours', { n: left }) : tr('dernier jour')}</small></span>${ic('trophy')}</div>
     ${rows.map((r) => boardRow(r, rows.length)).join('')}
+    ${weekSay(rows) ? `<p class="small muted wk-say">${weekSay(rows)}</p>` : ''}
   </div>`;
 }
 

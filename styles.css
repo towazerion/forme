@@ -2431,8 +2431,8 @@ button.busy { opacity: .6; pointer-events: none; }
 .am-lb-row .pos { width: 18px; text-align: center; font-weight: 800; color: var(--muted); }
 .am-lb-row.me { font-weight: 750; }
 .am-lb-row.me .pos { color: var(--brand); }
-.am-lb-row .grow { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.am-bar { width: 88px; height: 6px; border-radius: 3px; background: var(--hair); overflow: hidden; flex-shrink: 0; }
+.am-lb-row .grow { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.am-bar { flex: 0 99999 88px; min-width: 32px; height: 6px; border-radius: 3px; background: var(--hair); overflow: hidden; }   /* v0.10.286 : la barre se serre avant le prénom */
 .am-bar i { display: block; height: 100%; border-radius: 3px; background: linear-gradient(90deg, #ff8a3d, #ff5a6e); }
 .am-lb-row .pts { width: 36px; text-align: right; font-variant-numeric: tabular-nums; font-weight: 750; }
 .am-post { padding: 14px 16px; }
@@ -3021,7 +3021,6 @@ span.am-rb.zero { opacity: .45; }
 .wk-fr b { display: inline; } .wk-fr .grow { min-width: 0; line-height: 1.35; } .wk-fr button { flex: none; min-height: 38px; font-size: 0.875rem; }
 .lw-card { padding: 14px 16px 8px; }
 .lw-faces { display: flex; } .lw-faces .am-av { width: 40px; height: 40px; box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--green); } .lw-faces .am-av + .am-av { margin-left: 8px; }
-.wk-new { margin: 0 4px 12px; }
 .nt-row .mini { min-height: 38px; padding: 0 14px; font-size: 0.875rem; }
 /* v0.10.264 · « À toi de jouer », premier ami, phrases prêtes */
 .mv-card { padding: 14px 16px 8px; }
@@ -3057,7 +3056,12 @@ span.am-rb.zero { opacity: .45; }
 .tabs button.wait .ic { position: relative; }
 .tabs button.wait::after { content: ""; position: absolute; top: 8px; left: calc(50% + 8px); width: 9px; height: 9px; border-radius: 50%; background: #ff375f; box-shadow: 0 0 0 2px var(--bg); }
 /* v0.10.263 · Défis : le classement de la semaine et les séries à deux */
-.wk-lb { margin-top: 0; padding: 8px 16px 12px; }
+.wk-one .grow { white-space: normal; line-height: 1.35; }
+.wk-one sup { font-size: 0.7em; line-height: 0; }
+.mv-line span.mv-go { min-height: 0; }
+.cl-see { min-height: 42px; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; text-align: left; font: inherit; letter-spacing: inherit; color: inherit; }
+.cl-see b { display: block; font-weight: 650; }
+.meet-no { margin: 0; }
 .am-lb-row .pos.ok { color: var(--green-ink); display: grid; place-items: center; }
 .am-lb-row .pos.ok .ic { width: 18px; height: 18px; margin: 0; }
 .wk-say { margin: 8px 0 0; }

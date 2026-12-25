@@ -284,8 +284,10 @@ export function watchHeadings() {
     new MutationObserver(() => markHeadings(el)).observe(el, { childList: true, subtree: true });
   }
 }
+/** v0.10.286 : heure d'ouverture de la feuille. Le 2e toucher d'un double appui sur « Un mot ? », en haut de l'écran, tombait sur le fond et la refermait aussitôt. */
+export let sheetAt = 0;
 export function showSheet() {
-  const s = $('#sheet');
+  const s = $('#sheet'); if (s.hidden) sheetAt = Date.now();
   clearTimeout(sheetTimer);
   // v0.10.183 : feuille remplacée sur place (fin de séance, remplacement d'exercice) : l'heure est notée pour que le 2e toucher d'un double appui ne frappe pas le nouveau bouton au même endroit (main.ts)
   if (!s.hidden) s.dataset.swap = String(Date.now());

@@ -33,6 +33,8 @@ export function meetRead(n: string, sent: string | number): { name: string; at: 
 }
 /** Oui dit par message (propositions croisées) : rangé avec mes données, donc su par tous mes appareils. */
 export const okd = (id) => !!social().meetOk?.[String(id)] || (cloudState().meetOk || []).includes(String(id));
+/** v0.10.286 · « Je ne peux plus venir », message parti : ce rendez-vous quitte mes écrans (le serveur n'annule rien, l'autre l'apprend par le message). Reproposé ensuite à la même heure, il revient. */
+export const meetCut = (n, u: string) => +(cloudState().cant?.[`${u}|${n.data?.n}`] || 0) >= Date.parse(n.created_at);
 export const EARLY = 30 * 6e4;   // une séance finie moins d'une demi-heure avant l'heure dite compte pour le rendez-vous
 export interface Meet { u: string; id: string; name: string; raw: string; at: number; day: string; ex: string[]; st: 'ask' | 'wait' | 'ok' }
 /** Mes rendez-vous à venir, un par ami (le dernier proposé l'emporte) : ask = à moi de répondre, wait = j'attends, ok = c'est dit. */
@@ -40,7 +42,7 @@ export function meets(c = cloudCache(), me = cloudUser()?.id, now = Date.now(), 
   if (!c || !me) return [];
   const out: Meet[] = [], all = (c.nudges || []).filter((n) => n.kind === 'duo').sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
   for (const f of friendsOnly(c)) {
-    const L = all.filter((n) => (n.from_user === me && n.to_user === f.id) || (n.from_user === f.id && n.to_user === me)), live = L.map((n) => ({ n, r: meetRead(n.data?.n, n.created_at) })).filter(({ r }) => r && r.at + OVER >= now);
+    const L = all.filter((n) => ((n.from_user === me && n.to_user === f.id) || (n.from_user === f.id && n.to_user === me)) && !meetCut(n, f.id)), live = L.map((n) => ({ n, r: meetRead(n.data?.n, n.created_at) })).filter(({ r }) => r && r.at + OVER >= now);
     const add = ({ n, r }, only = false) => { const both = L.some((y) => y.from_user !== n.from_user && y.data?.n === n.data.n) || okd(n.id); if (both || !only) out.push({ u: f.id, id: String(n.id), ...r, raw: n.data.n, ex: Array.isArray(n.data?.ex) ? n.data.ex : [], st: both ? 'ok' : n.from_user === me ? 'wait' : 'ask' }); };
     if (!live.length) continue;
     add(live[0]);
@@ -65,8 +67,10 @@ export function usualMin() {
 }
 export function openMeet(id: string) {
   const tpls = S.templates.filter((t) => !isCardio(t) && t.exercises.length); if (!tpls.length) { toast(tr('Crée d\'abord une séance')); return; }
-  const nx = nextTemplate(), up = calm() ? [] : upcoming(3), now = new Date(), first = up.map((x) => x.d).filter((d) => d <= addDays(dk(), 6)).find((d) => d > dk() || usualMin() > now.getHours() * 60 + now.getMinutes() + 30);
-  UI.meet = { id, tpl: (tpls.find((t) => t.id === nx?.id) || tpls[0]).id, day: first || addDays(dk(), 1), min: usualMin() };
+  // « Je ne peux plus venir » mercredi : la feuille ne repropose pas mercredi d'office, à la même heure
+  const cant: Record<string, any> = cloudState().cant || {}, off = new Set(Object.keys(cant).filter((k) => k.startsWith(`${id}|`)).map((k) => meetRead(k.slice(id.length + 1), +cant[k])?.day));
+  const nx = nextTemplate(), up = calm() ? [] : upcoming(3), now = new Date(), first = up.map((x) => x.d).filter((d) => d <= addDays(dk(), 6) && !off.has(d)).find((d) => d > dk() || usualMin() > now.getHours() * 60 + now.getMinutes() + 30);
+  UI.meet = { id, tpl: (tpls.find((t) => t.id === nx?.id) || tpls[0]).id, day: first || [1, 2, 3, 4, 5, 6].map((n) => addDays(dk(), n)).find((d) => !off.has(d)) || addDays(dk(), 1), min: usualMin() };
   paintMeet(); showSheet();
 }
 function paintMeet() {
@@ -85,7 +89,9 @@ async function send(el, id: string, data: { n: string; ex: string[] }) {
   busy(el);
   try {
     await cloudRpc('duo_invite', { p_other: id, p_data: data });
-    const o = cloudState(); if (o.cache) { o.cache.nudges = [{ id: -Date.now(), from_user: cloudUser()?.id, to_user: id, kind: 'duo', data, created_at: new Date().toISOString() }, ...(o.cache.nudges || [])]; cloudPut(o); }
+    // finalement je viens : la même heure renvoyée ne reste pas cachée chez moi
+    const o = cloudState(); if (o.cant) delete o.cant[`${id}|${data.n}`];
+    if (o.cache) { o.cache.nudges = [{ id: -Date.now(), from_user: cloudUser()?.id, to_user: id, kind: 'duo', data, created_at: new Date().toISOString() }, ...(o.cache.nudges || [])]; cloudPut(o); }
     buzz([30, 40, 60]); onlineSync(true).then(() => render()); return true;
   } catch (e) {
     busy(el, false);
@@ -108,7 +114,7 @@ export function meetCard(id: string) {
   const m = meets().find((x) => x.u === id); if (!m) return '';
   const x = esc(nameOf(id));
   return `<div class="card meet-card"><span class="mv-ic">${ic('calendar')}</span><span class="grow"><b>${esc(tr(m.name))} · ${whenTxt(m)}</b><small>${m.st === 'ok' ? tr('C\'est dit, vous y allez à deux.') : m.st === 'wait' ? tr('Proposé. {x} n\'a pas encore répondu.', { x }) : tr('{x} te le propose.', { x })}</small></span>
-    ${m.st === 'ask' ? `<button class="primary mini" data-action="meet-yes" data-id="${esc(m.id)}">${tr(meetFull(m.u) ? 'Lui dire oui' : 'Je viens')}</button>` : `<button class="tinted mini" data-action="${m.st === 'ok' ? 'meet-ics' : 'meet-tell'}" data-id="${esc(m.id)}">${tr(m.st === 'ok' ? 'Mon agenda' : 'Lui écrire')}</button>`}</div>`;
+    ${m.st === 'ask' ? `<button class="primary mini" data-action="meet-yes" data-id="${esc(m.id)}">${tr(meetFull(m.u) ? 'Lui dire oui' : 'Je viens')}</button>` : `<button class="tinted mini" data-action="${m.st === 'ok' ? 'meet-ics' : 'meet-tell'}" data-id="${esc(m.id)}">${tr(m.st === 'ok' ? 'Mon agenda' : 'Lui écrire')}</button>`}</div>${m.st === 'ok' && !(trainedOn(m.day) && m.at <= Date.now() + EARLY) ? `<button class="plain block meet-no" data-action="meet-cant" data-id="${esc(m.id)}">${tr('Je ne peux plus venir')}</button>` : ''}`;
 }
 /** Elle m'avait proposé une séance dans les 20 h d'avant : le serveur refuse sa réponse, elle a pu dire oui par message. */
 const crossed = (m: Meet, c = cloudCache()) => { const L = (c?.nudges || []).filter((n) => n.kind === 'duo'), at = Date.parse(L.find((n) => String(n.id) === m.id)?.created_at || ''); return L.some((n) => { const d = at - Date.parse(n.created_at); return n.from_user === m.u && d >= 0 && d < 20 * 36e5; }); };
@@ -121,7 +127,7 @@ const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 export const meetOn = (day) => { const m = meets(undefined, undefined, undefined, true).find((x) => x.st === 'ok' && x.day === day && x.at > Date.now()); return m ? tr('{h} avec {x}', { h: hourTxt(minOf(m.at)), x: esc(nameOf(m.u)) }) : ''; };
 /** Avions-nous dit oui tous les deux pour ce jour-là ? (les propositions restent un mois) */
 export function metOn(id: string, day: string, c = cloudCache(), me = cloudUser()?.id) {
-  const N = (c?.nudges || []).filter((n) => n.kind === 'duo' && ((n.from_user === me && n.to_user === id) || (n.from_user === id && n.to_user === me)) && meetRead(n.data?.n, n.created_at)?.day === day);
+  const N = (c?.nudges || []).filter((n) => n.kind === 'duo' && ((n.from_user === me && n.to_user === id) || (n.from_user === id && n.to_user === me)) && !meetCut(n, id) && meetRead(n.data?.n, n.created_at)?.day === day);
   return N.some((n) => okd(n.id) || N.some((y) => y.from_user !== n.from_user && y.data?.n === n.data?.n));
 }
 /** Accueil, le jour même. */
@@ -153,6 +159,14 @@ export const ACTIONS_MEET: Record<string, (el: any) => any> = {
     }
     if (!(await send(el, m.u, { n: m.raw, ex: m.ex }))) return;
     closeSheet(); render(); toast(tr('C\'est dit : {w}, avec {x}.', { w: whenTxt(m), x: nameOf(m.u) }), () => ics(m), tr('Mon agenda'));
+  },
+  'meet-cant': async (el) => {
+    const m = byId(el.dataset.id); if (!m) return; const v = { s: tr(m.name), w: whenTxt(m) }, menu = !!(globalThis.navigator as any)?.share;
+    if (!(await shareText(S.settings.profile?.sex === 'f' ? tr('Désolée, je ne peux plus pour « {s} » {w}. On trouve un autre jour ?', v) : tr('Désolé, je ne peux plus pour « {s} » {w}. On trouve un autre jour ?', v)))) return;   // pas parti : il reste
+    const o = cloudState(), at = Math.max(Date.now(), ...(o.cache?.nudges || []).filter((n) => n.data?.n === m.raw).map((n) => Date.parse(n.created_at) || 0)) + 3e5;   // cinq minutes de marge : l'horloge du serveur n'est pas celle du téléphone
+    o.cant = { ...Object.fromEntries(Object.entries<any>(o.cant || {}).filter(([, t]) => +t > Date.now() - 30 * 864e5)), [`${m.u}|${m.raw}`]: at }; cloudPut(o); closeSheet(); render();
+    if (!menu) return;   // sans menu de partage, « Message copié » doit rester lisible
+    if (meetFull(m.u) || calm()) toast(tr('Retiré de ton accueil')); else toast(tr('Retiré de ton accueil'), () => openMeet(m.u), tr('Proposer un jour'));
   },
   'meet-ics': (el) => { const m = byId(el.dataset.id); if (m) ics(m); },
   'meet-tell': (el) => { const m = byId(el.dataset.id); if (m) shareText(tr('{s} {w}, tu viens ?', { s: tr(m.name), w: whenTxt(m) })); },

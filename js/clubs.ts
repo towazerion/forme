@@ -1,10 +1,10 @@
 import { calm, boardRow } from './duo.ts';
-import { clubFriends } from './moves.ts';
+import { clubFriends, shareText } from './moves.ts';
 import { LOC, pl, tr } from './i18n.ts';
 import { AV_COLORS, FRIEND_WEEKS, avatar, weeksOf, fairWeeks } from './amis.ts';
 import { cloudCache, cloudCreateGuild, cloudGuildCode, cloudGuildColor, cloudInvitePreview, cloudJoinGuild, cloudKick, cloudLeaveGuild, cloudMsg, cloudOn, cloudPut, cloudQueue, cloudRenameGuild, cloudReport, cloudRpc, cloudState, cloudUser } from './cloud.ts';
 import { $, addDays, daysBetween, distT, dk, esc, fmtDate, round1, save, UI, weekStart, S } from './core.ts';
-import { agoTxt, busy, isFriendCode, nameOf, onlineSync, openSignIn } from './friends.ts';
+import { agoTxt, busy, isFriendCode, nameOf, onlineSync, openSignIn, andList } from './friends.ts';
 import { go, goTo } from './main.ts';
 import { countedActDays } from './rank.ts';
 import { render } from './render.ts';
@@ -71,10 +71,13 @@ export function clubInvites(c = cloudCache(), me = cloudUser()?.id) {
 /** Amis à qui proposer un club : membre, déjà invité (7 jours), ou à inviter. */
 export function clubInviteList(g, c = cloudCache(), me = cloudUser()?.id) {
   const members = new Set<any>((c?.gmembers || []).filter((m) => m.guild_id === g.id).map((m) => m.user_id));
-  const sent = new Set<any>((c?.nudges || []).filter((n) => n.kind === 'club' && n.from_user === me && n.data?.g === g.id && Date.now() - Date.parse(n.created_at) < 7 * 864e5).map((n) => n.to_user));
-  return (c?.friends || []).filter((f) => f.status === 'friend').map((f) => ({ ...f, st: members.has(f.id) ? 'member' : sent.has(f.id) ? 'sent' : 'free' }))
+  const ago = (u) => Math.floor(Math.min(...(c?.nudges || []).filter((n) => n.kind === 'club' && n.from_user === me && n.to_user === u && n.data?.g === g.id).map((n) => Date.now() - Date.parse(n.created_at))) / 864e5);   // jours depuis ma dernière invitation (Infinity : jamais, ou refusée)
+  return (c?.friends || []).filter((f) => f.status === 'friend').map((f) => ({ ...f, ago: ago(f.id) })).map((f) => ({ ...f, st: members.has(f.id) ? 'member' : f.ago < 7 ? 'sent' : 'free' }))
     .sort((a, b) => ['free', 'sent', 'member'].indexOf(a.st) - ['free', 'sent', 'member'].indexOf(b.st) || a.name.localeCompare(b.name, 'fr'));
 }
+/** v0.10.286 · ceux qu'on attend : deux semaines, comme l'invitation chez eux. Un refus l'efface : la personne n'est plus dans la liste, sans explication. */
+export const clubWaiting = (g, c = cloudCache(), me = cloudUser()?.id) => clubInviteList(g, c, me).filter((f) => f.st !== 'member' && f.ago < 14).sort((a, b) => a.name.localeCompare(b.name, 'fr'));
+const waitTxt = (L) => tr('En attente : {x}', { x: andList(L.map((f) => `<b>${esc(f.name)}</b>`)) });
 const invCard = (n, c) => `<div class="card cl-inv"><div class="cl-top"><span class="cl-ico" style="${colorVars(AV_COLORS[1])}" aria-hidden="true">${esc([...(n.data.n || '?')][0].toUpperCase())}</span>
     <span class="grow"><b>${esc(n.data.n || tr('Un club'))}</b><small>${tr('{x} t\'invite dans son club', { x: esc(nameOf(n.from_user, c)) })}</small></span></div>
     <p class="small muted cl-inv-p">${tr('Les membres verront tes séances. Jamais tes charges, ton poids ni ton cycle.')}</p>
@@ -163,18 +166,20 @@ export function clubPageHTML(id, c = cloudCache()) {
     const thisWeek = dk(new Date(e.created_at)) >= weekStartIso;
     const side = mine ? (cheers.length ? `<span class="am-chip">${ic('heart')}<small>${cheers.length}</small></span>` : thisWeek ? `<span class="cl-plus">${tr('+1 pour le club')}</span>` : '')
       : `<button class="am-chip ${my ? 'on' : ''}" data-action="fr-cheer" data-id="${e.id}" data-k="${my || 'bravo'}" aria-pressed="${!!my}" aria-label="${tr(my ? 'Retirer ton bravo' : 'Dire bravo')}">${ic('thumb')}${cheers.length ? `<small>${cheers.length}</small>` : ''}</button>`;
-    return `<div class="cl-ev">${byId.has(e.user_id) ? memberAv(byId.get(e.user_id)) : avatar(e.user_id, who, mine)}<span class="grow"><b>${esc(who)} · ${esc(tr(d.n || (e.kind === 'cardio' ? 'Cardio' : 'Séance')))}</b><small>${bits}</small></span>${side}</div>`;
+    return `<div class="cl-ev">${byId.has(e.user_id) ? memberAv(byId.get(e.user_id)) : avatar(e.user_id, who, mine)}<button class="grow cl-see" data-action="post-open" data-id="${e.id}"><b>${esc(who)} · ${esc(tr(d.n || (e.kind === 'cardio' ? 'Cardio' : 'Séance')))}</b><small>${bits}</small></button>${side}</div>`;
   };
+  const wait = clubWaiting(g, c), ping = (cls) => `<button class="${cls}" data-action="club-ping" data-id="${g.id}">${tr(wait.length > 1 ? 'Leur écrire' : 'Lui écrire')}</button>`;
   return `<button class="plain" data-action="club-back" style="margin:0 0 8px 0">${ic('chevL')}${tr('Clubs')}</button>
     <div class="card cl-hero" style="${col}">
       <span class="cl-ico big" aria-hidden="true">${esc([...g.name][0].toUpperCase())}</span>
       <h2>${esc(g.name)}</h2><small>${membersTxt(ms.length)}${owner ? ` · ${tr('créé par {x}', { x: esc(owner.me ? tr('toi') : owner.name) })}` : ''}</small>
       <div class="cl-avs" aria-hidden="true">${ms.slice(0, 8).map(memberAv).join('')}${ms.length > 8 ? `<span class="am-av more">+${ms.length - 8}</span>` : ''}</div>
     </div>
-    ${ms.length < 2 ? `<div class="card cl-alone"><p>${tr('Le club démarre dès que quelqu\'un te rejoint.')}</p><button class="primary block with-ic" data-action="club-invite" data-id="${g.id}">${ic('share')}${tr('Inviter')}</button></div>` : `<div class="section-label">${tr('Objectif de la semaine')}</div>
+    ${ms.length > 1 && wait.length ? `<div class="ch-line soc-line mv-line"><span class="grow mv-go">${waitTxt(wait)}</span>${ping('tinted mini')}</div>` : ''}
+    ${ms.length < 2 ? `<div class="card cl-alone"><p>${wait.length ? `${waitTxt(wait)}<br>` : ''}${tr('Le club démarre dès que quelqu\'un te rejoint.')}</p>${wait.length ? `<div class="cl-two">${ping('primary')}<button class="tinted" data-action="club-invite" data-id="${g.id}">${tr('Inviter')}</button></div>` : `<button class="primary block with-ic" data-action="club-invite" data-id="${g.id}">${ic('share')}${tr('Inviter')}</button>`}</div>` : `<div class="section-label">${tr('Objectif de la semaine')}</div>
     <div class="card cl-goal">
       <div class="cl-goal-h"><span><small>${tr('à vous tous')}</small><b class="n">${wk.done} <span>/ ${tr(pl(wk.goal) ? '{n} séances' : '{n} séance', { n: wk.goal })}</span></b></span><span class="small muted">${wk.left > 1 ? tr('fin dans {n} jours', { n: wk.left }) : tr('dernier jour')}</span></div>
-      <div class="cl-gauge big" role="img" aria-label="${tr('{a} séances sur {b}', { a: wk.done, b: wk.goal })}">${gaugeCells(ms, wk).join('')}</div>
+      <div class="cl-gauge big" role="img" aria-label="${tr(pl(wk.done) ? '{a} séances sur {b}' : '{a} séance sur {b}', { a: wk.done, b: wk.goal })}">${gaugeCells(ms, wk).join('')}</div>
       <div class="cl-who">${ms.filter((m) => m.w).map((m) => `<span style="${colorVars(m.col)}"><i></i>${esc(m.name)} ${m.w.wk[0]}</span>`).join('')}</div>
       ${wk.now ? `<div class="cl-note ok">${ic('check')}<span>${tr('<b>Objectif atteint.</b> Bravo à vous tous : la série du club continue.')}</span></div>`
         : wk.danger && !calm() ? `<div class="cl-note">${ic('flame')}<span>${tr(pl(wk.need) ? 'Plus que <b>{n} séances</b> {when} pour garder la série du club.' : 'Plus que <b>{n} séance</b> {when} pour garder la série du club.', { n: wk.need, when: wk.left > 1 ? tr('en {n} jours', { n: wk.left }) : tr('d\'ici ce soir') })}</span></div>` : ''}
@@ -261,7 +266,7 @@ export async function confirmClubJoin(code) {
 /** Feuille « Inviter dans le club » : mes amis d'un geste, ou un lien pour les autres. */
 export function openClubInvite(g) {
   const c = cloudCache(), list = clubInviteList(g, c);
-  const row = (f) => `<div class="fr-row">${avatar(f.id, f.name)}<span class="grow"><b>${esc(f.name)}</b>${f.st === 'member' ? `<small>${tr('déjà dans le club')}</small>` : ''}</span>
+  const row = (f) => `<div class="fr-row">${avatar(f.id, f.name)}<span class="grow"><b>${esc(f.name)}</b>${f.st === 'member' ? `<small>${tr('déjà dans le club')}</small>` : f.st === 'free' && f.ago < 31 ? `<small>${tr('Invitation envoyée il y a {n} jours', { n: f.ago })}</small>` : ''}</span>
       ${f.st === 'free' ? `<button class="primary mini" data-action="club-inv-send" data-id="${g.id}" data-u="${f.id}">${tr('Inviter')}</button>`
         : f.st === 'sent' ? `<span class="cl-sent">${ic('check')}${tr('Envoyé')}</span>` : ''}</div>`;
   $('#sheet-title').textContent = tr('Inviter dans le club');
@@ -347,6 +352,7 @@ export const ACTIONS_CLUBS = {
     try { const g = await cloudJoinGuild(code); closeSheet(); toast(tr('Bienvenue dans « {x} »', { x: g.name })); buzz([30, 40, 60]); await openClubAfterJoin(g); }
     catch (e) { toast(cloudMsg(e)); busy(el, false); }
   },
+  'club-ping': (el) => { const g = clubOf(el.dataset.id), n = g ? clubWaiting(g).length : 0; if (n) shareText(tr(n > 1 ? 'Une invitation pour « {c} » vous attend dans Forme, onglet Amis.' : 'Une invitation pour « {c} » t\'attend dans Forme, onglet Amis.', { c: g.name }), appUrl()); },
   'club-invite': (el) => { const g = clubOf(el.dataset.id); if (g) openClubInvite(g); },
   'club-inv-send': async (el) => {
     const g = clubOf(el.dataset.id), u = el.dataset.u; if (!g) return;

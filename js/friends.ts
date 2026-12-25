@@ -10,7 +10,7 @@ import { cleanEmail, CLOUD, cloudAddFriend, cloudAnswerFriend, cloudBlock, cloud
 import { confirmClubJoin } from './clubs.ts';
 import { $, S, UI, addDays, daysBetween, defaults, dk, esc, exName, fmtDate, forgetLocal, fromKey, round1, save, setS, weekStart } from './core.ts';
 import { cyc } from './cycle.ts';
-import { defaultVis, friendActsHTML, friendExtrasHTML, friendLine, momentsOn, refreshPost, duoCardHTML } from './feedlife.ts';
+import { defaultVis, friendActsHTML, friendExtrasHTML, friendLine, momentsOn, refreshPost, duoCardHTML, ACTIONS_FEEDLIFE } from './feedlife.ts';
 import { mountLumi, ambient } from './fx.ts';
 import { backupDue, lumi } from './home.ts';
 import { onlineLevel } from './level.ts';
@@ -152,7 +152,7 @@ export function onlineHomeInvite() {
 const movedSince = (t) => S.sessions.some((s) => s.end > t) || Object.entries<any>(S.activities || {}).some(([d, L]) => d >= dk(new Date(t)) && Array.isArray(L) && L.some((a) => actCounts(a) && (a.at ? a.at > t : d > dk(new Date(t)))));   // un sport noté vaut une séance, comme pour la série
 export const waitingFor = (c, me) => (c?.nudges || []).filter((n) => (n.kind || 'nudge') === 'nudge' && n.to_user === me && !movedSince(Date.parse(n.created_at)) && !c.nudges.some((y) => y.from_user === me && y.to_user === n.from_user && y.created_at > n.created_at));
 /** v0.10.266 · part « moi » : on m'attend ou on m'encourage (pas encore vu) ; « eux » : qui s'est entraîné aujourd'hui. Ce qui attend une réponse passe avant, avec son bouton (replies, moves.ts). */
-export function onlineHomeLine(part: 'moi' | 'eux' = 'moi') {
+export function onlineHomeLine(part: 'moi' | 'eux' = 'moi', ask?: () => string) {   // ask : une question qui m'attend, avant un bravo reçu (v0.10.286)
   const c = cloudUser() && cloudCache();
   if (!c) return '';
   const me = cloudUser().id, seen = Date.parse(cloudState().seenAt || 0) || 0, today = dk();
@@ -163,8 +163,9 @@ export function onlineHomeLine(part: 'moi' | 'eux' = 'moi') {
     return T.x ? line('users', tr(T.many ? '{x} ont fait leur séance aujourd\'hui' : '{x} a fait sa séance aujourd\'hui', { x: T.x })) : '';
   }
   const NN = waitingFor(c, me).filter((n) => Date.parse(n.created_at) > seen), N = people(NN.map((n) => n.from_user));
-  if (N.x && !N.many && !calm()) return `<div class="ch-line soc-line mv-line"><button class="grow mv-go" data-action="fr-open" data-id="${esc(NN[0].from_user)}">${tr('{x} t\'attend à la salle', { x: `<b>${N.x}</b>` })}</button><button class="tinted mini" data-action="duo-open" data-id="${esc(NN[0].from_user)}">${tr('Proposer un jour')}</button></div>`;
-  if (N.x) return line('bell', calm() ? tr(N.many ? '{x} pensent à toi' : '{x} pense à toi', { x: N.x }) : tr(N.many ? '{x} t\'attendent à la salle' : '{x} t\'attend à la salle', { x: N.x }));
+  if (N.x && !N.many && !calm()) return `<div class="ch-line soc-line mv-line"><button class="grow mv-go" data-action="fr-open" data-id="${esc(NN[0].from_user)}">${tr('{x} t\'attend pour ta prochaine séance', { x: `<b>${N.x}</b>` })}</button><button class="tinted mini" data-action="duo-open" data-id="${esc(NN[0].from_user)}">${tr('Proposer un jour')}</button></div>`;
+  if (N.x) return line('bell', calm() ? tr(N.many ? '{x} pensent à toi' : '{x} pense à toi', { x: N.x }) : tr(N.many ? '{x} t\'attendent pour ta prochaine séance' : '{x} t\'attend pour ta prochaine séance', { x: N.x }));
+  if (ask) return ask();
   // v0.10.276 : un bravo dit pour quoi, et on peut remercier d'ici (avant : « Léa t'encourage », sans suite). Comme dans la cloche : quelqu'un que je connais, depuis moins de sept jours
   const mine = (x) => [...(c.feed || []), ...(c.gfeed || [])].find((e) => e.id === x.event_id && e.user_id === me), said = (x) => (c.comments || []).some((y) => y.event_id === x.event_id && y.user_id === me && y.created_at >= x.created_at);
   const BB = c.cheers.filter((x) => x.to_user === me && x.from_user !== me && Date.parse(x.created_at) > seen && !said(x)).sort((x, y) => String(y.created_at).localeCompare(String(x.created_at))), B = people(BB.map((x) => x.from_user)), e0: any = BB[0] && mine(BB[0]);
@@ -741,7 +742,7 @@ export const ACTIONS_FRIENDS = {
     if (!c || !me) return;
     if (isPubEvent(id)) { pubCheer(id, k); buzz(10); refreshPost(); return; }   // séance publique (js/public.ts)
     // tout de suite à l'écran, puis confirmé (ou annulé) par le serveur
-    const prev = c.cheers.slice();
+    const prev = c.cheers.slice(), away = !!el.closest?.('.mv-line, .gest-row, .nt-row, .cl-ev, .ch-board');   // donné ailleurs que sous une carte du fil
     const had = c.cheers.find((x) => x.event_id === id && x.from_user === me);
     c.cheers = c.cheers.filter((x) => !(x.event_id === id && x.from_user === me));
     if (!had || had.kind !== k) c.cheers.unshift({ event_id: id, from_user: me, to_user: [...c.feed, ...(c.gfeed || [])].find((e) => e.id === id)?.user_id, kind: k, created_at: new Date().toISOString() });
@@ -750,6 +751,7 @@ export const ACTIONS_FRIENDS = {
     const o = cloudState(); o.cache = c; cloudPut(o); buzz(10); mark(on);
     UI.justCheer = on && c.feed.find((e) => e.id === id)?.user_id !== me ? id : null;   // « Un mot avec ? » (feedlife.ts)
     render(); refreshPost();
+    if (away && UI.justCheer === id) toast(tr('Bravo envoyé à {x}', { x: nameOf([...c.feed, ...(c.gfeed || [])].find((e) => e.id === id)?.user_id, c) }), () => ACTIONS_FEEDLIFE['post-reply']({ dataset: { id: String(id) } }), tr('Un mot ?'));   // v0.10.286 : depuis l'accueil, rien ne se passait
     // v0.10.264 : le serveur retire un bravo déjà là ; s'il répond « retiré » alors qu'on voulait le donner, on le redonne une fois
     try { const got = await cloudCheer(id, k); if (on && got == null) await cloudCheer(id, k); } catch (e) { const o2 = cloudState(); o2.cache.cheers = prev; cloudPut(o2); mark(!!had); render(); refreshPost(); toast(cloudMsg(e)); }
   },
