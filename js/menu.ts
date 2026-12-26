@@ -166,7 +166,7 @@ export function wmProt(p: number, goal: number): string {
   return tr(mamaMode() || isMinor(profileOf()) ? 'Encore faim ? Pense à {x} : c\'est riche en protéines.' : 'Un peu juste en protéines : ajoute {x}.', { x });
 }
 /** Personnes à qui on ne propose jamais un repas réduit : enceinte, jeune maman, moins de 18 ans, poids bas pour sa taille, plus de règles depuis 3 mois, ou qui mange trop peu ces jours-ci. */
-const fragile = () => !!mamaMode() || isMinor(profileOf()) || noDeficit(profileOf(), weightStatus().now) || cycleRedFlag() || !!foodLow();
+export const fragile = () => !!mamaMode() || isMinor(profileOf()) || noDeficit(profileOf(), weightStatus().now) || cycleRedFlag() || !!foodLow();
 const hash = (s: string) => { let h = 7; for (const c of s) h = (h * 31 + c.charCodeAt(0)) >>> 0; h ^= h >>> 15; h = Math.imul(h, 2246822519) >>> 0; h ^= h >>> 13; return (h >>> 0) / 4294967296; };
 const ODD: Record<string, number> = { '0.5': 0.18, 1: 0, 1.5: 0.06, 2: 0.09, 2.5: 0.2, 3: 0.24 };
 
@@ -409,6 +409,12 @@ function mealRow(M: WeekMenu, day: string, c: Code) {
   const name = nameOf(x.r), left = isLeft(M, day, c), two = cooksTwo(M, day, c), done = day === dk() && eatenToday(x.r);
   return `<div class="wm-row"><button class="wm-meal" data-action="rc-view" data-id="${esc(x.id)}" data-q="${x.q}" data-s="${SLOT[c]}"><small>${tr(SLOT[c])}${x.r.min && !left ? ` · ${x.r.min} min` : ''}</small><b>${esc(name)}</b><span class="small muted">${nb(`${qTxt(x.q)} · ${nf(Math.round(x.v.k * x.q))} kcal · ${tr('{n} g prot.', { n: Math.round(x.v.p * x.q) })}`)}</span>${left || two ? `<span class="wm-two">${ic(left ? 'check' : 'copy')}<span>${tr(left ? 'Déjà cuisiné la veille' : 'Cuisine le double : au frais, c\'est ton déjeuner de demain')}</span></span>` : ''}</button>
     <span class="wm-acts">${day < dk() ? '' : `<button class="icon" data-action="wm-swap" data-d="${day}" data-s="${c}" aria-label="${esc(tr('Remplacer {x}', { x: name }))}">${ic('swap')}</button>`}${day === dk() ? `<button class="icon food-plus ${done ? 'done' : ''}" data-action="wm-add" data-s="${c}" data-d="${day}" data-id="${esc(x.id)}" data-q="${x.q}" ${done ? 'disabled' : ''} aria-label="${esc(done ? tr('{x} : déjà dans ta journée', { x: name }) : tr('Ajouter {x}', { x: name }))}">${ic(done ? 'check' : 'plus')}</button>` : ''}</span></div>`;
+}
+/** v0.10.319 · Le menu tel qu'il s'ouvrirait, pour l'aperçu de Forme+ : les 7 jours, ceux déjà ouverts sans abonnement, et les plats d'un jour. Rien n'est gardé. Enceinte : seulement les plats sans précaution à lire. */
+export function wmPeek(day = dk()) {
+  if (!contentOk) return null; const L = wmLive(), M = L ? wmHeal(L) : wmShown(); if (!M?.d[day]) return null;
+  const rows = CODES.map((c) => ({ c, x: entry(M.d[day][c]) })).filter((o) => o.x && !(pregInfo() && recPreg(o.x.r).length)).map(({ c, x }) => ({ c, slot: SLOT[c], name: nameOf(x.r), min: x.r.min || 0, k: Math.round(x.v.k * x.q), p: Math.round(x.v.p * x.q) }));
+  return { rows, days: [...Array(7)].map((_, i) => addDays(day, i)).map((d) => ({ d, on: d === day || !!L?.d[d] })) };
 }
 function wmHTML(M: WeekMenu, day: string) {
   const G = wmGoal(day), T = sumOf(CODES.map((c) => entry(M.d[day][c])).filter(Boolean)), on = plusOn(), prev = free(), todo = prev ? 0 : wmNeed(M).size, sent = Object.keys(M.sh || {}).length > 0, low = day < dk() ? '' : wmProt(T.p, G.p);

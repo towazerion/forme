@@ -10,7 +10,7 @@ import { mamaAlert, mamaMode, mamaQuiet } from './mama.ts';
 import { inSess } from './pace.ts';
 import { periodAt } from './period.ts';
 import { isMinor, levelUpState, profileOf } from './plan.ts';
-import { openAsk, openHi, openMonthEnd, openNow, openOffer, openPlusMine, openPlusStop, openPlusTrial, plans, plusBurst } from './plusoffer.ts';
+import { openAsk, openHi, openMonthEnd, openNow, openOffer, openPlusMine, openPlusStop, openPlusTrial, plans, plusBurst, poView } from './plusoffer.ts';
 import { REC_FREE, forme, recOk } from './recipes.ts';
 import { RB } from './restbig.ts';
 import { pauseOn } from './rank.ts';
@@ -19,7 +19,7 @@ import { RECIPES } from './content.ts';
 import { circuitList } from './circuits.ts';
 import { render } from './render.ts';
 import { sheetBack } from './saisie.ts';
-import { coachNext, easedDay } from './session.ts';
+import { coachNext, easedDay, todayLoad } from './session.ts';
 import { accountRead, whenRead } from './sync.ts';
 import { buzz, closeSheet, ic, toast } from './ui.ts';
 /* Forme · plus.ts (v0.10.311, partage revu en 0.10.315) : Forme+, l'abonnement.
@@ -150,11 +150,12 @@ export function openPlus(k: PlusKey | '' = '', go: null | (() => any) = null) {
 /* ---------- Le coach, avec ses vraies séances ---------- */
 
 /** Un exercice prêt à monter. w, reps : ce que le programme redemande sans Forme+ ; n : réussites de suite à cette charge ; to : ce que le coach demanderait. */
-export type Ready = { name: string; bw: boolean; w: number | null; reps: number; n: number; to: { w: number | null; reps: number }; k: 'w' | 'r' };
+export type Ready = { name: string; bw: boolean; w: number | null; reps: number; n: number; to: { w: number | null; reps: number }; k: 'w' | 'r'; rg?: string };
 const UPS = ['weight', 'reps', 'range'];
 /** Aujourd'hui, le coach ne ferait rien monter : on ne montre aucune hausse, même en exemple (tout ce qui allège ou retient une séance, une pause, un cycle lancé). */
 const holdOn = (today: string) => plusQuiet() || easedDay() || pauseOn(today) || !!periodAt(today);
-const OKS = ['done', 'easy'], loadOf = (o: any) => o?.w || 0, rangeOf = (x: any) => `${x.min ?? x.reps}-${Math.max(x.max ?? x.reps, x.reps)}`;
+export const rangeOf = (x: any) => `${x.min ?? x.reps}-${Math.max(x.max ?? x.reps, x.reps)}`;
+const OKS = ['done', 'easy'], loadOf = (o: any) => o?.w || 0;
 /** Répétitions tenues sur toutes les séries d'un exercice réussi : ce qui a été fait, s'il y en a eu plus que demandé. */
 const repsHeld = (r: any) => Math.max(r.reps, r.log?.length ? Math.min(...r.log.map((l: any) => (l.l != null ? Math.min(l.l, l.r) : l.reps || 0))) : r.actual ?? r.reps);
 /** Ce que le coach aurait fait monter, avec son vrai calcul (coachNext) sur la DERNIÈRE séance de chaque exercice du programme. Les hausses de charge d'abord, puis les réussites les plus longues.
@@ -174,8 +175,9 @@ export function coachReady(today = dk()): Ready[] {
     const c: any = coachNext({ ...x, name: x.name, w: r.w ?? null, reps: r.reps, fails: 0, outcome: r.outcome, actual: r.actual, log: r.log, prog: S.settings.advanced ? x.prog : undefined });
     if (!UPS.includes(c.kind)) continue;
     const up = loadOf(c) > loadOf(x) + 0.001; if (!up && (Math.abs(loadOf(c) - loadOf(x)) > 0.001 || c.reps <= x.reps || x.reps < r.reps)) continue;   // comparé à ce que le programme redemande déjà
+    const d: any = todayLoad(x, undefined, t); if (Math.abs(loadOf(d) - loadOf(x)) > 0.001 || (d.reps ?? x.reps) !== x.reps) continue;   // laissé de côté : l'app l'allège aujourd'hui
     let n = 0; for (const h of H!) { if (!held(h)) break; n++; }
-    seen.add(k); out.push({ name: x.name, bw: !!x.bw, w: x.w ?? null, reps: x.reps, n, to: { w: c.w ?? null, reps: c.reps }, k: up ? 'w' : 'r' });
+    seen.add(k); out.push({ name: x.name, bw: !!x.bw, w: x.w ?? null, reps: x.reps, n, to: { w: c.w ?? null, reps: c.reps }, k: up ? 'w' : 'r', rg: rangeOf(x) });
   }
   return out.sort((a, b) => +(b.k === 'w') - +(a.k === 'w') || b.n - a.n);
 }
@@ -284,6 +286,7 @@ export const ACTIONS_PLUS: Record<string, (el: any) => any> = {
   'plus-no': () => { if (stray()) return; after = null; buzz(6); const back = sheetBack(); if (back) back(); else closeSheet(); },
   // une ligne « Forme+ » dans un écran (k : la fonction), ou l'annonce de fin d'essai (seen : elle ne revient pas)
   'plus-see': (el) => { if (el.dataset.seen) { seenIt(); render(); } openPlus((el.dataset.k || '') as PlusKey, ['unblock', 'kcal', 'level'].includes(el.dataset.k) ? () => {} : null); },   // activé d'ici : on retrouve l'écran, déjà redessiné
+  'po-view': (el) => poView(el.dataset, true),   // l'aperçu de la page d'offre : Gratuit ou Forme+, séance, repas ou progrès
   'plus-seen': () => { seenIt(); buzz(6); render(); },
   'plus-plan': (el) => {
     const v = el.dataset.v === 'month' ? 'month' : 'year', same = paid() ? S.settings.plus!.plan === v : UI.plusPlan === v; if (same) return;

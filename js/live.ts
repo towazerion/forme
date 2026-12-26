@@ -38,6 +38,10 @@ export function lastLine(name, r: any = lastResult(name)) {
 /** v0.10.285 · L'exercice du programme derrière celui de la séance (it.slot : s'il y est deux fois), et sa dernière fois à lui (lourd et léger : pas celle de l'autre jour). */
 const homeOf = (it) => { const L = (it.orig ? [] : tplById(S.active?.tplId)?.exercises || []).filter((e) => norm(e.name) === norm(it.name)); return L.find((e) => e.id === it.slot) || L[0] || null; };
 export const lastHere = (it) => { const x = homeOf(it); return (x && lastFor(tplById(S.active.tplId), x)) || lastResult(it.name); };
+/** Les raisons dites en séance, lues aussi par l'aperçu de Forme+ (plusoffer.ts) : le même texte aux deux endroits. w : la nouvelle charge ; d : ce qui s'ajoute ; n : les reps ; s : exercice tenu, en secondes. */
+export const riseTxt = (w: number, d: number, n: number, s = false) => tr(w <= 0 ? 'Tout est passé : moins d\'aide aujourd\'hui' : s ? 'Tout est passé : +{d}' : 'Tout est passé : +{d}, on repart à {n} reps', { d: `${kg(round1(d * 100) / 100)} ${U()}`, n });
+export const moreTxt = (n: number, s = false) => (s ? tr('Réussi : {n} s de plus aujourd\'hui', { n }) : tr(pl(n) ? 'Réussi : {n} reps de plus par série aujourd\'hui' : 'Réussi : une rep de plus par série aujourd\'hui', { n }));
+export const ownTxt = (w: number | null, bw = false, s = false) => tr(w > 0 && !bw ? 'Réussi. Pour monter, touche la charge' : s ? 'Réussi. Tiens un peu plus si tu peux' : 'Réussi. Fais une rep de plus si tu peux');
 /** Pourquoi cette charge aujourd'hui ? Seulement si elle vient bien de la dernière séance : ni changée à la main, ni allégée, ni d'un cycle. */
 export function whyLine(it) {
   const a = S.active, r: any = lastHere(it); if (!a || !r?.next || it.outcome || it.cz?.length || it.orig || it.back || it.gap || it.pz || it.pre || a.soft || a.deload || a.recov || a.back || a.reset) return null;
@@ -45,12 +49,12 @@ export function whyLine(it) {
   // le programme vaut exactement ce que l'app avait calculé à la dernière séance ; sinon il a été réglé à la main, refait, ou vient d'une autre séance (lourd et léger)
   if (!Array.isArray(r.nx) || (r.nx[0] ?? null) !== (x.w ?? null) || r.nx[1] !== x.reps || (r.outcome === 'fail') !== ['deload', 'retry', 'gentle'].includes(r.next) && r.next !== 'calib') return null;
   const s = timed(it.name), dw = (it.w || 0) - (r.w || 0), dr = it.reps - (r.outcome === 'easy' ? r.actual ?? r.reps : r.reps), bw = !!it.bw;
-  if (r.next === 'weight' && dw > 0) return { up: true, t: tr(it.w <= 0 ? 'Tout est passé : moins d\'aide aujourd\'hui' : s ? 'Tout est passé : +{d}' : 'Tout est passé : +{d}, on repart à {n} reps', { d: `${kg(round1(dw * 100) / 100)} ${U()}`, n: it.reps }) };
-  if ((r.next === 'reps' || r.next === 'range') && !dw && dr > 0) return { up: true, t: s ? tr('Réussi : {n} s de plus aujourd\'hui', { n: dr }) : tr(pl(dr) ? 'Réussi : {n} reps de plus par série aujourd\'hui' : 'Réussi : une rep de plus par série aujourd\'hui', { n: dr }) };
+  if (r.next === 'weight' && dw > 0) return { up: true, t: riseTxt(it.w || 0, dw, it.reps, s) };
+  if ((r.next === 'reps' || r.next === 'range') && !dw && dr > 0) return { up: true, t: moreTxt(dr, s) };
   if (r.next === 'deload' && (dw < 0 || (!dw && dr < 0))) return { t: tr(!plusOn() ? 'Moins que prévu deux fois : on allège aujourd\'hui' : dw < 0 && !bw ? 'Moins que prévu deux fois : on allège pour mieux repartir' : 'Moins que prévu deux fois : un peu plus facile aujourd\'hui, pour mieux repartir') };
   // v0.10.315 · sans Forme+, rien ne monte tout seul : ce qui a été réussi, et le geste pour monter soi-même
   // enceinte, après une naissance, malade, en reprise ou en semaine légère : aucune invitation à monter
-  if (r.next === 'own' && !dw && r.rise) return plusOn() || easedDay() || mamaMode(a.date) ? null : { t: tr(it.w > 0 && !bw ? 'Réussi. Pour monter, touche la charge' : s ? 'Réussi. Tiens un peu plus si tu peux' : 'Réussi. Fais une rep de plus si tu peux') };
+  if (r.next === 'own' && !dw && r.rise) return plusOn() || easedDay() || mamaMode(a.date) ? null : { t: ownTxt(it.w, bw, s) };
   if (r.next === 'retry' && !dw && !dr) return { t: tr('Moins que prévu la dernière fois : on retente la même chose') };
   if (r.next === 'limit' && !dw) return { t: tr('C\'était tout juste : on refait pareil avant de monter') };
   if (r.next === 'calib' && dw) return { t: tr('Charge recalée sur ta première séance') };

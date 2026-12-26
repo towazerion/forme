@@ -12126,7 +12126,7 @@ test('repas en une phrase et Forme+ (v0.10.315) : un plat nommé avec sa garnitu
 });
 test('offre (v0.10.315) : les nombres sont ceux que la personne verra (régime, matériel) ; pas de « niveau suivant » quand il n\'y en a plus', () => smKeepS(() => {
   const n = (diet) => { smGym({ plus: LOCK(), diet }); return T.plusTxt('{r} pour ton régime, au lieu de {f}').match(/\d+/g).map(Number); }, a = n(undefined), v = n('vegan'); expect(a, [T.RECIPES.length, T.REC_FREE.size]); expect([v[0] < a[0], v[1] < a[1], v[0] > v[1]], [true, true, true], `végan ${v} :`);
-  const h = feuille311(() => { smGym({ plus: LOCK(), diet: 'vegan' }); T.openPlus(); }).h; expect([/\{[a-z]\}/.test(h), h.includes(`Les ${v[0]} recettes`), h.includes(`<th scope="row">Recettes</th><td>${v[1]}</td><td>${v[0]}</td>`)], [false, true, true]);
+  const h = feuille311(() => { smGym({ plus: LOCK(), diet: 'vegan' }, { goal: 'fat' }); T.openPlus(); }).h; expect([/\{[a-z]\}/.test(h), h.includes(`Les ${v[0]} recettes`), /<th scope="row">.*?Recettes.*?<\/th><td>(\d+)<\/td><td><b>(\d+)<\/b><\/td>/.exec(h.slice(h.indexOf('po-vs')))?.slice(1).map(Number).join() === `${v[1]},${v[0]}`], [false, true, true]);
   const c = (equip) => { smGym({ plus: LOCK() }, { equip }); return +T.plusTxt('Les {c}').match(/\d+/)[0]; }; expect([c('gym') === T.circuitList().length || c('gym') > 0, c('bw') < c('gym')], [true, true]);
   const lv = (level) => { smGym({ plus: LOCK() }, { level }); return T.plusList().some((x) => x.k === 'level'); }; expect([lv('new'), lv('adv')], [true, false]);
 }));
@@ -12347,7 +12347,7 @@ test('exemple de l\'offre (v0.10.320) : ce que le coach « passerait à » est e
 }));
 test('exemple de l\'offre (v0.10.320) : rien si ce n\'est pas le moment ; sans séance, un exemple qui dit « Exemple » ; déjà montée ou ratée, l\'exercice n\'est pas « prêt »', () => smKeepS(() => {
   const go = (more = () => {}, o = 'done') => { one315(LOCK(), { reps: 10 }); run315(o); more(T.S); return T.coachReady().length; }; expect(go(), 1);
-  for (const [why, bad] of Object.entries(MAL320)) if (['malade', 'convalescence', 'alerte du cycle', 'zone à ménager', 'enceinte', 'après une naissance', 'en séance'].includes(why)) { expect(go(bad), 0, `${why} :`); expect([T.coachDemo(), /po-case/.test(ecran320(() => T.openPlus('')).h)], [null, false], `${why}, à l'écran :`); }
+  for (const [why, bad] of Object.entries(MAL320)) if (['malade', 'convalescence', 'alerte du cycle', 'zone à ménager', 'enceinte', 'après une naissance', 'en séance'].includes(why)) { expect(go(bad), 0, `${why} :`); expect([T.coachDemo(), /po-case|data-s="train"/.test(ecran320(() => T.openPlus('')).h)], [null, false], `${why}, à l'écran :`); }
   expect([go(() => {}, 'fail'), go((S) => { S.templates[0].exercises[0].w = 52.5; S.templates[0].exercises[0].reps = 6; }), go((S) => { S.sessions[0].soft = true; }), go((S) => { S.sessions[0].back = 20; }), go((S) => { S.templates[0].exercises[0].pre = 60; }), go((S) => { S.sessions[0].date = day(50); S.sessions.push(mkSet(day(1), 'Squat barre', 60)); }), go((S) => { S.settings.deload = { start: today, end: today }; })], [0, 0, 0, 0, 0, 0, 0]);
   smGym({ plus: LOCK() }); const h = ecran320(() => T.openPlus('')).h.replace(/\s/g, ' '); expect([h.includes('>Exemple<'), /Développé couché barre : 40 kg, toutes les séries réussies\. Le coach passe à 42,5 kg\./.test(h), /Avec ta dernière séance/.test(h)], [true, true, false]);
   smGym({ plus: LOCK() }, { equip: 'bw' }); expect([T.coachDemo().name, T.coachDemo().to.reps], ['Pompes', 13], 'sans matériel :');
@@ -12362,10 +12362,10 @@ test('compte du coach (v0.10.320) : les vraies hausses, pas la reprise ni la vei
   // un cycle monte à sa façon : la charge suivante est plus lourde que la précédente
   smGym({ plus: over(20) }); T.S.sessions = [R(day(9), [[B, 50, 'period', [60, 8]]]), R(day(6), [[B, 52, 'period', [60, 8]]]), R(day(3), [[B, 54, 'period', [62.5, 8]]])]; expect(T.coachDid(day(20)).load, 1);
 }));
-test('page d\'offre (v0.10.320) : le titre suit l\'objectif et l\'endroit, huit lignes au plus, les trois premières pour tous, un prix honnête, deux sorties', () => smKeepS(() => {
+test('page d\'offre (v0.10.320) : le titre suit l\'objectif et l\'endroit, huit lignes au plus, les trois dernières pour tous, un prix honnête, deux sorties', () => smKeepS(() => {
   const at = (goal, k = '') => { smGym({ plus: LOCK() }, { goal }); return ecran320(() => T.openPlus(k)).h; }, h1 = (h) => h.match(/<h3 class="po-h">([^<]*)/)[1];
   expect(['muscle', 'strength', 'fat', 'fit'].map((g) => h1(at(g))), ['Ton coach pour prendre du muscle', 'Ton coach pour gagner en force', 'Ton coach pour tenir ton objectif', 'Ton coach pour garder la forme']); expect([h1(at('muscle', 'menu')), h1(at('muscle', 'curves')), h1(at('strength', 'cycle'))], ['Tes repas, réglés sur ton objectif', 'Tout ton chemin, depuis le début', 'Ton coach pour gagner en force']);
-  const h = at('muscle'), txt = h.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' '); expect([T.plusRows().length <= 8 && T.plusRows().length >= 6, T.plusRows().slice(0, 3).every((r) => r[1] === true && r[2] === true), T.plusRows().slice(3).some((r) => r[1] === r[2])], [true, true, false]);
+  const h = at('muscle'), txt = h.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' '); expect([T.plusRows().length <= 8 && T.plusRows().length >= 6, T.plusRows().slice(-3).every((r) => r[1] === true && r[2] === true), T.plusRows().slice(0, -3).some((r) => r[1] === r[2])], [true, true, false]);
   expect([/Rien n'est encore en vente/.test(txt), /Un appui l'active/.test(txt), /soit 3,33 € par mois/.test(txt), /−58 % par rapport à 12 mois payés au mois \(95,88 €\)/.test(txt), /data-v="year" aria-pressed="true"/.test(h), (h.match(/data-action="plus-no"/g) || []).length, (h.match(/data-action="plus-start"/g) || []).length], [true, true, true, true, true, 1, 1]);
   expect(h.indexOf('po-foot') > h.indexOf('plus-legal') && /class="go-stick po-foot"/.test(h), true, 'le bouton reste collé en bas :');
   // rien de trompeur, sur aucun écran, dans les deux langues
@@ -12379,6 +12379,18 @@ test('page d\'offre (v0.10.320) : une fonction fermée ouvre une petite feuille 
   // « Pas maintenant » oublie la demande : activer plus tard, d'ailleurs, ne lance rien
   smGym({ plus: LOCK() }); n = 0; ecran320(() => { T.plusAsk('cycle', () => { n++; }); T.ACTIONS['plus-no']({ dataset: {} }); }); globalThis.setTimeout = (f) => late.push(f); try { ecran320(() => { T.ACTIONS['plus-start']({ dataset: {} }); late.splice(0).forEach((f) => f()); }); } finally { globalThis.setTimeout = f0; } expect(n, 0);
   smGym({ plus: LOCK() }); T.S.settings.profile = { ...T.S.settings.profile, age: 15 }; const k = ecran320(() => T.plusAsk('programs', () => {})).h; expect([/7,99|39,99/.test(k), k.includes('Un parent est d\'accord'), k.includes('avec un parent')], [false, true, true], 'avant 18 ans :');
+}));
+test('page d\'offre, son app deux fois : les deux versions de SON exercice, les vraies phrases de la séance, la bascule ne change que des attributs', () => smKeepS(() => {
+  one315(LOCK(), { reps: 10 }); run315('done'); const h = ecran320(() => T.openPlus('')).h.replace(/\s/g, ' '), pv = h.slice(h.indexOf('<div class="pv"'), h.indexOf('po-vs')), N = [...pv.matchAll(/<span class="n">(.*?)<\/span><span class="y">(.*?)<\/span>/g)].map((m) => [m[1], m[2]]);
+  expect([/<div class="pv" data-on="1" data-s="train">/.test(pv), N.some((x) => x.join() === '50,52,5'), N.some(([n, y]) => n === T.ownTxt(50, false, false).replace(/\s/g, ' ') && /\+2,5 kg/.test(y)), /ex-name">Développé couché barre</.test(pv), (h.match(/data-action="po-view"/g) || []).length >= 2], [true, true, true, true, true]);
+  const bt = (d) => ({ dataset: d, a: '', setAttribute(k, v) { this.a = v; } }), B = [bt({ on: '0' }), bt({ on: '1' }), bt({ s: 'train' }), bt({ s: 'food' })], box = { dataset: { on: '1', s: 'train' }, querySelectorAll: () => B }, doc = globalThis.document; globalThis.document = new Proxy(stub, { get: (t, k) => (k === 'querySelector' ? (q) => (q === '.pv' ? box : null) : stub) });
+  try { T.ACTIONS['po-view']({ dataset: { on: '0' } }); expect([box.dataset.on, box.dataset.s, B.map((b) => b.a).join()], ['0', 'train', 'true,false,true,false']); T.ACTIONS['po-view']({ dataset: { s: 'food' } }); expect([box.dataset.on, box.dataset.s, box.dataset.hand, B.map((b) => b.a).join()], ['0', 'food', '1', 'true,false,false,true']); } finally { globalThis.document = doc; }
+}));
+test('page d\'offre : les deux prix et « rien n\'est encore en vente » dans le pied, une seule fois ; la première ligne est la différence de son objectif ; ni calories ni charges quand il ne faut pas', () => smKeepS(() => {
+  const at = (goal, more = () => {}) => { smGym({ plus: LOCK() }, { goal }); more(T.S); return ecran320(() => T.openPlus('')).h.replace(/\s/g, ' '); }, h = at('muscle'), foot = h.slice(h.indexOf('go-stick po-foot')); expect([/39,99 €/.test(foot), /7,99 €/.test(foot), /Rien n'est encore en vente/.test(foot), (h.match(/id="plus-plans"/g) || []).length], [true, true, true, 1]);
+  const first = (goal, more) => { at(goal, more); return T.plusRows()[0][0]; }; expect(['muscle', 'strength', 'fit', 'fat'].map((g) => first(g)), ['Qui monte tes charges', 'Qui monte tes charges', 'Qui monte tes charges', 'Objectif de calories']);
+  expect([first('fat', MAL320['15 ans']), first('muscle', MAL320.enceinte), first('strength', MAL320.convalescence)], ['Menu et courses', 'Menu et courses', 'Menu et courses']); const pv = (goal, more) => { const x = at(goal, more); return x.slice(x.indexOf('<div class="pv"'), x.indexOf('po-vs')); };
+  expect([/data-s="food"/.test(pv('fat')), /kcal/.test(pv('fat')), /Suit ta balance/.test(pv('fat'))], [true, true, true]); for (const w of ['15 ans', 'enceinte', 'après une naissance']) expect(/kcal|calories|prot\./i.test(pv('fat', MAL320[w])), false, `${w} :`); expect(/pv-kcal/.test(pv('fat', MAL320['alerte de repas'])), false, 'alerte de repas :');
 }));
 test('fin de l\'inscription (v0.10.320) : l\'écran remplace le message, une fois ; il ne demande rien ; avant 18 ans ou enceinte, seulement le message', () => smKeepS(() => {
   const go = (d) => { T.S = T.defaults(); libre320(); T.UI.obP = { ...T.obDraft(), name: 'Léa', age: 30, sex: 'f', height: 165, weight: 60, ...d }; return ecran320(() => T.obFinish(true)); };
@@ -12406,7 +12418,7 @@ test('activation et arrêt (v0.10.320) : la fête une seule fois, jamais avec le
 const BC320 = 'Développé couché barre';
 /** Une séance finie sans Forme+ : le coach aurait monté (rise), le programme redemande la même chose. */
 const own320 = (n, w, reps, x = {}, s = {}) => ({ ...mkS(day(n), [{ name: BC320, sets: 3, reps, w, outcome: 'done', next: 'own', rise: 1, nx: [w, reps], log: [1, 2, 3].map(() => ({ reps, w })), ...x }]), ...s });
-const case320 = () => ecran320(() => T.openPlus('')).h.replace(/\s/g, ' ').match(/<section class="po-case">.*?<\/section>/)?.[0].replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim() || '';
+const case320 = () => ecran320(() => T.openPlus('')).h.replace(/\s/g, ' ').match(/<p class="sr-only pv-txt">.*?<\/p>/)?.[0].replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim() || '';
 test('exemple de l\'offre (v0.10.320, relecture) : la charge montrée est la dernière soulevée, sinon rien : charge changée à la main, import, programme sans charge, séance retenue', () => smKeepS(() => {
   const go = (x, L) => { one315(LOCK(), { min: 6, max: 10, reps: 10, w: 50, ...x }); T.S.sessions = L; return T.coachReady().map((r) => [r.w, r.to.w, r.n]); }; expect(go({}, [own320(3, 50, 10)]), [[50, 52.5, 1]]);
   expect(go({ w: null, reps: 8 }, [own320(3, null, 8)]), [], 'exercice chargé, sans aucune charge :'); expect([go({ w: 40 }, [own320(3, 50, 10)]), go({ w: null }, [own320(3, 80, 5)]), go({ w: null }, [own320(3, 80, 10, { imp: 'Strong', next: null, rise: undefined })]), go({ w: 80 }, [own320(3, 80, 10, { imp: 'Strong' })]), go({}, [own320(3, 50, 10, { next: 'hold', rise: undefined })]), go({}, [own320(3, 50, 10, { next: 'manual', rise: undefined })]), go({ reps: 12, max: 12 }, [own320(3, 50, 10)])], [[], [], [], [], [], [], []]);
@@ -12490,6 +12502,29 @@ test('Forme+ (v0.10.320, relecture) : en convalescence, qui a Forme+ garde « To
 // v0.10.186 : un test asynchrone qui ne finit jamais (minuteur bloqué) faisait sortir Node en silence avec le code 0, sans résumé : la publication passait quand même
 let ended = false, running = '';
 process.on('exit', (code) => { if (!ended && code === 0) { console.log(`\n  ✗ tests interrompus : « ${running} » n'a jamais fini\n`); process.exitCode = 1; } });
+/* ---------- Page d'offre : relecture vérité et santé (v0.10.319) ---------- */
+const pv319 = () => { const h = ecran320(() => T.openPlus('')).h.replace(/\s/g, ' '), pv = h.slice(h.indexOf('<div class="pv"'), h.indexOf('po-vs')); return { h, pv, N: [...pv.matchAll(/<span class="n">(.*?)<\/span><span class="y">(.*?)<\/span>/g)].map((m) => [m[1], m[2]].map((x) => x.replace(/<[^>]+>/g, '').trim())) }; };
+const ex319 = (name, id, o) => ({ ...T.newExercise(name), id, sets: 3, ...o }), se319 = (n, t, L) => ({ ...mkS(day(n), L.map(([name, reps, w]) => ({ name, sets: 3, reps, w, outcome: 'done', next: 'own', rise: 1, nx: [w, reps], log: [1, 2, 3].map(() => ({ reps, w })) }))), id: `${t}${n}`, tplId: t });
+test('page d\'offre (v0.10.319, relecture) : un exercice laissé de côté un mois n\'est jamais annoncé plus lourd ; les deux colonnes disent ce que la séance demandera', () => smKeepS(() => {
+  const go = (n) => { smGym({ plus: LOCK() }); T.S.templates = [{ id: 'A', name: 'Haut', rotation: true, exercises: [ex319(BC320, 'a', { min: 6, max: 10, reps: 10, w: 50 })] }, { id: 'B', name: 'Bas', rotation: true, exercises: [ex319(BC320, 'b0', { min: 6, max: 10, reps: 10, w: 50 }), ex319('Squat barre', 'b', { min: 6, max: 10, reps: 10, w: 80 })] }];
+    T.S.sessions = [se319(n + 3, 'A', [[BC320, 10, 50]]), se319(n, 'B', [[BC320, 10, 50], ['Squat barre', 10, 80]]), ...[24, 18, 12, 6, 2].filter((d) => d < n).map((d) => se319(d, 'A', [[BC320, 10, 50]]))]; libre320(); return T.coachReady().map((r) => r.name); };
+  expect(go(5).includes('Squat barre'), true, 'témoin :'); const L = go(32); expect([L.includes('Squat barre'), L.includes(BC320)], [false, true]);
+  expect(T.nextTemplate().id, 'B'); const w = T.dayItems(T.S.templates[1]).items.find((i) => i.name === 'Squat barre').w, { N } = pv319(), row = N.find(([a]) => /^3×\d+ · /.test(a)); expect([w < 80, row.map((x) => x.includes(`· ${String(w).replace('.', ',')} kg`))], [true, [true, true]]);
+}));
+test('page d\'offre (v0.10.319, relecture) : le même exercice dans deux séances à deux fourchettes ; la décision de l\'une n\'est pas montrée dans l\'autre', () => smKeepS(() => {
+  smGym({ plus: LOCK() }); T.S.templates = [{ id: 'L', name: 'Lourd', rotation: true, exercises: [ex319(BC320, 'l', { min: 8, max: 12, reps: 12, w: 50 })] }, { id: 'V', name: 'Volume', rotation: true, exercises: [ex319(BC320, 'v', { min: 12, max: 15, reps: 12, w: 50 })] }]; T.S.sessions = [se319(3, 'L', [[BC320, 12, 50]])]; libre320();
+  expect([T.nextTemplate().id, T.coachReady().map((r) => [r.w, r.to.w])], ['V', [[50, 52.5]]]); const top = /<div class="pv-top"><span>(.*?)<\/span>/.exec(pv319().pv)[1]; expect([/Volume/.test(top), /Lourd/.test(top)], [false, true]);
+}));
+test('page d\'offre (v0.10.319, relecture) : un menu gardé suit le régime d\'aujourd\'hui, sans rien enregistrer', () => smKeepS(() => {
+  const t = T.dk(); smGym({ plus: { on: true, plan: 'year', since: T.addDays(t, -5), at: 5 } }); T.wmShown(); const was = T.wmPeek(t).rows.map((r) => r.name).join(); expect(!!T.S.menu, true); T.S.settings.plus = { on: false, plan: 'year', since: T.addDays(t, -5), at: 6, trial: T.addDays(t, -100) }; T.S.settings.diet = 'vegan';
+  const s0 = JSON.stringify(T.S), L = T.wmPeek(t).rows.map((r) => r.name).join(); expect([JSON.stringify(T.S) === s0, L === was], [true, false]); T.wmShown(); expect(T.wmPeek(t).rows.map((r) => r.name).join(), L);
+}));
+test('page d\'offre (v0.10.319, relecture) : poids trop bas ou repas trop légers, les calories ne sont ni montrées ni mises en avant', () => smKeepS(() => {
+  const at = (more) => { smGym({ plus: LOCK() }, { goal: 'fat' }); more(T.S); return [T.plusRows()[0][0], /pv-kcal/.test(pv319().pv)]; }; expect(at(() => {}), ['Objectif de calories', true], 'témoin :');
+  const maigre = at((s) => { s.weights = [{ date: T.dk(), kg: 45 }]; }), peu = at((s) => { for (let i = 1; i < 8; i++) s.meals[T.addDays(T.dk(), -i)] = ['Petit-déj', 'Déjeuner', 'Dîner'].map((slot) => ({ id: `f${i}${slot}`, name: 'Soupe', kcal: 300, p: 10, slot })); });
+  expect([maigre[0] !== 'Objectif de calories', maigre[1], peu[0] !== 'Objectif de calories', peu[1]], [true, false, true, false]);
+}));
+
 (async () => {
   for (const [name, fn] of atests) {
     T.S = T.defaults(); T.S.onboarded = true; running = name;

@@ -2,6 +2,7 @@
 
 La plus récente en haut. Le fonctionnement de l'app est décrit dans le [README](README.md).
 
+- **La page Forme+ montre l'app (v0.10.319)** : La page d'offre montre sa vraie prochaine séance, ses repas et sa courbe, en gratuit et avec Forme+, d'un appui ; les prix restent visibles en bas ; le tableau commence par la plus grosse différence pour son objectif.
 - **La page Forme+, refaite (v0.10.318)** : Page d'offre en plein écran avec un exemple tiré de ses séances et le tableau gratuit / Forme+, petite feuille par fonction, « Ton mois offert » et « Ton mois avec Forme+ », une seule règle pour les pleins écrans qui viennent d'eux-mêmes.
 - **Essayer la version gratuite (v0.10.317)** : Pendant les jours offerts, Profil › Forme+ propose « Essayer la version gratuite » : tout se comporte comme après l'essai, et « Reprendre mes jours offerts » les rend d'un appui. Rien n'est effacé, les jours continuent de compter, et ce choix ne touche jamais à un abonnement
 - **30 jours de Forme+ offerts (v0.10.316)** : Forme+ est offert 30 jours à l'inscription, sans carte, au lieu de 14 : les calories ajustées (vers le 14e jour) et « Ta vraie dépense » (vers le 25e) se voient maintenant avant la fin. Qui avait déjà commencé ses jours offerts en a 30 aussi
