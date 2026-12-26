@@ -2211,7 +2211,7 @@ html.dark { --e0-ink: #4cd964; --e1-ink: #ffb340; --e2-ink: #ff6961; }
 .cd-acts button.on .ic { color: #ff5d73; }
 .cd-type { margin-top: 12px; }
 .cd-type button { white-space: nowrap; padding-inline: clamp(6px, 4vw, 18px); }
-@media (max-width: 22em) { .cd-type button { padding-inline: 6px; font-size: .8125rem; } }
+@media (max-width: 22em) { .cd-type button { padding-inline: 6px; font-size: .8125rem; } } @media (max-width: 22em) { .cd-type.portion-mode:has(.plus-dot) button { padding-inline: 5px; font-size: .7812rem; letter-spacing: -.01em; } }
 .cd-stepper { display: flex; align-items: center; gap: 10px; }
 .cd-stepper b { display: block; font-size: 1.125rem; font-weight: 750; }
 .cd-stepper small { display: block; color: var(--muted); font-size: 0.8125rem; font-weight: 560; }
@@ -4741,7 +4741,7 @@ html.dark .fp-sign > span { background: #2b2a33; color: #dcd9e6; box-shadow: 0 0
 .fp-sign.still { position: static; min-width: 0; } .fp-sign.still > span, html.dark .fp-sign.still > span { padding: 3px 10px; box-shadow: none; font-size: 0.75rem; }
 /* moments calmes (plusCalm) : le mot reste, sans cadenas ni teinte réservée */
 .plus-tag.calm { background: var(--fill); color: var(--muted); font-weight: 650; } button.primary > .plus-tag.calm.on-btn { background: color-mix(in srgb, var(--ink-on) 20%, transparent); color: inherit; }
-.plus-dot.calm { position: static; display: block; flex: 0 0 100%; width: auto; height: auto; border-radius: 0; background: none; color: var(--muted); font-size: 0.6875rem; font-style: normal; font-weight: 600; line-height: 1.2; text-align: center; } .mv-span.portion-mode button:has(.calm) { flex-wrap: wrap; }
+.plus-dot.calm { position: static; display: block; flex: 0 0 100%; width: auto; height: auto; border-radius: 0; background: none; color: var(--muted); font-size: 0.6875rem; font-style: normal; font-weight: 600; line-height: 1.2; text-align: center; } .cd-type button, .x-prog .seg button { position: relative; } .x-prog .seg .plus-dot.free { position: absolute; top: 3px; right: 7px; margin: 0; } .cd-type.portion-mode button { flex-direction: row; justify-content: center; gap: 0; } .cd-type button:has(.calm), .mv-span.portion-mode button:has(.calm) { flex-wrap: wrap; }
 .plus-card.calm .plus-badge { background: var(--fill); color: var(--muted); } .fp-doors { margin: 0 0 10px; } .fp-doors .tinted { display: flex; align-items: center; justify-content: flex-start; gap: 10px; min-height: 52px; padding: 8px 12px; font-size: 0.875rem; line-height: 1.25; text-align: left; } .fp-doors .ic { flex: none; width: 18px; height: 18px; margin: 0; }
 @media (max-width: 18em) { .fp-doors { grid-template-columns: minmax(0, 1fr); } }
 /* l'anneau de la photo */

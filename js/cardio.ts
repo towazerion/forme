@@ -1,4 +1,6 @@
 import { formeProg } from './day.ts';
+import { plusOn } from './plus.ts';
+import { plusDot, plusTag } from './plusui.ts';
 import { tplCard } from './settings.ts';
 import { sumSocial } from './after.ts';
 import { recovLeft, sickOn, careZones, zonesTxt } from './care.ts';
@@ -642,7 +644,7 @@ export function cardioSummaryView(s, first) {
     <div class="card"><h2 style="margin-bottom:8px">${tr('Ton parcours')}</h2>
       <div class="cd-stages">${T.stages.map((_, i) => `<i class="${i < nx.stage ? 'done' : i === nx.stage ? 'now' : ''}"></i>`).join('')}</div>
       <div class="list-item stagger" style="--d:400ms"><span class="grow"><b>${esc(tr(T.name))}</b><br><span class="small muted">${esc(s.moved || (room ? tr('La prochaine fois : {t}', { t: stageTxt(s.track, nx.stage) }) : nextStageTxt(s.track, nx)))}</span></span>${nx.kind === 'up' ? `<span class="pill green">${ic('up')}${tr('palier {n}', { n: nx.stage + 1 })}</span>` : ''}</div>
-      ${s.moved || room ? '' : nx.kind === 'cap' && formeProg() ? `<button class="tinted block" data-action="rhythm-open" style="margin-top:10px">${tr('Mon rythme')}</button>` : nx.kind === 'top' && s.track === 'run0' ? `<button class="tinted block with-ic" data-action="cd-on" style="margin-top:10px">${tr('Passer à la suite')}${ic('chevR')}</button>` : ''}
+      ${s.moved || room ? '' : nx.kind === 'cap' && formeProg() ? `<button class="tinted block" data-action="rhythm-open" style="margin-top:10px">${tr('Mon rythme')}</button>` : nx.kind === 'top' && s.track === 'run0' ? `<button class="tinted block with-ic" data-action="cd-on" style="margin-top:10px">${tr('Passer à la suite')}${runMine('run') ? '' : plusTag()}${ic('chevR')}</button>` : ''}
     </div>
     <div class="card"><div class="row between" style="margin-bottom:8px"><h2>${tr('Cœur en forme')}</h2><span class="small muted">${tr('7 derniers jours')}</span></div>
       ${heartBar(hm)}</div>
@@ -702,7 +704,7 @@ export function editCardioView(t) {
   <div class="section-label">${tr('Activité')}</div>
   <div class="card">
     <div class="cd-acts">${acts.map(([k, a]) => `<button class="${T.act === k ? 'on' : ''}" data-action="cd-act" data-v="${k}">${ic(a.icon)}<span>${esc(tr(a.name))}</span></button>`).join('')}</div>
-    ${types.length > 1 ? `<div class="seg mini portion-mode cd-type" role="group" aria-label="${tr('Type de séance')}">${types.map((k) => `<button class="${k === c.track ? 'on' : ''}" data-action="cd-track" data-v="${k}">${esc(tr(TRACKS[k].type === 'endu' ? 'Endurance' : k === 'run0' ? 'De zéro' : 'Fractionné'))}</button>`).join('')}</div>` : ''}
+    ${types.length > 1 ? `<div class="seg mini portion-mode cd-type" role="group" aria-label="${tr('Type de séance')}">${types.map((k) => `<button class="${k === c.track ? 'on' : ''}" data-action="cd-track" data-v="${k}">${esc(tr(TRACKS[k].type === 'endu' ? 'Endurance' : k === 'run0' ? 'De zéro' : 'Fractionné'))}${RUN_PLUS.includes(k) && !runMine(k, t) ? plusDot() : ''}</button>`).join('')}</div>` : ''}
     <p class="small muted" style="margin-top:8px">${esc(tr(T.cue))}</p>
   </div>
   <div class="section-label">${tr('Palier')}</div>
@@ -738,6 +740,14 @@ const lastOn = (key, at, top) => { const s: any = [...S.sessions].reverse().find
 /** v0.10.288 · Le parcours proposé pour une activité : celui qu'on vient de quitter, sinon le même type (« De zéro » et la corde ne sont pas du fractionné intense ; pas de fractionné non plus, sauf la marche, quand on ménage ses articulations).
     La course commence « de zéro » pour qui n'en a pas fait ici depuis douze semaines. */
 export function trackFor(act, t) {
+  const key = trackWant(act, t); return runOpen(key, t) ? key : runOpen(act, t) ? act : 'run0';
+}
+/** v0.10.325 · la course après « De zéro à 30 min » est dans Forme+. Le programme de départ, lui, reste entier : il peut contenir ces parcours. */
+export const RUN_PLUS = ['run', 'run-int'];
+/** Déjà à la personne : dans son programme, quitté à l'instant sur cette séance, ou couru un jour, même il y a longtemps (après une naissance, l'app ramène elle-même « de zéro » : le retour ne se paie pas). Qui a le fractionné a l'endurance. */
+export const runMine = (key, t: any = null): boolean => S.templates.some((x) => x.cardio?.track === key) || !!UI.cdWas?.[t?.id]?.[key] || S.sessions.some((s) => s.cardio?.track === key) || (key === 'run' && runMine('run-int', t));
+export const runOpen = (key, t: any = null) => !RUN_PLUS.includes(key) || plusOn() || runMine(key, t);
+function trackWant(act, t) {
   const was = Object.keys(UI.cdWas?.[t.id] || {}).find((k) => TRACKS[k]?.act === act); if (was) return was;
   const ran = act === 'run' && (S.templates.some((x) => x !== t && ['run', 'run-int'].includes(x.cardio?.track)) || S.sessions.some((s) => s.date >= addDays(dk(), -84) && ['run', 'run-int'].includes(s.cardio?.track)));
   if (act === 'run' && !ran) return 'run0';

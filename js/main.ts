@@ -17,7 +17,7 @@ import { bestNow, repsNow, setTxt } from './live.ts';
 import { LANGS, getLang, loadEN, nf, own, pl, tr } from './i18n.ts';
 import { AFTER, TABS, TAB_ORDER, VIEWS } from './consts.ts';
 import { ACTIONS_AMIS, addSessionPhoto, sumPhotoFeed, sumPhotoPick } from './amis.ts';
-import { CARDIO, CARDIO_LV, CARDIO_MODES, cardioPlan, cardioTemplate, cdGo, cdPause, cdRaw, cdSkip, cdStop, clampStage, finishCardio, setTrack, stageLabel, stageMinutes, stageTxt, startStage, timelineHTML, tplDuration, trackBlocks, trackOf, sameTrack, cardioSplit, cdResume, cdCut, runOn, trackFor, cdName } from './cardio.ts';
+import { CARDIO, CARDIO_LV, CARDIO_MODES, cardioPlan, cardioTemplate, cdGo, cdPause, cdRaw, cdSkip, cdStop, clampStage, finishCardio, setTrack, stageLabel, stageMinutes, stageTxt, startStage, timelineHTML, tplDuration, trackBlocks, trackOf, sameTrack, cardioSplit, cdResume, cdCut, runOn, runOpen, trackFor, cdName } from './cardio.ts';
 import { ACTIONS_CARDS_LAZY, cardChange, openCard } from './cardsLazy.ts';
 import { noNeck } from './focus.ts';
 import { ACTIONS_CARE, ACTIONS_NECK, NECK_NO, careLoad, neckAsk, neckAsked, neckNo, neckShut, sickOn } from './care.ts';
@@ -68,7 +68,7 @@ import { weekSheet, PDB, PTABS, historyListHTML, PHOTOS, compressPhoto, isPhoto,
 import { ACTIONS_PUBLIC } from './public.ts';
 import { pauseOn, pauseSet } from './rank.ts';
 import { canRerender, countUp, fitTitle, landOn, render, repaintColors, switchPart, PAGES } from './render.ts';
-import { CELEB, begun, chainOf, closeCeleb, finishSession, levelAfter, logOutcome, openMemo, openSetEdit, roundTo, sessionEnough, sessionItem, setEditHTML, setWeight, startFree, startSession, streak, streakAfter, takeSuggested, uniOf, upLoad, downLoad, freeVariant, partOf, startNow, settleItems, liveW, sugFor, deloadOn, dropNow, dropLine, addedNew, czKeep, failSays } from './session.ts';
+import { TECH_PLUS, CELEB, begun, chainOf, closeCeleb, finishSession, levelAfter, logOutcome, openMemo, openSetEdit, roundTo, sessionEnough, sessionItem, setEditHTML, setWeight, startFree, startSession, streak, streakAfter, takeSuggested, uniOf, upLoad, downLoad, freeVariant, partOf, startNow, settleItems, liveW, sugFor, deloadOn, dropNow, dropLine, addedNew, czKeep, failSays } from './session.ts';
 import { bugInfo, downloadReminders, xSummary, undoable } from './settings.ts';
 import { shareSend, shareSession } from './share.ts';
 import { ACTIONS_SOCIAL, handleIncoming, incomingFromUrl, social } from './social.ts';
@@ -639,7 +639,7 @@ export const ACTIONS = {
   'deload-start': () => { S.settings.deload = { start: dk(), end: addDays(dk(), 6) }; buzz(10); save(); render(); toast(tr('Semaine légère : 7 jours, une série de moins')); },
   'deload-later': () => { S.settings.deload = { ...(S.settings.deload || {}), snooze: addDays(dk(), 7) }; save(); render(); toast(tr('Je te le reproposerai dans une semaine')); },
   'deload-stop': () => { const d = S.settings.deload; d.end = addDays(dk(), -1); if (d.start > d.end) d.start = d.end; save(); render(); toast(tr('Semaine légère arrêtée : charges habituelles')); },
-  'x-prog': (el) => { const x = S.templates.flatMap((t) => t.exercises).find((e) => e.id === el.dataset.id); if (!x) return; if (el.dataset.v === 'auto') delete x.prog; else x.prog = el.dataset.v; buzz(6); save(); render(); },
+  'x-prog': (el) => { const x = S.templates.flatMap((t) => t.exercises).find((e) => e.id === el.dataset.id); if (!x) return; const v = el.dataset.v, go = () => { if (v === 'auto') delete x.prog; else x.prog = v; buzz(6); save(); render(); }; v === 'auto' || v === x.prog ? go() : plusAsk('tech', go); },   // v0.10.325 : revenir en Auto est toujours libre, un réglage posé reste
   'sx-add': () => { UI.pickFor = 'session'; openExPicker(); },
   // une série de moins : le programme sait combien étaient prévues (2 sur 3, il avance ; 1 sur 3, il ne bouge pas), comme « Finir plus vite »
   // want : le nombre prévu, retenu au premier changement (« + » puis « − » ne le déplace pas)
@@ -918,7 +918,7 @@ export const ACTIONS = {
         if (x && x.setsDone === x.sets && !x.outcome && !(adv && x.tech === 'rp') && !dropNow(x, S.active, j)) setTimeout(() => { if (S.active?.id === sid && S.active.items[j] && norm(S.active.items[j].name) === norm(x.name) && !S.active.items[j].outcome && S.active.items[j].setsDone === S.active.items[j].sets) ACTIONS.outcome({ dataset: { o: 'done', i: String(j), auto: '1' } }); }, (S.settings.advanced && !timed(x.name) && x.log?.length && x.log[x.log.length - 1].rir == null ? 7000 : 650) + n * 30); });   // v0.10.246 : en mode avancé, 7 s pour dire ce qu'il restait
     }
   },
-  'x-tech': (el) => { const x = S.templates.flatMap((t) => t.exercises).find((e) => e.id === el.dataset.id); if (!x) return; if (el.dataset.v === 'none') delete x.tech; else x.tech = el.dataset.v; buzz(6); save(); render(); },
+  'x-tech': (el) => { const x = S.templates.flatMap((t) => t.exercises).find((e) => e.id === el.dataset.id); if (!x) return; const v = el.dataset.v, go = () => { if (v === 'none') delete x.tech; else x.tech = v; buzz(6); save(); render(); }; TECH_PLUS.includes(v) && v !== x.tech ? plusAsk('tech', go) : go(); },
   'x-ss': (el) => { const x = S.templates.flatMap((t) => t.exercises).find((e) => e.id === el.dataset.id); if (!x) return; if (x.ss) delete x.ss; else x.ss = true; buzz(6); save(); render(); },
   'set-undo': (el) => {
     const it = curItem(el); if (!it.setsDone) return;
@@ -1156,6 +1156,7 @@ export const ACTIONS = {
   'cd-cut': () => { buzz(8); cdCut(); },
   // v0.10.288 : « De zéro à 30 min » fini, on enchaîne sur la course d'endurance (le même parcours revenait sans fin)
   'cd-on': () => {
+    if (!runOpen('run')) return plusAsk('run', () => ACTIONS['cd-on']());   // v0.10.325
     const s = UI.summary, r = runOn(); if (!r.n) return;
     const tell = () => { if (UI.summary?.track === 'run0') UI.summary.next = cdName(nextTemplate()); save(); render(); };
     if (s) s.moved = tr('La prochaine fois : {t}', { t: stageTxt('run', r.at) }); buzz(12); tell();
@@ -1165,7 +1166,7 @@ export const ACTIONS = {
   // Édition d'une séance cardio
   'cd-act': (b) => { const t = tplById(UI.editTpl), act = b.dataset.v; if (!t?.cardio || trackOf(t.cardio.track).act === act) return;
     setTrack(t, trackFor(act, t)); buzz(8); save(); render(); },
-  'cd-track': (b) => { const t = tplById(UI.editTpl); if (!t?.cardio) return; setTrack(t, b.dataset.v); buzz(8); save(); render(); },
+  'cd-track': (b) => { const t = tplById(UI.editTpl); if (!t?.cardio) return; const key = b.dataset.v, go = () => { setTrack(t, key); buzz(8); save(); render(); }; runOpen(key, t) ? go() : plusAsk('run', go); },
   'cd-stage': (b) => { const c = tplById(UI.editTpl)?.cardio; if (!c) return; c.stage = clampStage(c.track, c.stage + +b.dataset.d); c.ok = 0; c.bad = 0; if (c.top != null && c.stage > c.top) c.top = c.stage; buzz(8); save(); render(); },
   'summary-close': () => { UI.summary = null; UI.tab = 'home'; render(true, 'zoom'); plusSoon('record'); },
 
@@ -1241,7 +1242,7 @@ export const ACTIONS = {
   // v0.10.245 : reprise allégée refusée, on garde son palier
   'cd-full': () => { const a: any = S.active; if (!a?.back || a.run) return; a.stage = a.back.from; delete a.back; a.blocks = trackBlocks(a.track, a.stage); buzz(8); save(); render(); },
   't-cardio': () => {
-    const p = profileOf(), act = CARDIO[p.cardioAct] ? p.cardioAct : 'walk', lv = p.cardioLv ?? 0, key = act === 'run' && lv < 2 ? 'run0' : act;
+    const p = profileOf(), act = CARDIO[p.cardioAct] ? p.cardioAct : 'walk', lv = p.cardioLv ?? 0, key = act === 'run' && (lv < 2 || !runOpen('run')) ? 'run0' : act;
     const t: any = { ...cardioTemplate(sameTrack(key) || { track: key, stage: startStage(key, lv, p), ok: 0, bad: 0 }), own: true };   // créée à la main : refaire son programme ne l'efface pas
     addToRotation(t);
     closeSheet(); save(); UI.editTpl = t.id; render(true, 'fwd'); toast(tr('Séance cardio créée : choisis ton activité'));

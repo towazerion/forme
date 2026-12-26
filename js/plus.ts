@@ -39,7 +39,7 @@ import { buzz, closeSheet, toast } from './ui.ts';
      Avec un compte, il attend que le compte soit relu : l'autre téléphone l'a peut-être déjà montré. Rien n'est envoyé : les jours sont dans S.settings.plusPop.
    S.settings.plus = { on, plan: 'year' | 'month', since: jour du premier départ, at: heure du dernier changement (fusion entre appareils), trial: premier jour offert (le plus ancien gagne) }. */
 
-export type PlusKey = 'coach' | 'unblock' | 'focus' | 'session' | 'away' | 'cycle' | 'programs' | 'level' | 'circuits' | 'kcal' | 'phrase' | 'left' | 'menu' | 'recipes' | 'spend' | 'curves' | 'muscles' | 'month' | 'year' | 'photos';
+export type PlusKey = 'coach' | 'unblock' | 'focus' | 'session' | 'away' | 'cycle' | 'programs' | 'level' | 'circuits' | 'run' | 'tech' | 'kcal' | 'phrase' | 'left' | 'menu' | 'recipes' | 'spend' | 'curves' | 'muscles' | 'month' | 'year' | 'photos';
 export const PLUS_PRICE = { month: 7.99, year: 39.99 };
 export const TRIAL_DAYS = 30;
 /** Dans l'ordre de l'écran. s : en une ligne (listes) ; d : en une phrase (l'offre ouverte depuis cette fonction) ; a : l'action qui l'ouvre. */
@@ -53,6 +53,8 @@ export const PLUS: { k: PlusKey; g: 'train' | 'food' | 'look'; ic: string; t: st
   { k: 'programs', g: 'train', ic: 'dumbbell', t: 'Tous les programmes', s: '{n} au lieu de 3, pour tous les niveaux', d: 'Les {n} programmes tout prêts. 3 restent gratuits : salle, maison et sans matériel.', a: ['pl-list'] },
   { k: 'level', g: 'train', ic: 'flag', t: 'Le niveau suivant', s: 'Ton programme grandit avec toi', d: 'Quand tu es prêt, ton programme passe au niveau suivant : plus de séries, d\'autres exercices.', a: ['prog-go'] },
   { k: 'circuits', g: 'train', ic: 'clock', t: 'Tous les circuits', s: '{c} au lieu de 8', d: 'Les {c} circuits guidés : intense, abdos, fessiers, haltères, kettlebell. 8 restent gratuits.', a: ['ci-list'] },
+  { k: 'run', g: 'train', ic: 'steps', t: 'La course après 30 min', s: 'Endurance et fractionné', d: 'Endurance ou fractionné : l\'app monte les paliers quand tu es prêt. « De zéro à 30 min » reste gratuit.', a: ['prog-go'] },
+  { k: 'tech', g: 'train', ic: 'gear', t: 'Techniques avancées', s: 'Drop set, repos-pause, progression au choix', d: 'Drop set, repos-pause, et ta règle de progression pour chaque exercice. En mode avancé.', a: ['prog-go'] },
   { k: 'kcal', g: 'food', ic: 'scale', t: 'Calories ajustées', s: 'Après 2 à 3 semaines de pesées', d: 'Quand ton poids ne suit plus le plan, le coach te dit de combien changer tes calories. Tu valides.', a: ['goto', { tab: 'food' }] },
   { k: 'phrase', g: 'food', ic: 'chat', t: 'Un repas en une phrase', s: '« 2 œufs, 80 g de riz, une pomme »', d: 'Écris tout ton repas d\'un coup : il est compté en un appui.', a: ['meal-add'] },
   { k: 'left', g: 'food', ic: 'food', t: 'Que manger maintenant ?', s: 'Des idées avec ce qu\'il te reste', d: 'Des idées qui tombent juste dans les calories et les protéines qu\'il te reste.', a: ['lf-open'] },
@@ -76,6 +78,7 @@ export const PLUS_VS: [string, string, string, string][] = [
   ['scale', 'Tes calories', 'Ajustées avec ta balance et ta vraie dépense', 'un objectif de départ, et les alertes de santé'],
   ['food', 'Tes repas', 'Tout un repas en une phrase, le menu et les courses, {r} recettes', 'recherche, code-barres, {f} recettes'],
   ['clock', 'Circuits guidés', 'Les {c}', '8'],
+  ['steps', 'La course', 'Endurance et fractionné, palier par palier', 'de zéro à 30 min'],
   ['progress', 'Tes progrès', 'Courbes depuis le début, muscles à la loupe, bilans, avant / après', 'tout l\'historique, tes records, 3 mois de courbes'],
 ];
 /** Ce que Forme garde gratuit, dit en clair sur l'écran de l'offre. */

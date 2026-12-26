@@ -562,6 +562,8 @@ export const liveW = (it) => (it.outcome || it.setsDone >= it.sets ? it.w : setW
 /** Charge proposée la première fois, pour les reps prévues. */
 export const sugFor = (it) => suggestWeight(it.name, undefined, undefined, it.reps);
 export const setWeight = (it, k) => (it.w == null ? null : S.settings.advanced && it.tech === 'topset' && k > 0 ? it.lw ?? backoffW(it) : it.w);   // lw : charge des séries allégées choisie à la main
+/** v0.10.325 · posées avec Forme+ ; une technique déjà posée continue. Le superset, « Max » et la série lourde restent libres. */
+export const TECH_PLUS = ['drop', 'rp'];
 export const TECHS = { amrap: ['Max', 'Dernière série au max', 'La dernière série va jusqu\'au max de reps propres : si tu dépasses l\'objectif de 2 ou plus, il est temps de monter la charge.'],
   drop: ['Drop set', 'Drop set à la fin', 'Après la dernière série, enchaîne tout de suite à 80 % de la charge jusqu\'à l\'échec.'],
   rp: ['Repos-pause', 'Repos-pause à la fin', 'Après la dernière série : 15 s de pause, encore quelques reps, deux fois. Pour finir le muscle sans ajouter de séries.'],

@@ -1,4 +1,4 @@
-import { plusName, plusState, plusTag, plusLine, plusRowHTML } from './plusui.ts';
+import { plusDot, plusName, plusState, plusTag, plusLine, plusRowHTML } from './plusui.ts';
 import { plusOn } from './plus.ts';
 import { spendRow, spendVs } from './spend.ts';
 import { focusLine } from './focusview.ts';
@@ -23,7 +23,7 @@ import { PZ_PHASES, periodAt, periodDone } from './period.ts';
 import { mamaRestHero, mamaAlert, mamaKcal, postInfo, pregInfo, mamaNoGoal } from './mama.ts';
 import { DAILY, GOALS, LEVELS, advisedNutrition, kcalWhy, levelUpState, profileOf, recompChoiceHTML, noteOf } from './plan.ts';
 import { heroHTML, monthYear, myPublicCard } from './profile.ts';
-import { TECHS, streak, uniOf } from './session.ts';
+import { TECHS, TECH_PLUS, streak, uniOf } from './session.ts';
 import { appUrl, shareableProgram } from './social.ts';
 import { BADGES, badgeDone, badgesCard } from './stats.ts';
 import { hasSecret } from './sync.ts';
@@ -298,7 +298,7 @@ export function editTplView(t) {
       <input style="margin-top:10px" value="${esc(x.note ? tr(noteOf(x)) : '')}" placeholder="${tr('Note (optionnelle)')}" data-xid="${x.id}" data-xf="note" aria-label="${tr('Note')}">
       ${S.settings.advanced ? `<div class="x-prog"><span class="small muted">${tr('Progression')}${plusTag()}</span><div class="seg">${[['auto', 'Auto'], ['linear', 'Linéaire'], ['manual', 'Manuelle']].map(([v, l]) => `<button class="${(x.prog || 'auto') === v ? 'on' : ''}" data-action="x-prog" data-id="${x.id}" data-v="${v}">${tr(l)}</button>`).join('')}</div>
         <p class="small muted">${tr({ auto: 'D\'abord des reps en plus, puis un cran de charge en haut de fourchette.', linear: 'Un cran de charge à chaque réussite, toujours les mêmes reps.', manual: 'L\'app ne change rien : tu règles charge et reps toi-même.' }[x.prog || 'auto'])}</p>
-        <span class="small muted" style="display:block;margin-top:12px">${tr('Technique')}</span><div class="seg n5">${[['none', 'Aucune'], ...Object.entries(TECHS).map(([k, v]) => [k, v[0]])].map(([v, l]) => `<button class="${(x.tech || 'none') === v ? 'on' : ''}" data-action="x-tech" data-id="${x.id}" data-v="${v}">${tr(l)}</button>`).join('')}</div>
+        <span class="small muted" style="display:block;margin-top:12px">${tr('Technique')}</span><div class="seg n5">${[['none', 'Aucune'], ...Object.entries(TECHS).map(([k, v]) => [k, v[0]])].map(([v, l]) => `<button class="${(x.tech || 'none') === v ? 'on' : ''}" data-action="x-tech" data-id="${x.id}" data-v="${v}">${tr(l)}${TECH_PLUS.includes(v) && x.tech !== v ? plusDot() : ''}</button>`).join('')}</div>
         ${x.tech ? `<p class="small muted">${tr(TECHS[x.tech][2])}</p>` : ''}
         <button class="x-ss ${uniOf(x) ? 'on' : ''}" data-action="x-uni" data-id="${x.id}" aria-pressed="${uniOf(x)}"><span class="grow"><b>${tr('Un côté à la fois')}</b><small>${tr('reps notées à gauche et à droite, écart suivi')}</small></span><i class="x-ss-sw"></i></button>
         ${i < n - 1 ? `<button class="x-ss ${x.ss ? 'on' : ''}" data-action="x-ss" data-id="${x.id}" aria-pressed="${!!x.ss}"><span class="grow"><b>${tr('Enchaîner avec le suivant')}</b><small>${tr('{x} sans repos · superset à 2, circuit à 3 ou plus', { x: esc(tr(t.exercises[i + 1].name)) })}</small></span><i class="x-ss-sw"></i></button>` : ''}</div>` : ''}
