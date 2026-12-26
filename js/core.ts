@@ -28,7 +28,7 @@ import type { State, UiState } from './types.ts';
 
 export const KEY = 'forme.v3';
 /** Version de l'app, affichée en bas du Profil : majeure.mineure.correctif (à monter à chaque mise en ligne ; la construction en tire la VERSION du service worker). */
-export const APP_VERSION = '0.10.325';
+export const APP_VERSION = '0.10.326';
 export const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 
 /** Premier élément qui correspond (typé comme un champ : value, checked, dataset… sont disponibles). */
@@ -974,6 +974,7 @@ export function sanitize(d) {
     // v0.10.166 : prénom, langue, thème, unité… qui ne sont pas du texte → valeur par défaut (un prénom abîmé bloquait tous les onglets)
     for (const k of ['name', 'lang', 'theme', 'unit', 'goal', 'kcalSince', 'seasonStart']) if (st[k] != null && typeof st[k] !== 'string') delete st[k];
     if (st.plus !== undefined) { const p = st.plus; if (!obj(p) || typeof p.on !== 'boolean') delete st.plus; else st.plus = { on: p.on, plan: p.plan === 'month' ? 'month' : 'year', since: /^\d{4}-\d\d-\d\d$/.test(p.since) ? p.since : '', at: Number.isFinite(+p.at) ? +p.at : 0, ...(day(p.trial) && p.trial >= '2026-01-01' && dk(fromKey(p.trial)) === p.trial ? { trial: p.trial } : {}) }; }   // v0.10.311 ; trial : v0.10.315
+    if (st.skin !== undefined && !(typeof st.skin === 'string' && /^[a-z0-9:,_-]{0,40}$/.test(st.skin))) delete st.skin;   // v0.10.326 : thème de couleurs
     if (st.plusFree !== undefined && !(day(st.plusFree) && dk(fromKey(st.plusFree)) === st.plusFree)) delete st.plusFree;
     // v0.10.318 : alléger au retour
     if (st.easeBack !== undefined && st.easeBack !== false) delete st.easeBack;

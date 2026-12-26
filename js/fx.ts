@@ -1,5 +1,6 @@
 import { MUSCLES, S, UI, groupOf, nextTemplate, save } from './core.ts';
 import { RANK_3D, RANK_IMG } from './rank.ts';
+import { skinCols } from './skins.ts';
 import type { Ev } from './types.ts';
 import { tr } from './i18n.ts';
 
@@ -568,7 +569,7 @@ export function ambientFor(scr, dark) {
     groups = [...new Set<any>((UI.summary.results || []).map((r) => groupOf(r.name)).filter(Boolean))];
     cols = auraOf(groups, dark, AURA_SCREEN.summary[dark ? 1 : 0]); focus = 0.74; energy = 0.6;
   } else cols = (AURA_SCREEN[scr] || AURA_SCREEN.settings)[dark ? 1 : 0];
-  return { cols, focus, energy, groups };
+  return { cols: skinCols() || cols, focus, energy, groups };
 }
 export const AMB = { bg: null, key: '', objs: {} };
 /** v0.9.95 · téléphone un peu juste (peu de mémoire ou de cœurs, économie de données) : fond animé coupé d'office. */
@@ -624,7 +625,8 @@ export function mountGlass(root, cols, dark, shape) {
   });
 }
 let FX_GO = false, FX_WAIT = false, ROOT_K = '';
-export function rootColors(cols) { const k = cols.join(); if (k === ROOT_K) return; ROOT_K = k; const root = document.documentElement.style; root.setProperty('--a1', cols[0]); root.setProperty('--a2', cols[1]); root.setProperty('--a3', cols[2]); }
+/** null : les couleurs écrites dans styles.css. */
+export function rootColors(cols) { const k = cols ? cols.join() : ''; if (k === ROOT_K) return; ROOT_K = k; const root = document.documentElement.style; if (!cols) { ['--a1', '--a2', '--a3'].forEach((v) => root.removeProperty(v)); return; } root.setProperty('--a1', cols[0]); root.setProperty('--a2', cols[1]); root.setProperty('--a3', cols[2]); }
 /** Appelée après chaque affichage (render) et à chaque changement de thème ou de minuteur. */
 export function ambient() {
   if (!FX.ok || typeof document === 'undefined' || !document.body) return;

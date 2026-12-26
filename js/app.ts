@@ -8,6 +8,7 @@ import './content.ts';   // v0.10.222 : recettes, fiches et placements, chargés
 import './library.ts';   // v0.10.205 : suite du catalogue d'exercices
 import './foods.ts';
 import './rank.ts';
+import './skins.ts';   // v0.10.326 : thèmes de couleurs
 import { loadContent } from './content.ts';
 import { loadEN } from './i18n.ts';
 import { S, phoneLang, phoneLangFresh, spareBack, spareWaits } from './core.ts';
@@ -89,6 +90,7 @@ import './profile.ts';
 import './importcsv.ts';   // v0.10.32 : historique Strong ou Hevy
 import './obplan.ts';   // v0.10.201 : présentation, programme déjà fait et exercices remplacés
 import './proglib.ts';   // v0.10.207 : programmes tout prêts
+import './theme.ts';   // v0.10.326
 import './settings.ts';
 import './fx.ts';
 import './render.ts';

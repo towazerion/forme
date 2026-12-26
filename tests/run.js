@@ -11512,7 +11512,7 @@ test('Forme+ (v0.10.313) : l\'offre dit le nombre de programmes que la personne 
     const see = () => { let n = 0; for (const p of ['gym', 'home', 'bw']) { T.UI.plPlace = p; n += (feuille311(() => T.openProgs()).h.match(/data-action="pl-open"/g) || []).length; } return n; };
     for (const [age, want] of [[30, 15], [15, 13], [70, 13]]) for (const on of [false, true]) {
       T.S.settings.profile.age = age; T.S.settings.plus = on ? { on, plan: 'year', since: T.dk(), at: 1 } : LOCK(); expect(see(), want, `${age} ans, dans la liste :`);
-      const h = feuille311(() => T.openPlus('')).h; expect([h.includes(on ? `${want} au lieu de 3` : `${want} programmes tout prêts`), /\{n\}/.test(h)], [true, false], `${age} ans, dans l'offre :`);
+      T.UI.poTab = 'train'; const h = feuille311(() => T.openPlus('')).h; T.UI.poTab = undefined; expect([h.includes(on ? `${want} au lieu de 3` : `${want} programmes tout prêts`), /\{n\}/.test(h)], [true, false], `${age} ans, dans l'offre :`);
       if (!on) { expect(feuille311(() => T.openPlus('programs')).h.includes(`Les ${want} programmes`), true); }
     }
   } finally { T.S = S0; T.UI.plPlace = null; }
@@ -13696,6 +13696,24 @@ test('Forme+ (v0.10.325) : drop set, repos-pause et progression au choix se pose
   expect(['drop', 'rp', 'amrap', 'topset'].map((v) => go(LOCK(), 'x-tech', v)), [undefined, undefined, 'amrap', 'topset']); expect(['drop', 'rp'].map((v) => go(over(3), 'x-tech', v)), ['drop', 'rp']);
   expect([go(LOCK(), 'x-tech', 'drop', { tech: 'drop' }), go(LOCK(), 'x-tech', 'none', { tech: 'rp' }), go(LOCK(), 'x-tech', 'rp', { tech: 'drop' }), go(LOCK(), 'x-ss')], ['drop', undefined, 'drop', true]);
   expect([go(LOCK(), 'x-prog', 'manual'), go(LOCK(), 'x-prog', 'linear'), go(LOCK(), 'x-prog', 'auto', { prog: 'manual' }), go(LOCK(), 'x-prog', 'manual', { prog: 'manual' }), go(ON315(), 'x-prog', 'manual')], [undefined, undefined, undefined, 'manual', 'manual']);
+}));
+
+test('comparatif (v0.10.326) : chaque fonction de Forme+ est dans le tableau ou juste dessous, et rien n\'y est deux fois', () => smKeepS(() => {
+  for (const goal of ['muscle', 'strength', 'fat', 'fit']) {
+    smGym({ plus: LOCK() }, { goal }); const top = T.plusRows(), more = T.moreRows(), all = [...top, ...more].map((r) => r[0]);
+    expect(new Set(all).size, all.length, `${goal}, sans doublon :`); expect([/endurance, fractionné/.test(all.join('|')), /Drop set, repos-pause/.test(all.join('|')), all.includes('Thèmes de couleurs')], [true, true, true], `${goal} :`);
+    expect([...top.slice(0, -3), ...more].length, T.plusList().length, `${goal}, une ligne par fonction :`);
+  }
+  smGym({ plus: LOCK() }, { goal: 'fat' }); MAL320.enceinte(T.S); libre320(); expect(T.moreRows().some((r) => /calories|dépense|Course|Drop|charges/.test(r[0])), false, 'enceinte :');
+  T.UI.poTab = undefined; const tabs = T.PLUS.map((x) => x.g); expect(['coach', 'train', 'food', 'look', 'style'].every((g) => tabs.includes(g)) && new Set(tabs).size === 5, true);
+}));
+test('thèmes (v0.10.326) : choisir demande Forme+, revenir est libre, le thème reste après l\'arrêt ; une valeur abîmée ne casse rien ; blanc lisible sur toutes les teintes', () => smKeepS(() => {
+  const go = (plus, v, had) => { smGym({ plus }, {}); if (had) T.S.settings.skin = had; T.ACTIONS_THEME['skin-set']({ dataset: { v } }); return T.S.settings.skin || ''; };
+  expect([go(LOCK(), 'ocean'), go(LOCK(), 'my'), go(LOCK(), '', 'ocean'), go(LOCK(), 'rose', 'ocean'), go(ON315(), 'ocean'), go(ON315(), 'my')], ['', '', '', 'ocean', 'ocean', 'my:265,330']);
+  smGym({ plus: LOCK() }, {}); const base = T.ambientFor('food', false).cols; T.S.settings.skin = 'ocean'; expect([T.ambientFor('food', false).cols, T.ambientFor('home', true).cols], [T.skinCols('ocean'), T.skinCols('ocean')], 'gardé sans Forme+ :'); T.S.settings.skin = 'inconnu'; expect(T.ambientFor('food', false).cols, base);
+  const keep = (skin) => T.sanitize({ ...JSON.parse(JSON.stringify(T.S)), settings: { ...T.S.settings, skin } }).settings.skin; expect([keep('ocean'), keep('my:12,340'), keep(''), keep(4), keep('my:<b>,1'), keep({}), keep('bleu-nuit2')], ['ocean', 'my:12,340', '', undefined, undefined, undefined, 'bleu-nuit2']); expect(go(LOCK(), '', 'sable'), '', 'un thème inconnu se quitte aussi :');
+  const mix = (h) => `#${[1, 3, 5].map((i, k) => Math.round(parseInt(h.slice(i, i + 2), 16) * 0.82 + [58, 10, 58][k] * 0.18).toString(16).padStart(2, '0')).join('')}`, white = (h) => 1.05 / (T.lumOf(mix(h)) + 0.05);
+  const low = [...T.SKINS.map((x) => [x.id, x.c[0]]), ...Array.from({ length: 36 }, (_, i) => [i * 10, T.mineCols(i * 10, 0)[0]])].filter(([, c]) => white(c) < 4.5).map(([k, c]) => `${k} ${white(c).toFixed(2)}`); expect(low, [], 'boutons :');
 }));
 
 (async () => {

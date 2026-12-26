@@ -27,6 +27,7 @@ import { TECHS, TECH_PLUS, streak, uniOf } from './session.ts';
 import { appUrl, shareableProgram } from './social.ts';
 import { BADGES, badgeDone, badgesCard } from './stats.ts';
 import { hasSecret } from './sync.ts';
+import { skinName } from './theme.ts';
 import { ic, themeTxt, toast } from './ui.ts';
 
 /* Forme · settings.ts : Réglages.
@@ -97,6 +98,7 @@ VIEWS.settings = () => {
       <div class="seg mini portion-mode" role="group" aria-label="${tr('Langue')}">${LANGS.map(([v, l]) => `<button class="${getLang() === v ? 'on' : ''}" data-action="lang-set" data-l="${v}" lang="${v}">${l}</button>`).join('')}</div></div>
     <div class="switch-row theme-row"><span><b>${tr('Thème')}</b><small>${themeTxt(st.theme)}</small></span>
       <div class="seg mini portion-mode" role="group" aria-label="${tr('Thème')}">${[['auto', 'Auto'], ['light', 'Clair'], ['dark', 'Sombre']].map(([v, l]) => `<button class="${(st.theme || 'auto') === v ? 'on' : ''}" data-action="theme" data-t="${v}">${tr(l)}</button>`).join('')}</div></div>
+    <button class="switch-row as-btn" data-action="skin-open"><span><b>${tr('Couleurs')}${plusTag()}</b><small class="skin-now">${skinName()}</small></span>${ic('chevR', 'go-ic')}</button>
     <div class="switch-row unit-row"><span><b>${tr('Unité des charges')}</b><small>${tr('barres, haltères, machines')}</small></span><div class="seg unit-seg" role="group" aria-label="${tr('Unité des charges')}">${['kg', 'lb'].map((u) => `<button class="${(st.unit || 'kg') === u ? 'on' : ''}" data-action="unit-set" data-u="${u}">${u}</button>`).join('')}</div></div>
     <div class="switch-row unit-row"><span><b>${tr('Unité du poids du corps')}</b><small>${tr('pesées, objectif de poids')}</small></span><div class="seg unit-seg" role="group" aria-label="${tr('Unité du poids du corps')}">${['kg', 'lb'].map((u) => `<button class="${(st.bwUnit || 'kg') === u ? 'on' : ''}" data-action="bwunit-set" data-u="${u}">${u}</button>`).join('')}</div></div>
     <div class="switch-row unit-row"><span><b>${tr('Unité des distances')}</b><small>${tr('marche, course, vélo, mensurations')}</small></span><div class="seg unit-seg" role="group" aria-label="${tr('Unité des distances')}">${['km', 'mi'].map((u) => `<button class="${(st.distUnit || 'km') === u ? 'on' : ''}" data-action="dist-set" data-u="${u}">${u}</button>`).join('')}</div></div>

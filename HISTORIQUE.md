@@ -2,6 +2,7 @@
 
 La plus récente en haut. Le fonctionnement de l'app est décrit dans le [README](README.md).
 
+- **Thèmes de couleurs et Forme+ mieux rangé (v0.10.326)** : Sept thèmes de couleurs, et le tien avec deux couleurs au choix (Forme+) ; Forme+ est rangé en cinq onglets, et le comparatif montre toutes les différences
 - **Course et techniques dans Forme+ (v0.10.325)** : La course après 30 min (endurance, fractionné) et les techniques avancées (drop set, repos-pause, progression au choix) se commencent avec Forme+ ; ce qui est déjà commencé continue, « De zéro à 30 min » et la séance express restent gratuits
 - **La vignette sur la photo (v0.10.324)** : La vignette est collée sous ta photo : « Gratuit », ou les jours offerts qui restent. Avec Forme+, seulement l'anneau
 - **Forme+ : le dégradé revient (v0.10.323)** : Forme+ retrouve son dégradé, et la vignette sa place au-dessus de la photo

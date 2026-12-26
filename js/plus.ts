@@ -11,7 +11,7 @@ import { mamaAlert, mamaMode, mamaQuiet } from './mama.ts';
 import { inSess } from './pace.ts';
 import { periodAt } from './period.ts';
 import { isMinor, levelUpState, profileOf, noDeficit } from './plan.ts';
-import { openAsk, openHi, openMonthEnd, openNow, openOffer, openPlusMine, openPlusStop, openPlusTrial, plans, plusBurst, poView } from './plusoffer.ts';
+import { openAsk, openHi, openMonthEnd, openNow, openOffer, openPlusMine, openPlusStop, openPlusTrial, plans, plusBurst, poTab, poView } from './plusoffer.ts';
 import { REC_FREE, forme, recOk } from './recipes.ts';
 import { RB } from './restbig.ts';
 import { pauseOn } from './rank.ts';
@@ -39,22 +39,22 @@ import { buzz, closeSheet, toast } from './ui.ts';
      Avec un compte, il attend que le compte soit relu : l'autre téléphone l'a peut-être déjà montré. Rien n'est envoyé : les jours sont dans S.settings.plusPop.
    S.settings.plus = { on, plan: 'year' | 'month', since: jour du premier départ, at: heure du dernier changement (fusion entre appareils), trial: premier jour offert (le plus ancien gagne) }. */
 
-export type PlusKey = 'coach' | 'unblock' | 'focus' | 'session' | 'away' | 'cycle' | 'programs' | 'level' | 'circuits' | 'run' | 'tech' | 'kcal' | 'phrase' | 'left' | 'menu' | 'recipes' | 'spend' | 'curves' | 'muscles' | 'month' | 'year' | 'photos';
+export type PlusKey = 'coach' | 'unblock' | 'focus' | 'session' | 'away' | 'cycle' | 'programs' | 'level' | 'circuits' | 'run' | 'tech' | 'kcal' | 'phrase' | 'left' | 'menu' | 'recipes' | 'spend' | 'curves' | 'muscles' | 'month' | 'year' | 'photos' | 'theme';
 export const PLUS_PRICE = { month: 7.99, year: 39.99 };
 export const TRIAL_DAYS = 30;
 /** Dans l'ordre de l'écran. s : en une ligne (listes) ; d : en une phrase (l'offre ouverte depuis cette fonction) ; a : l'action qui l'ouvre. */
-export const PLUS: { k: PlusKey; g: 'train' | 'food' | 'look'; ic: string; t: string; s: string; d: string; a: [string, Record<string, string>?] }[] = [
-  { k: 'coach', g: 'train', ic: 'up', t: 'Le coach monte tes charges', s: 'Quand, de combien, et pourquoi', d: 'Après chaque séance, il décide quand monter, de combien, et te dit pourquoi.', a: ['coach-open'] },
-  { k: 'unblock', g: 'train', ic: 'swap', t: 'Débloquer un exercice', s: 'Alléger, changer ou relancer', d: 'Un exercice n\'avance plus : le coach allège, change ou relance, en un appui.', a: ['goto', { tab: 'progress', p: 'strength' }] },
-  { k: 'focus', g: 'train', ic: 'target', t: 'Mes priorités', s: 'Carrure, bras, fessiers, avant-bras…', d: 'Choisis ce que tu veux développer : ton programme penche de ce côté, sans rallonger tes séances.', a: ['fo-open'] },
+export const PLUS: { k: PlusKey; g: 'coach' | 'train' | 'food' | 'look' | 'style'; ic: string; t: string; s: string; d: string; a: [string, Record<string, string>?] }[] = [
+  { k: 'coach', g: 'coach', ic: 'up', t: 'Le coach monte tes charges', s: 'Quand, de combien, et pourquoi', d: 'Après chaque séance, il décide quand monter, de combien, et te dit pourquoi.', a: ['coach-open'] },
+  { k: 'unblock', g: 'coach', ic: 'swap', t: 'Débloquer un exercice', s: 'Alléger, changer ou relancer', d: 'Un exercice n\'avance plus : le coach allège, change ou relance, en un appui.', a: ['goto', { tab: 'progress', p: 'strength' }] },
+  { k: 'focus', g: 'coach', ic: 'target', t: 'Mes priorités', s: 'Carrure, bras, fessiers, avant-bras…', d: 'Choisis ce que tu veux développer : ton programme penche de ce côté, sans rallonger tes séances.', a: ['fo-open'] },
   { k: 'session', g: 'train', ic: 'zap', t: 'Séance sur mesure', s: 'Selon ton temps et tes muscles du jour', d: 'Ton temps, tes muscles du jour, ton matériel : la séance est prête, avec tes charges.', a: ['sm-open'] },
   { k: 'away', g: 'train', ic: 'home', t: 'La même séance ailleurs', s: 'Adaptée à la maison ou à l\'hôtel', d: 'Ta séance du jour, adaptée à ce que tu as chez toi ou à l\'hôtel.', a: ['away-open'] },
   { k: 'cycle', g: 'train', ic: 'activity', t: 'Cycles de 8 et 12 semaines', s: 'Volume, force, puis une semaine légère', d: 'Volume, force, puis une semaine légère : ta force est comparée au début et à la fin.', a: ['period-open'] },
   { k: 'programs', g: 'train', ic: 'dumbbell', t: 'Tous les programmes', s: '{n} au lieu de 3, pour tous les niveaux', d: 'Les {n} programmes tout prêts. 3 restent gratuits : salle, maison et sans matériel.', a: ['pl-list'] },
-  { k: 'level', g: 'train', ic: 'flag', t: 'Le niveau suivant', s: 'Ton programme grandit avec toi', d: 'Quand tu es prêt, ton programme passe au niveau suivant : plus de séries, d\'autres exercices.', a: ['prog-go'] },
+  { k: 'level', g: 'coach', ic: 'flag', t: 'Le niveau suivant', s: 'Ton programme grandit avec toi', d: 'Quand tu es prêt, ton programme passe au niveau suivant : plus de séries, d\'autres exercices.', a: ['prog-go'] },
   { k: 'circuits', g: 'train', ic: 'clock', t: 'Tous les circuits', s: '{c} au lieu de 8', d: 'Les {c} circuits guidés : intense, abdos, fessiers, haltères, kettlebell. 8 restent gratuits.', a: ['ci-list'] },
   { k: 'run', g: 'train', ic: 'steps', t: 'La course après 30 min', s: 'Endurance et fractionné', d: 'Endurance ou fractionné : l\'app monte les paliers quand tu es prêt. « De zéro à 30 min » reste gratuit.', a: ['prog-go'] },
-  { k: 'tech', g: 'train', ic: 'gear', t: 'Techniques avancées', s: 'Drop set, repos-pause, progression au choix', d: 'Drop set, repos-pause, et ta règle de progression pour chaque exercice. En mode avancé.', a: ['prog-go'] },
+  { k: 'tech', g: 'train', ic: 'sliders', t: 'Techniques avancées', s: 'Drop set, repos-pause, progression au choix', d: 'Drop set, repos-pause, et ta règle de progression pour chaque exercice. En mode avancé.', a: ['prog-go'] },
   { k: 'kcal', g: 'food', ic: 'scale', t: 'Calories ajustées', s: 'Après 2 à 3 semaines de pesées', d: 'Quand ton poids ne suit plus le plan, le coach te dit de combien changer tes calories. Tu valides.', a: ['goto', { tab: 'food' }] },
   { k: 'phrase', g: 'food', ic: 'chat', t: 'Un repas en une phrase', s: '« 2 œufs, 80 g de riz, une pomme »', d: 'Écris tout ton repas d\'un coup : il est compté en un appui.', a: ['meal-add'] },
   { k: 'left', g: 'food', ic: 'food', t: 'Que manger maintenant ?', s: 'Des idées avec ce qu\'il te reste', d: 'Des idées qui tombent juste dans les calories et les protéines qu\'il te reste.', a: ['lf-open'] },
@@ -66,6 +66,7 @@ export const PLUS: { k: PlusKey; g: 'train' | 'food' | 'look'; ic: string; t: st
   { k: 'month', g: 'look', ic: 'calendar', t: 'Bilan du mois', s: 'Ce qui monte, ce qui stagne, quoi faire', d: 'Ce qui monte, ce qui stagne, muscle par muscle, et quoi faire le mois prochain.', a: ['bm-open'] },
   { k: 'year', g: 'look', ic: 'trophy', t: 'Bilan de l\'année', s: 'Tes records et tes habitudes en détail', d: 'Ton année en entier : tes records, tes meilleures semaines, tes habitudes.', a: ['by-open'] },
   { k: 'photos', g: 'look', ic: 'camera', t: 'Avant / après', s: 'Deux photos, un curseur', d: 'Deux photos de ton choix, l\'une sur l\'autre, avec un curseur.', a: ['pc-open'] },
+  { k: 'theme', g: 'style', ic: 'palette', t: 'Thèmes de couleurs', s: 'Sept thèmes, et le tien', d: 'Sept thèmes, et le tien avec deux couleurs au choix. Celui que tu choisis reste, même si tu arrêtes.', a: ['skin-open'] },
 ];
 /** Avant 18 ans, « Ta vraie dépense » ne donne jamais de chiffre (spend.ts) et les conseils de calories sont gratuits (nutritionAdvice) : on ne les promet pas. */
 export const plusList = () => PLUS.filter((x) => (!['spend', 'kcal'].includes(x.k) || !isMinor(profileOf())) && (x.k !== 'level' || !!levelUpState()));   // plus de niveau au-dessus : on ne le promet pas
@@ -79,7 +80,9 @@ export const PLUS_VS: [string, string, string, string][] = [
   ['food', 'Tes repas', 'Tout un repas en une phrase, le menu et les courses, {r} recettes', 'recherche, code-barres, {f} recettes'],
   ['clock', 'Circuits guidés', 'Les {c}', '8'],
   ['steps', 'La course', 'Endurance et fractionné, palier par palier', 'de zéro à 30 min'],
+  ['sliders', 'Techniques avancées', 'Drop set, repos-pause, et ta règle de progression par exercice', 'superset, série au max et top set'],
   ['progress', 'Tes progrès', 'Courbes depuis le début, muscles à la loupe, bilans, avant / après', 'tout l\'historique, tes records, 3 mois de courbes'],
+  ['palette', 'Les couleurs', 'Sept thèmes, et le tien', 'les couleurs d\'origine, clair ou sombre'],
 ];
 /** Ce que Forme garde gratuit, dit en clair sur l'écran de l'offre. */
 export const PLUS_FREE = [
@@ -298,6 +301,7 @@ export const ACTIONS_PLUS: Record<string, (el: any) => any> = {
   // une ligne « Forme+ » dans un écran (k : la fonction), ou l'annonce de fin d'essai (seen : elle ne revient pas)
   'plus-see': (el) => { if (el.dataset.seen) { seenIt(); render(); } openPlus((el.dataset.k || '') as PlusKey, ['unblock', 'kcal', 'level'].includes(el.dataset.k) ? () => {} : null); },   // activé d'ici : on retrouve l'écran, déjà redessiné
   'po-view': (el) => poView(el.dataset, true),   // l'aperçu de la page d'offre : Gratuit ou Forme+, séance, repas ou progrès
+  'po-tab': (el) => { buzz(6); poTab(el.dataset.v); },
   'plus-seen': () => { seenIt(); buzz(6); render(); },
   'plus-plan': (el) => {
     const v = el.dataset.v === 'month' ? 'month' : 'year', same = paid() ? S.settings.plus!.plan === v : UI.plusPlan === v; if (same) return;

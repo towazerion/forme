@@ -1,0 +1,26 @@
+import { S } from './core.ts';
+/* v0.10.326 · Thèmes de couleurs : trois lumières qui remplacent celles du moment, partout dans l'app.
+   Sans thème (S.settings.skin vide), rien ne change : les couleurs suivent l'écran et la séance.
+   Les écrans sont dans theme.ts ; ici, rien que des couleurs, lues par fx.ts dès le démarrage. */
+export const SKINS: { id: string; n: string; c: [string, string, string] }[] = [
+  { id: 'ocean', n: 'Océan', c: ['#2673f2', '#1ba8d6', '#5f6bff'] },
+  { id: 'foret', n: 'Forêt', c: ['#1b9359', '#7ab83c', '#17a398'] },
+  { id: 'braise', n: 'Braise', c: ['#e8433a', '#ff8a2a', '#ff4d8a'] },
+  { id: 'rose', n: 'Rose', c: ['#e23f8b', '#ff7ab8', '#b45bff'] },
+  { id: 'lavande', n: 'Lavande', c: ['#8159f5', '#c86bff', '#6d8bff'] },
+  { id: 'menthe', n: 'Menthe', c: ['#0c9094', '#34c49a', '#2bb5dc'] },
+  { id: 'ardoise', n: 'Ardoise', c: ['#64748b', '#94a3b8', '#7c8aa5'] },
+];
+const lin = (v: number) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+/** Clarté perçue d'une couleur, de 0 (noir) à 1 (blanc). */
+export const lumOf = (hex: string) => { const [r, g, b] = [1, 3, 5].map((i) => lin(parseInt(hex.slice(i, i + 2), 16) / 255)); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+const hsl = (h: number, s: number, l: number) => { const a = s * Math.min(l, 1 - l), f = (n: number) => { const k = (n + h / 30) % 12; return Math.round(255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)))).toString(16).padStart(2, '0'); }; return `#${f(0)}${f(8)}${f(4)}`; };
+/** Une teinte à la clarté voulue : quelle que soit la couleur choisie, le texte blanc des boutons reste lisible. */
+const tone = (h: number, y: number) => { let a = 0, b = 1; for (let i = 0; i < 14; i++) { const m = (a + b) / 2; if (lumOf(hsl(h, 0.8, m)) < y) a = m; else b = m; } return hsl(h, 0.8, a); };
+/** Le thème de la personne : deux teintes (0 à 359), la troisième est entre les deux. */
+export const mineCols = (h: number, k: number): [string, string, string] => { const d = ((k - h + 540) % 360) - 180; return [tone(h, 0.24), tone(k, 0.36), tone((h + d / 2 + 360) % 360, 0.36)]; };
+export const mineOf = (v: any): [number, number] | null => { const m = /^my:(\d{1,3}),(\d{1,3})$/.exec(String(v || '')); return m ? [+m[1] % 360, +m[2] % 360] : null; };
+/** Les trois couleurs du thème choisi, ou null : les couleurs d'origine. Un thème inconnu (venu d'une version plus récente) ne casse rien. */
+export function skinCols(v: any = S.settings?.skin): [string, string, string] | null {
+  if (!v) return null; const my = mineOf(v); return my ? mineCols(...my) : SKINS.find((x) => x.id === v)?.c || null;
+}

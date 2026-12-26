@@ -38,6 +38,7 @@ export const SPOTS: Go[] = [
   ['shield', 'Ménager une zone', 'Maladie ou blessure', 'care-open', {}, 'douleur genou epaule dos coude poignet cheville hanche tendinite sciatique lumbago arthrose reeducation injury knee shoulder back ankle hip tendonitis'],
   ['sliders', 'Mes disques, ma barre et mes haltères', 'Profil › Mon matériel', 'gear-open', {}, 'plaques poids materiel plates bar dumbbells equipment gear'],
   ['settings', 'Langue, thème et unités', 'Profil › Réglages › Affichage et unités', 'find-set', { k: 'general' }, 'general anglais english francais sombre clair kg lb pounds livres miles km language theme dark units batterie fond anime eau'],
+  ['palette', 'Couleurs de l\'app', 'Profil › Réglages › Affichage et unités', 'skin-open', {}, 'theme themes couleur personnaliser personnalise apparence style fond skin colors colours custom look'],
   ['home', 'Mon matériel et mon lieu', 'Profil', 'find-set', { k: 'equip' }, 'salle maison poids du corps elastiques halteres banc changer lieu gym home equipment place'],
   ['food', 'Régime et allergies', 'Profil', 'find-set', { k: 'diet' }, 'vegetarien vegan sans porc gluten lactose fruits a coque allergie intolerance halal diet allergy vegetarian'],
   ['eye', 'Ce que voient les autres', 'Profil › Réglages', 'find-set', { k: 'others' }, 'partager partage prive public visible visibilite fil moments photo privacy share hide'],

@@ -102,6 +102,8 @@ export interface UiState {
   openX?: any;
   otherBackup?: any;
   pTab?: any;
+  poTab?: string;   // v0.10.326 : onglet ouvert dans Forme+
+  skinMy?: [number, number];   // v0.10.326 : les deux teintes du thème perso
   mt?: { q: string; alt: Record<string, number>; off?: string[]; list: any[]; many?: boolean; one?: Record<string, any>; done?: Record<string, { ids: string[]; x: any }> } | null;   // repas écrit en une phrase (v0.10.223)
   recap?: 'week' | 'month';   // bilan de Progrès › Activité (v0.9.58)
   pastCh?: any;
@@ -214,6 +216,7 @@ export interface Settings {
   gymVoice?: boolean;   // v0.10.239 : la voix dit la série à venir à la fin du repos
   notif: boolean;
   theme: string;
+  skin?: string;   // v0.10.326 : thème de couleurs (js/skins.ts) : un nom, ou « my:teinte,teinte » ; vide : les couleurs d'origine
   /** v0.10.12 · langue de l'interface : 'fr' (par défaut) ou 'en' */
   lang?: string;
   fx: boolean;
