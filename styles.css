@@ -4733,20 +4733,17 @@ button.plain.po-no { min-height: 44px; margin: 4px 0 0; font-size: 0.9375rem; fo
 /* ---------- v0.10.318 · gratuit ou Forme+ : la différence se voit (js/plusui.ts) ----------
    --fp-deep : la même teinte, assez foncée pour un texte blanc (5,5:1 au moins, clair et sombre). */
 :root { --fp-deep: linear-gradient(120deg, #4a2bd6, #8f23b8 58%, #b52f63); }
-/* le signe de version : au-dessus des boutons du haut, toujours à la même place, sans animation */
-.fp-sign { position: absolute; top: env(safe-area-inset-top); right: 14px; display: flex; align-items: center; min-width: 42px; min-height: 42px; margin: 0; padding: 0 2px; border-radius: 99px; background: none; box-shadow: none; justify-content: flex-end; }
-.fp-sign > span { padding: 3px 10px; border-radius: 99px; background: var(--fill); color: var(--muted); font-size: 0.75rem; font-weight: 700; line-height: 1.35; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.fp-plus { display: inline-grid; place-items: center; width: 1.125rem; height: 1.125rem; margin: 0 -5px 0 5px; border-radius: 50%; background: var(--fp-deep); color: #fff; vertical-align: -0.2em; } .fp-plus .ic { width: 0.75rem; height: 0.75rem; margin: 0; stroke-width: 3; }
+/* v0.10.324 · le signe de version : collé sous la photo du haut, dans son bouton. Centré ; un grand texte s'étend vers la gauche, jamais hors de l'écran. */
+.fp-sign { position: absolute; z-index: 2; right: -10px; bottom: -9px; display: flex; justify-content: center; min-width: 66px; }
+.fp-sign > span { padding: 2px 7px; border-radius: 99px; background: #fff; color: #5b5b66; box-shadow: 0 1px 4px rgba(0, 0, 0, .16); font-size: min(0.6875rem, 14px); font-weight: 750; line-height: 1.35; letter-spacing: 0; white-space: nowrap; font-variant-numeric: tabular-nums; }
+html.dark .fp-sign > span { background: #2b2a33; color: #dcd9e6; box-shadow: 0 0 0 2px var(--bg); }
+.fp-sign.trial > span { background: #efe6ff; color: var(--fp-ink); box-shadow: 0 0 0 2px #fff; } html.dark .fp-sign.trial > span { background: #33274f; box-shadow: 0 0 0 2px var(--bg); }
+.fp-sign.still { position: static; min-width: 0; } .fp-sign.still > span, html.dark .fp-sign.still > span { padding: 3px 10px; box-shadow: none; font-size: 0.75rem; }
 /* moments calmes (plusCalm) : le mot reste, sans cadenas ni teinte réservée */
 .plus-tag.calm { background: var(--fill); color: var(--muted); font-weight: 650; } button.primary > .plus-tag.calm.on-btn { background: color-mix(in srgb, var(--ink-on) 20%, transparent); color: inherit; }
 .plus-dot.calm { position: static; display: block; flex: 0 0 100%; width: auto; height: auto; border-radius: 0; background: none; color: var(--muted); font-size: 0.6875rem; font-style: normal; font-weight: 600; line-height: 1.2; text-align: center; } .mv-span.portion-mode button:has(.calm) { flex-wrap: wrap; }
 .plus-card.calm .plus-badge { background: var(--fill); color: var(--muted); } .fp-doors { margin: 0 0 10px; } .fp-doors .tinted { display: flex; align-items: center; justify-content: flex-start; gap: 10px; min-height: 52px; padding: 8px 12px; font-size: 0.875rem; line-height: 1.25; text-align: left; } .fp-doors .ic { flex: none; width: 18px; height: 18px; margin: 0; }
 @media (max-width: 18em) { .fp-doors { grid-template-columns: minmax(0, 1fr); } }
-.fp-sign.trial > span { background: var(--fp-soft); color: var(--fp-ink); } .fp-sign.paid > span { background: var(--fp-deep); color: #fff; }
-.topbar.has-fp .eyebrow { padding-right: 6.75rem; }
-@media (max-width: 22.49em) { .topbar.has-fp { padding-top: calc(env(safe-area-inset-top) + 30px); } }   /* titre plus petit : la photo ne remonte pas sous la pastille */
-@media (max-width: 18em) { .topbar.has-fp { padding-top: calc(env(safe-area-inset-top) + 44px); } .topbar.has-fp .eyebrow { padding-right: 0; } }
-.fp-sign.still { position: static; min-width: 0; min-height: 0; }
 /* l'anneau de la photo */
 .me-btn.fp-ring::before { content: ''; position: absolute; inset: -4px; padding: 2.5px; border-radius: 50%; background: var(--fp-grad); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); pointer-events: none; }
 .fp-ring .p-ph-btn .am-av { box-shadow: none; } .fp-ring .p-ph-btn::before { content: ''; position: absolute; inset: -5px; border-radius: 50%; background: var(--fp-grad); }

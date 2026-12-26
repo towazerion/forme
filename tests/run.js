@@ -13055,17 +13055,18 @@ const INVITE318 = /plus-open|plus-see"|plus-line|plus-tag|fp-go/;
 // un cadenas, la teinte réservée ou un lien vers l'offre : jamais dans un moment calme (le mot « Forme+ », neutre, reste)
 const CADENAS318 = /plus-(?:tag|dot) (?:free|trial)|fp-group "|crv-past|data-action="plus-see"|fp-go|fp-plus|fp-wait|fp-coach shut|fp-count|fp-group calm">(?!<span>)/;
 test('gratuit ou Forme+ (v0.10.318) : trois états, une étiquette, un signe en haut des onglets ; abonné, plus aucun cadenas', () => smKeepS(() => {
-  const see = (plus) => { smGym({ plus }); return [T.plusState(), /ic/.test(T.plusTag()) && T.plusTag().includes('Forme+'), T.plusTag().includes('Offert'), T.plusDot().includes('<svg'), !!T.plusLine('coach', 'x'), T.signHTML().replace(/<[^>]*>/g, ''), (/data-action="([^"]*)"/.exec(T.signHTML()) || [])[1], /class="fp-sign (\w*)/.exec(T.signHTML())?.[1]]; };
-  expect(see(LOCK()), ['free', true, false, true, true, 'Gratuit', 'plus-open', 'free']); expect(see(over(9)), ['trial', false, true, false, false, 'Offert · 21 j', 'coach-open', 'trial']); expect(see(ON315()), ['paid', false, false, false, false, 'Forme+', 'coach-open', 'paid']);
-  expect([T.plusTag(), T.plusDot()], ['', '']); smGym({ plus: LOCK() }); expect([/aria-label="Version gratuite\. Voir Forme\+"/.test(T.signHTML()), /aria-label="Forme\+"/.test(T.plusDot())], [true, true], 'lecteur d\'écran :');
-  expect([LOCK(), over(9), ON315()].map((plus) => { smGym({ plus }); return (T.signHTML().match(/fp-plus/g) || []).length; }), [1, 0, 0], 'le petit + : en gratuit seulement :');
-  smGym({ plus: over(9) }); expect(/aria-label="Forme\+ offert.: encore 21 jours\. Voir ce que le coach a fait"/.test(T.signHTML()), true);
+  const see = (plus) => { smGym({ plus }); return [T.plusState(), /ic/.test(T.plusTag()) && T.plusTag().includes('Forme+'), T.plusTag().includes('Offert'), T.plusDot().includes('<svg'), !!T.plusLine('coach', 'x'), T.signHTML().replace(/<[^>]*>/g, ''), /data-action|<button/.test(T.signHTML()), /class="fp-sign (\w*)/.exec(T.signHTML())?.[1]]; };
+  expect(see(LOCK()), ['free', true, false, true, true, 'Gratuit', false, 'free']); expect(see(over(9)), ['trial', false, true, false, false, '21 jours', false, 'trial']); expect(see(ON315()), ['paid', false, false, false, false, '', false, undefined]);   // abonné : l'anneau de la photo, rien de plus (v0.10.324)
+  expect([T.plusTag(), T.plusDot()], ['', '']); smGym({ plus: LOCK() }); expect([T.signSay(), /aria-label="Forme\+"/.test(T.plusDot())], ['Version gratuite', true], 'lecteur d\'écran :');
+  // une seule ligne ouvre les décisions du coach depuis la page Forme+ : plus de carte sur l'accueil, ni de bouton en haut (v0.10.324)
+  smGym({ plus: ON315() }); expect([T.signSay(), feuille311(() => T.openPlusMine()).h.match(/data-action="coach-open"/g)?.length], ['Forme+', 1]);
+  smGym({ plus: over(9) }); expect(/^Forme\+ offert.: encore 21 jours$/.test(T.signSay()), true); smGym({ plus: over(29) }); expect(T.signHTML().replace(/<[^>]*>/g, ''), '1 jour');
 }));
 test('gratuit ou Forme+ (v0.10.318) : enceinte, malade, à ménager, 15 ans, alerte de repas, en séance : un signe neutre sans lien, et rien qui invite, sur aucun onglet', () => smKeepS(() => {
   for (const [n, set] of Object.entries(CALME318)) for (const plus of [LOCK(), over(9)]) {
     const x = one315(plus, { reps: 10 }); run315('done'); T.S.sessions.at(-1).date = day(3); T.UI.summary = null; T.S.care = undefined; T.S.cycle = { on: false };
     if (n !== 'séance en cours') { expect([INVITE318.test(T.VIEWS.home()), /fp-coach/.test(T.VIEWS.home())], plus.trial === over(9).trial ? [false, false] : [true, true], `témoin, ${n} :`); expect(T.plusCalm(), false, `témoin, ${n} :`); }
-    set(); expect(T.plusCalm(), true, n); expect([/<button|data-action|trial|free|fp-plus/.test(T.signHTML()), /Gratuit|Offert/.test(T.signHTML())], [false, true], `signe, ${n} :`); expect([T.plusLine('coach', 'x'), T.curveBox('C', true)], ['', 'C'], n);
+    set(); expect(T.plusCalm(), true, n); expect([/<button|data-action|trial|free|fp-plus/.test(T.signHTML()), /Gratuit|21 jours/.test(T.signHTML())], [false, true], `signe, ${n} :`); expect([T.plusLine('coach', 'x'), T.curveBox('C', true)], ['', 'C'], n);
     if (plus.trial === over(9).trial) continue;
     T.UI.tab = 'home'; const V = [['accueil', T.VIEWS.home()], ['repas', T.foodRow(today)], ['coach', T.coachCard(T.S.templates[0])], ['semaine', T.weekCoach([{ name: 'a', outcome: 'done', next: 'own', rise: 1 }])], ['bilan', T.coachEnd({ date: today, results: [{ name: 'Chest press', outcome: 'done', reps: 8, w: 50 }], would: { w: 1, n: 1 } })]];
     for (const [k, h] of V) expect((k === 'repas' ? CADENAS318 : INVITE318).test(h), false, `${n}, ${k} :`); T.S.active = null; x();
@@ -13667,9 +13668,9 @@ test('vraie dépense offerte (v0.10.321, relecture) : changer d\'objectif ne bou
 }));
 
 /* ---------- Retours du propriétaire (v0.10.322) ---------- */
-test('Forme+ à sa place (v0.10.322) : la carte est en haut du Profil en gratuit et pendant l\'essai, tout en bas une fois abonné ; la vignette suit la date sur l\'accueil, et le nom sur le Profil', () => smKeepS(() => {
+test('Forme+ à sa place (v0.10.322) : la carte est en haut du Profil en gratuit et pendant l\'essai, tout en bas une fois abonné ; les jours offerts sont à côté du nom', () => smKeepS(() => {
   const vu = (plus) => { smGym({ plus }); T.UI.progOpen = true; const h = T.VIEWS.settings(), at = (x) => h.indexOf(x); return [(h.match(/plus-card/g) || []).length, at('plus-card') < at('prog-card'), at('plus-card') > at('news-open'), /p-id.*?fp-sign (\w+) still/.exec(h)?.[1]]; };
-  expect([vu(LOCK()), vu(over(9)), vu(ON315())], [[1, true, false, undefined], [1, true, false, 'trial'], [1, false, true, 'paid']]);
+  expect([vu(LOCK()), vu(over(9)), vu(ON315())], [[1, true, false, undefined], [1, true, false, 'trial'], [1, false, true, undefined]]);
 }));
 test('Mon programme et Mon objectif (v0.10.322) : « Refaire mon programme » est aux deux endroits ; Aperçu, Partager et Modifier ne sont plus sur la même ligne', () => smKeepS(() => {
   smGym({ plus: LOCK() }); const n = (o, x) => { Object.assign(T.UI, { progOpen: false, planOpen: false, ...o }); return (T.VIEWS.settings().match(x) || []).length; }; expect([n({}, /ob-replay/g), n({ progOpen: true }, /ob-replay/g), n({ planOpen: true }, /ob-replay/g)], [0, 1, 1]);

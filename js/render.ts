@@ -187,10 +187,10 @@ function syncMe() {
   f.setAttribute('aria-label', tr('Chercher dans Forme'));
   const bell = $('#notif-bell') && !$('#notif-bell').hidden;
   f.hidden = inSess() || !!UI.summary || !!UI.rank || !S.onboarded; f.classList.toggle('two', !!bell);
-  syncSign(inSess() || !!UI.summary || !!UI.rank);
   fitTitle();
   const l = esc(((S.settings.name || '').trim()[0] || '?').toUpperCase()), k = `${l}|${S.settings.av || ''}|${(S.settings.avPhoto || '').length}`;
   if (b.dataset.l !== k) { b.innerHTML = avatar('me', S.settings.name, true); b.dataset.l = k; }   // ma photo, Lumi ou mon initiale (profile.ts)
+  syncSign(off);   // après la photo : le signe est posé dessus
 }
 
 const backLink = (a: string, l: string, d = '') => `<button class="back-link" data-action="${a}"${d}>${ic('chevL')}${tr(l)}</button>`;

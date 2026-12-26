@@ -44,7 +44,7 @@ export const PLUS_PRICE = { month: 7.99, year: 39.99 };
 export const TRIAL_DAYS = 30;
 /** Dans l'ordre de l'écran. s : en une ligne (listes) ; d : en une phrase (l'offre ouverte depuis cette fonction) ; a : l'action qui l'ouvre. */
 export const PLUS: { k: PlusKey; g: 'train' | 'food' | 'look'; ic: string; t: string; s: string; d: string; a: [string, Record<string, string>?] }[] = [
-  { k: 'coach', g: 'train', ic: 'up', t: 'Le coach monte tes charges', s: 'Quand, de combien, et pourquoi', d: 'Après chaque séance, il décide quand monter, de combien, et te dit pourquoi.', a: ['goto', { tab: 'home' }] },
+  { k: 'coach', g: 'train', ic: 'up', t: 'Le coach monte tes charges', s: 'Quand, de combien, et pourquoi', d: 'Après chaque séance, il décide quand monter, de combien, et te dit pourquoi.', a: ['coach-open'] },
   { k: 'unblock', g: 'train', ic: 'swap', t: 'Débloquer un exercice', s: 'Alléger, changer ou relancer', d: 'Un exercice n\'avance plus : le coach allège, change ou relance, en un appui.', a: ['goto', { tab: 'progress', p: 'strength' }] },
   { k: 'focus', g: 'train', ic: 'target', t: 'Mes priorités', s: 'Carrure, bras, fessiers, avant-bras…', d: 'Choisis ce que tu veux développer : ton programme penche de ce côté, sans rallonger tes séances.', a: ['fo-open'] },
   { k: 'session', g: 'train', ic: 'zap', t: 'Séance sur mesure', s: 'Selon ton temps et tes muscles du jour', d: 'Ton temps, tes muscles du jour, ton matériel : la séance est prête, avec tes charges.', a: ['sm-open'] },

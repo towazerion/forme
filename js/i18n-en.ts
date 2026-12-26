@@ -2209,7 +2209,6 @@ export default {
   'Les {n}, pendant tes jours offerts': 'All {n}, during your free days',
   'Offert · {n} j': 'Trial · {n}d',
   'Version gratuite': 'Free version',
-  'Voir ce que le coach a fait': 'See what the coach did',
   '{a} s tenues, {b} demandées.': '{a} s held, {b} asked for.',
   '{a} reps faites, {b} demandées.': '{a} reps done, {b} asked for.',
   'Haut de ta fourchette atteint : {n} s.': 'Top of your range reached: {n} s.',

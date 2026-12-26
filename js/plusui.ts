@@ -19,7 +19,7 @@ import { spendState, spendView } from './spend.ts';
 import { buzz, ic, showSheet, toast } from './ui.ts';
 /* Forme · plusui.ts : ce qui montre, écran par écran, la différence entre la version gratuite et Forme+.
    Trois états, un seul endroit pour les lire (`plusState`) : gratuit, offert (30 jours), abonné. La règle de qui a Forme+ reste dans plus.ts.
-   - Un signe permanent en haut des onglets, une teinte réservée (--fp…, styles.css) qui ne sert qu'à Forme+.
+   - Un signe collé sous la photo du haut (abonné : l'anneau de la photo, seul), une teinte réservée (--fp…, styles.css) qui ne sert qu'à Forme+.
    - La place du coach : sur l'accueil en gratuit seulement, fermée, avec le vrai nombre calculé (v0.10.322) ; en fin de séance, ouverte avec Forme+, fermée en gratuit. Avec Forme+, toutes ses décisions sont dans sa feuille (openCoach).
    - En gratuit, le coach offre une décision par semaine (`coachOwn`, `gift-take`) : la même règle qu'avec Forme+ (coachNext), une seule charge, ou une répétition de plus si aucune charge ne monterait.
    - Quand Forme+ s'allume, ce qui était annoncé s'applique tout de suite (`coachStart`, un seul appel dans plus.ts).
@@ -45,26 +45,24 @@ export const plusLine = (k: PlusKey, txt: string, cls = '') => (plusOn() || plus
 export const plusCount = (n: number, all: number) => (n >= all || paid() || plusCalm() ? '' : `<p class="fp-count">${plusOn() ? `${tr('Les {n}, pendant tes jours offerts', { n: all })}${plusTag()}` : tr('{a} sur {b} en version gratuite', { a: n, b: all })}</p>`);
 export const plusGroup = () => `<div class="section-label fp-group ${plusCalm() ? 'calm' : ''}">${plusCalm() ? '' : ic('lock')}<span>${tr('Avec Forme+')}</span></div>`;
 
-/* ---------- Le signe de version, en haut des onglets ---------- */
-/** Gratuit : mène à l'offre. Offert, abonné : mène à ce que le coach a fait. Quand ce n'est pas le moment, un simple mot, sans lien. */
-const signTxt = (s = plusState(), n = trialLeft()) => (s === 'free' ? tr('Gratuit') : s === 'paid' ? 'Forme+' : n ? tr('Offert · {n} j', { n }) : tr('Offert'));
+/* ---------- Le signe de version, sur la photo du haut ---------- */
+export const signSay = (s = plusState(), n = trialLeft()) => (s === 'free' ? tr('Version gratuite') : s === 'paid' ? 'Forme+' : `${tr('Forme+ offert')}${n ? `${tr(' :')} ${leftTxt(n)}` : ''}`);
+/** Collé sous la photo (v0.10.324, choix du propriétaire) : « Gratuit », ou les jours offerts qui restent. Abonné : rien, l'anneau de la photo suffit.
+    Il fait partie du bouton de la photo : toucher ouvre le Profil, où se trouve la carte Forme+. Quand ce n'est pas le moment, le même mot, sans teinte. */
 export function signHTML() {
-  const s = plusState(), n = trialLeft(), calm = plusCalm(), t = signTxt(s, n);
-  const say = s === 'free' ? tr('Version gratuite') : s === 'paid' ? 'Forme+' : `${tr('Forme+ offert')}${n ? `${tr(' :')} ${leftTxt(n)}` : ''}`;
-  // gratuit : un petit « + » de la teinte réservée, dans la pastille (jamais dans les moments calmes)
-  if (calm && s !== 'paid') return `<span id="fp-sign" class="fp-sign" role="img" aria-label="${say}"><span>${t}</span></span>`;
-  return `<button id="fp-sign" class="fp-sign ${s}" data-action="${s === 'free' ? 'plus-open' : 'coach-open'}" aria-label="${say}. ${tr(s === 'free' ? 'Voir Forme+' : 'Voir ce que le coach a fait')}"><span>${t}${s === 'free' ? `<i class="fp-plus">${ic('plus')}</i>` : ''}</span></button>`;
+  const s = plusState(), n = trialLeft(); if (s === 'paid') return '';
+  return `<span id="fp-sign" class="fp-sign ${plusCalm() ? '' : s}"><span>${s === 'free' ? tr('Gratuit') : n ? N(n, '{n} jour', '{n} jours') : tr('Offert')}</span></span>`;
 }
-/** Appelé par render.ts avec les boutons du haut. off : séance, récap, rang : pas de signe. */
+/** Appelé par render.ts, une fois la photo posée. off : séance, récap, rang, Profil : pas de signe. */
 let shownSign = '';
 export function syncSign(off: boolean) {
-  const T = $('#topbar'), h = off || !S.onboarded || UI.tab === 'settings' ? '' : signHTML(); if (!T) return;   // Profil : à côté du nom (plusName)
-  T.classList.toggle('has-fp', !!h); $('#me-btn')?.classList.toggle('fp-ring', plusOn());
-  if (shownSign === h && (!h || $('#fp-sign'))) return; shownSign = h;   // rien n'a changé : le bouton touché garde sa place au clavier
-  $('#fp-sign')?.remove(); if (h) T.insertAdjacentHTML('beforeend', h);
+  const B = $('#me-btn'), h = off || !S.onboarded ? '' : signHTML(); if (!B) return;
+  B.classList.toggle('fp-ring', plusOn()); if (!off && S.onboarded) B.setAttribute('aria-label', `${tr('Mon profil et mes réglages')}. ${signSay()}`);   // le lecteur d'écran dit la version avec le bouton
+  if (shownSign === h && (!h || $('#fp-sign'))) return; shownSign = h;
+  $('#fp-sign')?.remove(); if (h) B.insertAdjacentHTML('beforeend', h);
 }
-/** Profil : la même vignette, à côté du nom. En gratuit, la carte Forme+ juste dessous le dit déjà. */
-export const plusName = () => (plusOn() && !(plusState() === 'trial' && plusCalm()) ? `<span class="fp-sign ${plusState()} still"><span>${signTxt()}</span></span>` : '');
+/** Profil : pendant les jours offerts, le temps qui reste, à côté du nom. En gratuit, la carte juste dessous le dit déjà ; abonné, l'anneau suffit. */
+export const plusName = () => { const n = trialLeft(); return plusState() === 'trial' && !plusCalm() ? `<span class="fp-sign trial still"><span>${n ? tr('Offert · {n} j', { n }) : tr('Offert')}</span></span>` : ''; };
 
 /* ---------- Ce que le coach a décidé, ou déciderait ---------- */
 const RISE = ['weight', 'reps', 'range'], DID = ['done', 'easy'];
@@ -144,7 +142,7 @@ const card = (open: boolean, say: string, rows: string, end = '', gift = false) 
 const shut = (txt: string, m: Move | null = null, why = '', more = false) => `<button class="card fp-coach shut" data-action="plus-see" data-k="coach"><span class="fc-head"><span class="fc-ic">${ic('up')}</span><span class="grow"><b>${tr('Ton coach')}</b><small>${txt}</small></span>${plusTag()}</span>${m ? `<span class="fc-lane"><span class="grow"><b>${esc(tr(m.name))}</b><small>${why}</small></span><span class="fc-v"><b>${val(m)}</b></span>${more ? `${ic('chevR', 'chev')}<i class="fc-q" aria-hidden="true">?</i>` : gain(m) ? `<i class="fc-g">${gain(m)}</i>` : ''}</span>` : ''}</button>`;
 const coachSay = (c: any, next: boolean) => (c.up.length ? upTxt(c.up, next) : c.keep.length ? tr(next ? 'La prochaine fois, on consolide.' : 'Aujourd\'hui, on consolide.') : '');
 /** Accueil, sous la séance du jour, en gratuit seulement. next : la séance est pour un autre jour.
-    v0.10.322 : avec Forme+, plus de carte : les charges sont déjà dans la séance, et le signe du haut ouvre les décisions (openCoach). */
+    v0.10.322 : avec Forme+, plus de carte : les charges sont déjà dans la séance, et ses décisions s'ouvrent depuis la page Forme+ (openCoach). */
 export function coachCard(t: any, next = false) {
   if (S.active || !t || plusOn() || plusCalm()) return '';
   const c = coachToday(t); if (!c) return '';
@@ -231,7 +229,7 @@ export function coachDone(today = dk()) {
 }
 const doneTiles = (d = coachDone()) => [[d.up, N(d.up, 'charge montée', 'charges montées')], [d.reps, N(d.reps, 'objectif de reps relevé', 'objectifs de reps relevés')], [d.kcal, N(d.kcal, 'réglage de calories', 'réglages de calories')]].filter(([n]) => n) as [number, string][];
 const tiles = (L: [number, string][]) => `<div class="fp-tiles">${L.map(([n, t]) => `<span><b>${nf(n)}</b><small>${t}</small></span>`).join('')}</div>`;
-/** Le signe « Forme+ » mène ici : ce qu'il a décidé pour la prochaine séance, et tout ce qu'il a fait depuis le début. */
+/** La page Forme+ mène ici (« Le coach monte tes charges »), et le bilan de la semaine : ce qu'il a décidé pour la prochaine séance, et tout ce qu'il a fait depuis le début. */
 export function openCoach() {
   if (!plusOn()) return openPlus('coach');
   const t = nextTemplate(), c = t && !t.cardio ? coachToday(t) : null, L = c ? [...c.up, ...c.keep] : [], k = kcalMove(), d = coachDone(), D = doneTiles(d);
