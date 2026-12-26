@@ -11,7 +11,7 @@ import { ic, showSheet } from './ui.ts';
 export const NEWS_N = 17;
 export const NEWS: { ic: string; t: string; d: string; a: [string, Record<string, string>?] }[] = [
   { ic: 'target', t: 'Mes priorités', d: 'Avec Forme+ : choisis un à trois muscles, ton programme penche de ce côté, sans rallonger tes séances.', a: ['fo-open'] },
-  { ic: 'up', t: 'Ton coach, sur l\'accueil', d: 'Avec Forme+, il dit ce qui monte et pourquoi. En version gratuite, il t\'offre une décision par semaine.', a: ['coach-open'] },
+  { ic: 'up', t: 'Ton coach', d: 'Avec Forme+, il dit ce qui monte et pourquoi. En version gratuite, il t\'offre une décision par semaine.', a: ['coach-open'] },
   { ic: 'history', t: 'Au retour d\'une pause, tu choisis', d: 'Reprendre plus léger, garder tes charges, ou dire que tu as continué sans l\'app. Pour couper la baisse : Réglages.', a: ['off-open'] },
   { ic: 'plus', t: 'Forme+, le coach complet', d: 'Il monte tes charges, ajuste tes calories et fait ton menu.', a: ['plus-open'] },
   { ic: 'trophy', t: 'Ton année en images', d: 'Ton année mois par mois, et une image à partager. Le détail est dans Forme+.', a: ['by-open'] },

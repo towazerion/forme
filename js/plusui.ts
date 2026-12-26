@@ -1,6 +1,7 @@
 import { $, S, UI, addDays, catalogOf, daysBetween, dk, esc, fmtDate, kg, nextTemplate, norm, repsAt, round2, save, timed, topW, weekStart, DATA_V, once, neckEx } from './core.ts';
 import { careZones, sickOn } from './care.ts';
 import { RECIPES, contentOk } from './content.ts';
+import { dayPlan } from './day.ts';
 import { foodLow } from './foodlog.ts';
 import { SLOT_CODE, slotNow } from './home.ts';
 import { getLang, nf, pl, tr } from './i18n.ts';
@@ -19,7 +20,7 @@ import { buzz, ic, showSheet, toast } from './ui.ts';
 /* Forme · plusui.ts : ce qui montre, écran par écran, la différence entre la version gratuite et Forme+.
    Trois états, un seul endroit pour les lire (`plusState`) : gratuit, offert (30 jours), abonné. La règle de qui a Forme+ reste dans plus.ts.
    - Un signe permanent en haut des onglets, une teinte réservée (--fp…, styles.css) qui ne sert qu'à Forme+.
-   - La place du coach (accueil, fin de séance) : la même carte pour tous, ouverte avec Forme+, fermée en gratuit avec le vrai nombre calculé.
+   - La place du coach : sur l'accueil en gratuit seulement, fermée, avec le vrai nombre calculé (v0.10.322) ; en fin de séance, ouverte avec Forme+, fermée en gratuit. Avec Forme+, toutes ses décisions sont dans sa feuille (openCoach).
    - En gratuit, le coach offre une décision par semaine (`coachOwn`, `gift-take`) : la même règle qu'avec Forme+ (coachNext), une seule charge, ou une répétition de plus si aucune charge ne monterait.
    - Quand Forme+ s'allume, ce qui était annoncé s'applique tout de suite (`coachStart`, un seul appel dans plus.ts).
    - Un cadenas par zone, une invitation par zone. Rien pendant une séance, enceinte, après une naissance, malade, zone ménagée, alerte de repas, ni avant 18 ans (`plusCalm`).
@@ -46,8 +47,9 @@ export const plusGroup = () => `<div class="section-label fp-group ${plusCalm() 
 
 /* ---------- Le signe de version, en haut des onglets ---------- */
 /** Gratuit : mène à l'offre. Offert, abonné : mène à ce que le coach a fait. Quand ce n'est pas le moment, un simple mot, sans lien. */
+const signTxt = (s = plusState(), n = trialLeft()) => (s === 'free' ? tr('Gratuit') : s === 'paid' ? 'Forme+' : n ? tr('Offert · {n} j', { n }) : tr('Offert'));
 export function signHTML() {
-  const s = plusState(), n = trialLeft(), calm = plusCalm(), t = s === 'free' ? tr('Gratuit') : s === 'paid' ? 'Forme+' : n ? tr('Offert · {n} j', { n }) : tr('Offert');
+  const s = plusState(), n = trialLeft(), calm = plusCalm(), t = signTxt(s, n);
   const say = s === 'free' ? tr('Version gratuite') : s === 'paid' ? 'Forme+' : `${tr('Forme+ offert')}${n ? `${tr(' :')} ${leftTxt(n)}` : ''}`;
   // gratuit : un petit « + » de la teinte réservée, dans la pastille (jamais dans les moments calmes)
   if (calm && s !== 'paid') return `<span id="fp-sign" class="fp-sign" role="img" aria-label="${say}"><span>${t}</span></span>`;
@@ -56,11 +58,13 @@ export function signHTML() {
 /** Appelé par render.ts avec les boutons du haut. off : séance, récap, rang : pas de signe. */
 let shownSign = '';
 export function syncSign(off: boolean) {
-  const T = $('#topbar'), h = off || !S.onboarded ? '' : signHTML(); if (!T) return;
+  const T = $('#topbar'), h = off || !S.onboarded || UI.tab === 'settings' ? '' : signHTML(); if (!T) return;   // Profil : à côté du nom (plusName)
   T.classList.toggle('has-fp', !!h); $('#me-btn')?.classList.toggle('fp-ring', plusOn());
   if (shownSign === h && (!h || $('#fp-sign'))) return; shownSign = h;   // rien n'a changé : le bouton touché garde sa place au clavier
-  $('#fp-sign')?.remove(); if (h) T.insertAdjacentHTML('beforeend', h);
+  $('#fp-sign')?.remove(); if (h) $('#subtitle').insertAdjacentHTML('afterend', h);
 }
+/** Profil : la même vignette, à côté du nom. En gratuit, la carte Forme+ juste dessous le dit déjà. */
+export const plusName = () => (plusOn() && !(plusState() === 'trial' && plusCalm()) ? `<span class="fp-sign ${plusState()} still"><span>${signTxt()}</span></span>` : '');
 
 /* ---------- Ce que le coach a décidé, ou déciderait ---------- */
 const RISE = ['weight', 'reps', 'range'], DID = ['done', 'easy'];
@@ -136,18 +140,16 @@ const wouldTxt = (w: number, n: number, next: boolean) => (w ? (next ? N(w, 'Le 
 const heavier = (L: Move[]) => L.filter((m) => m.dw > 0.01).length;
 /** LA carte du coach : la même place, le même dessin partout. say : la phrase ; rows : les décisions ; end : ce qui suit. */
 const card = (open: boolean, say: string, rows: string, end = '', gift = false) => `<div class="card fp-coach ${open ? 'on' : 'shut'}"><div class="fc-head"><span class="fc-ic">${ic('up')}</span><h2>${tr('Ton coach')}</h2>${open && !gift ? plusTag() : ''}</div>${say ? `<p class="fc-say">${say}</p>` : ''}${rows ? `<div class="fc-list">${rows}</div>` : ''}${end}</div>`;
-/** Accueil, sous la séance du jour. next : la séance est pour un autre jour. */
+/** En gratuit : une seule carte, qui s'ouvre d'un appui. m : un exercice du jour ; more : le coach ferait monter sa charge. */
+const shut = (txt: string, m: Move | null = null, why = '', more = false) => `<button class="card fp-coach shut" data-action="plus-see" data-k="coach"><span class="fc-head"><span class="fc-ic">${ic('up')}</span><span class="grow"><b>${tr('Ton coach')}</b><small>${txt}</small></span>${plusTag()}</span>${m ? `<span class="fc-lane"><span class="grow"><b>${esc(tr(m.name))}</b><small>${why}</small></span><span class="fc-v"><b>${val(m)}</b></span>${more ? `${ic('chevR', 'chev')}<i class="fc-q" aria-hidden="true">?</i>` : gain(m) ? `<i class="fc-g">${gain(m)}</i>` : ''}</span>` : ''}</button>`;
+const coachSay = (c: any, next: boolean) => (c.up.length ? upTxt(c.up, next) : c.keep.length ? tr(next ? 'La prochaine fois, on consolide.' : 'Aujourd\'hui, on consolide.') : '');
+/** Accueil, sous la séance du jour, en gratuit seulement. next : la séance est pour un autre jour.
+    v0.10.322 : avec Forme+, plus de carte : les charges sont déjà dans la séance, et le signe du haut ouvre les décisions (openCoach). */
 export function coachCard(t: any, next = false) {
-  if (S.active || !t) return '';
+  if (S.active || !t || plusOn() || plusCalm()) return '';
   const c = coachToday(t); if (!c) return '';
-  if (plusOn()) {
-    const k = kcalMove(), L = [...c.up, ...c.keep], shown = (c.up.length ? c.up : c.keep).slice(0, k ? 2 : 3);   // L : la même liste qu'à l'ouverture (openCoach)
-    const say = c.up.length ? upTxt(c.up, next) : c.keep.length ? tr(next ? 'La prochaine fois, on consolide.' : 'Aujourd\'hui, on consolide.') : c.n ? tr('Refais tes charges : il décide de la suite après ta séance.') : tr('Fais ta séance : il règle la suite sur ce que tu auras fait.');
-    return card(true, say, rowsOf(shown) + k, L.length > shown.length ? `<button class="plain block mini" data-action="coach-open">${tr('Voir les {n} décisions', { n: L.length + (k ? 1 : 0) })}</button>` : '');
-  }
-  if (plusCalm()) return '';
   const g = c.up.find((m) => m.gift), s = c.would.find((m) => m.dw > 0.01 && !neckEx(m.name)), a = s && c.same.find((m) => norm(m.name) === norm(s.name)) || c.same.find((m) => !neckEx(m.name));
-  return card(false, '', g ? row(g, tr('Offert par le coach la dernière fois.')) : a ? row(a, tr('comme la dernière fois')) : '', plusLine('coach', wouldTxt(heavier(c.would), c.would.length, next)));
+  return shut(wouldTxt(heavier(c.would), c.would.length, next), g || a || null, tr(g ? 'Offert par le coach la dernière fois.' : 'comme la dernière fois'), !g && !!s && !!a && norm(a.name) === norm(s.name));
 }
 
 /* ---------- Fin de séance, et la décision offerte ---------- */
@@ -200,7 +202,7 @@ export function coachEnd(s: any) {
     return card(true, g.done ? tr('C\'est noté pour la prochaine fois.') : tr(g.k === 'weight' ? 'Offert cette semaine : passe à {x}.' : 'Offert cette semaine : vise {x}.', { x: giftTxt(g, g.to) }), row(mv(r, g.to.w, g.to.reps, g.k)), g.done ? '' : `<div class="pe-b"><button class="tinted fp-go" data-action="gift-take">${tr('La prendre')}</button><button class="plain" data-action="gift-no">${tr(g.k === 'weight' ? 'Garder {x}' : 'Rester à {x}', { x: giftTxt(g, g.was) })}</button></div>`, true);
   }
   const w = s.would; if (!w?.n) return '';
-  return card(false, '', '', plusLine('coach', w.w ? N(w.w, 'Le coach aurait monté {n} charge pour la prochaine fois', 'Le coach aurait monté {n} charges pour la prochaine fois') : N(w.n, 'Le coach aurait demandé plus de reps sur {n} exercice', 'Le coach aurait demandé plus de reps sur {n} exercices')));
+  return shut(w.w ? N(w.w, 'Le coach aurait monté {n} charge pour la prochaine fois', 'Le coach aurait monté {n} charges pour la prochaine fois') : N(w.n, 'Le coach aurait demandé plus de reps sur {n} exercice', 'Le coach aurait demandé plus de reps sur {n} exercices'));
 }
 
 /* ---------- Forme+ s'allume ---------- */
@@ -234,7 +236,7 @@ export function openCoach() {
   if (!plusOn()) return openPlus('coach');
   const t = nextTemplate(), c = t && !t.cardio ? coachToday(t) : null, L = c ? [...c.up, ...c.keep] : [], k = kcalMove(), d = coachDone(), D = doneTiles(d);
   $('#sheet-title').textContent = tr('Ton coach');
-  $('#sheet-body').innerHTML = `<div class="fp-coach in-sheet">${L.length || k ? `<div class="section-label">${t ? tr('Pour {x}', { x: esc(tr(t.name)) }) : tr('En ce moment')}</div><div class="fc-list">${rowsOf(L)}${k}</div>` : `<p class="fc-say">${tr(d.up || d.reps ? 'Refais tes charges : il décide de la suite après ta séance.' : 'Fais ta séance : il règle la suite sur ce que tu auras fait.')}</p>`}
+  $('#sheet-body').innerHTML = `<div class="fp-coach in-sheet">${L.length || k ? `${c && L.length ? `<p class="fc-say">${coachSay(c, S.sessions.some((s) => s.date === dk()) || dayPlan(dk())?.k === 'rest')}</p>` : ''}<div class="section-label">${t ? tr('Pour {x}', { x: esc(tr(t.name)) }) : tr('En ce moment')}</div><div class="fc-list">${rowsOf(L)}${k}</div>` : `<p class="fc-say">${tr(d.up || d.reps ? 'Refais tes charges : il décide de la suite après ta séance.' : 'Fais ta séance : il règle la suite sur ce que tu auras fait.')}</p>`}
     ${D.length ? `<div class="section-label">${d.from ? tr('Depuis le {d}', { d: fmtDate(d.from, { day: 'numeric', month: 'long' }) }) : tr('Depuis le début')}</div>${tiles(D)}` : ''}
     ${paid() || !plusCalm() ? `<button class="tinted${paid() ? '' : ' fp-go'} block" data-action="plus-open">${tr(paid() ? 'Gérer Forme+' : 'Voir Forme+')}</button>` : ''}</div>`;
   showSheet();
@@ -286,7 +288,7 @@ export function plusRowHTML() {
   if (s === 'paid') { const d = coachDone().from; return btn('fp-member', `${head(d ? tr('Avec toi depuis le {d}', { d: fmtDate(d, { day: 'numeric', month: 'long', year: 'numeric' }) }) : tr('Actif : ton coach complet'))}${D.length ? tiles(D) : ''}`); }
   if (s === 'trial') return btn('fp-lent', `${head(`${tr('Offert')}${tr(' :')} ${leftTxt(n)}`)}<span class="fp-days" aria-hidden="true"><i style="width:${Math.round((n / TRIAL_DAYS) * 100)}%"></i></span>${D.length ? tiles(D) : ''}`);
   if (calm) return btn('calm', head(tr(freeTry() ? 'Tu essaies la version gratuite' : 'Version gratuite')));
-  return btn('fp-wait', `${head(tr(freeTry() ? 'Tu essaies la version gratuite' : 'Tu utilises la version gratuite'))}<span class="fp-pitch">${[['up', 'Le coach monte tes charges et te dit pourquoi'], ['food', 'Quoi manger maintenant, et le menu de la semaine'], ['progress', 'Tes courbes depuis ta toute première séance']].map(([i, t]) => `<span>${ic(i)}<span>${tr(t)}</span></span>`).join('')}</span><span class="fp-go">${tr('Voir Forme+')}</span>`);
+  return btn('fp-wait', `${head(tr(freeTry() ? 'Tu essaies la version gratuite' : 'Tu utilises la version gratuite'))}<span class="fp-pitch">${[['up', 'Le coach monte tes charges'], ['food', 'Quoi manger, et ton menu'], ['progress', 'Tes courbes depuis le début']].map(([i, t]) => `<span>${ic(i)}<span>${tr(t)}</span></span>`).join('')}</span><span class="fp-go">${tr('Voir Forme+')}</span>`);
 }
 
 export const ACTIONS_PLUSUI: Record<string, (el: any) => any> = {

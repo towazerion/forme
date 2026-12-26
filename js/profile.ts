@@ -120,7 +120,7 @@ export function showcaseHTML(ids, title, edit = false) {
 export function heroHTML(p, avatar) {
   return `<div class="p-hero">
     ${p.me ? `<button class="p-ph-btn" data-action="prof-edit" data-f="photo" aria-label="${tr('Changer ma photo de profil')}">${avatar}<span class="cam">${ic('camera')}</span></button>` : `<span class="p-ph-btn">${avatar}</span>`}
-    ${p.titled ? '' : `<h2 class="p-name">${esc(p.name)}</h2>`}
+    ${p.titled ? '' : p.tag ? `<div class="p-id"><h2 class="p-name">${esc(p.name)}</h2>${p.tag}</div>` : `<h2 class="p-name">${esc(p.name)}</h2>`}
     ${p.handle || p.line ? `<div class="p-handle">${[p.handle ? `@${esc(p.handle)}` : '', p.line || ''].filter(Boolean).join(' · ')}</div>` : ''}
     ${p.bio ? `<p class="p-bio">${esc(p.bio)}</p>` : p.me ? `<button class="link p-bio-add" data-action="prof-edit" data-f="bio">${tr('Ajoute quelques mots sur toi')}</button>` : ''}
     ${goalTags(p.goal, p.per_week)}

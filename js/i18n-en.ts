@@ -1690,6 +1690,9 @@ export default {
   'Ton coach de salle': 'Your gym coach',
   '{n} semaines d\'affilée': '{n} weeks in a row',
   'exercices': 'exercises',
+  // Coach, profil, programme (v0.10.322)
+  'Adapté à ton objectif, tes charges sont gardées': 'Matched to your goal, your loads are kept',
+  'Quoi manger, et ton menu': 'What to eat, and your menu',
   // Premier résultat offert (v0.10.321)
   'Cadeau': 'Gift',
   'Ton premier résultat est prêt': 'Your first result is ready',
@@ -1726,7 +1729,6 @@ export default {
   'Menu et courses': 'Menu and groceries',
   // Nouveautés (v0.10.318)
   'Avec Forme+ : choisis un à trois muscles, ton programme penche de ce côté, sans rallonger tes séances.': 'With Forme+: pick one to three muscles and your program leans that way, without longer workouts.',
-  'Ton coach, sur l\'accueil': 'Your coach, on Home',
   'Avec Forme+, il dit ce qui monte et pourquoi. En version gratuite, il t\'offre une décision par semaine.': 'With Forme+, it tells you what goes up and why. In the free version, it gives you one decision a week.',
   // Réuni depuis lot-c
   'Réussi {n} fois de suite.': 'Done {n} times in a row.',
@@ -2236,7 +2238,6 @@ export default {
   'Aujourd\'hui, on consolide.': 'Today, we consolidate.',
   'Refais tes charges : il décide de la suite après ta séance.': 'Repeat your loads: it decides what\'s next after your workout.',
   'Fais ta séance : il règle la suite sur ce que tu auras fait.': 'Do your workout: it sets what comes next from what you did.',
-  'Voir les {n} décisions': 'See all {n} decisions',
   'comme la dernière fois': 'same as last time',
   'Tu remontes vers ta charge d\'avant.': 'You\'re working back up to your previous load.',
   'C\'est noté pour la prochaine fois.': 'Saved for next time.',
@@ -2267,9 +2268,6 @@ export default {
   'Pour manger juste': 'To eat just right',
   'Avec toi depuis le {d}': 'With you since {d}',
   'Tu utilises la version gratuite': 'You\'re on the free version',
-  'Le coach monte tes charges et te dit pourquoi': 'The coach raises your loads and tells you why',
-  'Quoi manger maintenant, et le menu de la semaine': 'What to eat now, and the weekly menu',
-  'Tes courbes depuis ta toute première séance': 'Your charts since your very first workout',
   '{x} : {w} la prochaine fois': '{x}: {w} next time',
   // Essayer la version gratuite (v0.10.317)
   'Essayer la version gratuite': 'Try the free version',

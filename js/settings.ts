@@ -1,4 +1,4 @@
-import { plusTag, plusLine, plusRowHTML } from './plusui.ts';
+import { plusName, plusState, plusTag, plusLine, plusRowHTML } from './plusui.ts';
 import { plusOn } from './plus.ts';
 import { spendRow, spendVs } from './spend.ts';
 import { focusLine } from './focusview.ts';
@@ -78,6 +78,7 @@ VIEWS.settings = () => {
     <div class="plan-lab">${tr('Ta journée, hors sport')}</div>
     <div class="seg mini portion-mode daily-seg" role="group" aria-label="${tr('Activité de la journée')}">${Object.entries<any>(DAILY).map(([k, d]) => `<button class="${(pf.daily || 'sit') === k ? 'on' : ''}" data-action="daily-set" data-v="${k}">${tr(d.short)}</button>`).join('')}</div>
     <p class="small muted" style="margin-top:6px">${tr('Foot, course, vélo… : note-les le jour même dans Nutrition › Sport, ils s\'ajoutent aux calories de ce jour-là.')}</p>
+    <button class="prof-line plan-prof" data-action="ob-replay"><span class="grow"><b>${tr('Refaire mon programme')}</b><small>${tr('Adapté à ton objectif, tes charges sont gardées')}</small></span>${ic('chevR', 'chev')}</button>
     <button class="prof-line plan-prof" data-action="pf-edit"><span class="grow"><b>${tr('Mon âge et ma taille')}</b><small>${[pf.age ? tr('{n} ans', { n: pf.age }) : '', pf.height ? heightT(pf.height) : '', esc(tr(LEVELS[pf.level]?.name || 'Débutant'))].filter(Boolean).join(' · ')}</small>
       ${pf.cardio && pf.cardio !== 'none' ? `<small>${tr(pf.cardio === 'main' ? 'Surtout du cardio' : 'Cardio en complément')}${tr(' :')} ${esc(tr((CARDIO[pf.cardioAct] || CARDIO.walk).name).toLowerCase())}</small>` : ''}</span>${ic('chevR', 'chev')}</button>
     ${mk != null ? '' : spendRow('line')}
@@ -115,34 +116,36 @@ VIEWS.settings = () => {
   const me = myPublicCard();
   const nSess = S.sessions.length, bDone = BADGES.filter(badgeDone).length;
   const inRot = S.templates.filter((t) => t.rotation), mainT = inRot.length ? inRot : S.templates.filter((t) => !t.emergency), quick = S.templates.filter((t) => t.emergency && !t.rotation), offT = inRot.length ? S.templates.filter((t) => !t.rotation && !t.emergency) : [];   // v0.10.278 : mon programme d'abord, le reste replié
+  const member = plusState() === 'paid';   // v0.10.322 : abonné, la carte Forme+ sert moins : tout en bas
+  const tool = (a: string, i: string, t: string, on = true) => (on ? `<button class="tinted" data-action="${a}">${ic(i)}<span>${tr(t)}</span></button>` : '');
   const tplRow = (t) => `<button class="ex-row" data-action="edit-tpl" data-id="${t.id}"><span class="grow"><b>${t.emergency ? ic('zap', 'zap') : ''}${esc(tr(t.name))}</b><br>
       <span class="small muted">${t.cardio ? `cardio · ${stageLabel(t.cardio)} · ${tplDuration(t)} min` : t.exercises.length ? tr(pl(t.exercises.length) ? '{n} exercices' : '{n} exercice', { n: t.exercises.length }) : tr('à construire')}${t.emergency ? ` · ${tr('pour les jours pressés')}` : ''}</span>
       ${t.cardio ? `<span class="mrow"><span class="cd-ic sm">${ic(CARDIO[trackOf(t.cardio.track).act].icon)}</span></span>` : `<span class="mrow">${[...new Set<any>(t.exercises.map((x) => groupOf(x.name)).filter(Boolean))].map((g) => muscleBadge(g, 22)).join('')}</span>`}</span>${ic('chevR', 'chev')}</button>`;
   return `
   ${newsNew() ? newsBtn : ''}
   <div class="card me-card ${plusOn() ? 'fp-ring' : ''}">
-    ${heroHTML({ ...me, name: st.name || tr('Toi'), me: true, goal: st.showGoal ? pf.goal : '', per_week: st.showGoal ? st.perWeek : 0,
+    ${cloudUser() ? `<button class="me-ib l" data-action="prof-preview" aria-label="${tr('Aperçu')}" title="${tr('Aperçu')}">${ic('eye')}</button>` : ''}<button class="me-ib" data-action="profile-card" aria-label="${tr('Partager')}" title="${tr('Partager')}">${ic('share')}</button>
+    ${heroHTML({ ...me, tag: plusName(), name: st.name || tr('Toi'), me: true, goal: st.showGoal ? pf.goal : '', per_week: st.showGoal ? st.perWeek : 0,
       line: me.since ? tr('membre depuis {x}', { x: monthYear(me.since) }) : esc(tr(LEVELS[pf.level]?.name || 'Débutant')) }, avatar(me.id, st.name, true, 'xl'))}
-    ${levelRow()}
     <div class="me-stats">
       <div><b>${nSess}</b><small>${tr(pl(nSess) ? 'séances' : 'séance')}</small></div>
       <div><b>${sk.n}</b><small>${tr(pl(sk.n) ? 'semaines d\'affilée' : 'semaine d\'affilée')}</small></div>
       <button data-action="more" data-k="badgesAll" aria-expanded="${!!UI.badgesAll}"><b>${bDone}<i>/${BADGES.length}</i></b><small>${tr('badges')} ${ic('chevR', UI.badgesAll ? 'chev open' : 'chev')}</small></button>
     </div>
-    <div class="p-edit"><button class="tinted" data-action="prof-edit" aria-label="${tr('Modifier le profil')}">${tr('Modifier')}</button>${cloudUser() ? `<button class="plain" data-action="prof-preview">${tr('Aperçu')}</button>` : ''}<button class="plain" data-action="profile-card">${tr('Partager')}</button></div>
+    ${levelRow()}
+    <button class="tinted block me-edit" data-action="prof-edit">${tr('Modifier le profil')}</button>
   </div>
   ${UI.badgesAll ? badgesCard() : ''}
-  ${plusRowHTML()}
+  ${member ? '' : plusRowHTML()}
   <div class="section-label">${tr('Programme et objectif')}</div>
   <div class="card list prog-card ${UI.progOpen ? '' : 'shut'}">
     <button class="plan-head prog-head" data-action="more" data-k="progOpen" aria-expanded="${!!UI.progOpen}"><span class="prog-ic">${ic('dumbbell')}</span>
       <span class="grow"><b>${tr('Mon programme')}</b><small>${mainT.length ? `${tr(pl(mainT.length) ? '{n} séances' : '{n} séance', { n: mainT.length })} · ${esc(namesShort(mainT.map((t) => tr(t.name))))}` : tr('Aucune séance pour l\'instant')}</small>
         ${UI.progOpen || !mainT.length ? '' : `<span class="mrow prog-muscles">${[...new Set<any>(mainT.flatMap((t) => (t.exercises || []).map((x) => groupOf(x.name))).filter(Boolean))].slice(0, 8).map((g) => muscleBadge(g, 22)).join('')}</span>`}</span>${ic('chevR', UI.progOpen ? 'chev open' : 'chev')}</button>
     ${UI.progOpen ? `<button class="prof-line plan-prof rh-line" data-action="rhythm-open">${ic('clock')}<span class="grow"><b>${tr('Mon rythme')}</b><small>${tr(pl(st.perWeek) ? '{n} séances par semaine' : '{n} séance par semaine', { n: st.perWeek })}${formeProg() ? ` · ${esc(pf.minutes)} min` : ''}</small></span>${ic('chevR', 'chev')}</button>${mainT.some((t) => !t.cardio) ? focusLine() : ''}` : ''}
-    ${!UI.progOpen ? '' : `${[...mainT, ...quick].map(tplRow).join('')}${offT.length ? `<button class="ex-row prog-off" data-action="more" data-k="progOff" aria-expanded="${!!UI.progOff}"><span class="grow"><b>${tr(pl(offT.length) ? 'Autres séances · {n}' : 'Autre séance · {n}', { n: offT.length })}</b><br><span class="small muted">${tr('à faire quand tu veux')}</span></span>${ic('chevR', UI.progOff ? 'chev open' : 'chev')}</button>${UI.progOff ? offT.map(tplRow).join('') : ''}` : ''}${oldProg().length ? `<button class="tinted block with-ic" data-action="prog-back" style="margin-top:10px">${ic('undo')}${tr('Reprendre l\'ancien programme')}</button>` : ''}`}
+    ${!UI.progOpen ? '' : `${[...mainT, ...quick].map(tplRow).join('')}${offT.length ? `<button class="ex-row prog-off" data-action="more" data-k="progOff" aria-expanded="${!!UI.progOff}"><span class="grow"><b>${tr(pl(offT.length) ? 'Autres séances · {n}' : 'Autre séance · {n}', { n: offT.length })}</b><br><span class="small muted">${tr('à faire quand tu veux')}</span></span>${ic('chevR', UI.progOff ? 'chev open' : 'chev')}</button>${UI.progOff ? offT.map(tplRow).join('') : ''}` : ''}<button class="ex-row prog-add" data-action="t-add"><span class="prog-plus">${ic('plus')}</span><span class="grow"><b>${tr('Nouvelle séance')}</b></span></button>${oldProg().length ? `<button class="tinted block with-ic" data-action="prog-back" style="margin-top:10px">${ic('undo')}${tr('Reprendre l\'ancien programme')}</button>` : ''}`}
     ${UI.progOpen ? stageFold() : ''}
-    ${UI.progOpen && S.templates.some((t) => t.rotation) ? `<button class="tinted block with-ic" data-action="days-open" style="margin-top:10px">${ic('calendar')}${tr('Mes jours et rappels')}</button>` : ''}
-    ${UI.progOpen ? `<button class="plain block" data-action="t-add" style="margin-top:8px">+ ${tr('Nouvelle séance')}</button><button class="plain block with-ic" data-action="pl-list">${ic('dumbbell')}${tr('Programmes tout prêts')}</button>${shareableProgram().length >= 2 ? `<button class="plain block with-ic" data-action="prog-share">${ic('share')}${tr('Partager mon programme')}</button>` : ''}<button class="plain block prog-redo" data-action="ob-replay">${tr('Refaire mon programme')}</button>` : ''}
+    ${UI.progOpen ? `<div class="prog-tools">${tool('days-open', 'calendar', 'Mes jours et rappels', S.templates.some((t) => t.rotation))}${tool('pl-list', 'dumbbell', 'Programmes tout prêts')}${tool('prog-share', 'share', 'Partager mon programme', shareableProgram().length >= 2)}</div><button class="plain block prog-redo" data-action="ob-replay">${tr('Refaire mon programme')}</button>` : ''}
   </div>
   ${S.settings.advanced ? `<div class="card list period-card"><button class="plan-head prog-head" data-action="period-open"><span class="prog-ic pz-ic">${ic('activity')}</span><span class="grow"><b>${tr('Cycle de progression')}</b><small>${periodAt() ? `${tr('Semaine {w} sur {n}', { w: periodAt().wi + 1, n: periodAt().len })} · ${tr('bloc {b}', { b: tr(PZ_PHASES[periodAt().ph].n) })}` : periodDone() ? tr('Terminé : vois ton bilan') : S.settings.period ? tr('Démarre le {d}', { d: fmtDate(S.settings.period.start, { weekday: 'long', day: 'numeric', month: 'long' }) }) : tr('8 ou 12 semaines par blocs, pour les confirmés')}</small></span>${ic('chevR', 'chev')}</button></div>` : ''}
   ${planCard}
@@ -167,6 +170,7 @@ VIEWS.settings = () => {
     ${group('help', 'info', 'Aide et contact', tr('Questions fréquentes · nous écrire'), helpHTML())}
     <div class="set-g"><button class="set-h" data-action="news-open">${ic('zap')}<span class="grow"><b>${tr('Quoi de neuf')}</b><small>Forme v${APP_VERSION}</small></span>${ic('chevR', 'chev')}</button></div>
   </div>
+  ${member ? plusRowHTML() : ''}
   <input type="file" id="import-file" accept="application/json,.json" hidden>`;
 };
 

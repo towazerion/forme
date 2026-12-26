@@ -1,4 +1,4 @@
-import { coachCard, coachToday } from './plusui.ts';
+import { coachCard } from './plusui.ts';
 import { onlyHere } from './sync.ts';
 import { homeSocial } from './moves.ts';
 import { GOALS } from './plan.ts';
@@ -16,7 +16,7 @@ import { BASE, EN_FOOD_WORDS } from './foods.ts';
 import { RECIPES, WORDS, contentOk, loadContent } from './content.ts';
 import { mealTextHTML, tableRow, usualRow } from './mealtext.ts';
 import { lfLineHTML } from './menu.ts';
-import { plusSoon, trialCard, plusOn } from './plus.ts';
+import { plusSoon, trialCard } from './plus.ts';
 import { forme, mineRecs, recOk, recOpen, recRow } from './recipes.ts';
 import { onlineHomeInvite } from './friends.ts';
 import { levelChip } from './level.ts';
@@ -126,8 +126,8 @@ VIEWS.home = () => {
     !cd && !mamaHold() && !(comeback() && !recovLeft() && !sessionToday) && !deloadOn(today) && catchUp([{ exercises: todayX }]) ? `<div class="rec-note catch-note">${ic('up')}<span>${catchUpTxt(catchUp([{ exercises: todayX }]))}</span></div>` : '',
     busy.length && !off && !sessionToday ? `<div class="rec-note tired">${ic('history')}<span>${cd ? tr('Jambes encore fatiguées : garde une allure facile aujourd\'hui, ou choisis une autre séance.') : tr('{g} travaillés il y a peu : vas-y plus doucement, ou choisis une autre séance.', { g: groupsTxt(busy) })}</span></div>` : '',
     !cd && !sessionToday && !off && P?.why !== 'pause' && deloadDue(today) ? `<div class="soft-offer">${ic('history')}<span class="grow">${deloadWhy(today).k === 'stall' ? tr('{n} exercices stagnent depuis 4 séances : une semaine plus légère relance souvent la progression.', { n: deloadWhy(today).n }) : tr('{n} semaines d\'entraînement sans semaine légère : en faire une aide le corps à récupérer et relance la progression.', { n: trainWeeks(today) })}</span><span class="so-btns"><button class="tinted" data-action="deload-start">${tr('Semaine légère')}</button><button class="plain mini" data-action="deload-later">${tr('Plus tard')}</button></span></div>` : ''].filter(Boolean);
-  const coach = nx && !cd && !bed && !restH ? coachCard(nx, sessionToday || off) : '';   // la place du coach (plusui.ts) : avec Forme+, elle dit déjà ce qui monte
-  const gainToday = !cd && !sessionToday && !off && !must.length && !tips.length && !(coach && plusOn() && coachToday(nx)?.up.length) ? todayGain(nx) : ''; if (gainToday) tips.push(gainToday);   // v0.10.276 : ce qu'on va gagner aujourd'hui, si rien de plus utile n'occupe la place
+  const coach = nx && !cd && !bed && !restH ? coachCard(nx, sessionToday || off) : '';   // la place du coach, en gratuit (plusui.ts)
+  const gainToday = !cd && !sessionToday && !off && !must.length && !tips.length ? todayGain(nx) : ''; if (gainToday) tips.push(gainToday);   // v0.10.276 : ce qu'on va gagner aujourd'hui, si rien de plus utile n'occupe la place
   const tipN = UI.heroTips ? tips.length : Math.max(0, 1 - must.length), more = Math.max(0, tips.length - tipN);
   const heroNotes = [...must, ...tips.slice(0, tipN)].join('') + (more ? `<button class="plain mini hero-tips" data-action="more" data-k="heroTips">${tr(pl(more) ? 'Voir {n} autres conseils' : 'Voir {n} autre conseil', { n: more })}</button>` : '');
   const hero = S.active ? `${mamaAlertHero(today)}${miniHero()}` : restH || (bed ? bedHero(tr(P?.k === 'done' ? 'Séance du jour faite' : 'Aujourd\'hui'), must.join(''), today) : nx ? `
@@ -178,7 +178,7 @@ ${foot}
     : cycleOn() && !mamaOn() ? (cycleLead() ? cycleCard(mamaNoGoal(today) ? '' : weightFoot) + (mamaNoGoal(today) ? postWeightCard() : '') : mamaNoGoal(today) ? postWeightCard(cycleStrip()) : weightCard(cycleStrip()))
     : mamaNoGoal(today) ? `${cycleCard()}${postWeightCard()}` : `${cycleCard()}${weightCard()}`;
   const tc = storeCard() || urgent ? '' : trialCard(today);   // jamais à côté de la carte de sauvegarde
-  return `${storeCard() || (urgent ? backupCard() : '')}${hero}${tc && !plusOn() ? '' : coach}${skillHomeCard()}${streakCard}${homeNews(today, tc)}
+  return `${storeCard() || (urgent ? backupCard() : '')}${hero}${tc ? '' : coach}${skillHomeCard()}${streakCard}${homeNews(today, tc)}
   ${duo}
   ${backupDue() && !urgent && !covered && !NOSTORE && !tc ? backupCard() : ''}`;
 };
