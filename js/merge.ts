@@ -104,6 +104,8 @@ export function merge3(base, local, remote, prefer: Side = 'local', path = '') {
   // v0.10.315 : l'essai offert a commencé le jour le plus ancien des deux (un deuxième téléphone, ou une ancienne version qui l'a oublié, n'en redonne pas un)
   if (path === 'settings.plus' && isObj(local) && isObj(remote)) return plusOf(base, local, remote);
   if (path === 'settings.plusPop') return popOf(local, remote);
+  // v0.10.321 : le premier résultat offert de « Ta vraie dépense », ouvert sur deux téléphones : le jour le plus ancien (« seen » passe après une date)
+  if ((path === 'settings.spendGift' || path === 'settings.spendFrom') && typeof local === 'string' && typeof remote === 'string') return local < remote ? local : remote;
   // v0.10.318 : la hausse offerte de la semaine, prise sur un téléphone, ne se redonne pas sur l'autre : le jour le plus récent
   if (path === 'settings.plusGift' && typeof local === 'string' && typeof remote === 'string') return local > remote ? local : remote;
   if (base !== undefined && same(base, local)) return remote;

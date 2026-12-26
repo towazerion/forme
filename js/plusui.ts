@@ -14,7 +14,7 @@ import type { PlusKey } from './plus.ts';
 import { recOf } from './recipes.ts';
 import { render } from './render.ts';
 import { coachNext, cutOf, dayEase, doneLast, lastFor, loadTxt, todayLoad, upLoad } from './session.ts';
-import { spendState } from './spend.ts';
+import { spendState, spendView } from './spend.ts';
 import { buzz, ic, showSheet, toast } from './ui.ts';
 /* Forme · plusui.ts : ce qui montre, écran par écran, la différence entre la version gratuite et Forme+.
    Trois états, un seul endroit pour les lire (`plusState`) : gratuit, offert (30 jours), abonné. La règle de qui a Forme+ reste dans plus.ts.
@@ -262,8 +262,8 @@ function ideaNow() {
 /** Le repas du menu qui vient. */
 const menuNow = () => { const e = contentOk && wmLive() ? S.menu?.d?.[dk()]?.[SLOT_CODE[slotNow(dk())]] : null, r = e && recOf(e[0]); return r ? (r.mine ? r.name : tr(r.name)) : ''; };
 function spendNow(on: boolean) {
-  const s = spendState(); if (s.k === 'block') return null;
-  return s.k === 'ready' ? (on ? tr('{k} kcal par jour', { k: nf(Math.round(s.r!.e / 50) * 50) }) : tr('Ton résultat est prêt')) : on && s.need?.at && s.need.at > dk() ? N(daysBetween(dk(), s.need.at), 'Prête dans {n} jour', 'Prête dans {n} jours') : tr('Avec tes repas et ta balance');
+  const { st: s, open, gift } = spendView(); if (s.k === 'block') return null;
+  return s.k === 'ready' ? (open && gift !== 'new' ? tr('{k} kcal par jour', { k: nf(Math.round(s.r!.e / 50) * 50) }) : tr('Ton résultat est prêt')) : on && s.need?.at && s.need.at > dk() ? N(daysBetween(dk(), s.need.at), 'Prête dans {n} jour', 'Prête dans {n} jours') : tr('Avec tes repas et ta balance');
 }
 export function foodRow(day: string) {
   if (day !== dk()) return '';   // un autre jour : les mêmes portes, en tête des recettes (foodDoors)

@@ -28,7 +28,7 @@ import type { State, UiState } from './types.ts';
 
 export const KEY = 'forme.v3';
 /** Version de l'app, affichée en bas du Profil : majeure.mineure.correctif (à monter à chaque mise en ligne ; la construction en tire la VERSION du service worker). */
-export const APP_VERSION = '0.10.320';
+export const APP_VERSION = '0.10.321';
 export const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 
 /** Premier élément qui correspond (typé comme un champ : value, checked, dataset… sont disponibles). */
@@ -982,6 +982,8 @@ export function sanitize(d) {
     if (st.plusPop !== undefined) { const p = st.plusPop, ok = (d) => day(d) && dk(fromKey(d)) === d; if (!obj(p)) delete st.plusPop; else st.plusPop = { ...(ok(p.hi) ? { hi: p.hi } : {}), ...(ok(p.end) ? { end: p.end } : {}), ...(ok(p.me) ? { me: p.me } : {}), ...(Array.isArray(p.up) ? { up: [...new Set(p.up.filter(ok))].sort().slice(-24) } : {}) }; }
     { const F: any = obj(st.profile) ? st.profile.focus : undefined; if (F !== undefined && !(obj(F) && typeof F.id === 'string' && [F.t, F.keep].every((l) => l === undefined || (Array.isArray(l) && l.every((x) => typeof x === 'string'))))) { st.profile = { ...st.profile }; delete st.profile.focus; } }   // v0.10.318
     if (st.plusGift !== undefined && !(day(st.plusGift) && dk(fromKey(st.plusGift)) === st.plusGift && st.plusGift <= addDays(dk(), 7))) delete st.plusGift;   // très loin dans le futur : l'horloge était fausse
+    if (st.spendGift !== undefined && st.spendGift !== 'seen' && !(day(st.spendGift) && dk(fromKey(st.spendGift)) === st.spendGift && st.spendGift <= addDays(dk(), 7))) delete st.spendGift;
+    if (st.spendFrom !== undefined && !day(st.spendFrom)) delete st.spendFrom;
     if (st.prevProg !== undefined && !(obj(st.prevProg) && Array.isArray(st.prevProg.ids) && st.prevProg.ids.every((x) => typeof x === 'string'))) delete st.prevProg;
     if (st.badgesWon !== undefined) { if (!Array.isArray(st.badgesWon)) delete st.badgesWon; else if (!st.badgesWon.every((b) => typeof b === 'string')) st.badgesWon = st.badgesWon.filter((b) => typeof b === 'string'); }
     // v0.10.184 : journaux des objectifs et pauses du rang : une liste d'objets, sinon l'accueil plantait (« .find is not a function »)

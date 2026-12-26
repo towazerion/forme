@@ -237,6 +237,8 @@ export interface Settings {
   plusFree?: string;     // v0.10.317 : depuis ce jour, la personne regarde la version gratuite pendant ses jours offerts (à part de plus : ce choix ne doit jamais l'emporter sur un abonnement)
   plusSeen?: 'soon' | 'end';   // v0.10.315 : fin d'essai déjà annoncée sur l'accueil
   plusPop?: { hi?: string; end?: string; up?: string[]; me?: string };   // v0.10.320 : pleins écrans de Forme+ venus d'eux-mêmes : « Ton mois offert », « Ton mois avec Forme+ », puis chaque invitation ; me : le dernier jour où la personne a ouvert l'offre elle-même (jours ; js/plus.ts › plusMay). À part de plus, dont la date départage deux appareils
+  spendGift?: string;    // v0.10.321 : « Ta vraie dépense », jour où le premier résultat offert a été ouvert, ou « seen » : déjà vu avec Forme+ (js/spend.ts)
+  spendFrom?: string;    // v0.10.321 : premier jour compté dans ce résultat offert : il ne bouge pas quand l'objectif change (le plus ancien des deux téléphones, comme spendGift)
   plusGift?: string;     // v0.10.318 : jour où le coach a offert sa dernière décision (une charge, ou une répétition de plus), en gratuit (une par semaine, js/plusui.ts)
   prevProg?: { ids: string[]; n: number };   // v0.10.278 : séances en rotation avant le dernier changement de programme
   goalAsk?: string;      // v0.10.276 : jour de la réponse à « Viser 2 par semaine ? »

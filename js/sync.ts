@@ -512,7 +512,7 @@ export function photoSync() {
 export async function cloudWipeData() {
   const uid = cloudUser().id;
   await photoWipe();
-  const d0 = defaults(); if (S.settings.plus) d0.settings = { ...d0.settings, plus: S.settings.plus, ...(S.settings.plusSeen ? { plusSeen: S.settings.plusSeen } : {}), ...(S.settings.plusPop ? { plusPop: S.settings.plusPop } : {}) } as any;   // v0.10.315 : ni l'abonnement ni l'essai ne sont des données à effacer
+  const d0 = defaults(); if (S.settings.plus) d0.settings = { ...d0.settings, plus: S.settings.plus, ...(S.settings.plusSeen ? { plusSeen: S.settings.plusSeen } : {}), ...(S.settings.plusPop ? { plusPop: S.settings.plusPop } : {}), ...(S.settings.spendGift ? { spendGift: S.settings.spendGift } : {}) } as any;   // v0.10.315 : ni l'abonnement ni l'essai ne sont des données à effacer
   const fresh = sendable(syncable(d0));
   const r = await cloudRpc('put_backup', { p_data: fresh, p_vault: '', p_app: APP_VERSION });
   const at = typeof r === 'string' ? r : new Date().toISOString();
@@ -528,6 +528,8 @@ export async function photoWipe() {
   }
 }
 
+/** v0.10.321 : le premier résultat offert déjà ouvert ici ne se redonne pas avec un vieux fichier : le jour le plus ancien des deux */
+const giftOf = (o) => { const g = [S.settings.spendGift, o?.spendGift].filter((x) => typeof x === 'string').sort()[0]; return g ? { spendGift: g, ...(S.settings.spendFrom ? { spendFrom: S.settings.spendFrom } : {}) } : {}; };
 /** v0.10.274 · remplace les données de ce téléphone par celles d'un fichier. Rend true (annulable), false (pas de place pour
     la copie d'avant) ou null (pas de place pour le fichier : rien n'a changé). Un fichier illisible lève une erreur avant tout. */
 export function importState(d): boolean | null {
@@ -536,7 +538,7 @@ export function importState(d): boolean | null {
   // v0.10.169 : les accords de ce téléphone (cycle en ligne, poids et repas gardés ici) ne viennent jamais d'un fichier
   const C = S.care, F = d.care && typeof d.care === 'object' && !Array.isArray(d.care) ? { ...d.care, ...(d.care.sick?.s >= addDays(dk(), -21) ? {} : { sick: null }) } : null;   // une maladie notée il y a des mois dans un vieux fichier ne revient pas
   const next = hydrate({ ...d, owner: S.owner, active: activeFor(d), care: !F ? C : { ...(C?.zones?.length || C?.sick ? C : { ...C, ...F, ...(C?.after > 0 && (afterLeft() || !(F.after > 0)) ? { after: C.after, at: C.at } : { after: F.after, at: F.at }) }), ...(F.hid || C?.hid ? { hid: { ...F.hid, ...C?.hid } } : {}), neckOk: C?.neckOk },   // v0.10.314 : les exercices à taire (hid) des deux côtés ; v0.10.318 : la réponse à la question du cou, elle, ne vient jamais d'un fichier (c'est peut-être celle de quelqu'un d'autre)
-    settings: { ...(d.settings && typeof d.settings === 'object' ? d.settings : {}), healthN: S.settings.healthN, bodyN: S.settings.bodyN, plus: S.settings.plus, plusFree: S.settings.plusFree, plusSeen: S.settings.plusSeen, plusPop: S.settings.plusPop, healthCloud: S.settings.healthCloud, bodyLocal: S.settings.bodyLocal } });
+    settings: { ...(d.settings && typeof d.settings === 'object' ? d.settings : {}), healthN: S.settings.healthN, bodyN: S.settings.bodyN, plus: S.settings.plus, plusFree: S.settings.plusFree, plusSeen: S.settings.plusSeen, plusPop: S.settings.plusPop, ...giftOf(d.settings), healthCloud: S.settings.healthCloud, bodyLocal: S.settings.bodyLocal } });
   const was = copyRead(), put = () => { try { localStorage.setItem(KEY, JSON.stringify(next)); return true; } catch (e) { return false; } };
   let kept = keepBefore(importWhy(), brought(next));   // v0.10.82 : l'import s'annule (Réglages › Données) ; avec un compte aussi
   if (!put()) { dropBefore(); kept = false; if (!put()) { copyBack(was); return null; } }   // la copie d'avant prenait la place (avant : « Fichier invalide »)
@@ -590,7 +592,7 @@ export function undoImport(): boolean {
   const no = new Set<string>(Array.isArray(imp) ? imp : []), c = S.care;
   const care = c && { ...c, zones: (c.zones || []).filter((z) => !no.has(`zone ${z.z} ${z.s}`)), sick: c.sick && no.has(`sick ${c.sick.s}`) ? null : c.sick, after: no.has('after') ? 0 : c.after };   // la zone d'un fichier repart avec lui
   // les accords de ce téléphone (cycle en ligne, poids et repas gardés ici) restent ceux d'aujourd'hui, jamais ceux de la copie
-  const next = hydrate({ ...addNoted({ ...prev }, now, new Set([...notedKeys(prev), ...no])), settings: { ...prev.settings, healthN: S.settings.healthN, bodyN: S.settings.bodyN, plus: S.settings.plus, plusFree: S.settings.plusFree, plusSeen: S.settings.plusSeen, plusPop: S.settings.plusPop, healthCloud: S.settings.healthCloud, bodyLocal: S.settings.bodyLocal }, owner: S.owner, active: activeFor(prev), care });
+  const next = hydrate({ ...addNoted({ ...prev }, now, new Set([...notedKeys(prev), ...no])), settings: { ...prev.settings, healthN: S.settings.healthN, bodyN: S.settings.bodyN, plus: S.settings.plus, plusFree: S.settings.plusFree, plusSeen: S.settings.plusSeen, plusPop: S.settings.plusPop, ...giftOf(prev.settings), healthCloud: S.settings.healthCloud, bodyLocal: S.settings.bodyLocal }, owner: S.owner, active: activeFor(prev), care });
   // l'état remis d'abord, puis la copie : jamais plus de place qu'il n'en faut à la fin
   const was = copyRead(), imp2 = brought(next); dropBefore();
   let ok = true; try { localStorage.setItem(KEY, JSON.stringify(next)); ok = keepBefore(importWhy(), imp2); } catch (e) { ok = false; }
@@ -608,7 +610,7 @@ export async function syncAfterSignIn() {
   const other = !!(S.owner && id && S.owner !== id && (!phoneIsEmpty() || phoneHasMore() || PHOTOS.length > 0));
   const b = await cloudBackup();
   if (other) return { other: true, backup: b };   // données d'un autre compte : on ne mélange pas
-  if (id && S.owner !== id) { forgetSync(); if (S.owner) { delete S.settings.plus; delete S.settings.plusFree; delete S.settings.plusSeen; delete S.settings.plusPop; delete S.settings.plusGift; trialStart(); } S.owner = id; save(); }   // v0.10.315 : le Forme+ et l'essai d'un autre compte ne passent pas à celui-ci
+  if (id && S.owner !== id) { forgetSync(); if (S.owner) { delete S.settings.plus; delete S.settings.plusFree; delete S.settings.plusSeen; delete S.settings.plusPop; delete S.settings.plusGift; delete S.settings.spendGift; delete S.settings.spendFrom; trialStart(); } S.owner = id; save(); }   // v0.10.315 : le Forme+ et l'essai d'un autre compte ne passent pas à celui-ci
   if (!b) { await backupNow(); return 'saved'; }
   if (phoneIsEmpty() && !phoneHasMore()) { const r = await restoreBackup(b); return r.locked ? 'restored-locked' : 'restored'; }
   // ce téléphone et le compte ont chacun des données : on les réunit (une copie de ce téléphone reste à part)

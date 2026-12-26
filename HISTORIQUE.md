@@ -2,6 +2,7 @@
 
 La plus récente en haut. Le fonctionnement de l'app est décrit dans le [README](README.md).
 
+- **Ta vraie dépense : le premier résultat offert (v0.10.321)** : « Ta vraie dépense » : le premier résultat est offert aux femmes de moins de 55 ans, même après les 30 jours offerts
 - **Ton coach visible, tes priorités, tes pauses (v0.10.320)** : Gratuit et Forme+ se distinguent dès l'accueil (carte « Ton coach », signes, cadenas) ; priorités musculaires, avant-bras et cou compris ; au retour d'une pause, on choisit d'alléger ou de garder ses charges ; les séances faites sans l'app règlent les prochaines charges sans compter dans la série.
 - **La page Forme+ montre l'app (v0.10.319)** : La page d'offre montre sa vraie prochaine séance, ses repas et sa courbe, en gratuit et avec Forme+, d'un appui ; les prix restent visibles en bas ; le tableau commence par la plus grosse différence pour son objectif.
 - **La page Forme+, refaite (v0.10.318)** : Page d'offre en plein écran avec un exemple tiré de ses séances et le tableau gratuit / Forme+, petite feuille par fonction, « Ton mois offert » et « Ton mois avec Forme+ », une seule règle pour les pleins écrans qui viennent d'eux-mêmes.

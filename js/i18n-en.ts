@@ -1690,6 +1690,14 @@ export default {
   'Ton coach de salle': 'Your gym coach',
   '{n} semaines d\'affilée': '{n} weeks in a row',
   'exercices': 'exercises',
+  // Premier résultat offert (v0.10.321)
+  'Cadeau': 'Gift',
+  'Ton premier résultat est prêt': 'Your first result is ready',
+  'Ton premier résultat, offert.': 'Your first result, on us.',
+  'Il s\'arrête au {d} et reste ici jusqu\'au {x}. Avec Forme+, il suit tes repas et ton poids chaque jour.': 'It covers you up to {d} and stays here until {x}. With Forme+, it follows your meals and weight every day.',
+  'Suivre ma dépense chaque jour': 'Track what I burn every day',
+  'Ce sera après tes jours offerts, mais ce premier résultat est offert.': 'That will be after your free days, but this first result is on us.',
+  'Ton premier résultat est offert.': 'Your first result is on us.',
   // Réuni depuis offre-1
   '{n} exercices prêts à monter. Voilà ce que le coach ferait.': '{n} exercises ready to go up. Here\'s what the coach would do.',
   '{x} en gratuit': '{x} on free',

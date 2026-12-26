@@ -1,6 +1,6 @@
-import { plusTag } from './plusui.ts';
+import { plusCalm, plusTag } from './plusui.ts';
 import { afterLeft, sickOn } from './care.ts';
-import { $, BU, S, UI, actKcalOf, addDays, bwT, daysBetween, dk, esc, fmtDate, kcalGoalOf, kcalOf, mealsOf, weightStatus } from './core.ts';
+import { $, BU, S, UI, actKcalOf, addDays, bwT, daysBetween, dk, esc, fmtDate, kcalGoalOf, kcalOf, mealsOf, save, weightStatus } from './core.ts';
 import { cyc, cycleOn, cycleRedFlag } from './cycle.ts';
 import { foodLow } from './foodlog.ts';
 import { nf, pl, tr } from './i18n.ts';
@@ -8,7 +8,7 @@ import { goTo } from './main.ts';
 import { mamaKcal, mamaLately, mamaMode, mamaModeAt, mamaNoGoal, pregInfo } from './mama.ts';
 import { GOALS, advisedNutrition, bmr, isMinor, isObese, kcalFloor, noDeficit, profileOf } from './plan.ts';
 import { plusAsk, plusOn, trialLeft, trialOn } from './plus.ts';
-import { chart } from './render.ts';
+import { chart, render } from './render.ts';
 import { buzz, closeSheet, ic, showSheet } from './ui.ts';
 
 /* Forme · spend.ts (v0.10.311) : « Ta vraie dépense » (Forme+, clé 'spend').
@@ -98,7 +98,7 @@ function cycleKg() {
 }
 type Data = { from: string; end: string; kc: (number | null)[]; part: number[]; W: Weigh[]; why: '' | 'water' | 'back' | 'start' | 'sick' };
 /** Les jours utilisables jusqu'au jour « end » : après le dernier changement de calories, la dernière absence, la dernière maladie, la dernière grossesse. */
-function gather(end: string, b: number): Data {
+function gather(end: string, b: number, min = ''): Data {
   let from = addDays(end, 1 - SP.MAX), why: Data['why'] = '';
   const later = (d: string, w: Data['why']) => { if (d > from) { from = d; why = w; } }, low = addDays(end, 1 - 2 * SP.MAX);
   const st = S.settings, ok = (d: string) => spendDay(d, b) === 'ok';
@@ -122,6 +122,7 @@ function gather(end: string, b: number): Data {
     run = ok(d) ? 0 : run + 1;
     if (run >= SP.GAP) { const back = addDays(d, SP.GAP), was = Array.from({ length: 28 }, (_, i) => addDays(d, -1 - i)).some(ok); later(was ? addDays(back, 3) : back, was ? 'back' : why); break; }
   }
+  if (min > from) from = min;   // résultat offert : même premier jour qu'à l'ouverture, même si l'objectif a changé depuis
   const n = Math.max(0, daysBetween(from, end) + 1), days = from > end ? [] : Array.from({ length: n }, (_, i) => addDays(from, i)), raw = days.map((d) => (ok(d) ? kcalOf(d) : null));
   // une journée très en dessous des autres est sans doute incomplète, même avec un déjeuner et un dîner
   const m = raw.filter((x): x is number => x != null).sort((x, y) => x - y), mid = m[m.length >> 1] || 0, kc = raw.map((x) => (x != null && x < mid * 0.6 ? null : x));
@@ -170,20 +171,39 @@ export function spendBlock(): '' | 'age' | 'preg' | 'post' | 'red' | 'sick' | 'l
 }
 export type SpendState = { k: 'block' | 'me' | 'need' | 'odd' | 'ready'; why?: string; r?: Spend & { odd?: string }; D?: Data; need?: ReturnType<typeof spendNeed> };
 /** Où en est la personne aujourd'hui : la ligne de Progrès, celle de « Mon objectif » et la feuille lisent la même chose. */
-export function spendState(today = dk()): SpendState {
+export function spendState(today = dk(), min = ''): SpendState {
   const why = spendBlock(); if (why) return { k: 'block', why };
   const p = profileOf(); if (!p.age || !p.height) return { k: 'me' };
-  const b = base(), D = gather(addDays(today, -1), b); let r = spendAt(D.end, b, D), need: SpendState['need'];
+  const b = base(), D = gather(addDays(today, -1), b, min); let r = spendAt(D.end, b, D), need: SpendState['need'];
   if (!r) {
     need = spendNeed(D, b || 1500);
     // calories changées, vacances, rhume : ce qui a été mesuré juste avant reste bon à savoir pendant quatre semaines, avec sa date
-    for (let i = 2; b && !r && i <= SP.OLD; i++) { r = spendAt(addDays(today, -i), b); if (r?.odd) r = null; }
+    for (let i = 2; b && !r && i <= SP.OLD; i++) { const d = addDays(today, -i); r = spendAt(d, b, gather(d, b, min)); if (r?.odd) r = null; }
     if (!r) return { k: 'need', D, need };
   }
   // mangé moins que le plancher de Forme, semaine après semaine : même réponse que « trop peu mangé », jamais un chiffre
   if (r.mean < kcalFloor() * 0.97) return { k: 'block', why: 'low' };
   return { k: r.odd ? 'odd' : 'ready', r, D, need };
 }
+/* ---------- Le premier résultat, offert (v0.10.321) ----------
+   Avec un cycle, l'eau retenue cache la tendance du poids : il faut environ cinq semaines de notes, donc plus que les jours offerts. Chez une femme de moins de 55 ans,
+   le premier résultat est offert, une seule fois. Il ne bouge plus et reste visible quatre semaines (SP.OLD) ; Forme+ le tient à jour.
+   settings.spendGift : le jour où il a été ouvert, ou « seen » s'il a déjà été vu avec Forme+. */
+const slow = () => { const p = profileOf(); return p.age < 55 && (cycleKg() > 0 || p.sex === 'f'); };
+/** '' : rien d'offert (Forme+, jours offerts en cours, déjà eu). 'new' : pas encore ouvert. Une date : ouvert ce jour-là, encore visible. */
+export function spendGift(today = dk()): string {
+  if (plusOn(today) || trialLeft(today) > 0) return '';
+  const g = S.settings.spendGift, n = g && g !== 'seen' ? daysBetween(g, today) : 0;
+  if (!g || n < 0) return slow() ? 'new' : '';   // n < 0 : ouvert pendant que l'horloge avançait
+  return g !== 'seen' && n <= SP.OLD ? g : '';
+}
+/** Ce qui se montre aujourd'hui. open : le chiffre peut être vu. Résultat offert : celui du jour où il a été ouvert. */
+export function spendView(today = dk()): { st: SpendState; open: boolean; gift: string; day: string } {
+  const gift = spendGift(today); let day = gift && gift !== 'new' ? gift : today, st = spendState(day, gift && gift !== 'new' ? S.settings.spendFrom : '');
+  if (day !== today && !['ready', 'block'].includes(st.k)) { day = today; st = spendState(today); }   // des repas ou des pesées effacés depuis
+  return { st, open: !!gift || plusOn(today), gift, day };
+}
+const giftTag = () => (!spendGift() ? plusTag() : plusCalm() ? '' : ` <span class="plus-tag trial">${tr('Cadeau')}</span>`);
 const WEEKS = 10;
 /** Une valeur par semaine, la dernière est celle d'aujourd'hui. null : semaine sans assez de notes. */
 export function spendWeeks(today = dk(), b = base()) {
@@ -224,11 +244,11 @@ export function spendMeans(r: Spend, today = dk()): { t: string; go: boolean; to
 /** « Mon objectif » propose un chiffre tiré d'une formule : quand la dépense mesurée la contredit nettement, une phrase le dit à côté, au lieu de deux chiffres qui s'opposent.
     Vers le bas, jamais chez qui on ne pousse pas à manger moins (mêmes gardes que spendMeans). '' : rien à dire. */
 export function spendVs(today = dk()): string {
-  const st = plusOn() ? spendState(today) : null, r = st?.k === 'ready' ? st.r! : null; if (!r || r.half > 300) return '';
+  const v = spendView(today), r = v.open && v.gift !== 'new' && v.st.k === 'ready' ? v.st.r! : null; if (!r || r.half > 300) return '';
   const { A, est, aim } = against(r); if (!A || (est >= r.lo && est <= r.hi)) return '';
   const k = K(r50(r.e)), off = aim - r.e - (A.kcal - A.tdee);   // l'écart entre l'objectif actuel et celui que donnerait la dépense mesurée
   if (est < r.lo) return `${tr('D\'après tes repas et ta balance, tu dépenses plus que ce calcul : environ {k} kcal par jour.', { k })}${A.kcal < S.settings.kcal && off < 100 ? ` ${tr('Inutile de baisser tes calories.')}` : ''}`;
-  return !spendMeans(r, today).go || off < 0 ? '' : tr('D\'après tes repas et ta balance, tu dépenses moins que ce calcul : environ {k} kcal par jour.', { k });
+  const M = spendMeans(r, today); return !M.go || M.low || off < 0 ? '' : tr('D\'après tes repas et ta balance, tu dépenses moins que ce calcul : environ {k} kcal par jour.', { k });
 }
 const WHY: Record<string, [string, string]> = {
   age: ['Pas de chiffre avant 18 ans.', 'Ton corps grandit encore et il a besoin d\'énergie pour ça : un chiffre serait trompeur. Mange à ta faim, des repas variés.'],
@@ -276,7 +296,7 @@ function drawCurve(W: ReturnType<typeof spendWeeks>, est: number) {
   setTimeout(() => { if ($('#ch-spend')) chart('ch-spend', { title: tr('Ta dépense par jour'), unit: 'kcal', labels: L.map((x) => fmtDate(x.d, { day: 'numeric', month: 'numeric' })), series: [...(est ? [{ data: L.map(() => r50(est)), color: '--faint', dash: true, dots: false, width: 1.5 }] : []), { data: L.map((x) => x.e), color: '--brand', width: 2.6 }] }); }, 60);
 }
 /** Le résultat (Forme+). */
-function resultHTML(r: Spend, old = '') {
+function resultHTML(r: Spend, old = '', more = '') {
   const { est } = against(r), e = r50(r.e), g = e - r50(est), M = spendMeans(r), m = Math.round(r.mean / 10) * 10, s = Math.round((r.e - r.mean) / 10) * 10;
   const cmp = !est ? '' : Math.abs(g) < 100 ? tr('C\'est proche de l\'estimation de départ : elle te va bien.')
     : `${tr(g > 0 ? 'C\'est environ {n} kcal de plus que l\'estimation de départ.' : 'C\'est environ {n} kcal de moins que l\'estimation de départ.', { n: K(Math.abs(g)) })}${est >= r.lo && est <= r.hi ? ` ${tr('Elle reste dans ta marge.')}` : est > r.hi ? ` ${tr('Un écart aussi grand vient souvent d\'oublis : huile, boissons, grignotage.')}` : ''}`;
@@ -291,25 +311,30 @@ function resultHTML(r: Spend, old = '') {
     ${r.half > 300 ? `<p class="small muted sp-sub">${tr('Ta marge est encore large : elle se resserre à chaque semaine notée.')}</p>` : ''}
     <div id="sp-curve"></div>
     <p class="small muted sp-sub">${tr('Du {a} au {b} : {n} jours complets, {w} pesées.', { a: day(r.from), b: day(r.end), n: r.n, w: r.w })}</p>
-    ${how(mine)}`;
+    ${more}${how(mine)}`;
 }
 /** Le contenu de la feuille. Sans Forme+, ni le chiffre, ni la marge, ni la courbe n'y sont : pas même cachés. */
 export function spendHTML() {
-  const st = spendState(), b = base(), today = dk(), intro = `<p class="muted sp-intro">${tr('Ce que tu dépenses par jour, sport compris, d\'après tes repas notés et ta balance.')}</p>`;
+  const { st, open, gift, day: at } = spendView(), b = base(), today = dk(), intro = `<p class="muted sp-intro">${tr('Ce que tu dépenses par jour, sport compris, d\'après tes repas notés et ta balance.')}</p>`;
   const D = st.D, late = D?.why && D.from > addDays(today, -SP.MIN) ? tr(LATE[D.why], { d: day(D.from) }) : '';
   let H = '', W: ReturnType<typeof spendWeeks> | null = null, est = 0;
   if (st.k === 'block') { const [t, d] = WHY[st.why!]; H = `${note(st.why === 'low' ? 'food' : 'heart', tr(t), tr(d))}${st.why === 'red' ? `<button class="tinted block" data-action="cycle-open">${tr('Voir mon cycle')}</button>` : st.why === 'low' ? `<button class="tinted block with-ic" data-action="meal-add">${ic('food')}${tr('Noter un repas')}</button>` : ''}`; }
   else if (st.k === 'me') H = `${intro}${note('info', '', tr('Il manque ton âge et ta taille : ils servent à vérifier que le résultat tient debout.'))}<button class="primary block" data-action="pf-edit">${tr('Indiquer mon âge et ma taille')}</button>${how()}`;
   else if (st.k === 'odd') H = `${intro}${note('info', tr('Tes notes et ta balance ne vont pas ensemble.'), tr(st.r!.odd === 'low' ? 'D\'après elles, tu dépenserais à peine plus qu\'en restant au lit. Il manque sans doute des repas, des boissons ou de l\'huile dans tes notes.' : 'D\'après elles, tu dépenserais plus qu\'un sportif de haut niveau. Tes notes sont sans doute incomplètes, ou des portions comptées trop grandes.'), 'warn')}<p class="small muted sp-sub">${tr('Pas de chiffre plutôt qu\'un chiffre faux : note tout pendant une à deux semaines, il viendra.')}</p>${strip(b)}${todo()}${how()}`;
   else if (st.k === 'need') {
-    H = `${intro}${note('clock', st.need ? sNeed(st.need) : tr('Note tes repas et pèse-toi trois fois par semaine'), st.need ? `<small>${tr('Si tu notes tout d\'ici là, ton résultat arrive vers le {d}.', { d: day(st.need.at) })}${trialOn() && trialLeft() > 0 && trialLeft(st.need.at) === 0 ? ` ${tr('Ce sera après tes jours offerts : pour le voir, il faudra Forme+.')}` : ''}</small>` : '')}${late ? `<p class="small muted sp-sub">${late}</p>` : ''}${strip(b)}
+    H = `${intro}${note('clock', st.need ? sNeed(st.need) : tr('Note tes repas et pèse-toi trois fois par semaine'), st.need ? `<small>${tr('Si tu notes tout d\'ici là, ton résultat arrive vers le {d}.', { d: day(st.need.at) })}${trialOn() && trialLeft() > 0 && trialLeft(st.need.at) === 0 ? ` ${tr(slow() && S.settings.spendGift !== 'seen' ? 'Ce sera après tes jours offerts, mais ce premier résultat est offert.' : 'Ce sera après tes jours offerts : pour le voir, il faudra Forme+.')}` : gift === 'new' ? ` ${tr('Ton premier résultat est offert.')}` : ''}</small>` : '')}${late ? `<p class="small muted sp-sub">${late}</p>` : ''}${strip(b)}
       <p class="small muted sp-sub">${tr('Un jour complet : tous tes repas notés, avec au moins le déjeuner et le dîner.')}</p>${todo()}${how()}`;
-  } else if (!plusOn()) H = `${intro}<div class="sp-done">${ic('check')}<span><b>${tr('Ton résultat est prêt')}</b><small>${tr('Calculé du {a} au {b}', { a: day(st.r!.from), b: day(st.r!.end) })}</small></span></div>${spendMeans(st.r!, today).low ? note('heart', '', tr('Ton objectif est nettement sous ce que tu dépenses. Mange un peu plus : tu gardes ton muscle et ton énergie.'), 'warn') : ''}
+  } else if (!open) H = `${intro}<div class="sp-done">${ic('check')}<span><b>${tr('Ton résultat est prêt')}</b><small>${tr('Calculé du {a} au {b}', { a: day(st.r!.from), b: day(st.r!.end) })}</small></span></div>${spendMeans(st.r!, today).low ? note('heart', '', tr('Ton objectif est nettement sous ce que tu dépenses. Mange un peu plus : tu gardes ton muscle et ton énergie.'), 'warn') : ''}
       <button class="primary block" data-action="sp-see">${tr('Voir ma dépense')}${plusTag('on-btn')}</button>${strip(b, st.r)}${how()}`;
+  else if (gift) { const g = gift === 'new' ? today : gift;
+    H = resultHTML(st.r!, note('check', tr('Ton premier résultat, offert.'), tr('Il s\'arrête au {d} et reste ici jusqu\'au {x}. Avec Forme+, il suit tes repas et ton poids chaque jour.', { d: day(st.r!.end), x: day(addDays(g, SP.OLD)) })),
+      plusCalm() ? '' : `<button class="plus-line" data-action="sp-see"><span class="grow">${tr('Suivre ma dépense chaque jour')}</span>${plusTag()}${ic('chevR', 'chev')}</button>`); W = spendWeeks(at, b); est = against(st.r!).est; }
   else { H = resultHTML(st.r!, st.need ? `${note('clock', '', `${tr('Ce chiffre s\'arrête au {d}. Le prochain arrive vers le {x}, si tu notes tout.', { d: day(st.r!.end), x: day(st.need.at) })}${late ? `<small>${late}</small>` : ''}`)}` : ''); W = spendWeeks(today, b); est = against(st.r!).est; }
   return { H, W, est };
 }
 export function openSpend() {
+  const v = spendView();
+  if (v.open && v.st.k === 'ready') { if (v.gift === 'new') { S.settings.spendGift = dk(); S.settings.spendFrom = v.st.r!.from; save(); render(); } else if (!v.gift && !S.settings.spendGift && slow()) { S.settings.spendGift = 'seen'; save(); } }
   const { H, W, est } = spendHTML();
   $('#sheet-title').textContent = tr('Ta vraie dépense');
   $('#sheet-body').innerHTML = `<div class="sp">${H}</div>`;
@@ -318,14 +343,14 @@ export function openSpend() {
 }
 /** La ligne discrète (Progrès › Corps, Mon objectif). Rien quand il n'y aura pas de chiffre pour raison de santé ou d'âge, ni avant la première pesée. */
 function rowTxt() {
-  const st = spendState(); if (st.k === 'block') return '';
-  return st.k === 'me' ? tr('Il manque ton âge et ta taille') : st.k === 'odd' ? tr('Tes notes semblent incomplètes') : st.k === 'ready' ? (plusOn() ? tr('Environ {k} kcal par jour', { k: K(r50(st.r!.e)) }) : tr('Ton résultat est prêt'))
+  const { st, open, gift } = spendView(); if (st.k === 'block') return '';
+  return st.k === 'me' ? tr('Il manque ton âge et ta taille') : st.k === 'odd' ? tr('Tes notes semblent incomplètes') : st.k === 'ready' ? (gift === 'new' ? tr('Ton premier résultat est prêt') : open ? tr('Environ {k} kcal par jour', { k: K(r50(st.r!.e)) }) : tr('Ton résultat est prêt'))
     : !Object.keys(S.meals || {}).length ? tr('Calculée avec tes repas et ta balance') : st.need ? sNeed(st.need) : tr('Calculée avec tes repas et ta balance');
 }
 export function spendRow(cls = 'card') {
   const t = (S.weights || []).length ? rowTxt() : ''; if (!t) return '';
-  return cls === 'card' ? `<button class="card cy-link sp-row" data-action="sp-open">${ic('flame', 'big-ic')}<span class="grow"><b>${tr('Ta vraie dépense')}${plusTag()}</b><small>${esc(t)}</small></span>${ic('chevR', 'chev')}</button>`
-    : `<button class="prof-line plan-prof" data-action="sp-open"><span class="grow"><b>${tr('Ta vraie dépense')}${plusTag()}</b><small>${esc(t)}</small></span>${ic('chevR', 'chev')}</button>`;
+  return cls === 'card' ? `<button class="card cy-link sp-row" data-action="sp-open">${ic('flame', 'big-ic')}<span class="grow"><b>${tr('Ta vraie dépense')}${giftTag()}</b><small>${esc(t)}</small></span>${ic('chevR', 'chev')}</button>`
+    : `<button class="prof-line plan-prof" data-action="sp-open"><span class="grow"><b>${tr('Ta vraie dépense')}${giftTag()}</b><small>${esc(t)}</small></span>${ic('chevR', 'chev')}</button>`;
 }
 
 export const ACTIONS_SPEND: Record<string, (el: any) => any> = {

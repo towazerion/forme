@@ -1498,7 +1498,7 @@ export const ACTIONS = {
       } catch (e) { toast(tr('Connexion nécessaire pour effacer aussi ton compte ({e})', { e: cloudMsg(e) })); return; }
     }
     // v0.10.151 : tout effacer garde la langue (un anglophone retombait sur l'accueil en français)
-    const plus = S.settings?.plus, seen = S.settings?.plusSeen, pop = S.settings?.plusPop; const lang = S.settings?.lang; dropSession(); forgetLocal(); setS(defaults()); if (lang) S.settings.lang = lang; if (plus) S.settings.plus = acct ? plus : { ...plus, at: 0 }; if (seen) S.settings.plusSeen = seen; if (pop) S.settings.plusPop = pop;   // v0.10.311 : l'abonnement n'est pas une donnée à effacer
+    const plus = S.settings?.plus, seen = S.settings?.plusSeen, pop = S.settings?.plusPop, gift = S.settings?.spendGift; const lang = S.settings?.lang; dropSession(); forgetLocal(); setS(defaults()); if (lang) S.settings.lang = lang; if (plus) S.settings.plus = acct ? plus : { ...plus, at: 0 }; if (seen) S.settings.plusSeen = seen; if (pop) S.settings.plusPop = pop; if (gift) S.settings.spendGift = gift;   // v0.10.311 : l'abonnement n'est pas une donnée à effacer
     if (acct) S.owner = cloudUser()?.id; else { forgetSync(); dropLost(); }   // v0.10.233 : le téléphone sait encore à qui il est ; sans compte connecté, il ne se compare plus à l'ancien état commun
     if (left.length) social().chLeft = Object.fromEntries(left.map((id) => [id, dk()]));   // défis de club quittés : pas de réinscription d'office
     save(); await PDB.clear().catch(() => {}); setPhotos([]); UI.tab = 'home'; render(true); renderOnboard(); toast(tr('Données effacées'));

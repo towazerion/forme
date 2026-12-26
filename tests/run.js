@@ -13622,6 +13622,48 @@ test('compteur du coach (v0.10.320) : le même exercice en lourd et en volume, u
   T.S.sessions = [se(20, 'v', 60, 62.5), se(18, 'l', 90, 92.5), se(3, 'v', 62.5, 65, { kp: 1 })]; expect(T.coachDid(day(400), today).load, 3); T.S.sessions[2] = se(3, 'v', 60, 62.5, { kp: 1 }); expect(T.coachDid(day(400), today).load, 2, 'la même hausse, redite :');
 }));
 
+/* ---------- « Ta vraie dépense » : le premier résultat offert, femmes de moins de 55 ans (v0.10.321) ---------- */
+const elle321 = (o = {}, plus = LOCK()) => { R311.put({ n: 60, ...o, prof: { sex: 'f', age: 30, height: 168, ...(o.prof || {}) } }); T.S.settings.plus = plus; T.S.cycle = { on: false, asked: true, periods: [], log: {} }; T.cyc(); return T.S; }, chiffre321 = (d = today) => T.nf(Math.round(T.spendState(d).r.e / 50) * 50), ouvre321 = () => { let h = ''; box278((b) => { T.openSpend(); h = b['#sheet-body'].innerHTML; }); return h; };
+test('vraie dépense offerte (v0.10.321) : après les 30 jours, une femme de moins de 55 ans ouvre son premier résultat sans Forme+ ; avant de l\'ouvrir, aucun chiffre ne sort', () => smKeepS(() => {
+  elle321(); const n = chiffre321(), l = T.spendRow(); expect([T.spendGift(), /Ton premier résultat est prêt/.test(l), /Cadeau/.test(l), l.includes(n), T.spendVs(), T.S.settings.spendGift], ['new', true, true, false, '', undefined]);
+  const h = ouvre321(), l2 = T.spendRow(); expect([T.S.settings.spendGift, h.includes(n), /Ton premier résultat, offert/.test(h), /Voir ma dépense/.test(h), l2.includes(n), /data-action="sp-see"/.test(h)], [today, true, true, false, true, true]); elle321({ eat: () => 2800, burn: 3100, kcal: 2800 }); expect(T.spendVs(), '', '« Mon objectif », avant de l\'ouvrir :'); ouvre321(); expect(/tu dépenses plus que ce calcul/.test(T.spendVs()), true, 'une fois ouvert :');
+}));
+test('vraie dépense offerte (v0.10.321) : jamais chez un homme, dès 55 ans, pendant les jours offerts, ni deux fois ; le verrou d\'avant reste', () => smKeepS(() => {
+  const ferme = (h) => [/Voir ma dépense/.test(h), T.S.settings.spendGift]; elle321({ prof: { sex: 'm' } }); expect([T.spendGift(), ...ferme(ouvre321())], ['', true, undefined], 'homme :'); elle321({ prof: { age: 55 } }); expect([T.spendGift(), ...ferme(ouvre321())], ['', true, undefined], '55 ans :'); elle321({ prof: { age: 54 } }); expect(T.spendGift(), 'new', '54 ans :');
+  elle321({}, over(10)); expect(T.spendGift(), '', 'jours offerts :'); T.S.settings.plusFree = today; expect([T.spendGift(), ...ferme(ouvre321())], ['', true, undefined], 'gratuit à l\'essai :');
+  elle321({}, { on: true, plan: 'year', since: today, at: 1 }); ouvre321(); expect(T.S.settings.spendGift, 'seen', 'vu avec Forme+ :'); T.S.settings.plus = LOCK(); expect([T.spendGift(), ...ferme(ouvre321())], ['', true, 'seen'], 'puis arrêté :');
+  R311.put({ n: 60 }); T.S.settings.plus = { on: true, plan: 'year', since: today, at: 1 }; ouvre321(); expect(T.S.settings.spendGift, undefined, 'homme avec Forme+ : rien à noter :');
+}));
+test('vraie dépense offerte (v0.10.321) : le chiffre ouvert ne bouge plus, reste 28 jours, puis le verrou revient', () => smKeepS(() => {
+  const at = (k) => { elle321({ n: 90, eat: (i) => (i < k ? 2600 : 2100), burn: 2500, kcal: 2200 }); T.S.settings.spendGift = day(k); return ouvre321(); };
+  const h = at(12), was = chiffre321(day(12)), now = chiffre321(); expect([T.spendView().day, h.includes(was), was === now || !h.split('sp-stats')[0].includes(now)], [day(12), true, true]); expect(T.spendRow().includes(was), true);
+  for (const [k, vu] of [[28, true], [29, false], [60, false]]) { const g = at(k); expect([!!T.spendGift(), /Ton premier résultat, offert/.test(g), /Voir ma dépense/.test(g), T.S.settings.spendGift], [vu, vu, !vu, day(k)], `${k} jours :`); }
+  elle321(); T.S.settings.spendGift = T.addDays(today, 3); expect(T.spendGift(), 'new', 'l\'horloge avançait :');
+}));
+test('vraie dépense offerte (v0.10.321) : grossesse, maladie, trop peu mangé, moins de 18 ans : toujours aucun chiffre, et rien n\'est consommé', () => smKeepS(() => {
+  const C = { preg: (s) => { s.cycle = { on: true, asked: true, mode: 'preg', periods: [], log: {}, preg: { due: T.addDays(today, 100), ok: true } }; }, sick: (s) => { s.care = { zones: [], sick: { s: today, k: 'light' }, after: 0 }; }, age: (s) => { s.settings.profile.age = 16; }, low: (s) => { for (let i = 1; i < 8; i++) s.meals[day(i)] = ['Petit-déj', 'Déjeuner', 'Dîner'].map((slot) => ({ id: `f${i}${slot}`, name: 'Soupe', kcal: 300, p: 10, slot })); } };
+  for (const [k, f] of Object.entries(C)) for (const g of [undefined, day(5)]) { elle321(); f(T.S); if (g) T.S.settings.spendGift = g; T.cyc(); expect([T.spendState().k, /sp-num/.test(ouvre321()), T.spendRow(), T.S.settings.spendGift], ['block', false, '', g], `${k} ${g || 'jamais ouvert'} :`); }
+}));
+test('vraie dépense offerte (v0.10.321) : pendant l\'attente, l\'écran dit que ce premier résultat est offert ; un homme lit qu\'il faudra Forme+', () => smKeepS(() => {
+  const dit = (o, plus) => { elle321(o, plus); return ouvre321(); }; const a = dit({ n: 9 }, over(28)), b = dit({ n: 9, prof: { sex: 'm' } }, over(28)), c = dit({ n: 9 }), d = dit({ n: 9, prof: { sex: 'm' } });
+  expect([/mais ce premier résultat est offert/.test(a), /il faudra Forme\+/.test(a)], [true, false]); expect([/ce premier résultat est offert/.test(b), /il faudra Forme\+/.test(b)], [false, true]); expect([/Ton premier résultat est offert/.test(c), /Ton premier résultat est offert/.test(d)], [true, false]);
+}));
+atest('vraie dépense offerte (v0.10.321) : une valeur abîmée part ; entre deux téléphones, le jour le plus ancien ; un autre compte repart de zéro', async () => {
+  const P = (v) => T.sanitize({ ...JSON.parse(JSON.stringify(T.defaults())), settings: { ...T.defaults().settings, spendGift: v } }).settings.spendGift ?? null; expect([P(today), P('seen'), P('hier'), P(3), P('2026-13-45'), P(T.addDays(today, 60))], [today, 'seen', null, null, null, null]);
+  const st = (v) => { const o = JSON.parse(JSON.stringify(T.defaults())); if (v) o.settings.spendGift = v; return o; }, m = (b, l, r) => T.merge3(st(b), st(l), st(r)).settings.spendGift; expect([m('', day(3), day(1)), m('', day(1), day(3)), m('', day(1), ''), m('', '', day(1)), m('', 'seen', day(1)), m(day(1), day(1), day(1))], [day(3), day(3), day(1), day(1), day(1), day(1)]);
+  cloudConf(); store.clear(); signedIn(); backupServer(); T.S = T.defaults(); Object.assign(T.S, { onboarded: true, owner: 'autre' }); Object.assign(T.S.settings, { plus: over(3), spendGift: today }); await T.syncAfterSignIn(); expect([T.S.owner !== 'autre', T.S.settings.spendGift], [true, undefined]);
+});
+
+test('vraie dépense offerte (v0.10.321, relecture) : changer d\'objectif ne bouge pas le chiffre ; sous le métabolisme de base, « Mon objectif » ne dit pas « tu dépenses moins » ; un vieux fichier ne redonne rien', () => smKeepS(() => {
+  elle321({ n: 44, w: 70, water: (i) => 1.5 * Math.exp(-(44 - i) / 4), eat: () => 1700, burn: 2100, kcal: 1700 }); T.S.settings.plan = [{ date: day(44), kg: 70 }, { date: T.addDays(today, 60), kg: 62 }]; ouvre321(); const E = () => { const r = T.spendView().st.r; return [r.from, r.e]; }, was = E();
+  T.S.settings.plan = [{ date: today, kg: 68 }, { date: T.addDays(today, 90), kg: 62 }]; expect(E(), was);
+  elle321({ n: 70, w: 66, eat: () => 1300, burn: 1660, kcal: 1300 }); T.S.settings.spendGift = day(20); expect([/trop peu/.test(ouvre321()), T.spendVs()], [true, '']);
+  elle321({ prof: { age: 56 } }); T.S.cycle = { on: true, asked: true, mode: 'natural', periods: [{ s: day(20), e: day(16) }], log: {} }; T.cyc(); expect(T.spendGift(), '', '56 ans, cycle suivi :');
+  elle321(); const file = JSON.parse(JSON.stringify(T.S)); T.S.settings.spendGift = day(40); T.importState(file); expect([T.S.settings.spendGift, T.spendGift()], [day(40), '']);
+  const f = (v) => { const o = JSON.parse(JSON.stringify(T.defaults())); if (v) o.settings.spendFrom = v; return o; }; expect([T.merge3(f(''), f(day(30)), f(day(50))).settings.spendFrom, T.merge3(f(''), f(day(50)), f(day(30))).settings.spendFrom], [day(50), day(50)], 'deux téléphones :');
+  elle321(); ouvre321(); const tuile = T.foodRow(today); expect([/Ton résultat est prêt/.test(tuile), tuile.includes(chiffre321())], [false, true], 'la tuile de Nutrition :');
+}));
+
 (async () => {
   for (const [name, fn] of atests) {
     T.S = T.defaults(); T.S.onboarded = true; running = name;
