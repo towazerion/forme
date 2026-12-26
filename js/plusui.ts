@@ -61,7 +61,7 @@ export function syncSign(off: boolean) {
   const T = $('#topbar'), h = off || !S.onboarded || UI.tab === 'settings' ? '' : signHTML(); if (!T) return;   // Profil : à côté du nom (plusName)
   T.classList.toggle('has-fp', !!h); $('#me-btn')?.classList.toggle('fp-ring', plusOn());
   if (shownSign === h && (!h || $('#fp-sign'))) return; shownSign = h;   // rien n'a changé : le bouton touché garde sa place au clavier
-  $('#fp-sign')?.remove(); if (h) $('#subtitle').insertAdjacentHTML('afterend', h);
+  $('#fp-sign')?.remove(); if (h) T.insertAdjacentHTML('beforeend', h);
 }
 /** Profil : la même vignette, à côté du nom. En gratuit, la carte Forme+ juste dessous le dit déjà. */
 export const plusName = () => (plusOn() && !(plusState() === 'trial' && plusCalm()) ? `<span class="fp-sign ${plusState()} still"><span>${signTxt()}</span></span>` : '');

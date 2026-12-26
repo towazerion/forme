@@ -2,6 +2,7 @@
 
 La plus récente en haut. Le fonctionnement de l'app est décrit dans le [README](README.md).
 
+- **Forme+ : le dégradé revient (v0.10.323)** : Forme+ retrouve son dégradé, et la vignette sa place au-dessus de la photo
 - **Profil, programme et Forme+ plus clairs (v0.10.322)** : Profil et « Mon programme » plus clairs, « Refaire mon programme » aussi dans « Mon objectif », un seul violet pour Forme+, et plus de carte « Ton coach » sur l'accueil quand on a Forme+
 - **Ta vraie dépense : le premier résultat offert (v0.10.321)** : « Ta vraie dépense » : le premier résultat est offert aux femmes de moins de 55 ans, même après les 30 jours offerts
 - **Ton coach visible, tes priorités, tes pauses (v0.10.320)** : Gratuit et Forme+ se distinguent dès l'accueil (carte « Ton coach », signes, cadenas) ; priorités musculaires, avant-bras et cou compris ; au retour d'une pause, on choisit d'alléger ou de garder ses charges ; les séances faites sans l'app règlent les prochaines charges sans compter dans la série.
