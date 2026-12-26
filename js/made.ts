@@ -154,7 +154,7 @@ function whyTxt(M: Made) {
   if (M.soft) out.push(tr('Version douce : une série de moins, charges gardées.'));
   else if (d.back) out.push(comebackTxt(d.back, !d.items.some((x) => x.back > x.w)));
   else if (d.deload) out.push(tr('Semaine légère : une série de moins, charges à 90 % (ou 2 reps de moins). Tes charges habituelles reviennent la semaine prochaine.'));
-  else if (d.recov) out.push(tr('Retour après la maladie : une série de moins, charges à 90 % (ou 2 reps de moins). La progression reprend quand tu es d\'attaque.'));
+  else if (d.recov) out.push(tr('Retour après la maladie : une série de moins, charges à 90 % (ou 2 reps de moins). Ensuite, tu reprends comme avant.'));
   else if (d.reset) out.push(tr(lost() ? 'Première séance de reprise : charges à 70 % de celles d\'avant, une série de moins.' : 'Première séance depuis la naissance : charges à 70 % de celles d\'avant, une série de moins.'));
   else if (d.mama) out.push(tr(pregInfo() ? 'Dernier trimestre : une série de moins, charges gardées. Tu dois pouvoir parler.' : lost() ? 'Reprise en douceur : une série de moins.' : 'Reprise après l\'accouchement : une série de moins.'));
   else if (pregInfo()) out.push(tr('Grossesse : charges gardées, tu dois pouvoir parler.'));

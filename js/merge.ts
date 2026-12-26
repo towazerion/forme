@@ -84,20 +84,26 @@ export function listKey(path: string, ...lists: any[][]): string | null {
   return null;
 }
 
+/** Forme+ de deux appareils (voir merge3). */
+export function plusOf(base: any, l: any, r: any) {
+  const m = base !== undefined && same(base, l) ? r : base !== undefined && same(base, r) ? l : (r.at || 0) > (l.at || 0) ? r : l, t = [l.trial, r.trial].filter(Boolean).sort()[0];
+  return t && m.trial !== t ? { ...m, trial: t } : m;
+}
 /** Fusion de trois versions d'une même donnée. base peut manquer (première synchronisation). */
 export function merge3(base, local, remote, prefer: Side = 'local', path = '') {
   if (same(local, remote)) return local;
   // le programme, sans passé commun (première synchronisation) : on n'en mélange pas deux, on en garde un
   if (base === undefined && WHOLE_WITHOUT_BASE.includes(path)) return prefer === 'local' ? local : remote;
+  // v0.10.311 : Forme+ se prend en entier, le dernier changement des deux appareils (actif d'un côté, arrêté de l'autre)
+  // sauf si un seul des deux a changé : c'est lui, même quand l'horloge de l'autre avance (un arrêt était défait à la synchro suivante)
+  // v0.10.315 : l'essai offert a commencé le jour le plus ancien des deux (un deuxième téléphone, ou une ancienne version qui l'a oublié, n'en redonne pas un)
+  if (path === 'settings.plus' && isObj(local) && isObj(remote)) return plusOf(base, local, remote);
   if (base !== undefined && same(base, local)) return remote;
   // v0.10.237 : un produit scanné se prend en entier (les valeurs vont ensemble : 80 kcal pour 40 g, pas pour 30), le plus récent des deux
   // v0.10.238 : les crans d'une machine aussi (un écart de 5 et un départ de 2 pris de deux piles n'existent nulle part)
   if (path.startsWith('steps.') && isObj(local) && isObj(remote) && !same(base, remote)) return prefer === 'local' ? local : remote;
   // v0.10.278 : l'ancien programme et son nombre de séances vont ensemble
   if (path === 'settings.prevProg' && isObj(local) && isObj(remote) && !same(base, remote)) return prefer === 'local' ? local : remote;
-  // v0.10.311 : Forme+ se prend en entier, le dernier changement des deux appareils (actif d'un côté, arrêté de l'autre)
-  // sauf si un seul des deux a changé : c'est lui, même quand l'horloge de l'autre avance (un arrêt était défait à la synchro suivante)
-  if (path === 'settings.plus' && isObj(local) && isObj(remote) && !same(base, remote)) return (remote.at || 0) > (local.at || 0) ? remote : local;
   // v0.10.311 : le menu de la semaine se prend en entier, le dernier changement (deux menus mélangés ne tombent plus juste) ; ce qui est déjà parti aux courses se garde des deux côtés
   if (path === 'menu' && isObj(local) && isObj(remote) && !same(base, remote)) {
     const [a, b]: any[] = ((remote as any).at || 0) > ((local as any).at || 0) ? [remote, local] : [local, remote]; if (!isObj(b.sh)) return a;

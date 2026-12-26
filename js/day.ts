@@ -6,18 +6,20 @@ import { ACTIONS } from './main.ts';
 import { weekFriendsRow, teamEnd } from './after.ts';
 import { cardioGroups, trackOf, cdName } from './cardio.ts';
 import { CIRCUITS, circuitMoves } from './circuits.ts';
-import { GOALS, profileOf, buildProgram } from './plan.ts';
+import { GOALS, noDeficit, profileOf, buildProgram } from './plan.ts';
 import { foodNoted, foodLow } from './foodlog.ts';
-import { afterLeft, sickOn, recovLeft } from './care.ts';
+import { afterLeft, careZones, sickOn, recovLeft } from './care.ts';
+import { periodAt } from './period.ts';
 import { LOC, nf, pl, tr, getLang } from './i18n.ts';
-import { $, BU, S, U, UI, addDays, avg7, bwN, catalogOf, daysBetween, dk, esc, fmtDate, fromKey, groupOf, kcalOf, kcalGoalOf, nextTemplate, norm, protOf, round1, save, weekStart, perWeekAt, mealsOf, setPerWeek, nutritionAdvice, actsOf, foodWeek, repsAt, timed, topW, dayN, aside, ld } from './core.ts';
-import { mamaAlert, mamaNoGoal, mamaRestHero, mamaSoft, mamaQuiet, mamaLate } from './mama.ts';
+import { $, BU, S, U, UI, addDays, avg7, bwN, catalogOf, daysBetween, dk, esc, fmtDate, fromKey, groupOf, kcalOf, kcalGoalOf, nextTemplate, norm, protOf, round1, save, weekStart, perWeekAt, mealsOf, setPerWeek, nutritionAdvice, actsOf, foodWeek, repsAt, timed, topW, dayN, aside, ld, weightStatus } from './core.ts';
+import { mamaAlert, mamaNoGoal, mamaRestHero, mamaSoft, mamaQuiet, mamaLate, mamaMode } from './mama.ts';
 import { weekLog, pauseOn, perWeekOf, actCounts, pauseSet, pauseLeft } from './rank.ts';
 import { render } from './render.ts';
-import { recState, recovery, streak, deloadOn } from './session.ts';
+import { easedDay, recState, recovery, streak, deloadOn } from './session.ts';
 import { remindCfg, remindKey, remindNow } from './settings.ts';
 import { openRhythm } from './rhythm.ts';
 import { PROGS } from './proglib.ts';
+import { plusOn } from './plus.ts';
 import { buzz, closeSheet, ic, showSheet, toast, openChoices } from './ui.ts';
 
 /* Forme · day.ts (v0.10.236) : que faire aujourd'hui, séance ou repos ?
@@ -220,14 +222,18 @@ export function weekTip(F: WeekFacts) {
   if (quiet) return '';
   // v0.10.245 : les calories d'abord (« Rien à changer » s'affichait après une semaine 500 kcal trop bas) ; un seul avis avec Nutrition
   const adv: any = nutritionAdvice();
-  if (/^(?:kcal-|cycle-open)/.test(adv?.action || '')) return adv.text;
+  if (adv?.lock || /^(?:kcal-|cycle-open)/.test(adv?.action || '')) return adv.text;
   if (F.foodDays >= 4 && short) return tr('Tu as mangé {a} kcal par jour pour {b} prévues : une collation de plus chaque jour, et le muscle suivra.', { a: nf(F.kcal), b: nf(F.aim) });
-  if (F.foodDays >= 4 && F.kcal > F.aim * 1.12 && (profileOf().age || 30) >= 18) return tr('Tu as mangé {a} kcal par jour pour {b} prévues : allège un repas par jour, sans toucher aux protéines.', { a: nf(F.kcal), b: nf(F.aim) });
+  if (F.foodDays >= 4 && F.kcal > F.aim * 1.12 && (profileOf().age || 30) >= 18 && (profileOf().age || 30) < 70 && !mamaMode() && !noDeficit(profileOf(), weightStatus().now)) return tr('Tu as mangé {a} kcal par jour pour {b} prévues : allège un repas par jour, sans toucher aux protéines.', { a: nf(F.kcal), b: nf(F.aim) });
   if (goalFit()) return '';   // la carte de séance pose la question
   if (F.n && F.n < F.goal) return tr('Bloque dès maintenant tes {n} créneaux de la semaine : c\'est ce qui marche le mieux.', { n: S.settings.perWeek || 3 });
   if (F.n >= F.goal && F.foodDays < 3 && F.ticks >= 4 && F.okDays < 4) return tr('Tes séances sont là. Côté calories, vise un jour réussi de plus que cette semaine.');
   if (F.n >= F.goal && F.foodDays < 3 && F.ticks < 4) return dir < 0 ? tr('Tes séances sont là. Note tes repas quelques jours pour voir où tu en es de tes {k} kcal.', { k: nf(S.settings.kcal) }) : tr('Tes séances sont là. Note tes repas quelques jours pour voir si tu manges assez.');
   if (F.foodDays >= 4 && F.ticks <= F.foodDays && F.kcal < Math.min(F.aim, +S.settings.kcal || F.aim) * 0.85) return tr('Tes repas notés font {a} kcal par jour pour {b} prévues : il manque peut-être des repas ou des portions.', { a: nf(F.kcal), b: nf(F.aim) });
+  // v0.10.315 : sans Forme+, rien ne monte tout seul : « refais la même semaine » chaque lundi invitait à ne jamais monter
+  // seulement si une séance réussie le permet, et jamais en semaine légère, zone ménagée, cycle ou reprise
+  const own = F.n >= F.goal && !plusOn() && !F.ups && !easedDay() && !mamaMode() && !periodAt() && !careZones().length ? S.sessions.filter((s) => s.date >= F.ws && s.date <= F.we).flatMap((s) => s.results || []).filter((r: any) => r.rise && r.outcome !== 'fail') : [];
+  if (own.length) return tr(own.some((r) => r.w > 0 && !catalogOf(r.name)?.bw) ? 'Semaine complète. Si c\'était facile, monte un peu tes charges cette semaine.' : 'Semaine complète. Si c\'était facile, fais une rep de plus cette semaine.');
   return F.n >= F.goal ? tr('Rien à changer : refais la même semaine.') : tr('Une seule séance cette semaine relance tout.');
 }
 export const weekSpan = (ws) => { const we = addDays(ws, 6), same = getLang() !== 'en' && ws.slice(0, 7) === we.slice(0, 7);   // en anglais « from December 14 to December 20 »

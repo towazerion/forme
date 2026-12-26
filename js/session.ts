@@ -1,4 +1,5 @@
 import { hidPut, madeHid } from './made.ts';
+import { plusLine, plusOn } from './plus.ts';
 import { dayPlan, dayName } from './day.ts';
 import { sumSocial } from './after.ts';
 import { awayAdjust, awayNote, gearNow, withGear } from './away.ts';
@@ -20,7 +21,7 @@ import { backupCard, glassSlot, lumi, backupEnd } from './home.ts';
 import { LV_NAMES, levelBest, levelForFriends, levelGainHTML, levelKeep, levelState, onlineLevel, levelEarly } from './level.ts';
 import { mamaAdjust, mamaHold, mamaNote, mamaReset, mamaSoft, mamaSwapNote, postOf, pregInfo, mamaStop, mamaAlertBar, postInfo, mamaQuiet, lost, mamaLate } from './mama.ts';
 import { periodAt, periodDone, periodHint, periodItem, periodNext, periodNote, periodShift } from './period.ts';
-import { LEVELS, levelUpApply, profileOf, suggestWeight, cueOf, noteOf, noBench, CHAIR_ROW } from './plan.ts';
+import { LEVELS, isMinor, levelUpApply, profileOf, suggestWeight, cueOf, noteOf, noBench, CHAIR_ROW } from './plan.ts';
 import { ACT_MIN, RANK_TIERS, emblem, perWeekOf, weekLog } from './rank.ts';
 import { render } from './render.ts';
 import { checkChallenges } from './social.ts';
@@ -139,7 +140,7 @@ export function sessionView() {
       ${!S.sessions.length && profileOf().level !== 'adv' && i === 0 && !it.setsDone && !it.outcome && !timed(it.name) && it.sets > 1 ? `<p class="ex-reps">${tr('{r} répétitions d\'affilée, une pause, et ça {s} fois.', { r: it.reps, s: it.sets })}${it.max > it.min ? ` ${tr('{a} à {b} : ta fourchette, tu monteras petit à petit.', { a: it.min, b: it.max })}` : ''} <button class="linkish" data-action="learn" data-id="mots">${tr('Les mots de la salle')}</button></p>` : ''}
       ${needW || sug != null || (it.firstW && !it.setsDone && !it.outcome) ? `<div class="hint">${tr(S.sessions.some((s) => s.results?.length) || a.items.filter((x) => x.outcome).length > 2 ? '1re fois : tu dois pouvoir encore faire 2 ou 3 reps à la fin.' : onePair() && catalogOf(it.name)?.equip === 'd' ? '1re fois : tu dois pouvoir encore faire 2 ou 3 reps à la fin. Trop dur ? Fais-en moins, et note combien.' : sug != null || it.firstW ? '1re fois : prends une charge avec laquelle tu pourrais encore faire 2 ou 3 reps à la fin. Ajuste avant la 1re série.' : '1re fois : prends une charge avec laquelle tu pourrais encore faire 2 ou 3 reps à la fin.')}</div>` : ''}
       ${!a.back && !a.reset && !it.back && !it.pre && stagnation(it.name) && !it.outcome && !it.setsDone ? `<div class="stuck"><span class="grow"><b>${tr('Tu stagnes sur cet exercice')}</b><br><span class="small">${tr('Pas de progrès depuis 4 séances.')}</span></span>
-        <button class="tinted" data-action="stuck" data-i="${i}">${tr('Solutions')}</button></div>` : ''}
+        ${plusOn() ? `<button class="tinted" data-action="stuck" data-i="${i}">${tr('Solutions')}</button>` : ''}</div>` : ''}
       ${it.gap && !it.outcome && !it.setsDone ? `<div class="hint">${it.gapF ? tr('Pas fait depuis {n} semaines : charge à {p} %. Elle remonte vite si ça passe.', { n: Math.round(it.gap / 7), p: Math.round(it.gapF * 100) }) : tr('Pas fait depuis {t} : un peu moins de reps aujourd\'hui.', { t: it.gap >= 14 ? tr('{n} semaines', { n: Math.round(it.gap / 7) }) : tr('{n} jours', { n: it.gap }) })}</div>` : ''}
       <div class="set-row ${canAdj(it) && !needW ? '' : 'solo'}"><div class="dots">${dots}</div>${needW ? '' : repAdjHTML(it, i)}</div>
       ${warmLeft && !it.setsDone && !it.outcome ? `<button class="warm-next" data-action="warm-set" data-i="${i}" data-k="${wd}">${ic('flame')}<span class="grow"><b>${tr('Pour t\'échauffer, {a} sur {b}', { a: wd + 1, b: warm.length })}</b><small>${tr('{n} reps légères à {w}', { n: warm[wd].reps, w: `${kg(warm[wd].w)}\u00a0${U()}` })}</small></span><span class="warm-check">${ic('check')}</span></button>` : ''}
@@ -163,7 +164,7 @@ export function sessionView() {
   const all = doneN === a.items.length && a.items.length > 0;
   // v0.9.73 : ajouter un exercice en séance, mode avancé ou non
   const addBtn = `<button class="tinted block with-ic sx-add" data-action="sx-add">${ic('plus')}${tr('Ajouter un exercice')}</button>`;
-  const empty = !a.items.length ? `<div class="card empty-hero sx-empty"><h2>${tr('Séance libre')}</h2><p class="small muted">${tr('Ajoute les exercices au fil de la séance : charges et progression sont reprises si tu les as déjà faits.')}</p></div>` : '';
+  const empty = !a.items.length ? `<div class="card empty-hero sx-empty"><h2>${tr('Séance libre')}</h2><p class="small muted">${tr('Ajoute les exercices au fil de la séance : tes dernières charges sont reprises si tu les as déjà faits.')}</p></div>` : '';
   return `
     ${sessionHead(headSub(a), a.name || 'Séance libre', stale(a) ? '' : `data-since="${a.start}"`)}
     ${mamaAlertBar()}
@@ -174,7 +175,7 @@ export function sessionView() {
     ${a.date < dk() && begun(a) ? `<p class="soft-note">${ic('history')}<span>${tr('Séance commencée {d} : quand tu la valideras, elle comptera pour ce jour-là.', { d: fmtDate(a.date, { weekday: 'long', day: 'numeric', month: 'long' }) })}</span></p>` : ''}
     ${awayNote(a)}${mamaSwapNote(a)}${careNote(a)}
     ${periodNote(a)}
-    ${a.recov ? `<p class="soft-note">${ic('heart')}<span>${tr('Retour après la maladie : une série de moins, charges à 90 % (ou 2 reps de moins). La progression reprend quand tu es d\'attaque.')}</span></p>` : ''}
+    ${a.recov ? `<p class="soft-note">${ic('heart')}<span>${tr('Retour après la maladie : une série de moins, charges à 90 % (ou 2 reps de moins). Ensuite, tu reprends comme avant.')}</span></p>` : ''}
     ${a.deload ? `<p class="soft-note">${ic('history')}<span>${tr('Semaine légère : une série de moins, charges à 90 % (ou 2 reps de moins). Tes charges habituelles reviennent la semaine prochaine.')}</span></p>` : ''}
     ${a.back ? `<p class="soft-note">${ic('history')}<span>${comebackTxt(a.back, !!a.items?.length && !a.items.some((x) => x.back > x.w))}</span></p>` : ''}
     ${(() => { const n = !doneN ? lastNote(a) : null; return n ? `<p class="soft-note">${ic('chat')}<span><b>${tr('Ta note du {d}', { d: fmtDate(n.date, { day: 'numeric', month: 'long' }) })}</b><br>${esc(n.note)}</span></p>` : ''; })()}
@@ -285,7 +286,7 @@ export const backReps = (x, f) => { const s = timed(x.name) ? 5 : 1; return Math
 export function czKeep(x) {
   // une séance allégée ou arrêtée entre-temps n'a rien décidé : on remonte à celle qui a prévu la hausse
   const n = norm(x.name), r: any = careLoad(x.name).l > 0 ? [...S.sessions].reverse().flatMap((s) => s.results || []).find((y) => norm(y.name) === n && y.outcome !== 'skip' && !['rest', 'soft', 'part'].includes(y.next)) : null;
-  if (!r || !Array.isArray(r.nx) || !['weight', 'reps', 'range'].includes(r.next) || (r.outcome !== 'done' && r.outcome !== 'easy') || (r.nx[0] ?? null) !== (x.w ?? null) || r.nx[1] !== x.reps) return null;
+  if (!r || !Array.isArray(r.nx) || !['weight', 'reps', 'range', 'own'].includes(r.next) || (r.outcome !== 'done' && r.outcome !== 'easy') || (r.nx[0] ?? null) !== (x.w ?? null) || r.nx[1] !== x.reps) return null;
   return { w: r.w ?? x.w, reps: r.reps };
 }
 /** Séries et charge réellement prévues aujourd'hui pour un exercice du programme. */
@@ -470,10 +471,10 @@ export const liveW = (it) => (it.outcome || it.setsDone >= it.sets ? it.w : setW
 /** Charge proposée la première fois, pour les reps prévues. */
 export const sugFor = (it) => suggestWeight(it.name, undefined, undefined, it.reps);
 export const setWeight = (it, k) => (it.w == null ? null : S.settings.advanced && it.tech === 'topset' && k > 0 ? it.lw ?? backoffW(it) : it.w);   // lw : charge des séries allégées choisie à la main
-export const TECHS = { amrap: ['Max', 'Dernière série au max', 'La dernière série va jusqu\'au max de reps propres : si tu dépasses l\'objectif de 2 ou plus, la progression saute une étape.'],
+export const TECHS = { amrap: ['Max', 'Dernière série au max', 'La dernière série va jusqu\'au max de reps propres : si tu dépasses l\'objectif de 2 ou plus, il est temps de monter la charge.'],
   drop: ['Drop set', 'Drop set à la fin', 'Après la dernière série, enchaîne tout de suite à 80 % de la charge jusqu\'à l\'échec.'],
   rp: ['Repos-pause', 'Repos-pause à la fin', 'Après la dernière série : 15 s de pause, encore quelques reps, deux fois. Pour finir le muscle sans ajouter de séries.'],
-  topset: ['Top set', 'Top set puis allégées', 'Une première série lourde, puis les autres à 90 % de la charge. La progression suit la série lourde.'] };
+  topset: ['Top set', 'Top set puis allégées', 'Une première série lourde, puis les autres à 90 % de la charge.'] };
 /** v0.9.42 · exercices enchaînés (chaque « ss » lie au suivant) : début et fin de la chaîne qui contient i. */
 export function chainOf(items, i) {
   let s = i, e = i;
@@ -733,7 +734,25 @@ export function downLoad(it) {
   const inc = it.inc || 1, w = Math.max(inc, barW(barOf(it.name)), snapLoad(it, Math.min(round2(it.w - inc), roundTo(it.w * 0.9, inc))));
   return w < it.w && !noLighter(it, w) ? w : null;
 }
-export function nextPrescription(it) {
+/** v0.10.315 · Ce que le coach décide pour monter. Tout le reste (alléger, retenter, protéger, reprendre, suivre un cycle lancé) est le même pour tous. */
+const RISES = ['weight', 'reps', 'range', 'max', 'limit'];   // « calib » (la toute 1re fois recale la charge proposée) : la mise en route, pour tous
+/** La suite d'un exercice : LE passage obligé (fin de séance, série ratée, séance corrigée). Avec Forme+, le coach. Sans : rien ne monte tout seul, une réussite garde ce qui vient d'être FAIT
+    (la charge montée soi-même en séance, les reps en plus). La remontée vers les charges d'avant une coupure (x.pre) se calcule ensuite, dans finishSession : elle reste pour tous. */
+export function nextPrescription(it) { const p = coachNext(it), d = it.day || S.active?.date; return plusOn(d) || periodAt(d) ? p : ownNext(it, p); }   // d : le jour de la séance (finie après minuit le dernier jour de l'essai, ou corrigée plus tard, le coach la compte encore) ; un cycle commencé avec Forme+ va à son terme, exercices d'isolation compris
+export function ownNext(it, p) {
+  if ((it.outcome !== 'done' && it.outcome !== 'easy') || !RISES.includes(p.kind)) return p;
+  const lo = it.min ?? it.reps, hi = Math.max(it.max ?? it.reps, it.reps), log = it.log || [];
+  // une partie des séries montée soi-même et tenue dans la fourchette : cette charge-là, en bas de la fourchette (10, 10 puis 8 à la charge du dessus : la montée n'est pas perdue)
+  const rise = ['weight', 'reps', 'range'].includes(p.kind);   // le rang compte les progrès de la même façon pour tous (rank.ts)
+  const ups = (it.w > 0 || (it.bw && it.w != null)) && !it.hold && !it.pre && !it.back ? log.filter((l) => (l.w ?? 0) > it.w) : [];   // lest en plus, ou moins d'assistance, aussi
+  if (ups.length && ups.every((l) => l.reps >= lo)) return { w: Math.min(...ups.map((l) => l.w ?? 0)), reps: lo, fails: 0, kind: 'own', rise };
+  const did = it.outcome !== 'easy' ? it.reps : log.length && it.tech !== 'topset' ? Math.min(...log.map((l) => (l.l != null ? Math.min(l.l, l.r) : l.reps))) : it.actual ?? it.reps;
+  // rien de plus lourd à prendre (pompes, gainage, une seule paire) : 20 pompes faites sur 12 demandées en redemandent 20, dans les mêmes limites que le coach
+  const top = timed(it.name) ? 120 : it.bw || !it.w ? 30 : 25;
+  if (did > hi && hi < top && !it.hold && !(it.w < 0) && (it.bw || !it.w || timed(it.name) || upLoad(it) == null)) { const max = Math.min(top, did); return { w: it.w, reps: max, min: Math.max(lo, max - (hi - lo)), max, fails: 0, kind: 'own', rise }; }
+  return { w: it.w, reps: Math.min(hi, Math.max(it.reps, did)), fails: 0, kind: 'own', rise };
+}
+export function coachNext(it) {
   const p: any = { w: it.w, reps: it.reps, fails: it.fails || 0, kind: 'same' };
   const lo = it.min ?? it.reps, hi = it.max ?? it.reps;
   if (it.dlw && it.outcome !== 'skip') { p.w = it.base ?? it.w; if (it.br) p.reps = it.br; else if (it.hs != null) p.reps = it.hs; p.kind = 'rest'; return p; }   // semaine de décharge : on reprend la charge d'avant
@@ -889,6 +908,7 @@ export function asNow(x, it, p, preNext = undefined, stay = false) {
   const e = (o) => o.w * (1 + Math.min(12, o.reps) / 30), bad = it.outcome === 'fail', did = bad ? it.actual ?? (it.min ?? it.reps) - 1 : it.outcome === 'easy' ? Math.max(it.reps, it.actual ?? 0) : it.reps; let o = asStrong(x, p.w, p.reps);
   // jour allégé ou cycle : la charge du jour est plus légère exprès, c'est celle du programme qui dit la force
   if (it.w > 0 && !['rest', 'soft', 'gentle', bad ? '' : 'period'].includes(p.kind)) { const g = asStrong(x, it.w, Math.max(1, did)); if (e(g) < e(o)) o = g; }
+  if (p.kind === 'own') o.w = Math.min(o.w, Math.max(it.w, p.w, x.w || 0));   // sans Forme+ : jamais plus lourd que ce qui a été fait, même ramené à moins de reps
   if (bad || stay) { if (x.w > 0 ? e(o) > e(x) : o.w > p.w) { if (x.w > 0) return true; o.w = p.w; } }
   const top = preNext || ((it.back || it.pre) && p.w > it.w ? p.w : 0), pre = top ? asStrong(x, top, p.reps).w : 0;   // rattrapage en cours : x remontera de son côté
   Object.assign(x, o, { fails: 0, limit: undefined, pre: pre > o.w ? pre : undefined });
@@ -986,14 +1006,15 @@ export function finishSession(light = false) {
         hold: hold ? tr(pregInfo() ? 'charge gardée (grossesse)' : 'charge gardée jusqu\'au feu vert') : tr(it.w > 0 ? 'charge gardée (zone ménagée)' : 'même objectif (zone ménagée)'),
         period: p.w > it.base ? tr('cycle : charge habituelle {a} → {b}', { a: kg(it.base), b: `${kg(p.w)} ${U()}` }) : tr('cycle : charge habituelle gardée'),
         same: tr('inchangé'),
+        own: tr(p.w === it.w && p.reps === (it.outcome === 'easy' ? it.actual ?? it.reps : it.reps) ? 'comme aujourd\'hui : {x}' : '{x}', { x: `${p.w ? `${loadTxt(p.w, !!it.bw)} · ` : ''}${p.reps} ${timed(it.name) ? 's' : 'reps'}` }),   // v0.10.315 : sans Forme+, rien ne monte tout seul
         part: tr(a.back || a.reset || holes.has(norm(it.name)) ? (pl(it.sets) ? '{a} séries sur {b}' : '{a} série sur {b}') : pl(it.sets) ? '{a} séries sur {b} · programme inchangé' : '{a} série sur {b} · programme inchangé', { a: it.sets, b: it.planned }),
       }[p.kind];
       if (p.harder && it.w > 0 && !it.bw && (p.kind === 'range' || p.kind === 'max')) txt2 = ` · ${tr('essaie {x}', { x: tr(p.harder) })}`;
-      changes.push({ name: it.name, txt: p.why === 'rir' ? `${txt} · ${tr('il te restait de la marge')}` : `${txt}${txt2}`, up: p.kind === 'weight' || p.kind === 'reps' || p.kind === 'range' || (p.kind === 'period' && p.w > it.base), nx: ['weight', 'reps', 'range', 'deload', 'retry'].includes(p.kind) });   // nx : se lit « La prochaine fois, … »
+      changes.push({ name: it.name, txt: p.why === 'rir' ? `${txt} · ${tr('il te restait de la marge')}` : `${txt}${txt2}`, up: p.kind === 'weight' || p.kind === 'reps' || p.kind === 'range' || (p.kind === 'period' && p.w > it.base), nx: ['weight', 'reps', 'range', 'deload', 'retry', 'own'].includes(p.kind) });   // nx : se lit « La prochaine fois, … »
       const prev = bestWeight(it.name);
       if ((it.outcome === 'done' || it.outcome === 'easy') && it.w && prev != null && topW(it) > prev + 0.01) { record = true; records.push({ name: it.name, w: topW(it), prev }); }
     }
-    return { name: it.name, sets: it.sets, reps: it.reps, w: it.w, outcome: it.outcome, actual: it.actual, next: p.kind, record, ...(it.log?.length && it.outcome !== 'skip' ? { log: it.log } : {}), ...(it.pz ? { pz: it.pz, prir: it.prir } : {}), ...(it.planned > it.sets ? { of: it.planned } : {}), ...(it.outcome !== 'skip' && !it.part ? { nx: [p.w ?? null, p.reps] } : {}), ...(a.back && it.outcome === 'fail' && it.back > it.w ? { was: it.back } : {}), ...(it.outcome !== 'skip' && holes.has(norm(it.name)) ? { gap: holes.get(norm(it.name)).days } : {}) };   // nx (v0.10.235) : ce que l'app a prévu pour la suite, pour en dire la raison (js/live.ts)
+    return { name: it.name, sets: it.sets, reps: it.reps, w: it.w, outcome: it.outcome, actual: it.actual, next: p.kind, ...(p.kind === 'own' && p.rise ? { rise: 1 } : {}), record, ...(it.log?.length && it.outcome !== 'skip' ? { log: it.log } : {}), ...(it.pz ? { pz: it.pz, prir: it.prir } : {}), ...(it.planned > it.sets ? { of: it.planned } : {}), ...(it.outcome !== 'skip' && !it.part ? { nx: [p.w ?? null, p.reps] } : {}), ...(a.back && it.outcome === 'fail' && it.back > it.w ? { was: it.back } : {}), ...(it.outcome !== 'skip' && holes.has(norm(it.name)) ? { gap: holes.get(norm(it.name)).days } : {}) };   // nx (v0.10.235) : ce que l'app a prévu pour la suite, pour en dire la raison (js/live.ts)
   });
   if (!light) {
     const done = a.items.filter((x) => x.outcome && x.outcome !== 'skip' && !x.part), ok = (name, t, x) => slept.has(x) || done.some((it) => (t ? slots.get(it).has(x) : norm(it.name) === norm(name)));
@@ -1017,10 +1038,12 @@ export function finishSession(light = false) {
   const promo = levelKeep(); save();   // niveau de force sur 3 mois (js/level.ts)
   const lvAfter = levelState().t, lvAgain = lvAfter <= lvBest;
   // v0.10.199 : pas de passage de niveau automatique (charges et reps recalculées plus lourd) pendant la grossesse ou le repos post-partum
-  const stage = mamaHold() ? null : levelUpApply(); if (stage) save();   // v0.9.58 : débutant → intermédiaire → confirmé (js/plan.ts)
+  const stage = mamaHold() || !plusOn(a.date) ? null : levelUpApply(); if (stage) save();   // v0.9.58 : débutant → intermédiaire → confirmé (js/plan.ts)
   const badges = earnedBadges().filter((id) => !badgesBefore.includes(id));
   UI.sumAll = false;
-  UI.summary = { id: a.id, hide: [...[...(a.mamaSw || []), ...(a.care || [])].map((x) => x?.to), ...((a as any).hid || [])].filter(Boolean), free: !!a.free, added, tpl: a.tplId, name: a.name, date: a.date, changes, records, strength, badges, results, rests: restChanges(a), duration: sessionDuration(a), next: cdName(nextTemplate()), lvBefore, lvAfter, lvAgain };
+  // v0.10.315 : une ligne sur Forme+ sous le bilan, une fois par semaine au plus, et seulement si le coach aurait décidé quelque chose
+  const own = results.some((r) => r.next === 'own' && r.rise) && !S.sessions.some((s) => s.id !== a.id && s.date >= weekStart(a.date) && s.results?.length);
+  UI.summary = { id: a.id, own, hide: [...[...(a.mamaSw || []), ...(a.care || [])].map((x) => x?.to), ...((a as any).hid || [])].filter(Boolean), free: !!a.free, added, tpl: a.tplId, name: a.name, date: a.date, changes, records, strength, badges, results, rests: restChanges(a), duration: sessionDuration(a), next: cdName(nextTemplate()), lvBefore, lvAfter, lvAgain };
   hidPut(a.id, UI.summary.hide); save();   // v0.10.313 : refaite plus tard, elle ne le dit pas non plus ; v0.10.314 : même vide, « rien à taire » se retient (sinon, dans le doute, refaite elle ne dirait que sa durée)
   onlineAfterSession(S.sessions[S.sessions.length - 1]);   // amis, défis en ligne (js/friends.ts)
   if (promo) onlineLevel();
@@ -1083,6 +1106,7 @@ export function summaryView() {
     ${badgesWonHTML(s)}
     ${S.sessions.length === 1 && res.length ? `<p class="soft-note sum-note">${ic('heart')}<span>${tr('Demain ou après-demain, tes muscles peuvent être raides. C\'est normal, et ça passe en quelques jours.')}</span></p>` : ''}
     ${sumExHTML(s, me?.id === s.id ? me : null, mama)}
+    ${s.own && !isMinor(profileOf()) ? plusLine('coach', tr('Quand monter ? Le coach décide')) : ''}
     ${sumSocial()}
     ${sumActs(res.length ? routineFor(res.map((x) => x.name), 'after')?.id : '')}
     ${restsHTML(s)}

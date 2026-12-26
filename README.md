@@ -33,7 +33,7 @@ L'app dit quoi faire, l'utilisateur valide. Pendant l'entraînement, on ne saisi
 - Ou le bilan rapide en un geste (Atteint / Presque / Non), qui prime sur les repas.
 - 4 idées de collations caloriques par jour, mises en avant quand le jour est noté « Presque » ou « Non ».
 - Une seule carte de suivi : le calendrier des 4 dernières semaines, avec le score des 7 derniers jours.
-- Un conseil automatique :
+- Un conseil automatique (v0.10.315 : les nouveaux objectifs d'après la balance sont dans Forme+ ; les alertes de santé et la régularité, pour tous) :
   - sous la courbe 2 semaines malgré les calories → +200 kcal ;
   - calories rarement atteintes → viser la régularité ;
   - prise trop rapide → −150 kcal.
@@ -150,7 +150,7 @@ Ce que le plan calcule :
 Les écrans suivent l'objectif : lecture du poids (« dans les temps », « au-dessus du plan », « stable »), conseils nutrition (monter ou baisser les calories dans le bon sens), idées de collations seulement quand il faut manger plus.
 
 ### Progression (double progression)
-Chaque exercice a une fourchette de reps (min–max).
+Chaque exercice a une fourchette de reps (min–max). Depuis la v0.10.315, les hausses automatiques sont dans Forme+ (`js/plus.ts`) ; sans, l'app garde ce qui vient d'être fait et la personne monte elle-même (`ownNext`, `js/session.ts`). Tout ce qui baisse une charge reste pour tous.
 - **Fait** : +1 rep. Au-delà du max : +1 palier de charge et retour au min.
 - **Facile** : on passe directement aux reps réussies, avec la même règle de charge.
 - **Raté** : on retente. Au 2e échec d'affilée, la charge baisse d'environ 10 % et on repart au min.
@@ -168,7 +168,7 @@ Depuis la v0.9.55, l'ancien rang d'engagement à points a laissé la place à un
 - **Calcul** : 5 familles de mouvements (jambes, hanches et dos, poussée, épaules, tirage). Pour chacune, la meilleure série (force max estimée, formule d'Epley, reps plafonnées à 12) est ramenée à un équivalent barre (`LV_EX` : machines, haltères par main, poids du corps compté en reps) puis comparée au poids du corps du jour de la série. Repères (`FAMS`) abaissés pour les femmes, les moins de 18 ans et à partir de 40 ans (`lvScale`). Le niveau global est celui de la majorité des familles (médiane basse). Les exercices d'isolation (curl, élévations, machines à triceps…) ne comptent pas.
 - **Fenêtre de 3 mois** (`LV_DAYS`) : seules les séries des 3 derniers mois comptent, reculées d'autant de semaines qu'il y a eu de pauses. Le niveau peut donc redescendre ; l'app prévient 2 semaines avant (`LV_WARN`) en disant quelle série refaire et avant quand. Le meilleur niveau atteint reste affiché (`S.settings.lvl.best`). Pendant une grossesse ou après la naissance : calcul normal, sans alerte de baisse.
 - **Qui le voit** : personne, les amis ou tout le monde (adultes), demandé une fois, rien par défaut (`S.settings.lvlShow`). Seul le nom du niveau part (résumé des amis : `lv` ; fiche publique : `profiles.lvl`), jamais le poids ni les charges.
-- **Passage de niveau du programme** (débutant → intermédiaire → confirmé) : automatique, il s'appuie aussi sur le niveau de force (Argent, puis Or ; voir v0.9.58).
+- **Passage de niveau du programme** (débutant → intermédiaire → confirmé) : automatique avec Forme+ (v0.10.315), par « Refaire mon programme » sans ; il s'appuie aussi sur le niveau de force (Argent, puis Or ; voir v0.9.58).
 - **Emblèmes** : un blason ailé en métal, rendu en 3D dans Blender, avec au centre le chevron du logo en gemme lumineuse ; les ornements se multiplient d'un niveau à l'autre (Bronze : une paire de lames ; Argent : + aile en V ; Or : + couronne ; Platine : + lames et gemmes ; Diamant : + pointe ; Élite : + anneau doré). Images de face dans `icons/rangs/<rang>.webp`. Sur l'écran du niveau, l'emblème est un vrai modèle 3D en temps réel (`icons/rangs/<rang>.bin`, 19 à 83 Ko) qui tourne seul et se fait pivoter du doigt, avec de l'élan. Sources hors du dépôt (`forme-refs/blender/rangs*.py`).
 
 **Série de semaines :** une semaine compte quand les séances prévues sont faites (paliers fêtés à 2, 4, 8, 12, 26 et 52 semaines). Protections : une semaine joker par mois (la 1re semaine incomplète du mois ne casse pas la série) et une pause (blessure, maladie, vacances : `settings.rankPauses`), mise depuis « Pas au top aujourd'hui ? › Malade ou blessé ». Depuis la v0.9.57, la pause s'arrête à la première séance qui suit et ne dépasse pas 4 semaines sur 12 mois (une maladie déclarée compte dedans). Pendant une grossesse ou après la naissance, l'accueil dit « À ton rythme » au lieu de « Encore N séances ».

@@ -5,6 +5,7 @@ import { isCardio } from './cardio.ts';
 import { $, CATALOG, JOINT, S, SWAP_RESET, UI, autoPick, capacityOf, catalogOf, equipPickHTML, equipSet, esc, exerciseSetup, fits, groupOf, haveToggle, kg, lvOf, nextTemplate, norm, placeDefaults, placeOf, save, timed, tooLight, tplById, U, turnFirst } from './core.ts';
 import { pl, tr } from './i18n.ts';
 import { cueOf, profileOf } from './plan.ts';
+import { plusAsk, plusTag } from './plus.ts';
 import { dayItems, startSession, sugFor } from './session.ts';
 import { buzz, closeSheet, ic, showSheet, toast } from './ui.ts';
 
@@ -58,7 +59,7 @@ function paint() {
     ${equipPickHTML({ ...profileOf(), ...at }, 'away-place', 'away-have', true).replace(/<p class="eq-note">[\s\S]*?<\/p>/, '')}
     <div class="pace-list away-list" aria-live="polite">${items.map(line).join('')}${gone.map((c) => `<div class="out"><span>${esc(tr(c.from))}</span><b>${tr('pas aujourd\'hui')}</b></div>`).join('')}</div>
     <p class="small muted center">${A.changes.length ? tr(pl(A.changes.length) ? '{n} exercices changent, pour aujourd\'hui seulement.' : '{n} exercice change, pour aujourd\'hui seulement.', { n: A.changes.length }) : tr('Tout est faisable avec ce matériel.')}</p>
-    <button class="primary block big with-ic" data-action="away-go" ${items.length ? '' : 'disabled'}>${ic('play')}${tr('Démarrer')}</button>
+    <button class="primary block big with-ic" data-action="away-go" ${items.length ? '' : 'disabled'}>${ic('play')}${tr('Démarrer')}${plusTag('on-btn')}</button>
     <button class="plain block" data-action="sheet-close">${tr('Annuler')}</button>`;
   $('#sheet-body').scrollTop = y;
 }
@@ -67,5 +68,6 @@ export const ACTIONS_AWAY: Record<string, (el: any) => any> = {
   'away-tpl': (el) => { UI.away!.tpl = el.dataset.id; buzz(6); paint(); },
   'away-place': (el) => { UI.away!.at = placeDefaults(el.dataset.v); buzz(6); paint(); },
   'away-have': (el) => { UI.away!.at = haveToggle({ ...profileOf(), ...UI.away!.at }, el.dataset.k); buzz(6); paint(); },
-  'away-go': () => { const A = UI.away; if (!A) return; UI.away = null; S.settings.away = A.at; save(); closeSheet(); startSession(A.tpl, { at: A.at }); },
+  // v0.10.315 : regarder et régler est libre, démarrer est dans Forme+ (une séance déjà commencée ailleurs se reprend et se refait sans)
+  'away-go': () => { const A = UI.away; if (!A) return; plusAsk('away', () => { UI.away = null; S.settings.away = A.at; save(); closeSheet(); startSession(A.tpl, { at: A.at }); }); },
 };

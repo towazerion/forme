@@ -49,7 +49,7 @@ import { ACTIONS_TOOLS, mxInput } from './tools.ts';
 import { ACTIONS_REC, recInput } from './recipes.ts';
 import { ACTIONS_HIST, edSheet, histPick, redoRecords, edLeave } from './histedit.ts';
 import { ACTIONS_PROG } from './proglib.ts';
-import { ACTIONS_PLUS, openPlus, plusAsk, plusHello, plusOn } from './plus.ts';
+import { ACTIONS_PLUS, plusAsk, plusHello, plusOn, trialStart } from './plus.ts';
 import { ACTIONS_MENU } from './menu.ts';
 import { ACTIONS_SPEND } from './spend.ts';
 import { ACTIONS_REVIEW } from './review.ts';
@@ -106,7 +106,7 @@ export const obSay = {
   level: 'Pour choisir des exercices à ta portée et le bon nombre de séries.',
   equip: 'Je ne te proposerai que des exercices que tu peux vraiment faire.',
   cardio: 'Le cardio complète la muscu : le cœur, le souffle, et des calories en plus. Quelle place lui donner ?',
-  mine: 'Recopie tes séances comme tu les fais : je garde tes exercices et je m\'occupe du suivi, des repos et de la progression.',
+  mine: 'Recopie tes séances comme tu les fais : je garde tes exercices et je m\'occupe du suivi et des repos.',
   rhythm: 'Sois réaliste : un rythme tenu vaut mieux qu\'un rythme rêvé.',
   plan: 'Voilà ton plan ! Tout se modifie ensuite dans Profil.',
 };
@@ -289,7 +289,7 @@ export function renderOnboard(soft = false) {
     </div></div>
     <div class="ob-foot"><div class="ob-dots">${steps.slice(1).map((_, i) => `<i class="${i + 1 === k ? 'on' : i + 1 < k ? 'done' : ''}"></i>`).join('')}</div>
     <button class="primary block big" data-action="${last ? 'ob-end' : 'ob-next'}">${tr(step === 'hello' ? 'On y va' : last ? 'C\'est parti' : 'Suivant')}</button>
-      ${(step === 'hello' || step === 'goal') && !UI.obOpen ? `<button class="plain ob-alt" data-action="ob-own">${tr(d.own ? 'Finalement, crée mon programme' : 'J\'ai déjà mon programme')}</button>` : ''}${last && plusHello(d) ? `<button class="plain ob-alt" data-action="ob-plus">${tr('Découvrir Forme+')}</button>` : ''}</div>
+      ${(step === 'hello' || step === 'goal') && !UI.obOpen ? `<button class="plain ob-alt" data-action="ob-own">${tr(d.own ? 'Finalement, crée mon programme' : 'J\'ai déjà mon programme')}</button>` : ''}${last && plusHello(d) ? `<p class="small muted ob-plus">${tr('Forme+ t\'est offert 14 jours, sans carte.')}</p>` : ''}</div>
   </div>`;
   if (soft) { el.querySelector('.ob-card').classList.add('ob-soft'); el.querySelector('.ob-scroll').scrollTop = keepScroll; }
   if (step === 'hello') mountLumi(el);
@@ -383,7 +383,7 @@ export function obFinish(apply) {
   }
   const first = !S.onboarded;
   if (!S.sessions.length) S.settings.news = NEWS_N;   // nouvelle personne : rien n'est « nouveau » pour elle
-  S.onboarded = true; UI.ob = 0; UI.obP = null; UI.obOpen = false; keepOldRank();   // v0.10.245 : jamais d'« ancien rang » pour un nouveau
+  S.onboarded = true; trialStart(); UI.ob = 0; UI.obP = null; UI.obOpen = false; keepOldRank();   // v0.10.245 : jamais d'« ancien rang » pour un nouveau
   save(); render(true); renderOnboard();
   if (apply) toast(first ? tr('Programme prêt, {x} !', { x: S.settings.name || tr('bienvenue') }) : tr('Programme et nutrition refaits'), undo ? undo() : undefined);
 }
@@ -432,6 +432,20 @@ export const curItem = (el) => S.active.items[+el.dataset.i];
 /** v0.10.232 · feuille ouverte sur un exercice : au moment de valider, on le retrouve par séance, place et nom. Une synchro reçue entre-temps
     recrée les objets, et la réponse se perdait dans l'ancien. */
 export function itemAgain(i) { const id = S.active.id, n = norm(S.active.items[i].name); return () => { const x = S.active?.id === id ? S.active.items[i] : null; return x && norm(x.name) === n ? x : null; }; }
+/** v0.10.315 · Le bouton d'un conseil de calories n'écrit que ce que le conseil dit encore (un conseil disparu appliquait +200 ou -150 sans regarder le plancher). */
+function kcalGo(k: string) {
+  const a: any = nutritionAdvice(); if (a?.lock) return plusAsk('kcal', () => goTo('food'));   // essai fini, page pas encore redessinée
+  if (a?.action !== k || !(a.kcal > 0)) return render();
+  setKcal(a.kcal); S.settings.kcalBy = S.settings.kcal; save(); render(); toast(tr('Nouvel objectif : {k} kcal', { k: nf(S.settings.kcal) }));
+}
+/** v0.10.315 · Sans Forme+, charge montée soi-même avant la 1re série : l'objectif repart du bas de la fourchette, comme quand le coach monte (52,5 kg visés à 10 reps étaient ratés d'avance). Redescendue : l'objectif d'avant revient. Rend l'objectif s'il a changé. */
+function ownUp(it, old) {
+  const a = S.active, w0 = it.w0;   // comparée à la charge prévue, pas à la dernière touchée ; jamais quand la séance ne change rien au programme (légère, douce, reprise, zone ménagée, grossesse)
+  if (it.up0 && it.w > 0 && it.w <= it.up0.w && !it.setsDone && !it.outcome) { const r = it.up0.r; delete it.up0; if (it.reps === r) return 0; it.reps = r; return r; }   // redescendue : l'objectif d'avant revient, même si une douleur vient d'être notée
+  if (plusOn() || !(old > 0) || !(w0 > 0) || !(it.w > 0) || it.setsDone || it.outcome || it.bw || it.pz || it.back || it.pre || it.gap || it.base != null || it.cz?.length || a.soft || a.deload || a.recov || a.back || a.reset || mamaHold(a.date) || (S.settings.advanced && ['manual', 'linear'].includes(it.prog)) || timed(it.name)) return 0;
+  if (it.w <= w0 || it.up0 || !(it.min < it.reps)) return 0;
+  it.up0 = { w: w0, r: it.reps }; it.reps = it.min; return it.reps;
+}
 /** v0.10.232 · charge du dessus pour les séries qui restent, si la monter a un sens aujourd'hui (pas en reprise, décharge, version douce, grossesse, zone ménagée, cycle). */
 function heavierFor(it) {
   const a = S.active;
@@ -537,7 +551,7 @@ export const ACTIONS = {
     $('#sheet-title').textContent = tr('Mon âge et ma taille');
     $('#sheet-body').innerHTML = `<div class="grid2"><label class="field"><span>${tr('Âge')}</span>${num0('pf-age', p.age, tr('Âge'), 12, 99)}</label><label class="field"><span>${getLang() === 'en' ? 'Height' : 'Taille'}</span>${LEN() === 'in' ? `<div class="ob-ftin">${num0('pf-ft', t != null ? Math.floor(t / 12) : '', tr('Pieds'), 4, 7, 'ft')}${num0('pf-in', t != null ? t % 12 : '', tr('Pouces'), 0, 11, 'in')}</div>` : num0('pf-cm', p.height, getLang() === 'en' ? 'Height' : 'Taille', 120, 230, 'cm')}</label></div>
       <button class="primary block big" data-action="pf-save" style="margin-top:14px">${tr('Enregistrer')}</button>
-      <p class="small muted center" style="margin:12px 0 0">${tr('Le niveau monte tout seul avec tes progrès. Pour le choisir toi-même : « Refaire mon programme ».')}</p>`;
+      <p class="small muted center" style="margin:12px 0 0">${tr('Pour changer de niveau : « Refaire mon programme ».')}</p>`;
     showSheet();
   },
   'pf-save': () => {
@@ -586,7 +600,7 @@ export const ACTIONS = {
     S.settings.gear = { ...(S.settings.gear || {}), [u]: { ...g, db } };
     buzz(6); save(); render(); UI.gearI != null && S.active ? openPlates(UI.gearI) : openGear();
   },
-  'set-w-to': (el) => { const it = curItem(el), old = it.w; it.w = +el.dataset.w; logW(it, old); buzz(8); save(); render(); toast(tr('Charge : {w}', { w: `${kg(it.w)} ${U()}` })); },
+  'set-w-to': (el) => { const it = curItem(el), old = it.w; it.w = +el.dataset.w; logW(it, old); const n = ownUp(it, old); buzz(8); save(); render(); toast(n ? tr('{w} : vise {n} reps', { w: `${kg(it.w)} ${U()}`, n }) : tr('Charge : {w}', { w: `${kg(it.w)} ${U()}` })); },
   'gear-plate': (el) => {
     const u = U(), p = +el.dataset.p, all = u === 'lb' ? PLATES_LB : PLATES, have = new Set(platesList());
     if (have.has(p)) { if (have.size <= 1) { toast(tr('Garde au moins un disque')); return; } have.delete(p); } else have.add(p);
@@ -597,6 +611,7 @@ export const ACTIONS = {
   'gear-bar': (el) => { const u = U(); S.settings.gear = { ...(S.settings.gear || {}), [u]: { ...gear(), bar: +el.dataset.b } }; buzz(6); save(); render(); UI.gearI != null && S.active ? openPlates(UI.gearI) : openGear(); },
   // v0.9.42 : objectifs par muscle
   'mv-open': (el) => openMuscle(el.dataset.g),
+  'crv-all': (el) => { const n = el.dataset.name; plusAsk('curves', () => { if (n) openExSheet(n); else render(); }); },   // v0.10.315 · courbe de force depuis le début
   'mv-span': (el) => { const v = +el.dataset.v, go = () => { UI.mvSpan = v; buzz(6); render(); }; v > 1 ? plusAsk('muscles', go) : go(); },   // v0.10.42 · séries par muscle : 7 jours, 4 ou 12 semaines
   'mv-prio': (el) => { if (el.dataset.v !== 'norm' && !plusOn()) return plusAsk('muscles', () => ACTIONS['mv-prio'](el)); S.settings.musclePrio = { ...(S.settings.musclePrio || {}) }; if (el.dataset.v === 'norm') delete S.settings.musclePrio[el.dataset.g]; else S.settings.musclePrio[el.dataset.g] = el.dataset.v; buzz(8); save(); render(); openMuscle(el.dataset.g); },
   'mv-set': (el) => { const x = S.templates.flatMap((t) => t.exercises).find((e) => e.id === el.dataset.id); if (!x) return; x.sets = Math.max(1, Math.min(8, x.sets + +el.dataset.d)); buzz(8); save(); render(); openMuscle(UI.mvOpen); srSay(tr(pl(x.sets) ? '{n} séries' : '{n} série', { n: x.sets })); },   // v0.9.40 : fiche de l'exercice
@@ -698,7 +713,6 @@ export const ACTIONS = {
   },
   // v0.10.168 : un double toucher sur « Suivant » ne saute pas d'étape et ne termine pas la présentation sans montrer le plan
   'ob-end': () => { if (Date.now() - obAt < 400) return; obFinish(true); },
-  'ob-plus': () => { if (Date.now() - obAt < 400) return; obFinish(true); setTimeout(() => openPlus(), 700); },   // v0.10.311 : une seule ligne, à la première présentation
   'ob-skip': () => { const goal = UI.obP?.goal; UI.obP = { ...obDraft(), ...(goal ? { goal } : {}) }; obFinish(true); toast(tr('Programme de départ créé : tout se règle dans Profil')); },
   'ob-close': () => { UI.ob = 0; UI.obP = null; UI.obOpen = false; renderOnboard(); },
   // v0.10.1 · changer de thème ne redessine plus tout l'écran : le bouton choisi et la phrase dessous changent sur place
@@ -982,7 +996,7 @@ export const ACTIONS = {
     });
     openStepper({ steps,
       title: tr(it.name), sub: tr(it.w == null ? 'Première fois : tu devrais pouvoir encore faire 2 ou 3 reps à la fin. Ajuste si besoin.' : 'Charge utilisée'), value: it.w ?? sugFor(it) ?? 10, step: it.inc || 1, min: 0, max: U() === 'lb' ? 880 : 400, unit: U(),
-      onOk: (v) => { const it = again(); if (!it) return; const old = it.w; if (it.w == null) it.firstW = true; it.w = round2(v); logW(it, old); save(); render(); stepsAsk(it, old ?? sugFor(it)); },
+      onOk: (v) => { const it = again(); if (!it) return; const old = it.w; if (it.w == null) it.firstW = true; it.w = round2(v); logW(it, old); const n = ownUp(it, old); save(); render(); if (n) toast(tr('{w} : vise {n} reps', { w: `${kg(it.w)} ${U()}`, n })); stepsAsk(it, old ?? sugFor(it)); },
     });
   },
   'warm-set': (el) => {
@@ -1069,8 +1083,8 @@ export const ACTIONS = {
       onOk: (v) => { if (!again()) return; ACTIONS['set-done']({ dataset: { i: String(i), reps: String(v), q: '1' } }); const x = again(); if (x && !x.outcome && x.setsDone < x.sets) lighterAsk(i, x); } });
     if (o === 'easy' && partial && !el.dataset.all) { const up = heavierFor(it); if (up) return openChoices(tr('Trop facile ?'), [
       { action: 'easy-up', data: { i, w: up }, html: `<b>${tr('Monter à {w} pour la suite', { w: `${kg(up)} ${U()}` })}</b><span class="small muted">${tr('Les séries déjà faites gardent leur charge')}</span>` },
-      ...(catalogOf(it.name)?.equip === 'd' && !(dbGear() && it.w < dbGear()!.max) ? [{ action: 'db-top', data: { i, w: it.w }, html: `<b>${tr('Je n\'ai pas plus lourd')}</b><span class="small muted">${tr('{w} : ta paire la plus lourde. L\'app fera monter les reps.', { w: `${kg(it.w)} ${U()}` })}</span>` }] : []),
-      { action: 'outcome', data: { o: 'easy', i, all: 1 }, html: `<b>${tr('Tout l\'exercice est trop facile')}</b><span class="small muted">${tr('Il est validé, et la prochaine séance montera')}</span>` }]); }
+      ...(catalogOf(it.name)?.equip === 'd' && !(dbGear() && it.w < dbGear()!.max) ? [{ action: 'db-top', data: { i, w: it.w }, html: `<b>${tr('Je n\'ai pas plus lourd')}</b><span class="small muted">${tr('{w} : ta paire la plus lourde. Continue avec plus de reps.', { w: `${kg(it.w)} ${U()}` })}</span>` }] : []),
+      { action: 'outcome', data: { o: 'easy', i, all: 1 }, html: `<b>${tr('Tout l\'exercice est trop facile')}</b><span class="small muted">${tr(plusOn() ? 'Il est validé, et la prochaine séance montera' : 'Il est validé, avec les reps que tu as pu faire')}</span>` }]); }
     if (o === 'fail') return openStepper({ title: tr(secs ? 'Combien de secondes à ta série la plus dure ?' : 'Combien de reps à ta série la plus dure ?'), sub: tr('Objectif : {n} {u}', { n: it.reps, u: unit }), value: Math.max(0, it.reps - 2), min: 0, max: Math.max(0, it.reps - 1), unit, onOk: (v) => commit(v) });
     if (o === 'easy') return openStepper({ title: tr(secs ? 'Combien de secondes tu as tenu ?' : 'Combien de reps tu as pu faire ?'), sub: tr('Objectif : {n} {u}', { n: it.reps, u: unit }), value: it.reps + (secs ? 5 : 2), min: it.reps + 1, max: top, unit, onOk: (v) => commit(v) });
     commit();
@@ -1112,7 +1126,7 @@ export const ACTIONS = {
     if (!sessionEnough(S.active)) {
       return openChoices(tr('Séance très courte'), [
         { action: 'sheet-close', html: `<b>${tr('Continuer la séance')}</b><span class="small muted">${tr('Une séance compte à partir de 2 exercices (ou 6 séries)')}</span>` },
-        { action: 'finish-light', html: `<b>${tr('Garder les charges et arrêter')}</b><span class="small muted">${tr('Les exercices faits progressent, la séance ne compte pas')}</span>` },
+        { action: 'finish-light', html: `<b>${tr('Garder les charges et arrêter')}</b><span class="small muted">${tr('Les exercices faits sont gardés, la séance ne compte pas')}</span>` },
         { action: 'abandon', html: abandonHTML() },
       ]);
     }
@@ -1402,8 +1416,8 @@ export const ACTIONS = {
     save(); render();
   },
   // v0.10.245 : l'objectif ajusté d'après la balance est retenu (kcalBy) : le Profil ne propose plus aussitôt de revenir en arrière
-  'kcal-up': (el) => { const a: any = nutritionAdvice(); setKcal(a?.kcal ?? S.settings.kcal + 200); S.settings.kcalBy = S.settings.kcal; save(); render(); toast(tr('Nouvel objectif : {k} kcal', { k: nf(S.settings.kcal) })); },
-  'kcal-down': (el) => { const a: any = nutritionAdvice(); setKcal(a?.kcal ?? S.settings.kcal - 150); S.settings.kcalBy = S.settings.kcal; save(); render(); toast(tr('Nouvel objectif : {k} kcal', { k: nf(S.settings.kcal) })); },
+  'kcal-up': () => kcalGo('kcal-up'),
+  'kcal-down': () => kcalGo('kcal-down'),
 
   'photo-add': () => $('#photo-file').click(),
   'photo-open': (el) => {
@@ -1472,7 +1486,7 @@ export const ACTIONS = {
       } catch (e) { toast(tr('Connexion nécessaire pour effacer aussi ton compte ({e})', { e: cloudMsg(e) })); return; }
     }
     // v0.10.151 : tout effacer garde la langue (un anglophone retombait sur l'accueil en français)
-    const plus = S.settings?.plus; const lang = S.settings?.lang; dropSession(); forgetLocal(); setS(defaults()); if (lang) S.settings.lang = lang; if (plus) S.settings.plus = plus;   // v0.10.311 : l'abonnement n'est pas une donnée à effacer
+    const plus = S.settings?.plus, seen = S.settings?.plusSeen; const lang = S.settings?.lang; dropSession(); forgetLocal(); setS(defaults()); if (lang) S.settings.lang = lang; if (plus) S.settings.plus = acct ? plus : { ...plus, at: 0 }; if (seen) S.settings.plusSeen = seen;   // v0.10.311 : l'abonnement n'est pas une donnée à effacer
     if (acct) S.owner = cloudUser()?.id; else { forgetSync(); dropLost(); }   // v0.10.233 : le téléphone sait encore à qui il est ; sans compte connecté, il ne se compare plus à l'ancien état commun
     if (left.length) social().chLeft = Object.fromEntries(left.map((id) => [id, dk()]));   // défis de club quittés : pas de réinscription d'office
     save(); await PDB.clear().catch(() => {}); setPhotos([]); UI.tab = 'home'; render(true); renderOnboard(); toast(tr('Données effacées'));
@@ -1582,6 +1596,7 @@ export function boot() {
   watchAvatars();   // photos de profil chargées à la demande (profile.ts)
   try { kbWatch(); } catch (e) { /* hors navigateur */ }   // v0.10.1 : clavier ouvert (ui.ts)
   // v0.9.55 : l'ancien rang devient un badge ; le niveau de force du jour est retenu (sans fête, v0.9.56 : il peut baisser)
+  if (trialStart()) save();   // v0.10.315 : qui est déjà là a ses 14 jours aussi
   if (S.onboarded) { const a = keepOldRank(), was = JSON.stringify(S.settings.lvl ?? null); levelKeep(); if (a || JSON.stringify(S.settings.lvl) !== was) save(); }
   oldRankBadge();
   mamaBoot();   // v0.10.231 : supplément d'allaitement après un an (js/mama.ts)
@@ -1589,7 +1604,7 @@ export function boot() {
   Object.assign(ACTIONS, ACTIONS_FIND, ACTIONS_OTHER, ACTIONS_RHYTHM, ACTIONS_PLUS, ACTIONS_MADE, ACTIONS_MOVES, ACTIONS_MEET, ACTIONS_AWAY, ACTIONS_PACE, ACTIONS_REST, ACTIONS_STEPS, ACTIONS_CYCLE, ACTIONS_MAMA, ACTIONS_OBPLAN, ACTIONS_FLOW, ACTIONS_BACK, ACTIONS_MOB, ACTIONS_PROG, ACTIONS_HIST, ACTIONS_REC, ACTIONS_WATER, ACTIONS_TOOLS, ACTIONS_LEARN, ACTIONS_CIRC, ACTIONS_SKILL, ACTIONS_LIFTS, ACTIONS_OUT, ACTIONS_NEWS, ACTIONS_MT, ACTIONS_DAY, ACTIONS_FOODLOG, ACTIONS_MENU, ACTIONS_SPEND, ACTIONS_REVIEW, ACTIONS_COMPARE);
   ACTIONS['scan-refresh'] = () => { const c = UI.portion?.code; if (c) lookupBarcode(c, true); };
   const CSV_MAX = 20e6, BACKUP_MAX = 100e6;   // historique CSV : 20 Mo ; sauvegarde (photos comprises, une par mois pendant des années) : 100 Mo
-  const ONCE = new Set(['ob-end', 'ob-skip', 'set-done', 'celeb-close', 'finish', 'meal-copy', 'day-copy', 'meal-custom', 'act-add', 'x-pick', 'portion-ok', 'sheet-ok', 'amrap-ok', 'meal-add', 'mt-add', 'finish-light', 'share-send', 'food', 'cd-skip', 'cd-pause', 'plus-start', 'plus-stop-ok', 'ob-plus', 'ob-next', 'ob-back', 'set-undo', 'meal-quick', 'set-add', 'sx-del', 'lf-add', 'wm-add', 'wm-tray', 'wm-shop', 'wm-new']);   // v0.10.109 : finish-light aussi (double toucher)
+  const ONCE = new Set(['ob-end', 'ob-skip', 'set-done', 'celeb-close', 'finish', 'meal-copy', 'day-copy', 'meal-custom', 'act-add', 'x-pick', 'portion-ok', 'sheet-ok', 'amrap-ok', 'meal-add', 'mt-add', 'mt-one', 'finish-light', 'share-send', 'food', 'cd-skip', 'cd-pause', 'plus-start', 'plus-stop-ok', 'ob-next', 'ob-back', 'set-undo', 'meal-quick', 'set-add', 'sx-del', 'lf-add', 'wm-add', 'wm-tray', 'wm-shop', 'wm-new']);   // v0.10.109 : finish-light aussi (double toucher)
   let lastTap = { key: '', at: 0 }, foundT: any = 0;
   document.addEventListener('click', (ev: Ev) => {
     const el = ev.target.closest<HTMLInputElement>('[data-action]');
@@ -1789,7 +1804,7 @@ export function boot() {
       const el = e.target.closest?.('[data-action]'), root = el?.closest?.('#sheet-body, #onboard');
       const attrs = el ? [...el.attributes].filter((a) => a.name.startsWith('data-') && a.name !== 'data-from' && a.name !== 'data-to') : [];
       // v0.10.196 : pas pour les pas de la présentation (Suivant, Retour) : la lecture doit repartir du titre de la nouvelle étape
-      back = root && attrs.length && !['ob-next', 'ob-back', 'ob-end', 'ob-skip'].includes(el.getAttribute('data-action')) && el.getAttribute('data-action') !== 'ob-plus' ? { root, name: root.id === 'sheet-body' ? $('#sheet-title')?.textContent : '', sig: el.tagName.toLowerCase() + attrs.map((a) => `[${a.name}="${CSS.escape(a.value)}"]`).join('') } : null;
+      back = root && attrs.length && !['ob-next', 'ob-back', 'ob-end', 'ob-skip'].includes(el.getAttribute('data-action')) ? { root, name: root.id === 'sheet-body' ? $('#sheet-title')?.textContent : '', sig: el.tagName.toLowerCase() + attrs.map((a) => `[${a.name}="${CSS.escape(a.value)}"]`).join('') } : null;
       if (back) setTimeout(() => { const b = back; back = null; if (!b) return; const s = $('#sheet'), a = document.activeElement as HTMLElement | null;
         // la même feuille redessinée par showSheet() (portions d'une recette) : le focus vient d'y être posé en haut, il revient sur le bouton touché ; grisé, sur son voisin
         if (a && a !== document.body) { if (b.name && a.matches('#sheet .sheet-panel') && $('#sheet-title').textContent === b.name && b.root.querySelector(b.sig)) landOn(b.root, b.sig)?.focus({ preventScroll: true }); return; }

@@ -168,7 +168,7 @@ export const ACTIONS_FOODLOG: Record<string, (el: any) => any> = {
     trayAdd([{ name: d.name, kcal: +d.kcal, p: +d.p, q: +d.q || 1, ...(d.c != null ? { c: +d.c, f: +d.f } : {}), ...(d.g ? { g: +d.g, u: d.u || 'g', m: d.m || 'g' } : {}), ...(d.pu ? { pu: 1 } : {}) }]);
     el.classList.add('done'); setTimeout(() => el.classList.remove('done'), 900);
   },
-  'tray-undo': () => { const T = UI.tray, A = T && lastAdd(); if (!A) return; T.adds.pop(); T.ids = T.ids.filter((i) => !A.ids.includes(i)); S.meals[T.day] = mealsOf(T.day).filter((m) => !A.ids.includes(m.id)); save(); render(); trayDraw(); buzz(8); },
+  'tray-undo': () => { const T = UI.tray, A = T && lastAdd(); if (!A) return; T.adds.pop(); T.ids = T.ids.filter((i) => !A.ids.includes(i)); S.meals[T.day] = mealsOf(T.day).filter((m) => !A.ids.includes(m.id)); save(); render(); trayDraw(); buzz(8); if (UI.mt?.done) { const l = $('#meal-list'); if (l) l.innerHTML = mealListHTML(UI.mt.q); } },
   'meal-eve': () => {
     const T = UI.tray; if (!T) return;
     const from = T.day, to = addDays(from, T.eve ? 1 : -1), L = trayMeals(), wasOk = foodStatus(to) === 'ok';

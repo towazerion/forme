@@ -10,8 +10,8 @@ import { mamaKcal, mamaMode, postInfo, pregInfo } from './mama.ts';
 import { merge3 } from './merge.ts';
 import { addMeals, fmtQ, openPortion } from './nutrition.ts';
 import { GOALS, advisedNutrition, isMinor, kcalFloor, noDeficit, profileOf } from './plan.ts';
-import { plusAsk, plusOn, plusTag } from './plus.ts';
-import { forme, mineRecs, openShop, perPortion, recOf, recPreg, shopMove, type Rec } from './recipes.ts';
+import { plusAsk, plusOn, plusDot, plusTag } from './plus.ts';
+import { forme, mineRecs, openShop, perPortion, recOf, recOpen, recPreg, shopMove, type Rec } from './recipes.ts';
 import { render } from './render.ts';
 import { buzz, closeSheet, ic, showSheet, srSay, toast } from './ui.ts';
 /* Forme · menu.ts (v0.10.311) : deux fonctions de repas de Forme+.
@@ -182,7 +182,7 @@ export function wmPool(code: Code): Cand[] {
   const mine = mineRecs().filter((r) => { const v = perPortion(r); return code === 'D' || code === 'S' ? v.k >= 300 && v.k <= 1000 : code === 'C' && v.k >= 80 && v.k <= 280; });
   const half = new Set(RECIPES.slice(Math.ceil(RECIPES.length / 2)).map((r) => r.id));   // les plus courantes sont en tête du fichier : elles passent un peu devant
   const meat = eats('m'), powder = hasPowder();
-  return [...RECIPES.filter((r) => r.slots.includes(code) && !(code !== 'P' && / du matin/.test(r.name))).map(forme), ...wmEasy().filter((r) => r.slots.includes(code)), ...mine].filter((r) => wmFits(r) && (r.mine || (!(meat && famOf(r)[0] === 't') && (powder || !r.ing.some(([n]) => POWDER.test(fold(n)))))))
+  return [...RECIPES.filter((r) => r.slots.includes(code) && !(code !== 'P' && / du matin/.test(r.name))).map(forme), ...wmEasy().filter((r) => r.slots.includes(code)), ...mine].filter((r) => recOpen(r) && wmFits(r) && (r.mine || (!(meat && famOf(r)[0] === 't') && (powder || !r.ing.some(([n]) => POWDER.test(fold(n)))))))
     .map((r) => ({ id: r.id, r, v: perPortion(r), fam: famOf(r), min: r.min || 25, g: r.ing.reduce((n, x) => n + (+x[1] || 0), 0) / Math.max(1, r.n), far: half.has(r.id) ? 1 : 0 })).filter((c) => c.v.k > 0);
 }
 const nameOf = (r: Rec) => (r.mine ? r.name : tr(r.name));
@@ -385,7 +385,8 @@ export function wmHeal(M: WeekMenu): WeekMenu {
 export function wmShown(): WeekMenu | null {
   const L = wmLive();
   if (L) { const H = wmHeal(L); if (H !== L) { S.menu = H; save(); } return H; }
-  const M = wmMake(dk()); if (M && plusOn()) { S.menu = M; save(); } return M;
+  // v0.10.315 : la journée qu'on vient de voir en aperçu reste celle d'aujourd'hui quand on active Forme+ (il y a d'un coup plus de recettes à choisir)
+  const M = wmMake(dk()); if (M && plusOn()) { if (UI.wmPrev?.k === dk() && UI.wmPrev.x) M.d[dk()] = UI.wmPrev.x; UI.wmPrev = null; const H = wmHeal(M); S.menu = H; save(); return H; } if (M) UI.wmPrev = { k: dk(), x: M.d[dk()] }; return M;
 }
 const isIt = (m, r: Rec) => norm(m.name) === norm(nameOf(r)) || norm(m.name) === norm(r.name), eatenToday = (r: Rec) => mealsOf(dk()).some((m) => isIt(m, r));
 /** La portion d'un plat notée aujourd'hui, à la demie près ; 0 : pas mangé. */
@@ -440,13 +441,19 @@ const setMenu = (M: WeekMenu) => { S.menu = M; save(); };
 const backTo = (M: WeekMenu) => () => { setMenu({ ...M, at: Date.now() }); if (here()) wmAgain(); };
 
 /** En tête des recettes et de la liste de courses (recipes.ts). */
-export const wmTopHTML = () => `<div class="grid2 wm-top"><button class="tinted" data-action="lf-open">${ic('bulb')}<span>${tr('Que manger maintenant ?')}</span></button><button class="tinted" data-action="wm-open">${ic('calendar')}<span>${tr('Menu de la semaine')}</span></button></div>`;
+export const wmTopHTML = () => `<div class="grid2 wm-top"><button class="tinted" data-action="lf-open">${ic('bulb')}<span>${tr('Que manger maintenant ?')}</span>${plusDot()}</button><button class="tinted" data-action="wm-open">${ic('calendar')}<span>${tr('Menu de la semaine')}</span>${plusDot()}</button></div>`;
 export const wmShopHTML = () => `<button class="snack-btn wm-line" data-action="wm-open">${ic('calendar')}<span class="grow">${tr(wmLive() ? 'Menu de la semaine' : 'Remplir avec un menu')}</span>${wmLive() ? '' : plusTag()}${ic('chevR', 'chev')}</button>`;
 
 export const ACTIONS_MENU: Record<string, (el: any) => any> = {
   'lf-open': (el) => { buzz(6); if (el?.back && UI.lf) return openLeft(UI.lf.slot, UI.lf.n); openLeft(el?.dataset?.s || ''); },
   'lf-slot': (el) => { buzz(6); openLeft(el.dataset.s); },
-  'lf-more': () => { const { slot, n } = LF(); plusAsk('left', () => openLeft(slot, n)); },
+  'lf-more': () => {
+    const F = LF(); plusAsk('left', () => {   // activé d'ici : les idées déjà vues restent, les autres suivent
+      if (F.day !== dk()) return openLeft(F.slot, F.n);
+      const ids = F.list.map((x) => x.id); UI.lf = { ...F, more: lfIdeas(F.slot, F.n + 1, F.day, ids).some((x) => !ids.includes(x.id)) }; UI.mealSlot = F.slot;
+      $('#sheet-title').textContent = tr('Que manger maintenant ?'); $('#sheet-body').innerHTML = lfHTML(); showSheet();
+    });
+  },
   'lf-again': () => { buzz(8); openLeft(LF().slot, LF().n + 1); srSay(LF().list.map((x) => x.name).join(', ')); },
   'lf-see': (el) => { const x = LF()?.list[+el.dataset.i]?.items[0]; if (!x) return; UI.mealSlot = LF().slot; openPortion({ name: x.name, kcal: x.kcal, p: x.p, c: x.c, f: x.f, q: x.q, g: x.g || 0, unit: x.u, ...(x.m ? { mode: x.m } : {}), ...(x.pu ? { pu: 1 } : {}), day: LF().day }); },
   'lf-add': (el) => {

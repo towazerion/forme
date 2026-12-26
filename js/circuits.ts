@@ -9,6 +9,7 @@ import type { FlowBack, FlowBlock } from './flow.ts';
 import { mamaFlag, mamaNote, pregInfo, postRest, postEarly, mamaStop, lost, mamaQuiet } from './mama.ts';
 import { fmtSec } from './cardio.ts';
 import { cueOf, profileOf } from './plan.ts';
+import { plusAsk, plusOn, plusTag } from './plus.ts';
 import { weekLog, ACT_MIN, actWeekDays, pauseOn } from './rank.ts';
 import { render } from './render.ts';
 import { streak, streakAfter } from './session.ts';
@@ -46,6 +47,10 @@ export const CIRCUITS: Circuit[] = [
   { id: 'chair', name: 'Sur une chaise', sub: 'assis du début à la fin', w: 30, r: 20, n: 2, br: 45, met: 2.3, x: ['Marche assise', 'Boxe assise', 'Extension de genou assis', 'Montées de bras assis', 'Rotation du buste assis', 'Mollets assis (poids du corps)', 'Serrage d\'omoplates assis'] },
   { id: 'abs2', name: 'Abdos, le niveau au-dessus', sub: 'plus long, plus exigeant', w: 40, r: 15, n: 3, br: 45, met: 3.8, x: ['Gainage creux (secondes) > Dead bug', 'Planche toucher d\'épaules > Planche sur les genoux (secondes)', 'Relevés de jambes allongé > Relevés de genoux allongé', 'Planche latérale dynamique > Gainage latéral sur les genoux (secondes)', 'Russian twist > Crunch obliques'] },
 ];
+/** v0.10.315 · Gratuits : de quoi bouger partout, à tout âge (aucun matériel, aucun « intense »). Les autres se lisent en entier et se lancent avec Forme+.
+    Le verrou est sur « Commencer » seulement : un circuit coupé en route se reprend toujours (flowback.ts). */
+export const CIRC_FREE = ['full', 'five', 'abs', 'wake', 'soft', 'desk', 'balance', 'chair'];
+export const circOpen = (id: string) => plusOn() || CIRC_FREE.includes(id);
 /** Faut-il partir sur les versions douces ? Débutant, articulations à ménager, moins de 16 ans, grossesse, première année après la naissance, ou choisi. */
 export const softDefault = (p = profileOf()) => p.level === 'new' || capacityOf(p).gentle || !!pregInfo() || postEarly();
 /** Geste à écarter pour cette personne (grossesse, zone ménagée, articulations à ménager). */
@@ -88,12 +93,13 @@ function groups(): [string, Circuit[]][] {
   const L = circuitList(), G = THEMES.map(([l, ids]) => [l, L.filter((c) => ids.includes(c.id))] as [string, Circuit[]]), rest = L.filter((c) => !THEMES.some(([, ids]) => ids.includes(c.id)));
   if (rest.length) G.push(['Autres', rest]);
   if (capacityOf(profileOf()).senior) G.unshift(G.splice(THEMES.length - 1, 1)[0]);
+  if (!plusOn()) { const n = (c: Circuit) => +!CIRC_FREE.includes(c.id); for (const g of G) g[1].sort((a, b) => n(a) - n(b)); G.sort((a, b) => +a[1].every(n) - +b[1].every(n)); }   // ce qui est gratuit d'abord
   return G.filter(([, x]) => x.length);
 }
 export function openCircuits() {
   $('#sheet-title').textContent = tr('Circuits guidés');
   $('#sheet-body').innerHTML = `<p class="small muted center" style="margin:2px 0 8px">${tr('Tu suis l\'écran, il compte pour toi.')}</p>
-    ${groups().map(([l, G]) => `<div class="section-label" style="margin:16px 0 6px">${tr(l)}</div>${G.map((C) => { const M = circuitMoves(C); return `<button class="food-row mob-row" data-action="ci-open" data-id="${C.id}"><span class="grow"><b>${tr(C.name)}</b><br><span class="small muted">${tr(C.sub)}</span></span><span class="mob-min">${Math.round(circuitSec(C, M.x) / 60)}<small>min</small></span></button>`; }).join('')}`).join('')}`;
+    ${groups().map(([l, G]) => `<div class="section-label" style="margin:16px 0 6px">${tr(l)}</div>${G.map((C) => { const M = circuitMoves(C); return `<button class="food-row mob-row" data-action="ci-open" data-id="${C.id}"><span class="grow"><b>${tr(C.name)}${CIRC_FREE.includes(C.id) ? '' : plusTag()}</b><br><span class="small muted">${tr(C.sub)}</span></span><span class="mob-min">${Math.round(circuitSec(C, M.x) / 60)}<small>min</small></span></button>`; }).join('')}`).join('')}`;
   showSheet();
 }
 export function openCircuit(id: string) {
@@ -110,7 +116,7 @@ export function openCircuit(id: string) {
     ${id === 'balance' ? `<div class="hint with-ic">${ic('info')}<span>${tr('Fais-le à côté d\'un plan de travail ou d\'un mur. Si tu as fait une chute cette année ou si tu as des vertiges, parles-en d\'abord à ton médecin.')}${pregInfo() ? ` ${tr('Enceinte : garde une main sur l\'appui.')}` : ''}</span></div>` : ''}
     ${id === 'chair' ? `<div class="hint with-ic">${ic('info')}<span>${tr('Prends une chaise stable, sans roulettes, calée contre un mur. Pieds à plat au sol. Relève-toi lentement à la fin. Douleur dans la poitrine, vertige ou malaise : arrête et appelle le 15 ou le 112.')}</span></div>` : ''}
     <div class="mob-list">${M.x.map((n) => `<div class="mob-mv">${demoSvg(n, true)}<span class="grow"><b>${esc(tr(n).replace(/ \((secondes|seconds)[^)]*\)/, ''))}</b><small>${esc(mamaNote(n) || tr(cueOf(n)))}</small></span></div>`).join('')}</div>
-    ${M.ok ? `<div class="go-stick"><button class="primary block big with-ic" data-action="ci-go" data-id="${id}">${ic('play')}${tr('Commencer')}</button></div>` : `<p class="empty">${tr('Ce circuit ne te convient pas en ce moment. Regarde plutôt les routines de mobilité.')}</p>`}
+    ${M.ok ? `<div class="go-stick"><button class="primary block big with-ic" data-action="ci-go" data-id="${id}">${ic('play')}${tr('Commencer')}${CIRC_FREE.includes(id) ? '' : plusTag('on-btn')}</button></div>` : `<p class="empty">${tr('Ce circuit ne te convient pas en ce moment. Regarde plutôt les routines de mobilité.')}</p>`}
     <button class="plain block" data-action="ci-list">${tr('Tous les circuits')}</button>`;
   showSheet();
 }
@@ -154,5 +160,5 @@ export const ACTIONS_CIRC: Record<string, (el: any) => any> = {
   'ci-list': () => openCircuits(),
   'ci-open': (el) => { UI.ciId = null; openCircuit(el.dataset.id); },
   'ci-soft': (el) => { UI.ciSoft = el.dataset.v === '1'; buzz(6); openCircuit(UI.ciId); },
-  'ci-go': (el) => { closeSheet(); startCircuit(el.dataset.id, !!UI.ciSoft); },
+  'ci-go': (el) => { const id = el.dataset.id, soft = !!UI.ciSoft, go = () => { closeSheet(); startCircuit(id, soft); }; if (circOpen(id)) go(); else plusAsk('circuits', go); },
 };

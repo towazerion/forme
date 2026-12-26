@@ -1,4 +1,4 @@
-import { plusRowHTML } from './plus.ts';
+import { plusLine, plusOn, plusRowHTML, plusTag } from './plus.ts';
 import { spendRow, spendVs } from './spend.ts';
 import { formeProg, daysSum, myDays } from './day.ts';
 import { oldProg } from './proglib.ts';
@@ -62,7 +62,7 @@ VIEWS.settings = () => {
   const vs = UI.planOpen && adv ? spendVs() : '';   // v0.10.311 : la dépense mesurée contredit la formule
   const planCard = !UI.planOpen ? `<div class="card plan-card shut">${planHead}</div>` : `<div class="card plan-card">${planHead}
     ${preg ? '' : `<div class="chips goal-chips">${Object.entries<any>(GOALS).map(([k, g]) => `<button class="chip ${pf.goal === k ? 'on' : ''}" data-action="goal-set" data-g="${k}">${ic(g.icon)}${tr(g.name)}</button>`).join('')}</div>`}
-    ${mk != null ? `<div style="height:${preg ? 0 : 12}px"></div>` : `<p class="small muted" style="margin:8px 0 12px">${esc(tr(adv?.recomp ? 'Des charges qui montent, beaucoup de protéines, et tu manges ce que tu dépenses : le muscle se construit.' : G.desc))}</p>`}
+    ${mk != null ? `<div style="height:${preg ? 0 : 12}px"></div>` : `<p class="small muted" style="margin:8px 0 12px">${esc(tr(adv?.recomp ? 'Tu montes tes charges petit à petit, avec beaucoup de protéines, et tu manges ce que tu dépenses : le muscle se construit.' : G.desc))}</p>`}
     <div class="plan-tiles">
       <div class="ob-kcal ${unsafe ? 'max' : ''}"><b>${unsafe ? ic('lock') : ''}${nf(kcalShown)}</b><small>${tr('kcal / jour')}</small></div>
       <div><b>${st.protein} g</b><small>${tr('protéines')}</small></div>
@@ -289,8 +289,8 @@ export function editTplView(t) {
         ${f(x, 'min', tr('Reps min'), 'type="number" inputmode="numeric"')}${f(x, 'reps', tr('Reps visées'), 'type="number" inputmode="numeric"')}${f(x, 'max', tr('Reps max'), 'type="number" inputmode="numeric"')}
         ${f(x, 'rest', tr('Repos (s)'), 'type="number" inputmode="numeric"')}</div>
       <input style="margin-top:10px" value="${esc(x.note ? tr(noteOf(x)) : '')}" placeholder="${tr('Note (optionnelle)')}" data-xid="${x.id}" data-xf="note" aria-label="${tr('Note')}">
-      ${S.settings.advanced ? `<div class="x-prog"><span class="small muted">${tr('Progression')}</span><div class="seg">${[['auto', 'Auto'], ['linear', 'Linéaire'], ['manual', 'Manuelle']].map(([v, l]) => `<button class="${(x.prog || 'auto') === v ? 'on' : ''}" data-action="x-prog" data-id="${x.id}" data-v="${v}">${tr(l)}</button>`).join('')}</div>
-        <p class="small muted">${tr({ auto: 'Une rep de plus à chaque réussite, la charge monte en haut de fourchette.', linear: 'La charge monte d\'un cran à chaque réussite, les reps restent les mêmes.', manual: 'L\'app ne change rien : tu règles charge et reps toi-même.' }[x.prog || 'auto'])}</p>
+      ${S.settings.advanced ? `<div class="x-prog"><span class="small muted">${tr('Progression')}${plusTag()}</span><div class="seg">${[['auto', 'Auto'], ['linear', 'Linéaire'], ['manual', 'Manuelle']].map(([v, l]) => `<button class="${(x.prog || 'auto') === v ? 'on' : ''}" data-action="x-prog" data-id="${x.id}" data-v="${v}">${tr(l)}</button>`).join('')}</div>
+        <p class="small muted">${tr({ auto: 'D\'abord des reps en plus, puis un cran de charge en haut de fourchette.', linear: 'Un cran de charge à chaque réussite, toujours les mêmes reps.', manual: 'L\'app ne change rien : tu règles charge et reps toi-même.' }[x.prog || 'auto'])}</p>
         <span class="small muted" style="display:block;margin-top:12px">${tr('Technique')}</span><div class="seg n5">${[['none', 'Aucune'], ...Object.entries(TECHS).map(([k, v]) => [k, v[0]])].map(([v, l]) => `<button class="${(x.tech || 'none') === v ? 'on' : ''}" data-action="x-tech" data-id="${x.id}" data-v="${v}">${tr(l)}</button>`).join('')}</div>
         ${x.tech ? `<p class="small muted">${tr(TECHS[x.tech][2])}</p>` : ''}
         <button class="x-ss ${uniOf(x) ? 'on' : ''}" data-action="x-uni" data-id="${x.id}" aria-pressed="${uniOf(x)}"><span class="grow"><b>${tr('Un côté à la fois')}</b><small>${tr('reps notées à gauche et à droite, écart suivi')}</small></span><i class="x-ss-sw"></i></button>
@@ -319,7 +319,7 @@ function stageHTML() {
   return `<div class="stage-next"><div class="row between"><b>${tr('Vers {x}', { x: esc(tr(LEVELS[u.to].name)) })}</b><small>${tr('{a} sur {b}', { a: done, b: u.crit.length })}</small></div>
     <div class="bar"><i style="width:${Math.round(u.pct * 100)}%"></i></div>
     <ul>${u.crit.map((c) => `<li class="${c.ok ? 'ok' : ''}">${ic(c.ok ? 'check' : 'minus')}<span class="grow">${esc(c.txt)}</span>${!c.ok && c.now ? `<small>${esc(c.now)}</small>` : ''}</li>`).join('')}</ul>
-    <small class="muted">${tr('Le passage se fait tout seul à la fin d\'une séance : ton programme suit, tes charges sont gardées.')}</small></div>`;
+    <small class="muted">${tr(plusOn() ? 'Le passage se fait tout seul à la fin d\'une séance : ton programme suit, tes charges sont gardées.' : 'Tout est coché ? Choisis ce niveau avec « Refaire mon programme » : tes charges sont gardées.')}</small>${plusLine('level', tr('Laisser le coach faire le passage'))}</div>`;
 }
 
 /* ---------- v0.10.9 · Aide et contact ----------
@@ -328,9 +328,9 @@ function stageHTML() {
    (jamais de données de santé, de poids ni de charges). */
 export const FAQ: [string, string][] = [
   ['Comment sont calculées mes calories ?', 'Forme estime ce que tu dépenses : ton corps au repos, ta journée et tes séances. Puis elle ajoute un peu pour prendre du muscle, ou retire un peu pour perdre du gras. Le détail est dans Profil › Mon objectif.'],
-  ['Mes calories changent-elles toutes seules ?', 'Non. Si ton poids s\'écarte de la courbe pendant 2 semaines, un conseil apparaît dans Nutrition avec un bouton « Passer à … kcal ». Rien ne change sans ton appui.'],
-  ['Pourquoi la charge proposée a-t-elle changé ?', 'Quand tu réussis toutes tes séries, la charge ou les répétitions montent à la séance suivante. Si c\'est trop dur, elle reste ou baisse. Après une coupure de 10 jours ou plus, tu reprends un peu plus léger.'],
-  ['Je ne suis pas à la salle aujourd\'hui', 'Accueil › « Autre séance » › « Chez moi, en voyage ». Dis ce que tu as sous la main : l\'app remplace ce qui n\'est pas faisable. Ton programme et tes charges ne changent pas.'],
+  ['Mes calories changent-elles toutes seules ?', 'Non, rien ne change sans ton appui. Si tu manges trop peu ou si tu perds trop vite, Forme te prévient. Avec Forme+, le coach te propose aussi un nouvel objectif d\'après ta balance.'],
+  ['Pourquoi la charge proposée a-t-elle changé ?', 'Si c\'est trop dur, elle reste ou baisse. Après une coupure de 10 jours ou plus, tu reprends un peu plus léger, puis tu remontes. Quand tu réussis tout, le coach de Forme+ la monte pour toi. Sans Forme+, c\'est toi qui la montes : touche-la pendant la séance.'],
+  ['Je ne suis pas à la salle aujourd\'hui', 'Avec Forme+ : Accueil › « Autre séance » › « Chez moi, en voyage ». Dis ce que tu as sous la main, l\'app remplace ce qui n\'est pas faisable. Sans Forme+ : les circuits guidés gratuits se font partout, sans matériel.'],
   ['Je manque de temps pendant une séance', 'Touche « encore … min » en haut de la séance, puis choisis le temps que tu as. L\'app garde les exercices importants avec moins de séries. La séance compte, et tes charges ne baissent pas.'],
   ['Ma machine n\'a pas la charge proposée', 'Pendant la séance, touche « crans » sous la charge et dis de combien en combien va ta machine. L\'app ne proposera plus que des charges qui existent.'],
   ['Pourquoi l\'accueil dit « repos » ?', 'Tes muscles n\'ont pas fini de récupérer, ou ta semaine est complète. Tu peux t\'entraîner quand même. Pour choisir tes jours : « Mes jours », sous la carte de repos.'],

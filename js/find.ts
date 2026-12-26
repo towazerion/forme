@@ -5,7 +5,9 @@ import { slotNow } from './home.ts';
 import { $, CATALOG, UI, esc, fold, norm, S } from './core.ts';
 import { getLang, tr } from './i18n.ts';
 import { FICHES, RECIPES, contentOk, loadContent } from './content.ts';
-import { CIRCUITS } from './circuits.ts';
+import { CIRCUITS, circOpen } from './circuits.ts';
+import { recOpen } from './recipes.ts';
+import { plusTag } from './plus.ts';
 import { ROUTINES } from './mobdata.ts';
 import { SKILLS } from './skills.ts';
 import { FAQ } from './settings.ts';
@@ -94,7 +96,7 @@ export function hitScore(W: string[], title: string, more = '', mid = false) {
   let n = 0; for (const w of W) { const a = both(w) || (w.length > 3 && w.endsWith('s') ? both(w.slice(0, -1)) : 0); if (!a) return 0; n += a; }
   return n;
 }
-export interface Hit { ic: string; t: string; s: string; a: string; d: Record<string, string>; n: number }
+export interface Hit { ic: string; t: string; s: string; a: string; d: Record<string, string>; n: number; p?: boolean }   // p : dans Forme+
 export function findAll(q: string): { l: string; hits: Hit[] }[] {
   // deux mots qui n'en font qu'un : « fausse-couche » (ou « fausse cou », en cours de frappe) trouvait le développé couché, « pelvic floor » le floor press
   const W = words(q.replace(/fausses?[\s-]+c\S*/i, 'miscarriage').replace(/pelvic\s+floor/i, 'pelvic')).slice(0, 8); if (!W.length || (W.length === 1 && W[0].length < 2)) return [];
@@ -114,13 +116,13 @@ function findW(W: string[]): { l: string; hits: Hit[] }[] {
   const out = [
     { l: 'Dans l\'app', hits: top(SPOTS.filter(shown).map(([i, t, s, a, d, k]) => ({ ic: i, t: tr(t), s: tr(s), a, d, n: hitScore(W, tr(t), `${tr(s)} ${k} ${both(t)}${a === 'sick-open' ? both(' pain') : ''}`) })), 6) },   // « pain » : un aliment en français
     { l: 'Exercices', hits: top(ex, 8) },
-    { l: 'Recettes', hits: top(RECIPES.map((r: any) => ({ ic: 'food', t: tr(r.name), s: tr('recette'), a: 'rc-view', d: { id: r.id }, n: hitScore(W, tr(r.name), `recette recipe ${both(r.name)}`) })), 5) },
-    { l: 'Routines et circuits', hits: top([...CIRCUITS.map((c) => ({ ic: 'zap', t: tr(c.name), s: tr(c.sub), a: 'ci-open', d: { id: c.id }, n: hitScore(W, tr(c.name), `${tr(c.sub)} circuit`) })), ...ROUTINES.map((r: any) => ({ ic: 'waves', t: tr(r.name), s: tr(r.sub), a: 'mob-open', d: { id: r.id }, n: hitScore(W, tr(r.name), `${tr(r.sub)} mobilite etirement stretch`) })), ...SKILLS.map((k) => ({ ic: 'target', t: tr(k.name), s: tr(k.sub), a: 'sk-open', d: { id: k.id }, n: hitScore(W, tr(k.name), `${tr(k.sub)} defi challenge`) }))], 5) },
+    { l: 'Recettes', hits: top(RECIPES.map((r: any) => { const n = hitScore(W, tr(r.name), `recette recipe ${both(r.name)}`), p = !recOpen(r); return { ic: 'food', t: tr(r.name), s: tr('recette'), a: 'rc-view', d: { id: r.id }, p, n: n && n - (p ? 0.4 : 0) }; }), 5) },
+    { l: 'Routines et circuits', hits: top([...CIRCUITS.map((c) => { const n = hitScore(W, tr(c.name), `${tr(c.sub)} circuit`), p = !circOpen(c.id); return { ic: 'zap', t: tr(c.name), s: tr(c.sub), a: 'ci-open', d: { id: c.id }, p, n: n && n - (p ? 0.4 : 0) }; }), ...ROUTINES.map((r: any) => ({ ic: 'waves', t: tr(r.name), s: tr(r.sub), a: 'mob-open', d: { id: r.id }, n: hitScore(W, tr(r.name), `${tr(r.sub)} mobilite etirement stretch`) })), ...SKILLS.map((k) => ({ ic: 'target', t: tr(k.name), s: tr(k.sub), a: 'sk-open', d: { id: k.id }, n: hitScore(W, tr(k.name), `${tr(k.sub)} defi challenge`) }))], 5) },
     { l: 'Comprendre', hits: top([...FICHES.map((f) => ({ ic: f.ic, t: tr(f.t), s: tr(f.s), a: 'learn', d: { id: f.id }, n: hitScore(W, tr(f.t), tr(f.s)) })), ...FAQ.map(([x, r], i) => ({ ic: 'info', t: tr(x), s: tr('Questions fréquentes'), a: 'find-faq', d: { i: String(i) }, n: hitScore(W, tr(x), W.every((w) => w.length > 3) ? tr(r) : '') }))], 6) },
   ];
   return out.filter((x) => x.hits.length);
 }
-const row = (h: Hit) => `<button class="food-row mob-row" data-action="${h.a}" ${Object.entries(h.d).map(([k, v]) => `data-${k}="${esc(v)}"`).join(' ')}><span class="learn-ic">${ic(h.ic)}</span><span class="grow"><b>${esc(h.t.replace(/ \((?:secondes|seconds)[^)]*\)/, ''))}</b><br><span class="small muted">${esc(h.s)}</span></span>${ic('chevR', 'chev')}</button>`;
+const row = (h: Hit) => `<button class="food-row mob-row" data-action="${h.a}" ${Object.entries(h.d).map(([k, v]) => `data-${k}="${esc(v)}"`).join(' ')}><span class="learn-ic">${ic(h.ic)}</span><span class="grow"><b>${esc(h.t.replace(/ \((?:secondes|seconds)[^)]*\)/, ''))}${h.p ? plusTag() : ''}</b><br><span class="small muted">${esc(h.s)}</span></span>${ic('chevR', 'chev')}</button>`;
 const TRY = ['Mes jours et rappels', 'Ajouter une séance passée', 'Mon objectif et mes calories', 'Mon matériel et mon lieu', 'Maladie ou blessure', 'Tous les exercices', 'Amis, clubs et défis'];
 export function findHTML(q = UI.findQ || '') {
   if (fold(q).replace(/[^a-z0-9]/g, '').length < 2) return `<div class="section-label" style="margin:16px 0 6px">${tr('Souvent cherché')}</div>${TRY.map((t) => SPOTS.find((p) => p[1] === t)!).map(([i, t, s, a, d]) => row({ ic: i, t: tr(t), s: tr(s), a, d, n: 1 })).join('')}`;

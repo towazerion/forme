@@ -1,4 +1,4 @@
-import { plusDot, plusTag } from './plus.ts';
+import { plusDot, plusOn, plusTag } from './plus.ts';
 import { reviewDoors } from './review.ts';
 import { waterTxt } from './water.ts';
 import { actCounts } from './rank.ts';
@@ -132,7 +132,7 @@ export function lowMuscles(sets, groups) {
 }
 export const MV_SPANS: [number, string][] = [[7, '7 jours'], [28, '4 semaines'], [84, '12 semaines']];
 export function muscleVolumeCard() {
-  const span = [7, 28, 84].includes(UI.mvSpan) ? UI.mvSpan : 7;
+  const span = plusOn() && [28, 84].includes(UI.mvSpan) ? UI.mvSpan : 7;
   const sets = muscleWeekly(span);
   const groups = [...new Set<any>([...programGroups(), ...Object.keys(sets)])].filter((g) => MUSCLE_RANGE[g]);
   if (!groups.length) return '';

@@ -9,6 +9,7 @@ import { ownDetector } from './ean.ts';
 import { SLOTS, SNACKS, dietOk, mealListHTML, slotNow } from './home.ts';
 import { mamaKcal } from './mama.ts';
 import { GOALS } from './plan.ts';
+import { plusLine, plusOn } from './plus.ts';
 import { ACT_MIN, actAllCount, actSlotTaken, weekLog } from './rank.ts';
 import { render } from './render.ts';
 import { streak, streakAfter } from './session.ts';
@@ -178,7 +179,7 @@ export function openMealSheet() {
   $('#sheet-body').innerHTML = `
     <div class="chips" style="margin-top:10px">${SLOTS.map((s) => `<button class="chip ${s === UI.mealSlot ? 'on' : ''}" data-action="meal-slot" data-s="${s}">${tr(s)}</button>`).join('')}</div>
     <div id="meal-eve">${eveHTML()}</div>
-    <div class="row nowrap" style="gap:8px;margin-top:10px"><input id="meal-q" enterkeyhint="search" aria-label="${tr('Rechercher un aliment')}" class="grow" type="search" placeholder="${tr('Poulet, 200 g de riz…')}" autocomplete="off">
+    <div class="row nowrap" style="gap:8px;margin-top:10px"><input id="meal-q" enterkeyhint="search" aria-label="${tr('Rechercher un aliment')}" class="grow" type="search" placeholder="${tr(plusOn() ? 'Poulet, 200 g de riz…' : 'Poulet ou 200 g de riz…')}" autocomplete="off">
       <button class="icon scan-btn" data-action="scan" aria-label="${tr('Scanner un code-barres')}">${ic('barcode')}</button></div>
     <div class="meal-wrap"><div id="meal-tray" class="meal-tray" role="status" ${trayHTML() ? '' : 'hidden'}>${trayHTML()}</div>
     <div id="meal-list" class="food-list meals">${mealListHTML()}</div></div>
@@ -451,7 +452,7 @@ VIEWS.food = () => {
   </div>
   ${cycleFoodCard(day)}
   ${adv?.goal ? goalCardHTML(adv) : adv ? `<div class="card"><h2 style="margin-bottom:4px">${tr('Conseil')}</h2><div class="note ${adv.tone}">${esc(adv.text)}</div>
-    ${adv.action ? `<button class="tinted block" style="margin-top:10px" data-action="${adv.action}"${adv.g ? ` data-g="${adv.g}"` : ''}>${esc(adv.label)}</button>` : ''}</div>` : ''}
+    ${adv.action ? `<button class="tinted block" style="margin-top:10px" data-action="${adv.action}"${adv.g ? ` data-g="${adv.g}"` : ''}>${esc(adv.label)}</button>` : ''}${adv.lock ? plusLine('kcal', tr('De combien changer ?')) : ''}</div>` : ''}
   <div class="card">
     <div class="row between" style="margin-bottom:4px"><h2>${tr('Tes calories')}</h2><span class="pill ${F.ok >= 6 ? 'green' : ''}">${tr(pl(F.ok) ? '{n} jours sur 7' : '{n} jour sur 7', { n: F.ok })}</span></div>
     ${weekAvgHTML(today)}

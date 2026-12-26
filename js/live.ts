@@ -1,8 +1,10 @@
+import { mamaMode } from './mama.ts';
+import { plusOn } from './plus.ts';
 import { neighborLift, suggestWeight } from './plan.ts';
 import { nf, pl, tr } from './i18n.ts';
 import { S, U, UI, catalogOf, esc, fmtDate, fmtDur, kg, norm, round1, timed, topW, tplById, ld } from './core.ts';
 import { exHistory, setsOfResult } from './progress.ts';
-import { lastResult, loadTxt, max1, sugFor, lastFor } from './session.ts';
+import { easedDay, lastResult, loadTxt, max1, sugFor, lastFor } from './session.ts';
 import { fmtTons, sessionVolume } from './stats.ts';
 import { ic } from './ui.ts';
 
@@ -45,7 +47,10 @@ export function whyLine(it) {
   const s = timed(it.name), dw = (it.w || 0) - (r.w || 0), dr = it.reps - (r.outcome === 'easy' ? r.actual ?? r.reps : r.reps), bw = !!it.bw;
   if (r.next === 'weight' && dw > 0) return { up: true, t: tr(it.w <= 0 ? 'Tout est passé : moins d\'aide aujourd\'hui' : s ? 'Tout est passé : +{d}' : 'Tout est passé : +{d}, on repart à {n} reps', { d: `${kg(round1(dw * 100) / 100)} ${U()}`, n: it.reps }) };
   if ((r.next === 'reps' || r.next === 'range') && !dw && dr > 0) return { up: true, t: s ? tr('Réussi : {n} s de plus aujourd\'hui', { n: dr }) : tr(pl(dr) ? 'Réussi : {n} reps de plus par série aujourd\'hui' : 'Réussi : une rep de plus par série aujourd\'hui', { n: dr }) };
-  if (r.next === 'deload' && (dw < 0 || (!dw && dr < 0))) return { t: tr(dw < 0 && !bw ? 'Moins que prévu deux fois : on allège pour mieux repartir' : 'Moins que prévu deux fois : un peu plus facile aujourd\'hui, pour mieux repartir') };
+  if (r.next === 'deload' && (dw < 0 || (!dw && dr < 0))) return { t: tr(!plusOn() ? 'Moins que prévu deux fois : on allège aujourd\'hui' : dw < 0 && !bw ? 'Moins que prévu deux fois : on allège pour mieux repartir' : 'Moins que prévu deux fois : un peu plus facile aujourd\'hui, pour mieux repartir') };
+  // v0.10.315 · sans Forme+, rien ne monte tout seul : ce qui a été réussi, et le geste pour monter soi-même
+  // enceinte, après une naissance, malade, en reprise ou en semaine légère : aucune invitation à monter
+  if (r.next === 'own' && !dw && r.rise) return plusOn() || easedDay() || mamaMode(a.date) ? null : { t: tr(it.w > 0 && !bw ? 'Réussi. Pour monter, touche la charge' : s ? 'Réussi. Tiens un peu plus si tu peux' : 'Réussi. Fais une rep de plus si tu peux') };
   if (r.next === 'retry' && !dw && !dr) return { t: tr('Moins que prévu la dernière fois : on retente la même chose') };
   if (r.next === 'limit' && !dw) return { t: tr('C\'était tout juste : on refait pareil avant de monter') };
   if (r.next === 'calib' && dw) return { t: tr('Charge recalée sur ta première séance') };

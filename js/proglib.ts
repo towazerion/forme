@@ -132,15 +132,15 @@ export const progOk = (P: Prog, p = profileOf()) => { const { kid, senior } = ca
 /** Combien de programmes cette personne voit, tous lieux confondus (l'offre Forme+ dit ce nombre). */
 export const progN = () => PROGS.filter((P) => progOk(P)).length;
 const place = () => UI.plPlace || placeOf(profileOf());
-/** v0.10.311 · Programmes gratuits : au moins un par lieu (salle, maison, sans matériel) et par niveau de départ. Les autres se lisent en entier et se prennent avec Forme+. */
-export const PROG_FREE = ['mach3', 'soft2', 'ul4', 'ppl3', 'db3', 'bw3'];
+/** v0.10.315 · Programmes gratuits : un par lieu (salle, maison, sans matériel), en plus du programme sur mesure. Les autres se lisent en entier et se prennent avec Forme+. */
+export const PROG_FREE = ['mach3', 'db3', 'bw3'];
 export const progFree = (id: string) => PROG_FREE.includes(id);
 export const progMin = (P: Prog) => { const m = P.s.map(([, l]) => tplMinutes(l.map(parse))); return Math.round(m.reduce((a, b) => a + b, 0) / m.length / 5) * 5; };
 const daysTxt = (n) => tr('{n} séances / sem.', { n });
 
 export function openProgs() {
   const cur = place(), rank = { new: 0, mid: 1, adv: 2 }, me = rank[profileOf().level] ?? 0;
-  const list = PROGS.filter((P) => P.place === cur && progOk(P)).sort((a, b) => Math.abs(rank[a.lv] - me) - Math.abs(rank[b.lv] - me) || (plusOn() ? 0 : +progFree(b.id) - +progFree(a.id)));
+  const list = PROGS.filter((P) => P.place === cur && progOk(P)).sort((a, b) => (plusOn() ? 0 : +progFree(b.id) - +progFree(a.id)) || Math.abs(rank[a.lv] - me) - Math.abs(rank[b.lv] - me));
   $('#sheet-title').textContent = tr('Programmes tout prêts');
   $('#sheet-body').innerHTML = `<div class="seg mini portion-mode pl-seg" role="radiogroup" aria-label="${tr('Où t\'entraînes-tu ?')}">${[['gym', 'Salle'], ['home', 'Maison'], ['bw', 'Poids du corps']].map(([k, l]) => `<button class="${cur === k ? 'on' : ''}" role="radio" aria-checked="${cur === k}" data-action="pl-place" data-v="${k}">${tr(l)}</button>`).join('')}</div>
     ${list.map((P) => `<button class="food-row pl-row" data-action="pl-open" data-id="${P.id}"><span class="grow"><b>${tr(P.name)}${progFree(P.id) ? '' : plusTag()}</b><br><span class="small muted">${tr(P.sub)}</span><br><span class="small muted">${daysTxt(P.days)} · ~${progMin(P)} min · ${tr(LEVELS[P.lv].name)}</span></span>${ic('chevR', 'chev')}</button>`).join('')}`;

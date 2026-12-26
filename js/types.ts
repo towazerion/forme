@@ -8,6 +8,7 @@ export interface UiState {
   pcA?: string; pcB?: string; pcSide?: string; pcX?: number;   // v0.10.311 : photos comparées, celle qu'on change, place du curseur
   plusPlan?: string; plusFrom?: string;   // v0.10.311 : formule choisie, fonction qui a ouvert l'offre
   lf?: any; wmDay?: string; wmSeen?: Record<string, string[]>;   // v0.10.311 : idées de repas montrées, jour ouvert du menu, plats déjà vus en remplaçant (js/menu.ts)
+  wmPrev?: { k: string; x: any } | null;   // v0.10.315 : journée du menu vue en aperçu
   rcQ?: { id: string; q: number } | null;   // v0.10.311 : portion prévue par le menu pour la recette ouverte
   rcF?: string; rcN?: { id: string; n: number } | null; rcE?: any;   // v0.10.209 : recettes (filtre, portions affichées, saisie)
   hE?: any; noteFor?: string | null; histQ?: string;   // v0.10.208 : séance de l'historique en cours de saisie, note, recherche
@@ -98,7 +99,7 @@ export interface UiState {
   openX?: any;
   otherBackup?: any;
   pTab?: any;
-  mt?: { q: string; alt: Record<string, number>; off?: string[]; list: any[] } | null;   // repas écrit en une phrase (v0.10.223)
+  mt?: { q: string; alt: Record<string, number>; off?: string[]; list: any[]; many?: boolean; one?: Record<string, any>; done?: Record<string, { ids: string[]; x: any }> } | null;   // repas écrit en une phrase (v0.10.223)
   recap?: 'week' | 'month';   // bilan de Progrès › Activité (v0.9.58)
   pastCh?: any;
   pendingLink?: any;
@@ -227,7 +228,8 @@ export interface Settings {
   profile?: any;         // réponses de la présentation (js/plan.ts)
   goal?: string;
   remind?: any;          // rappel d'entraînement (agenda) ; picked : jours choisis par la personne (js/day.ts)
-  plus?: { on: boolean; plan: 'year' | 'month'; since: string; at: number };   // v0.10.311 : Forme+ (js/plus.ts)
+  plus?: { on: boolean; plan: 'year' | 'month'; since: string; at: number; trial?: string };   // v0.10.311 : Forme+ (js/plus.ts) ; v0.10.315 : trial = premier jour de l'essai offert
+  plusSeen?: 'soon' | 'end';   // v0.10.315 : fin d'essai déjà annoncée sur l'accueil
   prevProg?: { ids: string[]; n: number };   // v0.10.278 : séances en rotation avant le dernier changement de programme
   goalAsk?: string;      // v0.10.276 : jour de la réponse à « Viser 2 par semaine ? »
   bkTop?: string;        // v0.10.276 : jour où la carte de sauvegarde a été montrée en haut

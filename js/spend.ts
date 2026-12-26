@@ -6,7 +6,7 @@ import { nf, pl, tr } from './i18n.ts';
 import { goTo } from './main.ts';
 import { mamaKcal, mamaLately, mamaMode, mamaModeAt, mamaNoGoal, pregInfo } from './mama.ts';
 import { GOALS, advisedNutrition, bmr, isMinor, isObese, kcalFloor, noDeficit, profileOf } from './plan.ts';
-import { plusAsk, plusOn, plusTag } from './plus.ts';
+import { plusAsk, plusOn, plusTag, trialLeft } from './plus.ts';
 import { chart } from './render.ts';
 import { buzz, closeSheet, ic, showSheet } from './ui.ts';
 
@@ -200,10 +200,10 @@ function against(r: Spend) {
 }
 /** En une phrase : l'objectif actuel, face à cette dépense. go : l'écart est net et fiable, l'écran de l'objectif vaut le détour.
     Maigre (sous le bas de la zone santé, quel que soit l'objectif) : aucune phrase ni aucun bouton ne pousse à manger moins. */
-export function spendMeans(r: Spend, today = dk()): { t: string; go: boolean; tone: 'info' | 'warn' } {
+export function spendMeans(r: Spend, today = dk()): { t: string; go: boolean; tone: 'info' | 'warn'; low?: boolean } {
   const { A, act, est, aim } = against(r); if (!A) return { t: '', go: false, tone: 'info' };
   const p = profileOf(), kg = weightStatus().now || 0, thin = !!A.under || noDeficit(p, kg), d = aim - r.e, dir = A.recomp ? 0 : (GOALS[p.goal] || GOALS.muscle).dir;
-  if (A.under || (thin && d < -100)) return { t: tr('Ton poids est déjà bas pour ta taille : mange au moins ça chaque jour.'), go: false, tone: 'info' };
+  if (A.under || (thin && d < -100)) return { t: tr('Ton poids est déjà bas pour ta taille : mange au moins ça chaque jour.'), go: false, tone: 'info', low: d < -100 };
   const o = tr(act >= 50 ? 'Ton objectif ({k} kcal avec tes sports)' : 'Ton objectif ({k} kcal)', { k: K(act >= 50 ? r50(aim) : S.settings.kcal) }), n = K(Math.max(50, r50(Math.abs(d))));
   const rest = d < 0 && !isObese(p, kg) && S.settings.kcal < r.b;   // sous le métabolisme de base : l'écran de l'objectif le signale déjà (kcalBounds), la phrase aussi
   const deep = rest || (dir < 0 && d < -Math.max(750, kg * 11)), much = dir > 0 && d > 700 && !thin;   // 1 % du poids par semaine
@@ -218,7 +218,7 @@ export function spendMeans(r: Spend, today = dk()): { t: string; go: boolean; to
   // sur un résultat arrêté ; ou dans les 14 jours après un changement de calories (même délai que l'ajustement gratuit, nutritionAdvice)
   const calm = thin || p.age >= 70 || afterLeft(today) > 0 || daysBetween(r.end, today) > 8 || daysBetween(S.settings.kcalSince || '2000-01-01', today) < 14;
   const out = est > r.hi ? (calm ? 0 : 1) : est < r.lo ? -1 : 0, off = d - (A.kcal - A.tdee);
-  return { t, go: r.half <= 300 && (deep || (out !== 0 && Math.sign(off) === out && Math.abs(off) >= 150 && r.e >= est * 0.8)), tone: deep || much ? 'warn' : 'info' };
+  return { t, go: r.half <= 300 && (deep || (out !== 0 && Math.sign(off) === out && Math.abs(off) >= 150 && r.e >= est * 0.8)), tone: deep || much ? 'warn' : 'info', low: deep };
 }
 /** « Mon objectif » propose un chiffre tiré d'une formule : quand la dépense mesurée la contredit nettement, une phrase le dit à côté, au lieu de deux chiffres qui s'opposent.
     Vers le bas, jamais chez qui on ne pousse pas à manger moins (mêmes gardes que spendMeans). '' : rien à dire. */
@@ -301,9 +301,9 @@ export function spendHTML() {
   else if (st.k === 'me') H = `${intro}${note('info', '', tr('Il manque ton âge et ta taille : ils servent à vérifier que le résultat tient debout.'))}<button class="primary block" data-action="pf-edit">${tr('Indiquer mon âge et ma taille')}</button>${how()}`;
   else if (st.k === 'odd') H = `${intro}${note('info', tr('Tes notes et ta balance ne vont pas ensemble.'), tr(st.r!.odd === 'low' ? 'D\'après elles, tu dépenserais à peine plus qu\'en restant au lit. Il manque sans doute des repas, des boissons ou de l\'huile dans tes notes.' : 'D\'après elles, tu dépenserais plus qu\'un sportif de haut niveau. Tes notes sont sans doute incomplètes, ou des portions comptées trop grandes.'), 'warn')}<p class="small muted sp-sub">${tr('Pas de chiffre plutôt qu\'un chiffre faux : note tout pendant une à deux semaines, il viendra.')}</p>${strip(b)}${todo()}${how()}`;
   else if (st.k === 'need') {
-    H = `${intro}${note('clock', st.need ? sNeed(st.need) : tr('Note tes repas et pèse-toi trois fois par semaine'), st.need ? `<small>${tr('Si tu notes tout d\'ici là, ton résultat arrive vers le {d}.', { d: day(st.need.at) })}</small>` : '')}${late ? `<p class="small muted sp-sub">${late}</p>` : ''}${strip(b)}
+    H = `${intro}${note('clock', st.need ? sNeed(st.need) : tr('Note tes repas et pèse-toi trois fois par semaine'), st.need ? `<small>${tr('Si tu notes tout d\'ici là, ton résultat arrive vers le {d}.', { d: day(st.need.at) })}${trialLeft() > 0 && trialLeft(st.need.at) === 0 ? ` ${tr('Ce sera après tes jours offerts : pour le voir, il faudra Forme+.')}` : ''}</small>` : '')}${late ? `<p class="small muted sp-sub">${late}</p>` : ''}${strip(b)}
       <p class="small muted sp-sub">${tr('Un jour complet : tous tes repas notés, avec au moins le déjeuner et le dîner.')}</p>${todo()}${how()}`;
-  } else if (!plusOn()) H = `${intro}<div class="sp-done">${ic('check')}<span><b>${tr('Ton résultat est prêt')}</b><small>${tr('Calculé du {a} au {b}', { a: day(st.r!.from), b: day(st.r!.end) })}</small></span></div>
+  } else if (!plusOn()) H = `${intro}<div class="sp-done">${ic('check')}<span><b>${tr('Ton résultat est prêt')}</b><small>${tr('Calculé du {a} au {b}', { a: day(st.r!.from), b: day(st.r!.end) })}</small></span></div>${spendMeans(st.r!, today).low ? note('heart', '', tr('Ton objectif est nettement sous ce que tu dépenses. Mange un peu plus : tu gardes ton muscle et ton énergie.'), 'warn') : ''}
       <button class="primary block" data-action="sp-see">${tr('Voir ma dépense')}${plusTag('on-btn')}</button>${strip(b, st.r)}${how()}`;
   else { H = resultHTML(st.r!, st.need ? `${note('clock', '', `${tr('Ce chiffre s\'arrête au {d}. Le prochain arrive vers le {x}, si tu notes tout.', { d: day(st.r!.end), x: day(st.need.at) })}${late ? `<small>${late}</small>` : ''}`)}` : ''); W = spendWeeks(today, b); est = against(st.r!).est; }
   return { H, W, est };

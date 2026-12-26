@@ -15,7 +15,8 @@ import { BASE, EN_FOOD_WORDS } from './foods.ts';
 import { RECIPES, WORDS, contentOk, loadContent } from './content.ts';
 import { mealTextHTML, tableRow, usualRow } from './mealtext.ts';
 import { lfLineHTML } from './menu.ts';
-import { forme, mineRecs, recOk, recRow } from './recipes.ts';
+import { trialCard } from './plus.ts';
+import { forme, mineRecs, recOk, recOpen, recRow } from './recipes.ts';
 import { onlineHomeInvite } from './friends.ts';
 import { levelChip } from './level.ts';
 import { mamaOn, mamaRestHero, mamaWeightCard, pregInfo, mamaAlertHero, mamaNoGoal, postWeightCard, mamaHold, mamaQuiet, mamaAlert } from './mama.ts';
@@ -52,6 +53,8 @@ export function lumi(mood = 'happy', size = 96, cls = '') {
   </svg>`;
 }
 
+/** v0.10.315 · sous la séance : l'essai offert, sinon le bilan de la semaine passée ; une seule carte à la fois. */
+export const homeNews = (today = dk(), tc = trialCard(today)) => tc || weekCard(today);
 /** Emplacement d'objet en verre 3D (js/fx.ts) ; sans WebGL, le logo s'affiche à la place. */
 export const glassSlot = (key, cls = '', attrs = '') => `<div class="glass-obj ${cls}" data-glass="${key}" ${attrs}><img class="glass-fb" src="icons/icon.svg" alt=""></div>`;
 
@@ -162,7 +165,7 @@ ${foot}
     <div style="margin:12px 0 6px">${bar(gained, toGo)}</div>
     <div class="row between small muted"><span>${toGo ? tr('{a} sur {b}', { a: `${round1(gained) > 0 ? '+' : ''}${bwN(gained)} ${BU()}`, b: `${toGo > 0 ? '+' : ''}${bwN(toGo)}` }) : W.now == null ? '' : tr('{a} depuis le départ', { a: `${round1(gained) > 0 ? '+' : ''}${bwN(gained)} ${BU()}` })}</span>
       <span style="color:${{ good: 'var(--green-ink)', warn: 'var(--orange-ink)' }[weightTxt(W).tone] || 'inherit'}">${weightTxt(W).text}</span></div></button>
-    ${(() => { const a: any = nutritionAdvice(); return !a || a.ask ? '' : a.goal === 'reached' ? `<span class="note good home-goal" role="button" tabindex="0" data-action="goto" data-tab="food">${ic('trophy')}<span class="grow">${tr('Bravo ! Et maintenant ?')}</span>${ic("chevR")}</span>` : `<span class="note info home-goal" role="button" tabindex="0" data-action="goto" data-tab="food">${ic('bulb')}<span class="grow">${tr('Un conseil nutrition t\'attend')}</span>${ic('chevR')}</span>`; })()}
+    ${(() => { const a: any = nutritionAdvice(); return !a || a.ask || a.lock ? '' : a.goal === 'reached' ? `<span class="note good home-goal" role="button" tabindex="0" data-action="goto" data-tab="food">${ic('trophy')}<span class="grow">${tr('Bravo ! Et maintenant ?')}</span>${ic("chevR")}</span>` : `<span class="note info home-goal" role="button" tabindex="0" data-action="goto" data-tab="food">${ic('bulb')}<span class="grow">${tr('Un conseil nutrition t\'attend')}</span>${ic('chevR')}</span>`; })()}
 ${foot}
   </div>`;
   const weightFoot = `<button class="duo-strip" ${noKg ? 'data-action="weigh"' : 'data-action="goto" data-tab="progress" data-p="body"'}><span class="duo-dot" style="background:var(--blue)"></span>
@@ -170,9 +173,10 @@ ${foot}
   const duo = pregInfo() ? `${cycleCard()}${mamaWeightCard()}`
     : cycleOn() && !mamaOn() ? (cycleLead() ? cycleCard(mamaNoGoal(today) ? '' : weightFoot) + (mamaNoGoal(today) ? postWeightCard() : '') : mamaNoGoal(today) ? postWeightCard(cycleStrip()) : weightCard(cycleStrip()))
     : mamaNoGoal(today) ? `${cycleCard()}${postWeightCard()}` : `${cycleCard()}${weightCard()}`;
-  return `${storeCard() || (urgent ? backupCard() : '')}${hero}${skillHomeCard()}${streakCard}${weekCard(today)}
+  const tc = storeCard() || urgent ? '' : trialCard(today);   // jamais à côté de la carte de sauvegarde
+  return `${storeCard() || (urgent ? backupCard() : '')}${hero}${skillHomeCard()}${streakCard}${homeNews(today, tc)}
   ${duo}
-  ${backupDue() && !urgent && !covered && !NOSTORE ? backupCard() : ''}`;
+  ${backupDue() && !urgent && !covered && !NOSTORE && !tc ? backupCard() : ''}`;
 };
 /** v0.10.289 · rien ne tient plus sur ce téléphone (mémoire pleine, ou refusée par le navigateur) : dit en haut de l'accueil tant que ça dure.
     Avant : un message de quelques secondes, aussitôt recouvert par celui de la série validée, ou rien du tout. */
@@ -302,7 +306,7 @@ export const slotNow = (day = fday()) => {
 };
 
 export function mealListHTML(q = '') {
-  const f = fold(q), slot = UI.mealSlot || slotNow(), code = SLOT_CODE[slot] || '';
+  const mt0 = UI.mt, f = fold(q), slot = UI.mealSlot || slotNow(), code = SLOT_CODE[slot] || '';
   // v0.10.237 : toucher le nom règle la quantité ; le + ajoute tout de suite (la dernière quantité), et la liste reste ouverte
   const row = (x) => `<div class="food-split"><button class="food-row" data-action="meal-pick" data-name="${esc(x.n)}" data-kcal="${x.k}" data-p="${x.p}"${x.pu ? ' data-pu="1"' : ''}${x.c != null ? ` data-c="${x.c}" data-f="${x.f}"` : ''}${x.g ? ` data-g="${x.g}" data-u="${x.u || 'g'}"` : ''}${x.q && x.q !== 1 ? ` data-q="${x.q}"` : ''}${x.m ? ` data-m="${x.m}"` : ''}>
     <span class="grow"><b>${esc(tr(x.n))}</b><br><span class="small muted">${x.g ? `${Math.round(x.g * (x.q || 1))} ${x.u || 'g'} · ` : x.q && x.q !== 1 ? `× ${nf(round1(x.q))} · ` : ''}${Math.round(x.k * (x.q || 1))} kcal · ${tr('{n} g prot.', { n: Math.round(x.p * (x.q || 1)) })}</span></span></button><button class="icon food-plus" data-action="meal-quick" aria-label="${esc(tr('Ajouter {x}', { x: tr(x.n) }))}">${ic('plus')}</button></div>`;
@@ -314,7 +318,7 @@ export function mealListHTML(q = '') {
   // tes repas déjà notés : ceux de ce moment de la journée d'abord
   const recAll = recentMeals(Infinity).filter((m) => match(m.name)).slice(0, f ? 20 : 8);
   // v0.10.283 : ce qu'on veut dire d'habitude par ce mot passe d'abord (« café » : un café noir, pas 100 g de café moulu), déjà noté ou non
-  const us = f ? usualRow(q) : null, isUs = (n) => !!us && same(n) === same(us[0]), text = f ? mealTextHTML(q) : '';
+  const us = f ? usualRow(q) : null, isUs = (n) => !!us && same(n) === same(us[0]), text = f ? mealTextHTML(q) : (UI.mt = null, '');
   const rec = recAll.filter((m) => m.slots.has(slot) || isUs(m.name)).sort((a, b) => +isUs(b.name) - +isUs(a.name)), recOther = recAll.filter((m) => !rec.includes(m));
   // v0.10.40 : sans recherche, seules les idées qui conviennent au régime ; en recherche, tout
   const items = [...FOODS.map(([n, k, p, c, f, s, g, u]) => ({ n, k, p, c, f, s, g, u })), ...SNACKS.map((x) => ({ n: x.n, k: x.kcal, p: x.p, c: x.c, f: x.f, s: 'C' }))].filter((x) => match(x.n) && (f || (dietOk(x.n) && (x.n !== 'Huile d\'olive en plus' || (GOALS[S.settings.goal] || GOALS.muscle).dir > 0) && (!VEG_P.has(x.n) || !eats('m')))))
@@ -347,23 +351,24 @@ export function mealListHTML(q = '') {
   const copy = y.length ? `<button class="copy-meal" data-action="meal-copy" data-s="${slot}">${ic('history')}<span class="grow"><b>${tr(on === dk() ? 'Comme hier' : 'Comme la veille')}</b><br><span class="small muted">${esc(y.map((m) => tr(m.name)).join(' + '))} · ${y.reduce((s, m) => s + m.kcal, 0)} kcal</span></span>${ic('plus')}</button>` : '';
   // v0.10.223 : un repas écrit en une phrase (js/mealtext.ts) ; les recettes qui portent ces mots
   if (f && !contentOk) loadContent().then(() => { const i = $('#meal-q'); if (i?.value?.trim?.()) i.dispatchEvent(new Event('input', { bubbles: true })); }).catch(() => {});
-  const recs = f.length > 2 ? [...mineRecs(), ...RECIPES.map(forme)].filter((r) => match(r.name) && (r.mine || recOk(r))).slice(0, 5) : [];
+  const recs = f.length > 2 ? [...mineRecs(), ...RECIPES.map(forme)].filter((r) => match(r.name) && (r.mine || recOk(r))).sort((a, b) => +recOpen(b) - +recOpen(a)).slice(0, 5) : [];
   const out = (f ? '' : lfLineHTML()) + setsHTML(slot, q) + copy + text + [
     rec.length ? `<div class="section-label">${tr('Tes repas')}</div>${rec.map((m) => row(fromMeal(m))).join('')}` : '',
     top ? `<div class="section-label">${tr('Le plus courant')}</div>${row(top)}` : '',
     fit.length ? `<div class="section-label">${tr('Pour {x}', { x: lower })}</div>${fit.map(row).join('')}` : '',
     other.length ? `<div class="section-label">${tr('Autres idées')}</div>${other.map(row).join('')}` : '',
-    recs.length ? `<div class="section-label">${tr('Recettes')}</div>${recs.map(recRow).join('')}` : '',
+    recs.length ? `<div class="section-label">${tr('Recettes')}</div>${recs.map((x) => recRow(x)).join('')}` : '',
     base.length ? `<div class="section-label">${tr('Aliments')}</div>${base.map(row).join('')}` : '',
     ciq.length ? `<div class="section-label">${tr(getLang() === 'en' ? 'Table Ciqual · noms officiels en français' : 'Table Ciqual')}</div>${ciq.map(row).join('')}` : '',
   ].join('');
   // v0.10.289 : la grande liste pas encore arrivée (première visite, réseau coupé) n'est pas « rien trouvé »
-  return out || (f ? mealTextHTML(q, true) : '') || `<p class="empty">${tr(f && (!ciqualRows || !contentOk) ? 'La grande liste d\'aliments n\'est pas encore arrivée. Réessaie avec du réseau, ou crée-le avec « Repas perso ».' : 'Rien trouvé. Crée-le avec « Repas perso ».')}</p>`;
+  return out || (f ? (UI.mt ||= mt0, mealTextHTML(q, true)) : '') || `<p class="empty">${tr(f && (!ciqualRows || !contentOk) ? 'La grande liste d\'aliments n\'est pas encore arrivée. Réessaie avec du réseau, ou crée-le avec « Repas perso ».' : 'Rien trouvé. Crée-le avec « Repas perso ».')}</p>`;
 }
 /** v0.10.312 · Ce que dit le lecteur d'écran après une recherche. Un repas compris en une phrase est lu avec son bouton (« Ton repas : Ajouter les 3 aliments · 650 kcal ») : il était annoncé « 0 résultat ». */
 export function foundTxt(html: string) {
   const go = /mt-go"[^>]*>([^<]+)/.exec(html)?.[1], n = html.split('data-action="meal-pick"').length - 1;
-  return [go ? `${tr('Ton repas')}${tr(' :')} ${go}` : '', n || !go ? tr(pl(n) ? '{n} résultats' : '{n} résultat', { n }) : ''].filter(Boolean).join('. ');
+  const one = html.split('data-action="mt-one"').length - 1;   // v0.10.315 : sans Forme+, chaque aliment a son +
+  return [go ? `${tr('Ton repas')}${tr(' :')} ${go}` : one ? `${tr('Ton repas')}${tr(' :')} ${tr(pl(one) ? '{n} aliments à ajouter' : '{n} aliment à ajouter', { n: one })}` : '', n || !(go || one) ? tr(pl(n) ? '{n} résultats' : '{n} résultat', { n }) : ''].filter(Boolean).join('. ');
 }
 /** v0.10.209 · aliments trouvés pour une recette : [nom, kcal, prot., gluc., lip. pour 100 g, portion habituelle], aliments courants d'abord. */
 export function foodHits(q: string, limit = 12): any[][] {

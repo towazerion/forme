@@ -1,7 +1,7 @@
 import { pl, tr } from './i18n.ts';
 import { $, S, U, addDays, catalogOf, daysBetween, dk, esc, fmtDate, kg, norm, round1, save, weekStart } from './core.ts';
 import { lost, mamaSoft, pregInfo } from './mama.ts';
-import { plusAsk, plusTag } from './plus.ts';
+import { plusAsk, plusOn, plusTag } from './plus.ts';
 import { render } from './render.ts';
 import { e1rm, roundTo, snapLoad, comeback } from './session.ts';
 import { buzz, closeSheet, ic, showSheet, toast } from './ui.ts';
@@ -137,7 +137,7 @@ export function periodHTML() {
       ${rep.length ? `<div class="pz-rep">${rep.map((r) => { const d = round1(r.b - r.a); return `<div class="list-item"><span class="grow">${esc(r.n)}</span><span class="muted small">${kg(r.a)} →</span><b>${kg(r.b)} ${U()}</b><span class="pill ${d > 0 ? 'green' : ''}">${d >= 0 ? '+' : ''}${kg(d)}</span></div>`; }).join('')}</div>`
         : `<p class="small muted">${tr('Pas assez de séances notées au début et à la fin du cycle pour comparer.')}</p>`}
       <button class="primary block" data-action="pz-start" data-n="${p.len}" style="margin-top:14px">${tr('Enchaîner un nouveau cycle')}${plusTag('on-btn')}</button>
-      <button class="plain block" data-action="period-stop">${tr('Revenir à la progression habituelle')}</button>`;
+      <button class="plain block" data-action="period-stop">${tr(plusOn() ? 'Revenir à la progression habituelle' : 'Arrêter le cycle')}</button>`;
   }
   if (at) {
     return `<p class="small muted center" style="margin:2px 0 12px">${tr('Semaine {w} sur {n}', { w: at.wi + 1, n: at.len })} · ${tr('jusqu\'au {d}', { d: fmtDate(at.end, { day: 'numeric', month: 'long' }) })}</p>
@@ -178,5 +178,5 @@ export const ACTIONS_PERIOD = {
     save(); buzz(10); closeSheet(); render();
     toast(start > today ? tr('Cycle de {n} semaines : il démarre lundi', { n }) : tr('Cycle de {n} semaines lancé : bloc Volume', { n }));
   }),
-  'period-stop': () => { delete S.settings.period; save(); buzz(8); closeSheet(); render(); toast(tr('Progression habituelle')); },
+  'period-stop': () => { delete S.settings.period; save(); buzz(8); closeSheet(); render(); toast(tr(plusOn() ? 'Progression habituelle' : 'Cycle arrêté : tes charges restent')); },
 };

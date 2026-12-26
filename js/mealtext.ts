@@ -3,8 +3,10 @@ import { getLang, pl, tr } from './i18n.ts';
 import { WORDS, contentOk } from './content.ts';
 import { $, UI, dec, esc, fold, U } from './core.ts';
 import { BASE, EN_FOOD_WORDS } from './foods.ts';
-import { foodHits, mealListHTML, recentMeals } from './home.ts';
-import { addMeals } from './nutrition.ts';
+import { FOODS, SNACKS, foodHits, mealListHTML, recentMeals } from './home.ts';
+import { addMeals, openMealSheet } from './nutrition.ts';
+import { plusAsk, plusOn, plusQuiet, plusTag } from './plus.ts';
+import { isMinor, profileOf } from './plan.ts';
 import { buzz, closeSheet, ic } from './ui.ts';
 /* Forme · mealtext.ts (v0.10.223, réécrit en v0.10.225) : écrire (ou dicter) son repas en une phrase dans le champ de recherche :
    « 200 g de poulet, 150 g de riz et 1 banane ». Tout se calcule sur le téléphone avec la table des aliments : ni réseau, ni IA.
@@ -148,7 +150,7 @@ const MADE: [string, (a?: string) => [number, string][]][] = [
   ['planches? (?:de )?(charcuterie|fromages?)', (a) => [[80, a!]]],
   ['cafes? gourmands?', () => [[150, 'cafe'], [50, 'mousse au chocolat'], [50, 'creme brulee']]],
 ];
-const MADE_RE = MADE.map(([re]) => new RegExp(`(?:\\b(\\d+(?:\\.\\d+)?|an?) ?(?:(kg|gr?|grammes?) (?:de |d'|of )|(?:(?:bol|assiette|plat|portion|bowl|plate|part)s? (?:de |d'|of ))?))?\\b${re}(?= |$)`, 'g'));
+const MADE_RE = MADE.map(([re]) => new RegExp(`(?:\\b(\\d+(?:\\.\\d+)?|an?) ?(?:(kg|gr?|grammes?) (?:de |d'|of )|(?:(?:bol|assiette|plat|portion|bowl|plate|part)s? (?:de |d'|of ))?))?\\b${re}(?=[ ;,+]|$)`, 'g'));
 /** Fautes courantes, et plats absents de la table dits par ce qu'il y a dedans (chaque ligne se corrige). */
 function said(t: string): string {
   t = t.replace(/ (?:pour|a|for) \d+(?:\.\d+)? ?(?:euros?|€|balles|dollars?|bucks|quid)(?=[ ;,+])/g, '').replace(/\b(\d) demie?s? (?=pizzas?|avocats?|baguettes?|pommes?|bananes?|melons?|sandwich)/g, (_, n) => `${+n / 2} `).replace(/\b(\d+) cornichons?\b/g, (_, n) => `${+n * 10} g cornichon`).replace(/\b(\d+) mini[- ]?(pizzas?|(?:cheese|ham)?burgers?)\b/g, (_, n, x) => `${+n * (x[0] === 'p' ? 30 : 40)} g ${x}`).replace(/\btartelettes?\b/g, 'tarte').replace(/\bacras?\b/g, 'accras').replace(/\b(?:demi[- ]|0\.5 )poulets?(?: rotis?)? (?=(?:frites|riz|salade|puree)\b)/g, '350 g poulet roti et ').replace(/\bbeignets? (?:de |d'|aux? )?haricots?\b/g, 'beignets de legumes').replace(/\bgalettes? (?:de |au )ble noir\b/g, 'galette de sarrasin').replace(/\b(?:poivrons?|courgettes?|aubergines?) farcie?s?\b/g, 'tomate farcie').replace(/\b(tacos) (?:[mlx]+ )(?=\d viandes?\b)/g, '$1 ').replace(/\bfromages? blans?\b/g, 'fromage blanc').replace(/\bpou?ll?ai(?:t|s|es?)\b/g, 'poulet').replace(/\bspagh?ett?i(?:e?s)?\b/g, 'spaghetti').replace(/\bpattes? (?=carbo|bolo|au|a la|et)/g, 'pates ').replace(/\bpattes? de poulet\b/g, 'cuisse de poulet').replace(/\bbolognese?s?\b/g, 'bolognaise').replace(/\byaou?rs?\b/g, 'yaourt').replace(/\bkafes?\b/g, 'cafe').replace(/\brizz\b/g, 'riz').replace(/\bas+iet+es?\b/g, 'assiette').replace(/\baricots?\b/g, 'haricots').replace(/\bognons?\b/g, 'oignon').replace(/\bpomes? de terre\b/g, 'pommes de terre').replace(/\bchocola\b/g, 'chocolat').replace(/\bmaafe\b/g, 'mafe').replace(/\b(\d+)000[- ]?feuilles?\b/g, '$1 mille feuille')
@@ -322,7 +324,7 @@ let VOC: Set<string> | null = null;
 const vocab = () => (VOC ||= new Set([...Object.entries(USUAL_BY || {}).filter(([, v]) => !/^(?:Sel,|Biscuits apé|Barre choc|Biscuit fourr|Cocktail|Bière|Limonade|Glace)/.test(v)).flatMap(([k]) => k.split(' ')), ...BASE.flatMap((b) => tokOf(b[0]))].filter((x) => x.length > 3 && !/\d/.test(x))));
 function find(words: string, recent: any[], deep = true, fixed = false): any[][] {
   const W = tok(words), w = W.join(' '), en = isEn(), out: any[][] = [], put = (h) => { if (h && !out.some((x) => x[0] === h[0])) out.push(h); };
-  if (!w || (deep && ADJ.test(fold(words).trim()) && !/^sucres?$/.test(w))) return out;   // « 80 g cru » n'est pas du poulet cru
+  if (!w || !/[a-z]/.test(w) || (deep && ADJ.test(fold(words).trim()) && !/^sucres?$/.test(w))) return out;   // « 80 g cru » n'est pas du poulet cru
   // ce qu'on note d'habitude sous ce nom ; glucides et lipides inconnus restent inconnus
   for (const m of recent) if (m.g && m.p != null && !m.pu && tokOf(m.name).join(' ') === w) { const v = (x) => (x == null ? null : (x * 100) / m.g); put([m.name, v(m.kcal), v(m.p), v(m.c), v(m.f), row(m.name)?.[5] || m.g, m.u]); }
   const us = usual(w); if (us) put(row(us));
@@ -392,6 +394,36 @@ function segment(w: string[], recent: any[]): string[] | null {
   if (!d) { const N = out.map((x) => name(x)[0]), one = isEn() && FLAVORED.test(N[N.length - 1]) && N.slice(0, -1).every((x) => FLAVOR.test(x)) ? out.slice(-1) : out.filter((_, i) => !i || (N[i] !== N[i - 1] && !(FLAVORED.test(N[0]) && FLAVOR.test(N[i]) && !(/^Yaourt/.test(N[0]) && /^(?:fraise|framboise|noisette|pistache|strawberrie|raspberrie|hazelnut|pistachio)s$/.test(out[i]))))); return one; }   // « yaourt noisettes » au pluriel : de vraies noisettes
   return [`=${d}`, ...out.filter((x) => x !== d && (besides(name(x)[0], name(d)[0]) || name(x)[6] === 'ml') && !/^Smoothie/.test(name(d)[0]))];
 }
+/** Coupe une phrase en morceaux : un aliment et sa quantité chacun. */
+function cut(t: string, recent: any[]): string[] {
+  const parts: string[] = [];
+  for (const x of t.split(/\s*(?:[;+&]|,| et | avec | puis | sur | and | with | plus )\s*/).flatMap((x) => deepCut(x, recent)).map((y) => y.trim().replace(/^(?:puis|ensuite|then|entree|plat|dessert|en dessert|en entree|starter|main)(?: :)? (?=[a-z\d])/, '')).filter(Boolean)) {
+    // « une glace, 2 boules », « un steak, 150 g »
+    if (parts.length && /^1 /.test(parts[parts.length - 1]) && new RegExp(`^\\d+(?:\\.\\d+)? ?(?:${UNIT})$`).test(x) && !/^1 /.test(x)) { parts[parts.length - 1] = `${x} de ${parts[parts.length - 1].slice(2)}`; continue; }
+    if (parts.length && /^1 (?:part|portion|assiette|bol|bowl|slice|plate|barquette)$/.test(x)) continue;   // « une pissaladière, une part »
+    // « pâtes, 200 g » et « pomme, crue » : la quantité ou l'adjectif va avec l'aliment d'avant
+    if (parts.length && (new RegExp(`^\\d+(?:\\.\\d+)? ?(?:${UNIT})$`).test(x) || ADJ.test(x)) && !/\d/.test(parts[parts.length - 1])) parts[parts.length - 1] += ` ${x}`;
+    else if (parts.length && ADJ.test(x)) parts[parts.length - 1] += ` ${x}`;
+    else parts.push(x);
+  }
+  return parts;
+}
+/** Noms qui contiennent un mot de liaison (« fish and chips », « planche charcuterie et fromage ») : un seul plat. */
+const ONE_NAME = /\b(fish|mac(?:aroni)?|ham|pb|peanut butter|cookies|planches? (?:de )?(?:charcuterie|fromages?)) (?:and|n|&|et) (?:de )?(?=(?:chips|cheese|jelly|jam|j|cream|charcuterie|fromages?)\b)/g;
+/** Un plat et sa garniture (« pizza jambon et champignons », « chicken and rice soup ») : un seul nom, tant qu'il n'y a ni quantité, ni virgule, ni accompagnement. */
+const SIDES1 = '(?:salades?|frites|fries|cocas?|cola|coke|soda|eau|water|vin|wine|bieres?|beer|cafes?|coffee|thes?|tea|jus|juice|pain|bread|riz|rice|puree|yaourts?|yogurt|compotes?|desserts?|glaces?|soupes?|soup|croissants?|tartines?|nems|roti)';
+const DISH_FR = new RegExp(`^(?:1 )?(?:pizzas?|quiches?|tartes?|tourtes?|crumbles?|smoothies?|glaces?|compotes?|yaourts?|soupes?|veloutes?|gratins?|salades?|omelettes?|crepes?|galettes?(?! de riz)|bagels?|wraps?|sandwichs?|paninis?|croissants?|croques?|burgers?|lasagnes?|raviolis?|gnocchis?|risottos?|currys?|tajines?|woks?|couscous|brochettes?|cakes?|muffins?|gateaux?|cookies?|barres?|cereales|muesli|granola|porridge|pancakes?|chips|thes?|tisanes?|jus|sushis?|makis?|pokes?|pates|nouilles|riz saute|tacos|kebabs?|mousses?|tartines?|toasts?) (?!(?:et|and|avec|with) )(?!.*(?:\\d|[;,+&]| puis | plus |\\b(?:du|des|1) ))(?!.* et ${SIDES1}(?: |$))(?!.* ${SIDES1}$)[a-z' ]+$`);
+const DISH_EN = /^(?:1 )?[a-z ]+ and (?!an? |some )[a-z ]+ (?:soup|salad|sandwich|wrap|burger|burrito|pizza|pie|omelette|risotto|smoothie|juice|tea|crumble|cake|cookie|muffin|bagel|roll|sub|crisps|chips|bar|mix|curry|oatmeal|toastie|quiche)s?$/;
+const said1 = (it: Item) => it.hits.length > 0 && /[a-z]{2}/.test(it.said);   // « 2 œufs, 80 » : le 80 qu'on est en train de taper n'est pas un aliment
+/** Y a-t-il au moins deux aliments NOMMÉS par la personne ? Un seul nom que l'app découpe elle-même (« bibimbap », « menu big mac », « steak frites », « café sucré ») reste un seul aliment. */
+export function manyFoods(q: string, items: Item[]): boolean {
+  const R = items.filter(said1), f = fold(q).trim(); if (R.length < 2 || [...FOODS, ...WORDS.MORE_FOODS, ...SNACKS.map((x) => [x.n]), ...foodHits(q, 3)].some((x) => fold(x[0]) === f)) return false;   // un nom de la liste, écrit en entier
+  const t = digits(` ${f.replace(/([a-z]{3}) ?\/ ?(?=\d|[a-z]{3})/g, '$1 ; ').replace(/[’`]/g, "'").replace(/[()«»"]/g, ' ').replace(/(\d),(\d)/g, '$1.$2').replace(/\s*\n+\s*[-•*]?\s*/g, ' ; ').replace(/\s+/g, ' ')} `)
+    .replace(ONE_NAME, '$1 ').replace(/\b(cafes?|thes?|coffees?|teas?) (?:avec|with) (?:(?:du|un peu de|a bit of|1|some) )?(?:lait|milk|sucre|sugar|miel|honey|creme|cream|citron|lemon)(?: (?:et|and) (?:du )?(?:lait|milk|sucre|sugar|miel|honey|citron|lemon))?\b/g, '$1').trim();
+  if (DISH_FR.test(t) || DISH_EN.test(t)) return false;
+  let n = 0; for (const p of cut(t, recentMeals(Infinity))) if (/[a-z]{2}/.test(p) && parseMeal(p, true).some(said1) && ++n > 1) return true;
+  const W = new Set(tok(t)); return R.filter((x) => tok(x.said).every((y) => W.has(y))).length > 2;   // « poulet riz brocoli » : une liste sans virgule
+}
 /** Vide si ce n'est ni une liste ni une quantité (une recherche normale). */
 export function parseMeal(text: string, alone = false): Item[] {
   if (!contentOk || text.trim().length < 3 || text.length > 1500) return [];
@@ -402,17 +434,7 @@ export function parseMeal(text: string, alone = false): Item[] {
     const ing = plat[2].split(/,| et | and /).filter((x) => /\d/.test(x) && !/frite|potatoes|chips|fries|coca|cola|coke|soda|\beau\b|water|biere|beer|\bvin\b|wine|\bjus\b|juice|limonade|glace|compote|^ ?1 (?:salade|the|cafe|tea|coffee)s? *$/.test(x));
     if (ing.length >= 2) t = plat[2];
   }
-  let parts: string[] = [];
-  for (const x of t.split(/\s*(?:[;+&]|,| et | avec | puis | sur | and | with | plus )\s*/).flatMap((x) => deepCut(x, recent)).map((y) => y.trim().replace(/^(?:puis|ensuite|then|entree|plat|dessert|en dessert|en entree|starter|main)(?: :)? (?=[a-z\d])/, '')).filter(Boolean)) {
-    // « une glace, 2 boules », « un steak, 150 g »
-    if (parts.length && /^1 /.test(parts[parts.length - 1]) && new RegExp(`^\\d+(?:\\.\\d+)? ?(?:${UNIT})$`).test(x) && !/^1 /.test(x)) { parts[parts.length - 1] = `${x} de ${parts[parts.length - 1].slice(2)}`; continue; }
-    if (parts.length && /^1 (?:part|portion|assiette|bol|bowl|slice|plate|barquette)$/.test(x)) continue;   // « une pissaladière, une part »
-    // « pâtes, 200 g » et « pomme, crue » : la quantité ou l'adjectif va avec l'aliment d'avant
-    if (parts.length && (new RegExp(`^\\d+(?:\\.\\d+)? ?(?:${UNIT})$`).test(x) || ADJ.test(x)) && !/\d/.test(parts[parts.length - 1])) parts[parts.length - 1] += ` ${x}`;
-    else if (parts.length && ADJ.test(x)) parts[parts.length - 1] += ` ${x}`;
-    else parts.push(x);
-  }
-  parts = parts.slice(0, MT_MAX);
+  const parts = cut(t, recent).slice(0, MT_MAX);
   let sure = alone || parts.length > 1;
   const items: Item[] = [], add = (words: string, q: number, unit: string, hits: any[][]) => items.push({ said: words, q, unit, usual: !q, hits });
   const put2 = (L: string[], q: number, unit: string, all = '') => L.forEach((x, k) => { const dish = x.startsWith('='), w = dish ? x.slice(1) : x; add(w, k ? 0 : q, k ? '' : unit, find(w, recent)); if (dish && L.length < 2) items[items.length - 1].near = true; });
@@ -491,6 +513,8 @@ export function mealTextHTML(q: string, alone = false): string {
   const seen: Record<string, number> = {}, key = new Map(parseMeal(q, alone).map((x) => { const n = (seen[x.said] = (Object.hasOwn(seen, x.said) ? seen[x.said] : 0) + 1); return [x, n > 1 ? `${x.said} (${n})` : x.said] as const; }));
   const off = UI.mt?.off || [], L = [...key.keys()].filter((x) => !off.includes(key.get(x)!)); if (!L.length) { UI.mt = null; return ''; }
   const alt = UI.mt?.alt || {}, P = L.map((it) => pickOf(it, alt[key.get(it)!] || 0)), ok = P.filter(Boolean), k = ok.reduce((s, x) => s + x.kcal, 0);
+  // v0.10.315 · deux aliments nommés ou plus, sans Forme+ : chacun s'ajoute d'un + ; tout d'un coup, c'est Forme+
+  if (!plusOn() && manyFoods(q, L)) return linesHTML(q, L, P, key, alt, off);
   UI.mt = { q, alt, off, list: ok };
   return `<div class="mt"><div class="section-label">${tr('Ton repas')}</div>
     ${L.map((it, i) => { const x = P[i]; return x ? `<div class="mt-line"><button class="food-row mt-row" data-action="mt-alt" data-i="${i}" data-w="${esc(key.get(it)!)}" ${it.hits.length > 1 ? '' : 'disabled'}><span class="grow"><b>${esc(tr(x.name))}</b><br><span class="small muted">${it.near ? `${tr('le plus proche de « {x} »', { x: esc(it.said) })} · ` : ''}${dec(x.g)} ${x.u}${U() === 'lb' && x.u === 'g' && x.g >= 15 ? ` (${dec(Math.round(x.g / 2.835) / 10)} oz)` : ''}${x.usual ? ` (${tr('portion habituelle')})` : ''} · ${x.kcal} kcal · ${tr('{n} g prot.', { n: Math.round(x.p) })}</span></span>${it.hits.length > 1 ? ic('swap') : ''}</button>${L.length > 1 ? `<button class="icon" data-action="mt-off" data-w="${esc(key.get(it)!)}" aria-label="${esc(tr('Retirer {x}', { x: tr(x.name) }))}">${ic('x')}</button>` : ''}</div>`
@@ -499,7 +523,28 @@ export function mealTextHTML(q: string, alone = false): string {
     ${L.length >= MT_MAX ? `<p class="small muted center mt-tip">${tr('{n} aliments au plus à la fois.', { n: MT_MAX })}</p>` : ''}
     <p class="small muted center mt-tip">${tr('Estimation : vérifie avant d\'ajouter.')}${L.some((x) => x.hits.length > 1) ? ` ${tr('Pas le bon ? Touche-le pour en essayer un autre.')}` : ''}</p></div>`;
 }
+const sub = (it: Item, x: any) => `${it.near ? `${tr('le plus proche de « {x} »', { x: esc(it.said) })} · ` : ''}${dec(x.g)} ${x.u}${U() === 'lb' && x.u === 'g' && x.g >= 15 ? ` (${dec(Math.round(x.g / 2.835) / 10)} oz)` : ''}${x.usual ? ` (${tr('portion habituelle')})` : ''} · ${x.kcal} kcal · ${tr('{n} g prot.', { n: Math.round(x.p) })}`;
+/** Déjà ajouté d'un + et toujours dans l'assiette ? « Retirer » le rend à la liste ; une nouvelle feuille repart de zéro. */
+const doneOf = (w: string) => { const d = UI.mt?.done?.[w]; return d && UI.tray?.adds.some((a) => a.ids === d.ids) ? d : null; };
+/** Le même repas sans Forme+ : rien n'est caché, chaque aliment reconnu a son +. */
+function linesHTML(q: string, L: Item[], P: any[], key: Map<Item, string>, alt: any, off: string[]): string {
+  const W = L.map((it) => `${key.get(it)}|${it.q}|${it.unit}`), D = W.map(doneOf), one = Object.fromEntries(W.map((w, i) => [w, P[i]]).filter(([, x]) => x)), left = P.filter((x, i) => x && !D[i]), k = left.reduce((s, x) => s + x.kcal, 0);
+  UI.mt = { q, alt, off, done: UI.mt?.done, one, list: left, many: true };
+  return `<div class="mt"><div class="section-label">${tr('Ton repas')}</div>
+    ${L.map((it, i) => { const x = D[i]?.x || P[i]; return !x ? `<div class="food-row mt-row mt-no"><span class="grow"><b>${esc(it.said)}</b><br><span class="small muted">${tr('pas trouvé : cherche-le seul')}</span></span></div>`
+      : `<div class="mt-line"><button class="food-row mt-row" data-action="mt-alt" data-i="${i}" data-w="${esc(key.get(it)!)}" ${!D[i] && it.hits.length > 1 ? '' : 'disabled'}><span class="grow"><b>${esc(tr(x.name))}</b><br><span class="small muted">${sub(it, x)}</span></span>${!D[i] && it.hits.length > 1 ? ic('swap') : ''}</button>${D[i] ? `<span class="icon food-plus done" role="img" aria-label="${esc(tr('{x} : ajouté', { x: tr(x.name) }))}">${ic('check')}</span>` : `<button class="icon food-plus" data-action="mt-one" data-i="${i}" data-w="${esc(W[i])}" aria-label="${esc(tr('Ajouter {x}', { x: tr(x.name) }))}">${ic('plus')}</button>`}</div>`; }).join('')}
+    <p class="small muted center mt-tip">${tr('Touche + pour ajouter chaque aliment. Estimation : vérifie avant d\'ajouter.')}</p>
+    ${left.length > 1 && !plusQuiet() && !isMinor(profileOf()) ? `<button class="plus-line mt-all" data-action="mt-add"><span class="grow">${tr('Tout ajouter · {k} kcal', { k })}</span>${plusTag()}${ic('chevR', 'chev')}</button>` : ''}</div>`;
+}
 export const ACTIONS_MT: Record<string, (el: any) => any> = {
+  // v0.10.315 · un aliment de la phrase : la phrase reste, la ligne est cochée
+  'mt-one': (el) => {
+    const m = UI.mt, w = el.dataset.w, x = m?.one?.[w]; if (!x || doneOf(w)) return;
+    const { usual, ...y } = x; trayAdd([{ ...y, m: 'g' }]); m.done = { ...m.done, [w]: { ids: UI.tray.adds.at(-1).ids, x } };
+    const q: any = $('#meal-q'), l = $('#meal-list'); if (!q || !l) return;
+    if (Object.keys(m.one).every((k) => doneOf(k)) && !l.querySelector?.('.mt-no')) { q.value = ''; UI.mt = null; l.innerHTML = mealListHTML(); l.scrollTop = 0; return; }   // tout y est : la recherche est prête pour la suite
+    const at = l.scrollTop; l.innerHTML = mealListHTML(m.q); l.scrollTop = at; l.querySelector?.('[data-action="mt-one"]')?.focus?.({ preventScroll: true });
+  },
   'mt-alt': (el) => {
     const m = UI.mt; if (!m) return;
     const w = el.dataset.w, i = el.dataset.i; m.alt = { ...m.alt, [w]: (m.alt[w] || 0) + 1 }; buzz(6);
@@ -507,8 +552,17 @@ export const ACTIONS_MT: Record<string, (el: any) => any> = {
   },
   // v0.10.245 : une ligne de trop se retire
   'mt-off': (el) => { const m = UI.mt; if (!m) return; m.off = [...(m.off || []), el.dataset.w]; buzz(6); const l = $('#meal-list'), y = l?.scrollTop || 0; if (l) { l.innerHTML = mealListHTML(m.q); l.scrollTop = y; } },
-  'mt-add': () => { const m = UI.mt; if (!m?.list?.length) return; UI.mt = null; const day = UI.tray?.day || '', A = m.list.map(({ usual, ...x }) => ({ ...x, m: 'g' })), q: any = $('#meal-q'), l = $('#meal-list');
-    // v0.10.257 : comme le « + », la feuille reste ouverte pour le café ou le dessert ; « Retirer » et « Terminé » apparaissent en bas
-    if (q && l && $('#meal-tray')) { q.value = ''; trayAdd(A, '', A.length > 1 ? tr('{n} aliments', { n: A.length }) : ''); l.innerHTML = mealListHTML(); l.scrollTop = 0; return; }
-    closeSheet(); addMeals(A, day); },
+  'mt-add': () => {
+    const m = UI.mt; if (!m?.list?.length) return;
+    const T = UI.tray, slot = UI.mealSlot, day = T?.day || '', A = m.list.map(({ usual, ...x }) => ({ ...x, m: 'g' }));   // lu avant l'offre, qui ferme la feuille
+    const go = () => {
+      UI.mt = null;
+      if (T && UI.tray !== T) { UI.tray = T; UI.mealSlot = slot; openMealSheet(); }   // Forme+ activé d'ici : la feuille revient, avec son assiette, son jour et son moment
+      const q: any = $('#meal-q'), l = $('#meal-list');
+      // v0.10.257 : comme le « + », la feuille reste ouverte pour le café ou le dessert ; « Retirer » et « Terminé » apparaissent en bas
+      if (q && l && $('#meal-tray')) { q.value = ''; trayAdd(A, '', A.length > 1 ? tr('{n} aliments', { n: A.length }) : ''); l.innerHTML = mealListHTML(); l.scrollTop = 0; return; }
+      closeSheet(); addMeals(A, day);
+    };
+    if (m.many) plusAsk('phrase', go); else go();
+  },
 };

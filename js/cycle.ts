@@ -391,7 +391,7 @@ export function cycleTrainTip(k = dk()) {
   if (mamaOn()) return mamaTip(k);
   const c = cyc();
   if (c.mode === 'meno') {
-    const T = ['La muscu régulière aide les os, les muscles et le sommeil. Commence léger et monte petit à petit : ton programme s\'en occupe.', 'Ce qui entretient le mieux les os : des charges qui montent au fil des mois, avec un geste bien tenu. Ostéoporose connue ou fracture : demande d\'abord à ton médecin quels mouvements éviter.', 'Bouffées de chaleur pendant l\'effort ? Salle aérée, eau fraîche, tenue légère.'];
+    const T = ['La muscu régulière aide les os, les muscles et le sommeil. Commence léger et monte petit à petit.', 'Ce qui entretient le mieux les os : des charges qui montent au fil des mois, avec un geste bien tenu. Ostéoporose connue ou fracture : demande d\'abord à ton médecin quels mouvements éviter.', 'Bouffées de chaleur pendant l\'effort ? Salle aérée, eau fraîche, tenue légère.'];
     return tr(T[daysBetween('2026-01-01', k) % T.length]);
   }
   if (c.mode === 'pause' && pauseUnknown(k)) return tr('Plus de trois mois sans règles et sans raison connue : parles-en à un médecin. Mange à ta faim : Forme ne te proposera pas de baisser tes calories.');
@@ -526,7 +526,7 @@ export function openCycle() {
   if (cyc().mode === 'meno') {
     $('#sheet-title').textContent = tr('Ménopause');
     $('#sheet-body').innerHTML = `<div class="note info" style="margin-top:6px">${esc(cycleTrainTip())}</div>
-      <p class="small muted" style="margin:12px 0">${tr('La muscu régulière aide les os, les muscles et le sommeil. Commence léger et monte petit à petit : ton programme s\'en occupe. Ostéoporose connue ou fracture : demande d\'abord à ton médecin quels mouvements éviter.')}</p>
+      <p class="small muted" style="margin:12px 0">${tr('La muscu régulière aide les os, les muscles et le sommeil. Commence léger et monte petit à petit. Ostéoporose connue ou fracture : demande d\'abord à ton médecin quels mouvements éviter.')}</p>
       <button class="tinted block with-ic" data-action="cycle-learn">${ic('bulb')}${tr('Comprendre')}</button>
       <button class="plain block" data-action="goto-cycle-settings">${tr('Réglages du cycle')}</button>`;
     showSheet(); return;

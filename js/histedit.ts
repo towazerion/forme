@@ -167,7 +167,7 @@ export function edSave() {
 /** v0.10.246 · 95 kg tapé au lieu de 85, corrigé ensuite : la prochaine charge suit la correction, si elle venait bien de cette séance (dernière fois de l'exercice,
     programme pas touché depuis). L'objectif de force redevient à atteindre s'il ne l'est plus. */
 export function reNext(old, s) {
-  const undo: (() => void)[] = [], said: string[] = []; let kept = false;
+  const undo: (() => void)[] = [], said: string[] = []; let kept = false, held = false;
   const gentle = cycleGentle(s.date), hold0 = mamaHold() || mamaHold(s.date);
   for (const o of old.results || []) {
     if (!o.outcome || o.outcome === 'skip') continue;
@@ -187,16 +187,17 @@ export function reNext(old, s) {
     }
     // exercice retiré, cycle, séance allégée, fourchette relevée, exercice tenu enceinte : on ne devine pas, on prévient
     if (!r || r.outcome === 'skip' || !Array.isArray(o.nx) || o.pz || s.soft || s.deload || s.recov || s.back || o.next === 'range' || (pregInfo(s.date) && timed(o.name))) { kept ||= moved; continue; }
-    const next = (x) => { const p = nextPrescription({ ...x, name: r.name, first: o.next === 'calib', hold: hold0 || careLoad(r.name).l > 0, gentle, w: r.w, reps: r.reps, fails: o.next === 'deload' ? 1 : Math.max(0, (x.fails || 0) - (o.outcome === 'fail' ? 1 : 0)), outcome: r.outcome, actual: r.actual, log: r.log, cz: careLoad(r.name).hit, prog: S.settings.advanced ? x.prog : undefined });
-      return p.w === x.w && p.reps === x.reps ? null : o.next === 'weight' && r.outcome !== 'fail' && r.w >= o.w && p.w < x.w ? null : p; };
+    const next = (x) => { const p = nextPrescription({ ...x, day: s.date, name: r.name, first: o.next === 'calib', hold: hold0 || careLoad(r.name).l > 0, gentle, w: r.w, reps: r.reps, fails: o.next === 'deload' ? 1 : Math.max(0, (x.fails || 0) - (o.outcome === 'fail' ? 1 : 0)), outcome: r.outcome, actual: r.actual, log: r.log, cz: careLoad(r.name).hit, prog: S.settings.advanced ? x.prog : undefined });
+      if (p.w === x.w && p.reps === x.reps && (p.fails || 0) === (x.fails || 0) && p.kind === r.next) { r.nx = o.nx; held = true; return null; }   // rien ne change : la suite prévue reste écrite, une autre correction pourra encore compter
+      return o.next === 'weight' && r.outcome !== 'fail' && r.w >= o.w && p.w < x.w ? null : p; };
     const same = (x) => (x.w ?? null) === (o.nx[0] ?? null) && x.reps === o.nx[1], mine = (S.templates.find((t) => t.id === s.tplId)?.exercises || []).filter((y) => norm(y.name) === norm(r.name)), ref = mine.find(same) || mine[0];
     let done = false, last: any = null;
     const put = (x) => {
       const p: any = next(x); if (!p) return; const was = { w: x.w, reps: x.reps, fails: x.fails, min: x.min, max: x.max };
       Object.assign(x, { w: p.w, reps: p.reps, fails: p.fails }); if (p.max) { x.min = p.min; x.max = p.max; }
       undo.push(() => Object.assign(x, was)); done = true; last = p;
-      if (!said.some((z) => z.startsWith(`${tr(r.name)} `))) said.push(`${tr(r.name)} ${p.w > 0 ? `${kg(p.w)} ${U()}` : `${p.reps} ${timed(r.name) ? 's' : 'reps'}`}`);
-      r.nx = [p.w ?? null, p.reps]; r.next = p.kind;
+      if ((p.w !== was.w || p.reps !== was.reps) && !said.some((z) => z.startsWith(`${tr(r.name)} `))) said.push(`${tr(r.name)} ${p.w > 0 ? `${kg(p.w)} ${U()}` : `${p.reps} ${timed(r.name) ? 's' : 'reps'}`}`);
+      r.nx = [p.w ?? null, p.reps]; r.next = p.kind; if (p.kind === 'own' && p.rise) r.rise = 1; else delete r.rise;
     };
     for (const t of S.templates) for (const x of t.exercises || []) if (norm(x.name) === norm(r.name) && !x.pre && x.prog !== 'manual' && same(x) && (!ref || sameSlot({ tplId: s.tplId }, ref, t, x))) put(x);
     // exercice hors programme (remplacement) : sa charge est retenue à part
@@ -206,11 +207,11 @@ export function reNext(old, s) {
       const from = [asStrong(x, ...(o.nx as [number, number])), asStrong(x, o.w, o.actual ?? o.reps)]; if (!from.some((f) => f.w === x.w && f.reps === x.reps)) continue;
       const was = { w: x.w, reps: x.reps, fails: x.fails, limit: x.limit, pre: x.pre }; asNow(x, { ...r, min: ref?.min, max: ref?.max }, last); undo.push(() => Object.assign(x, was));
     }
-    if (done) undo.push(() => { r.nx = o.nx; r.next = o.next; }); else if (moved && (ref?.pre || (ref && !same(ref)) || (!ref && lib && !same(lib)))) kept = true;
+    if (done) undo.push(() => { r.nx = o.nx; r.next = o.next; if (o.rise) r.rise = 1; else delete r.rise; }); else if (moved && (ref?.pre || (ref && !same(ref)) || (!ref && lib && !same(lib)))) kept = true;
   }
   const back = goalsBack();
-  if (undo.length || back) save();
-  if (undo.length) setTimeout(() => toast(tr('Prochaine fois : {x}', { x: said.join(', ') }), () => { undo.forEach((f) => f()); save(); render(); }), 400);
+  if (undo.length || back || held) save();
+  if (said.length) setTimeout(() => toast(tr('Prochaine fois : {x}', { x: said.join(', ') }), () => { undo.forEach((f) => f()); save(); render(); }), 400);
   else if (kept) setTimeout(() => toast(tr('La charge prévue ne change pas : vérifie-la dans ton programme')), 400);
   return said;
 }

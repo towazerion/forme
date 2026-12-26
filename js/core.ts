@@ -4,10 +4,12 @@ import { demoSlot, fillDemos } from './demo.ts';
 import { gearNow } from './away.ts';
 import { tplReady } from './cardio.ts';
 import { cycleRedFlag, cycleWater, cycleLate } from './cycle.ts';
-import { mamaKcal, postInfo, pregGain, mamaNoGoal, mamaQuiet } from './mama.ts';
-import { advisedNutrition, cueOf, kcalBounds, profileOf } from './plan.ts';
+import { mamaKcal, postInfo, pregGain, mamaNoGoal, mamaQuiet, mamaMode } from './mama.ts';
+import { advisedNutrition, cueOf, isMinor, kcalBounds, noDeficit, profileOf } from './plan.ts';
+import { plusOn } from './plus.ts';
+import { sickOn, careZones, afterLeft } from './care.ts';
 import { LOC, getLang, nf, own, pl, tr } from './i18n.ts';
-import { roundTo, liveW } from './session.ts';
+import { roundTo, liveW, comeback } from './session.ts';
 import { backupSoon } from './sync.ts';
 import { IC, ic, showSheet, toast } from './ui.ts';
 import { IMPORT_ALIAS } from './importcsv.ts';
@@ -25,7 +27,7 @@ import type { State, UiState } from './types.ts';
 
 export const KEY = 'forme.v3';
 /** Version de l'app, affichée en bas du Profil : majeure.mineure.correctif (à monter à chaque mise en ligne ; la construction en tire la VERSION du service worker). */
-export const APP_VERSION = '0.10.314';
+export const APP_VERSION = '0.10.315';
 export const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 
 /** Premier élément qui correspond (typé comme un champ : value, checked, dataset… sont disponibles). */
@@ -689,7 +691,9 @@ function stagnationN(name, all) {
   // v0.10.246 : la charge vient de monter, ou les séances suivaient un cycle : « Tu stagnes » sous « +2,5 kg » se contredisait
   if (res[res.length - 1].next === 'weight' || res.slice(-4).some((r) => r.pz)) return null;
   // v0.10.309 : l'app vient d'alléger (16 → 13 reps) et chaque séance remonte d'une rep : « Tu stagnes » sous « une rep de plus aujourd'hui » se contredisait. Au prochain raté, la carte revient
-  const lst = res[res.length - 1]; if (!all && (lst.next === 'deload' || (lst.next === 'reps' && lst.outcome !== 'fail' && res.slice(-4).some((r) => r.next === 'deload')))) return null;
+  const lst = res[res.length - 1]; if (!all && (lst.next === 'deload' || (['reps', 'own'].includes(lst.next) && lst.outcome !== 'fail' && res.slice(-4).some((r) => r.next === 'deload')))) return null;
+  // v0.10.315 : charge tenue par la personne (sans Forme+, ou progression manuelle) et réussie : personne n'a essayé plus lourd, ce n'est pas un blocage. Deux ratés sur quatre, si
+  const mine4 = res.slice(-4).filter((r) => r.outcome !== 'fail'); if (mine4.length > 2 && (res.slice(-8).some((r) => r.next === 'own') || mine4.every((r) => r.next === 'manual' || r.next === 'hold'))) return null;
   // assistance (charge négative, ex. tractions assistées) : moins d'assistance = mieux, et plus de reps = mieux aussi
   // v0.10.234 : dès qu'il y a eu de l'assistance, la même échelle jusqu'à zéro (sinon « tu stagnes » le jour où on s'en passe enfin)
   const aid = res.some((r) => r.w < 0), sc = (w, reps) => (aid ? (U() === 'lb' ? 220 : 100) + w : w || 1) * (1 + reps / 30);
@@ -773,7 +777,7 @@ export const RENAMED = {
 const RENAMED_N = Object.fromEntries(Object.entries(RENAMED).map(([a, b]) => [norm(a), b]));
 /** Nom actuel d'un exercice (un ancien nom est traduit, sans tenir compte des majuscules). */
 /** v0.9.69 · à remettre à zéro quand un exercice en remplace un autre en séance : charge d'avant, cycle, technique… */
-export const SWAP_RESET = { rest0: undefined, firstW: undefined, gap: undefined, gapF: undefined, limit: undefined, tech: undefined, ss: undefined, prog: undefined, base: undefined, back: undefined, bk: undefined, hs: undefined, pre: undefined, pz: undefined, prir: undefined, br: undefined, pw: undefined };   // v0.10.108 : pre aussi (sinon l'exercice remplaçant « rattrapait » la charge de l'ancien)
+export const SWAP_RESET = { up0: undefined, rest0: undefined, firstW: undefined, gap: undefined, gapF: undefined, limit: undefined, tech: undefined, ss: undefined, prog: undefined, base: undefined, back: undefined, bk: undefined, hs: undefined, pre: undefined, pz: undefined, prir: undefined, br: undefined, pw: undefined };   // v0.10.108 : pre aussi (sinon l'exercice remplaçant « rattrapait » la charge de l'ancien)
 export const exName = (n) => (typeof n === 'string' && own(RENAMED_N, norm(n))) || n;
 function renameExercises(d) {
   const fix = (o) => { if (!o) return; if (o.name) o.name = exName(o.name); if (o.orig) o.orig = exName(o.orig); };
@@ -949,7 +953,8 @@ export function sanitize(d) {
     if (st.plan !== undefined && !Array.isArray(st.plan)) delete st.plan;   // v0.10.128 : null aussi
     // v0.10.166 : prénom, langue, thème, unité… qui ne sont pas du texte → valeur par défaut (un prénom abîmé bloquait tous les onglets)
     for (const k of ['name', 'lang', 'theme', 'unit', 'goal', 'kcalSince', 'seasonStart']) if (st[k] != null && typeof st[k] !== 'string') delete st[k];
-    if (st.plus !== undefined) { const p = st.plus; if (!obj(p) || typeof p.on !== 'boolean') delete st.plus; else st.plus = { on: p.on, plan: p.plan === 'month' ? 'month' : 'year', since: /^\d{4}-\d\d-\d\d$/.test(p.since) ? p.since : '', at: Number.isFinite(+p.at) ? +p.at : 0 }; }   // v0.10.311
+    if (st.plus !== undefined) { const p = st.plus; if (!obj(p) || typeof p.on !== 'boolean') delete st.plus; else st.plus = { on: p.on, plan: p.plan === 'month' ? 'month' : 'year', since: /^\d{4}-\d\d-\d\d$/.test(p.since) ? p.since : '', at: Number.isFinite(+p.at) ? +p.at : 0, ...(day(p.trial) && p.trial >= '2026-01-01' && dk(fromKey(p.trial)) === p.trial ? { trial: p.trial } : {}) }; }   // v0.10.311 ; trial : v0.10.315
+    if (st.plusSeen !== undefined && !['soon', 'end'].includes(st.plusSeen)) delete st.plusSeen;
     if (st.prevProg !== undefined && !(obj(st.prevProg) && Array.isArray(st.prevProg.ids) && st.prevProg.ids.every((x) => typeof x === 'string'))) delete st.prevProg;
     if (st.badgesWon !== undefined) { if (!Array.isArray(st.badgesWon)) delete st.badgesWon; else if (!st.badgesWon.every((b) => typeof b === 'string')) st.badgesWon = st.badgesWon.filter((b) => typeof b === 'string'); }
     // v0.10.184 : journaux des objectifs et pauses du rang : une liste d'objets, sinon l'accueil plantait (« .find is not a function »)
@@ -1360,7 +1365,7 @@ export function dbHTML() {
   return `<div class="section-label">${tr('Mes haltères')} <span class="muted" style="text-transform:none;letter-spacing:0;font-weight:500">· ${tr('écart entre deux paires')}</span></div>
     <div class="seg gear-db" style="--cols:${steps.length}" role="group" aria-label="${tr('Mes haltères')}">${steps.map(([v, l, full]) => `<button class="${cur === v ? 'on' : ''}" aria-pressed="${cur === v}" aria-label="${full}" data-action="gear-db" data-k="step" data-v="${v}">${l}</button>`).join('')}</div>
     ${db ? `<p class="small muted" style="margin:10px 0 6px">${tr('La plus lourde')}</p><div class="chips">${[...new Set([...DB_MAX[U()], db.max])].sort((a, b) => a - b).map((m) => `<button class="chip ${db.max === m ? 'on' : ''}" aria-pressed="${db.max === m}" data-action="gear-db" data-k="max" data-v="${m}">${kgP(m)} ${U()}</button>`).join('')}</div><button class="chip db-one ${onePair() ? 'on' : ''}" aria-pressed="${onePair()}" data-action="gear-db" data-k="one">${db.step === db.max ? ic('check') : ''}${tr('C\'est ma seule paire')}</button>` : ''}
-    <p class="small muted" style="margin-top:6px">${db && db.step === db.max ? tr('Une seule paire : l\'app fait monter les reps, pas la charge.') : db ? tr('Paires de {a} à {b} : l\'app propose la paire la plus proche quand la charge prévue n\'existe pas.', { a: kgP(db.step), b: `${db.max} ${U()}` }) : tr('Salle bien équipée : toutes les charges sont possibles.')}</p>`;
+    <p class="small muted" style="margin-top:6px">${db && db.step === db.max ? tr('Une seule paire : on progresse en répétitions, pas en charge.') : db ? tr('Paires de {a} à {b} : l\'app propose la paire la plus proche quand la charge prévue n\'existe pas.', { a: kgP(db.step), b: `${db.max} ${U()}` }) : tr('Salle bien équipée : toutes les charges sont possibles.')}</p>`;
 }
 /** v0.9.71 · inventaire d'haltères : écart entre deux paires et la plus lourde (null = salle complète). */
 export const DB_STEPS = { kg: [1, 2, 2.5], lb: [2.5, 5] };
@@ -1452,7 +1457,7 @@ export function convertData(S, to) {
   for (const k of Object.keys(S.library || {})) { const l = S.library[k]; if (!l || typeof l !== 'object') continue; l.inc = inc(l.inc); l.w = plan(l.w, l.inc); if (l.pre != null) l.pre = plan(l.pre, l.inc); }
   for (const p of Object.values<any>(S.steps || {})) { const c = (v) => { const r = round2(v * f); return to === 'lb' || round2(r * LB) === round2(v) ? r : Math.round(v * f * 1000) / 1000; }; if (p?.s) p.s = c(p.s); if (p?.o) p.o = c(p.o); if (p?.l) p.l = p.l.map(c); }   // v0.10.238
   for (const s of S.sessions || []) for (const r of s.results || []) { r.w = hist(r.w); for (const l of r.log || []) l.w = hist(l.w); }
-  if (S.active?.items) for (const it of S.active.items) { it.inc = inc(it.inc); it.w = plan(it.w, it.inc); if (it.w0 != null) it.w0 = plan(it.w0, it.inc); if (it.base != null) it.base = plan(it.base, it.inc); if (it.back != null) it.back = plan(it.back, it.inc); if (it.pre != null) it.pre = plan(it.pre, it.inc); for (const l of it.log || []) l.w = hist(l.w); }
+  if (S.active?.items) for (const it of S.active.items) { it.inc = inc(it.inc); it.w = plan(it.w, it.inc); if (it.w0 != null) it.w0 = plan(it.w0, it.inc); if (it.base != null) it.base = plan(it.base, it.inc); if (it.back != null) it.back = plan(it.back, it.inc); if (it.pre != null) it.pre = plan(it.pre, it.inc); if (it.up0) it.up0 = { ...it.up0, w: plan(it.up0.w, it.inc) }; for (const l of it.log || []) l.w = hist(l.w); }
   S.settings.unit = to;
   alignLoads(S, '', true);   // v0.10.238 : sur les crans des machines, convertis eux aussi
 }
@@ -1513,9 +1518,11 @@ export function weightStatus() {
   // v0.10.231 : en maintien, seulement si le poids s'éloigne encore depuis trois semaines (un poids stabilisé un peu plus haut n'est pas une dérive)
   const k3 = addDays(k, -21), old = avg7(k3) ?? S.weights.filter((w) => w.date >= addDays(k, -35) && w.date <= addDays(k, -14)).sort((a, b) => Math.abs(daysBetween(a.date, k3)) - Math.abs(daysBetween(b.date, k3)))[0]?.kg;
   const drift = both && dir === 0 && old != null && Math.abs(A.kg - A.t) > 1.5 && Math.abs(B.kg - B.t) > 1.5 && (A.kg - old) * Math.sign(A.kg - A.t) >= (S.weights.filter((w) => w.date > addDays(k, -7) && w.date <= k).length >= 3 ? 0.4 : 0.8);   // une pesée isolée bouge plus qu'une moyenne
+  // v0.10.315 : en prise de poids, la balance descend vraiment depuis trois semaines (mêmes seuils) : ce n'est plus un simple retard
+  const lost = both && dir > 0 && old != null && old - A.kg >= (S.weights.filter((w) => w.date > addDays(k, -7) && w.date <= k).length >= 3 ? 0.4 : 0.8);
   const onPace = both && (A.kg - B.kg) * (dir || 1) >= (A.t - B.t) * (dir || 1) * 0.8;
   return { now, onPace, stale: stale > 14 ? stale : 0, target: t, gap: now != null && t != null ? now - (cur == null && lastW ? targetAt(lastW.date) ?? t : t) : null,   // v0.10.276 : sans pesée cette semaine, « 0,3 kg de retard » était fabriqué par le calendrier
-    dir, behind, ahead, drift, start: plan[0] || [...S.weights].sort((a, b) => a.date.localeCompare(b.date))[0], final: plan[plan.length - 1], today: S.weights.find((w) => w.date === k) };
+    dir, behind, ahead, drift, lost, start: plan[0] || [...S.weights].sort((a, b) => a.date.localeCompare(b.date))[0], final: plan[plan.length - 1], today: S.weights.find((w) => w.date === k) };
 }
 /** Lecture du poids par rapport au plan : « dans les temps », « 0,8 kg de retard », « stable »… et sa couleur. */
 export function weightTxt(W) {
@@ -1618,8 +1625,19 @@ export function nutritionAdvice(base = nutritionAdviceBase) {
   const adv: any = base();
   const W1 = adv && !adv.goal && !adv.low && adv.action !== 'goal-set' ? weightStatus() : null;   // v0.10.255 : « le poids ne descend pas » non plus, le premier jour des règles
   if (W1 && (adv.action === 'kcal-down' || (adv.ask && W1.dir >= 0 && W1.gap > 0) || (W1.dir < 0 && W1.behind && !cycleLate())) && typeof cycleWater === 'function' && cycleWater()) return { ...(adv.ask ? { ask: 1 } : {}), tone: 'info', text: tr('Tu es dans les jours de rétention d\'eau (avant et au début des règles) : le poids peut monter sans que ce soit du gras. On refait le point après tes règles.') };
-  return adv;
+  // v0.10.315 : maigre, ou malade, on ne propose jamais de manger moins
+  if ((adv?.action === 'kcal-down' || adv?.less) && (sickOn() || noDeficit(profileOf(), weightStatus().now))) return null;
+  // v0.10.315 · changer l'objectif d'après la balance, c'est le coach (Forme+). Seules les branches marquées adj ; tout le reste (santé, régularité, butées) est pour tous
+  return adv?.adj && !plusOn() ? { lock: 1, tone: 'info', text: ownAdvice(adv.adj), action: 'plan-go', label: tr('Revoir mon objectif') } : adv;
 }
+/** Sans Forme+ : ce qui se passe et quoi faire, sans nouveau chiffre. Jamais « mange moins » à qui veut perdre : sans plancher affiché, ce serait risqué. */
+const sore = () => careZones().some((z) => ['lowback', 'hip', 'knee', 'ankle'].includes(z.z)), frail = () => profileOf().age >= 70 || !!mamaMode() || !!comeback() || afterLeft() > 0, noWalk = () => sore() || frail();   // dos, hanche, genou, cheville à ménager : pas « marche plus »
+const ownAdvice = (k: string) => (k === 'fast' && frail() ? tr('Ton poids monte plus vite que prévu. Garde tes repas et tes protéines, et allonge plutôt la durée de ton objectif.')
+  : (k === 'loss' || k === 'up') && noWalk() ? tr(k === 'loss' ? 'Ton poids ne descend pas comme prévu, alors que tu tiens tes calories. Le calcul de départ est une estimation : allonge plutôt la durée de ton objectif.' : sore() ? 'Ton poids monte doucement ces dernières semaines. Tu pourras bouger un peu plus quand ta douleur sera passée.' : 'Ton poids monte doucement ces dernières semaines. Garde tes habitudes : on refait le point dans deux semaines.')
+  : k === 'gain' ? tr('Ton poids ne monte pas comme prévu, alors que tu tiens tes calories. Le calcul de départ est une estimation, et tu dépenses sans doute un peu plus : une collation de plus par jour peut suffire.')
+  : k === 'fast' ? tr('Ton poids monte plus vite que prévu, et trop vite, c\'est surtout du gras. Allège un peu tes repas, sans toucher aux protéines, ou allonge la durée de ton objectif.')
+  : k === 'loss' ? tr('Ton poids ne descend pas comme prévu, alors que tu tiens tes calories. Le calcul de départ est une estimation : marche un peu plus chaque jour, ou allonge la durée de ton objectif.')
+  : tr('Ton poids monte doucement ces dernières semaines. Marcher un peu plus chaque jour peut suffire à le garder stable.'));
 export function nutritionAdviceBase() {
   if (typeof mamaNoGoal === 'function' && mamaNoGoal()) return null;   // v0.10.246 : enceinte ou jeune maman : la balance ne donne pas de conseil
   const K = (n) => nf(n);   // v0.10.8 : 1 950 kcal, comme ailleurs (1,950 en anglais)
@@ -1644,6 +1662,8 @@ export function nutritionAdviceBase() {
   const upTo = Math.min(st.kcal + 200, hi), downTo = Math.max(st.kcal - 150, Math.ceil(lo / 50) * 50);
   const up = upTo > st.kcal ? { action: 'kcal-up', label: tr('Passer à {k} kcal', { k: K(upTo) }), kcal: upTo } : {}, down = downTo < st.kcal ? { action: 'kcal-down', label: tr('Passer à {k} kcal', { k: K(downTo) }), kcal: downTo } : {};
   const atFloor = !('action' in down), atTop = !('action' in up);
+  // v0.10.315 · un ajustement d'après la balance (Forme+). Avant 18 ans, ou poids sous le bas de la zone santé : le conseil et son bouton restent pour tous
+  const P0 = profileOf(), adj = (k: string) => (isMinor(P0) || noDeficit(P0, W.now) ? {} : { adj: k });
   // v0.10.283 : moins de 4 jours connus sur 14 (repas notés, ou Atteint / Presque / Non) : on demande, on ne change rien (2 150, 2 350, 2 550, 2 750 proposées à qui n'avait jamais rien noté). « Tu perds plus vite que prévu » reste. ask : l'accueil n'en parle pas
   const known = [...Array(14)].map((_, i) => addDays(dk(), -i)).filter((d) => S.food[d] || foodNoted(d)), blind = known.length < 4;
   const askPlan = { ask: 1, tone: 'info', text: tr('Ton poids ne suit pas encore le plan, mais je ne sais pas ce que tu manges : note 3 ou 4 jours, ou touche Atteint, Presque ou Non le soir.') };
@@ -1659,27 +1679,27 @@ export function nutritionAdviceBase() {
       if (loose) return { tone: 'warn', text: tr(pl(F.ok) ? 'Tu es sous la courbe, mais tu n\'as atteint tes {k} kcal que {n} jours sur 7. Avant d\'augmenter, vise la régularité.' : 'Tu es sous la courbe, mais tu n\'as atteint tes {k} kcal que {n} jour sur 7. Avant d\'augmenter, vise la régularité.', { k: K(st.kcal), n: F.ok }) };
       if (settled && before) return { tone: 'info', text: tr('Tu es sous la courbe, mais tu étais loin de tes calories la semaine d\'avant. Continue comme ces derniers jours : on fait le point dans une semaine.') };
       if (settled && atTop) return { tone: 'info', text: tr('Sous la courbe depuis 2 semaines, mais tes calories sont déjà au maximum conseillé : allonge plutôt la durée de ton objectif.') };
-      if (settled) return { tone: 'warn', text: tr('Sous la courbe depuis 2 semaines malgré tes calories : passe à {k} kcal. Par exemple {a} et {b} en plus.', { k: K(upTo), a: tr(dietOk('Lait entier') ? 'un grand verre de lait entier' : 'un grand verre de boisson au soja'), b: tr((st.avoid || []).includes('g') ? 'une banane' : '40 g de flocons d\'avoine') }), ...up };
+      if (settled) return { tone: 'warn', text: tr('Sous la courbe depuis 2 semaines malgré tes calories : passe à {k} kcal. Par exemple {a} et {b} en plus.', { k: K(upTo), a: tr(dietOk('Lait entier') ? 'un grand verre de lait entier' : 'un grand verre de boisson au soja'), b: tr((st.avoid || []).includes('g') ? 'une banane' : '40 g de flocons d\'avoine') }), ...up, ...(W.lost ? {} : adj('gain')) };
     }
-    if (W.ahead && wk.n >= 4 && wk.kcal > wk.aim * 1.1) return { tone: 'info', text: tr('Ton poids monte vite, et tu manges {a} kcal par jour pour {b} prévues : reviens à {b} avant de changer ton objectif.', { a: K(wk.kcal), b: K(wk.aim) }) };
+    if (W.ahead && wk.n >= 4 && wk.kcal > wk.aim * 1.1) return { less: 1, tone: 'info', text: tr('Ton poids monte vite, et tu manges {a} kcal par jour pour {b} prévues : reviens à {b} avant de changer ton objectif.', { a: K(wk.kcal), b: K(wk.aim) }) };
     if (W.ahead && settled && !atFloor && blind) return { ask: 1, tone: 'info', text: tr('Ton poids monte plus vite que prévu, mais je ne sais pas ce que tu manges : note 3 ou 4 jours, ou touche Atteint, Presque ou Non le soir.') };
-    if (W.ahead && settled && !atFloor) return { tone: 'info', text: tr('Tu prends du poids un peu vite, ce qui ajoute surtout du gras : passe à {k} kcal.', { k: K(downTo) }), ...down };
+    if (W.ahead && settled && !atFloor) return { tone: 'info', text: tr('Tu prends du poids un peu vite, ce qui ajoute surtout du gras : passe à {k} kcal.', { k: K(downTo) }), ...down, ...adj('fast') };
   } else if (W.dir < 0) {   // le poids doit descendre
     // v0.10.231 : déjà au bas de la zone santé (ancien objectif, ou 70 ans passés entre-temps) : on propose le maintien, pas de bouger plus
     if (A?.under) return { tone: 'info', text: tr(A.minor && A.bmi >= 18.5 ? 'Avant 18 ans, pas besoin de descendre plus : ton corps grandit encore. Passe en maintien.' : profileOf().age >= 70 ? 'Ton poids est déjà bas pour ta taille et ton âge : Forme ne propose pas de descendre plus. Passe en maintien.' : 'Ton poids est déjà bas pour ta taille : Forme ne propose pas de descendre plus. Passe en maintien.'), action: 'goal-set', label: tr('Passer en maintien'), g: 'fit' };
-    if (W.behind && (W.onPace || !settled)) return null;   // v0.10.255 : 14 jours, pas 7 (0,3 kg attendus en 9 jours se perdent dans les variations)
+    if (W.behind && (W.onPace || !settled || sickOn())) return null;   // v0.10.255 : 14 jours, pas 7 (0,3 kg attendus en 9 jours se perdent dans les variations)
     if (W.behind && blind) return askPlan;
     if (W.behind && loose && F.logged < 4) return { tone: 'warn', text: tr(pl(okIn) ? 'Le poids ne descend pas comme prévu, mais tu n\'as tenu tes {k} kcal que {n} jours sur les {m} notés. Avant de baisser, vise la régularité.' : 'Le poids ne descend pas comme prévu, mais tu n\'as tenu tes {k} kcal que {n} jour sur les {m} notés. Avant de baisser, vise la régularité.', N) };
     if (W.behind && loose) return { tone: 'warn', text: tr(pl(F.ok) ? 'Le poids ne descend pas comme prévu, mais tu n\'as tenu tes {k} kcal que {n} jours sur 7. Avant de baisser, vise la régularité.' : 'Le poids ne descend pas comme prévu, mais tu n\'as tenu tes {k} kcal que {n} jour sur 7. Avant de baisser, vise la régularité.', { k: K(st.kcal), n: F.ok }) };
     if (W.behind && settled && before) return { tone: 'info', text: tr('Le poids ne descend pas comme prévu, mais tu étais loin de tes calories la semaine d\'avant. Continue comme ces derniers jours : on fait le point dans une semaine.') };
-    if (W.behind && settled && atFloor) return { tone: 'info', text: tr('Le poids ne descend pas comme prévu, mais tes calories sont déjà au plus bas conseillé : bouge un peu plus (marche) ou allonge la durée de ton objectif.') };
-    if (W.behind && settled) return { tone: 'warn', text: tr('Le poids ne descend pas comme prévu depuis 2 semaines : passe à {k} kcal, en gardant les protéines.', { k: K(downTo) }), ...down };
+    if (W.behind && settled && atFloor) return { tone: 'info', text: noWalk() || isMinor(P0) ? tr('Ton poids ne descend pas comme prévu, alors que tu tiens tes calories. Le calcul de départ est une estimation : allonge plutôt la durée de ton objectif.') : tr('Le poids ne descend pas comme prévu, mais tes calories sont déjà au plus bas conseillé : bouge un peu plus (marche) ou allonge la durée de ton objectif.') };
+    if (W.behind && settled) return { tone: 'warn', text: tr('Le poids ne descend pas comme prévu depuis 2 semaines : passe à {k} kcal, en gardant les protéines.', { k: K(downTo) }), ...down, ...adj('loss') };
     if (W.ahead && settled && !atTop) return { tone: 'info', text: tr('Tu perds plus vite que prévu : au-delà, tu perds aussi du muscle. Remonte à {k} kcal.', { k: K(upTo) }), ...up };
   } else if (W.drift && settled) {
     if (W.gap > 0 ? atFloor : atTop) return null;
     // un poids qui descend sans être voulu reste signalé sur l'accueil, comme « tu perds plus vite que prévu » (72 ans, 3 kg en deux mois) ; il s'efface quand le poids se stabilise
     if (blind) return { ...(W.gap > 0 ? { ask: 1 } : {}), tone: 'info', text: W.gap > 0 ? tr('Ton poids monte plus vite que prévu, mais je ne sais pas ce que tu manges : note 3 ou 4 jours, ou touche Atteint, Presque ou Non le soir.') : tr('Ton poids descend sans que ce soit prévu, mais je ne sais pas ce que tu manges : note 3 ou 4 jours, ou touche Atteint, Presque ou Non le soir.') };
-    return W.gap > 0 ? { tone: 'info', text: tr('Le poids monte doucement : passe à {k} kcal pour rester stable.', { k: K(downTo) }), ...down } : { tone: 'info', text: tr('Le poids descend doucement : passe à {k} kcal pour rester stable.', { k: K(upTo) }), ...up };
+    return W.gap > 0 ? { tone: 'info', text: tr('Le poids monte doucement : passe à {k} kcal pour rester stable.', { k: K(downTo) }), ...down, ...adj('up') } : { tone: 'info', text: tr('Le poids descend doucement : passe à {k} kcal pour rester stable.', { k: K(upTo) }), ...up };
   }
   return null;
 }

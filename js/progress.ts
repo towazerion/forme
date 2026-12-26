@@ -1,5 +1,6 @@
 import { calm } from './duo.ts';
 import { compareDoor } from './compare.ts';
+import { plusLine, plusOn, plusQuiet } from './plus.ts';
 import { isStack, stepsTxt } from './steps.ts';
 import { weekFacts, weekSpan, upsOf } from './day.ts';
 import { versusLine, setsLine } from './live.ts';
@@ -19,7 +20,7 @@ import { howtoHTML } from './howto.ts';
 import { glassSlot } from './home.ts';
 import { levelCard } from './level.ts';
 import { mamaGainNote, pregInfo, mamaNoGoal, mamaQuiet } from './mama.ts';
-import { cueOf } from './plan.ts';
+import { cueOf, isMinor, profileOf } from './plan.ts';
 import { pauseCap, pauseOn, perWeekOf, weekLog, actCounts } from './rank.ts';
 import { chart, render } from './render.ts';
 import { shortGroup, bestE1rm, bestWeight, e1rm, loadTxt, memoOf, recoveryCard, repsOf, sideGap, comeback } from './session.ts';
@@ -121,7 +122,7 @@ export function strengthTab() {
     <select id="stat-ex" aria-label="${tr('Exercice')}">${names.map((n) => `<option value="${esc(n)}" ${n === UI.statEx ? 'selected' : ''}>${esc(tr(n))}</option>`).join('')}</select>
       ${strengthTiles(UI.statEx)}
       ${S.sessions.filter((s) => s.results.some((r) => r.name === UI.statEx && r.w > 0 && r.outcome !== 'skip')).length < 2 ? `<p class="small muted center" style="margin:14px 0 2px">${tr('La courbe commence à ta 2e séance avec cet exercice.')}</p>` : `<canvas class="chart" id="ch-ex" style="margin-top:12px"></canvas>
-      <div class="legend">${timed(UI.statEx) ? '' : `<span><i style="background:var(--brand)"></i>${tr('force max estimée')}</span>`}<span><i class="dash"></i>${tr('charge utilisée')}</span></div>`}
+      <div class="legend">${timed(UI.statEx) ? '' : `<span><i style="background:var(--brand)"></i>${tr('force max estimée')}</span>`}<span><i class="dash"></i>${tr('charge utilisée')}</span></div>${curveLine(statPts())}`}
       <button class="tinted block with-ic" data-action="ex-sheet" data-name="${esc(UI.statEx)}" style="margin-top:12px">${ic('trophy')}${tr('Records par reps et historique')}</button>
   </div>` : S.sessions.length ? '' : firstCard('Tes charges s\'afficheront ici', 'La courbe de chaque exercice et tes records : tout se remplit dès ta première séance.')}
   ${liftGoalsCard()}
@@ -129,7 +130,7 @@ export function strengthTab() {
   ${stuck.length ? `<div class="card"><h2>${tr('À surveiller')}</h2><p class="small muted" style="margin:2px 0 4px">${tr(pl(stuck.length) ? '{n} exercices sans progrès depuis 4 séances' : '{n} exercice sans progrès depuis 4 séances', { n: stuck.length })}</p>
     ${(UI.allStuck || stuck.length < 5 ? stuck : stuck.slice(0, 3)).map((n) => `<button class="list-item as-row" data-action="ex-sheet" data-name="${esc(n)}">${muscleBadge(groupOf(n), 28)}<span class="grow">${esc(tr(n))}</span>${ic('chevR', 'chev')}</button>`).join('')}
     ${stuck.length > 4 ? `<button class="plain block mini" data-action="more" data-k="allStuck" aria-expanded="${!!UI.allStuck}">${UI.allStuck ? tr('Voir moins') : tr('Voir les {n} exercices', { n: stuck.length })}</button>` : ''}
-    <p class="small muted" style="margin-top:10px">${tr('À ta prochaine séance, l\'app te proposera d\'alléger ou de changer d\'exercice. Vérifie aussi ton sommeil et tes calories.')}</p></div>` : ''}
+    <p class="small muted" style="margin-top:10px">${tr(plusOn() ? 'À ta prochaine séance, l\'app te proposera d\'alléger ou de changer d\'exercice. Vérifie aussi ton sommeil et tes calories.' : 'Vérifie déjà ton sommeil et tes calories. Tu peux aussi remplacer l\'exercice pendant ta séance.')}</p>${plusLine('unblock', tr('Voir quoi changer'))}</div>` : ''}
   <div class="two-doors"><button class="tinted with-ic" data-action="mx-open">${ic('scale')}${tr('Calculer mon max')}</button><button class="tinted with-ic" data-action="ex-browse">${ic('dumbbell')}${tr('Tous les exercices')}</button></div>`;
 }
 /** v0.10.261 · « Mes exercices » : une liste, deux lectures (ce que j'ai gagné, mes records). Au poids du corps : le plus de répétitions ou de secondes. */
@@ -357,7 +358,7 @@ export function weekRecap(seg = '') {
     return `<div class="card"><div class="row between recap-head"><h2>${tr('Bilan')}</h2>${seg}</div>${nav(tr('Semaine {x}', { x: weekSpan(w0) }), first < w0)}
     <div class="stats ${three(true, F.dW != null && !pregInfo(), F.kcal != null)}">${t(`${F.n}<small>/${F.goal}</small>`, tr(pl(F.goal) ? 'séances' : 'séance'), F.n >= F.goal)}
       ${F.dW == null || pregInfo() ? '' : t(`${F.dW > 0 ? '+' : ''}${bwN(F.dW)}<small>${BU()}</small>`, tr('poids (7 j)'), !mamaNoGoal() && wDir !== 0 && Math.sign(F.dW) === wDir)}
-      ${mamaQuiet() ? t(...didTile(S.sessions.filter((s) => s.date >= F.ws && s.date <= F.we).flatMap((s) => s.results || [])) as [any, any], false) : F.fresh ? t(F.fresh, tr(pl(F.fresh) ? 'exercices découverts' : 'exercice découvert'), true) : t(F.ups, tr(pl(F.ups) ? 'exercices en progrès' : 'exercice en progrès'), F.ups > 0)}
+      ${mamaQuiet() ? t(...didTile(S.sessions.filter((s) => s.date >= F.ws && s.date <= F.we).flatMap((s) => s.results || [])) as [any, any], false) : F.fresh ? t(F.fresh, tr(pl(F.fresh) ? 'exercices découverts' : 'exercice découvert'), true) : !F.ups && !plusOn() ? t(...didTile(S.sessions.filter((s) => s.date >= F.ws && s.date <= F.we).flatMap((s) => s.results || [])) as [any, any], false) : t(F.ups, tr(pl(F.ups) ? 'exercices en progrès' : 'exercice en progrès'), F.ups > 0)}
       ${F.kcal == null ? '' : t(nf(F.kcal), tr('kcal par jour'), false)}</div>
     ${F.gain && !mamaQuiet() ? `<div class="hint with-ic" style="margin-top:12px">${ic('up', 'ok')}<span>${esc(tr(F.gain.n))}${tr(' :')} ${F.gain.a} → ${F.gain.b}</span></div>` : ''}
     ${F.recs && !mamaQuiet() ? `<div class="hint with-ic" style="margin-top:12px">${ic('trophy', 'gold')}<span>${tr(pl(F.recs) ? '{n} records' : '{n} record', { n: F.recs })}</span></div>` : ''}</div>`;
@@ -378,7 +379,7 @@ export function weekRecap(seg = '') {
     <div class="stats ${three(res.length || ups, kgOn, eats)}">
       ${tile(calm(today) && nW < perWeekOf() ? `${nW}` : `${nW}<small>/${perWeekOf()}</small>`, tr(calm(today) && nW < perWeekOf() && !pl(nW) ? 'séance' : 'séances'), nW >= perWeekOf())}
       ${kgOn ? tile(`${dW >= 0 ? '+' : ''}${bwN(dW)}<small>${BU()}</small>`, tr('poids (7 j)'), !mamaNoGoal() && wDir !== 0 && Math.sign(round1(dW)) === wDir) : ''}
-      ${!res.length && !ups ? '' : mamaQuiet() ? tile(...didTile(res) as [any, any], false) : fresh ? tile(fresh, tr(pl(fresh) ? 'exercices découverts' : 'exercice découvert'), true) : tile(ups, tr(pl(ups) ? 'exercices en progrès' : 'exercice en progrès'), ups > 0)}
+      ${!res.length && !ups ? '' : mamaQuiet() ? tile(...didTile(res) as [any, any], false) : fresh ? tile(fresh, tr(pl(fresh) ? 'exercices découverts' : 'exercice découvert'), true)  : !ups && !plusOn() ? tile(...didTile(res) as [any, any], false) : tile(ups, tr(pl(ups) ? 'exercices en progrès' : 'exercice en progrès'), ups > 0)}
       ${eats ? tile(`${foodOk}<small>/${nDays}</small>`, tr(pl(nDays) ? 'jours à tes calories' : 'jour à tes calories'), foodOk === nDays) : ''}
     </div>
     ${recs && !mamaQuiet() ? `<div class="hint with-ic" style="margin-top:12px">${ic('trophy', 'gold')}<span>${tr(recs > 1 ? '{n} nouveaux records cette semaine' : '{n} nouveau record cette semaine', { n: recs })}</span></div>` : ''}
@@ -466,11 +467,26 @@ AFTER.progress = () => {
     chart('ch-measure', { title: tr(MEASURES.find(([x]) => x === k)?.[1] || 'Mesure'), unit: LEN(), labels: M.map((m) => fmtDate(m.date, { day: 'numeric', month: 'short', year: undefined })), series: [{ data: M.map((m) => lenV(m[k])), color: k === 'waist' ? '--orange' : '--green', width: 2.6 }] });
   }
   if (UI.statEx && $('#ch-ex')) {
-    const pts = curvePts(S.sessions.flatMap((s) => s.results.filter((r) => r.name === UI.statEx && r.w > 0 && r.outcome !== 'skip').map((r) => ({ date: s.date, id: s.id, r })))), held = timed(UI.statEx);   // exercice tenu : pas de force estimée, la courbe est celle de la charge
+    const pts = freeCut(statPts()).L, held = timed(UI.statEx);   // exercice tenu : pas de force estimée, la courbe est celle de la charge
     chart('ch-ex', { title: held ? `${tr(UI.statEx)}, ${tr('charge utilisée')}` : tr('Force estimée sur {x}', { x: tr(UI.statEx) }), unit: U(), labels: pts.map((p) => fmtDate(p.date, { day: 'numeric', month: 'numeric' })),
       series: [{ data: pts.map((p) => p.r.w), color: '--faint', dash: true, width: 1.8 }, ...(held ? [] : [{ data: pts.map((p) => e1rm(p.r)), color: '--brand', width: 2.8 }])] });
   }
 };
+/** v0.10.315 · Courbe de force sans Forme+ : les 3 derniers mois. Moins de 6 séances sur cette période (retour après une coupure, exercice rare) : les 6 dernières, pour ne jamais montrer une courbe vide.
+    Rien d'autre n'est coupé : séances, records et pesées restent entiers. cut : il y a une suite avant ; n : on montre les n dernières. */
+export const CURVE_DAYS = 91, CURVE_MIN = 6;
+export function freeCut<T extends { date: string }>(L: T[], full = plusOn(), today = dk()) {
+  const P = [...L].sort((a, b) => a.date.localeCompare(b.date)); if (full) return { L: P, cut: false, n: 0 };
+  const from = addDays(today, -CURVE_DAYS), f = P.findIndex((p) => p.date >= from), i = f < 0 ? P.length : f, k = Math.max(0, Math.min(i, P.length - CURVE_MIN));
+  return { L: P.slice(k), cut: k > 0, n: k < i ? P.length - k : 0 };
+}
+/** Sous une courbe coupée : ce qu'on voit, et où est la suite. Rien si toute la courbe est là. */
+function curveLine(L, name = '') {
+  const c = freeCut(L); if (!c.cut) return '';
+  const t = c.n ? tr('Tes {n} dernières séances', { n: c.n }) : tr('Les 3 derniers mois');
+  return plusQuiet() || isMinor(profileOf()) ? `<p class="small muted center">${t}</p>` : `<button class="plus-line" data-action="crv-all" data-name="${esc(name)}"><span class="grow">${tr('Voir toute la courbe')}</span><span class="plus-tag">Forme+</span>${ic('chevR', 'chev')}</button>`;
+}
+const statPts = () => curvePts(S.sessions.flatMap((s) => s.results.filter((r) => r.name === UI.statEx && r.w > 0 && r.outcome !== 'skip').map((r) => ({ date: s.date, id: s.id, r }))));
 /** v0.10.309 · Une courbe, un point par séance : le même exercice deux fois (léger puis lourd) compte pour sa meilleure série, comme le chiffre affiché au-dessus. Deux séances le même jour restent deux points. */
 export const curvePts = (L: { date: string; id?: string; r: any }[]) => { const by = new Map<string, any>(), v = (r) => e1rm(r) || topW(r) || 0; for (const p of L) { const k = p.id ?? p.date, o = by.get(k); if (!o || v(p.r) > v(o.r)) by.set(k, p); } return [...by.values()]; };
 
@@ -579,7 +595,7 @@ export function openExSheet(name, how = false) {
     </div>
     ${sideGap(name) ? `<div class="hint with-ic side-gap ${sideGap(name).weak ? 'warn' : ''}" style="margin-top:12px">${ic(sideGap(name).weak ? 'info' : 'check')}<span>${sideGap(name).weak ? tr('<b>Côté {s} plus faible</b> : {d} rep de moins par série en moyenne. Commence par lui et arrête l\'autre côté au même nombre.', { s: tr(sideGap(name).weak), d: dec(sideGap(name).d) }) : tr('<b>Gauche et droite équilibrés</b> sur tes dernières séries.')}</span></div>` : ''}
     ${!lest && curvePts(H.filter(({ r }) => e1rm(r))).length >= 2 ? `<div class="section-label" style="margin:16px 0 4px">${tr('Courbe')}</div><canvas class="chart" id="ch-exs"></canvas>
-      <div class="legend"><span><i style="background:var(--brand)"></i>${tr('force max estimée')}</span><span><i class="dash"></i>${tr('charge utilisée')}</span></div>` : ''}
+      <div class="legend"><span><i style="background:var(--brand)"></i>${tr('force max estimée')}</span><span><i class="dash"></i>${tr('charge utilisée')}</span></div>${curveLine(curvePts(H.filter(({ r }) => e1rm(r))), name)}` : ''}
     <div class="section-label" style="margin:16px 0 2px">${tr('Dernières fois')}</div>
     ${last.slice(0, 4).map(lastRow).join('')}${last.length > 5 ? `<button class="plain block" data-action="ex-last">${tr('Voir les {n} autres', { n: last.length - 4 })}</button><div hidden>${last.slice(4).map(lastRow).join('')}</div>` : last.slice(4).map(lastRow).join('')}
     ${recs.length > 1 ? `<div class="section-label" style="margin:16px 0 4px">${tr('Records par reps')}</div>
@@ -591,7 +607,7 @@ export function openExSheet(name, how = false) {
     ${own(S.customEx, norm(name)) ? `<div class="grid2 he-acts" style="margin-top:14px"><button class="tinted with-ic" data-action="cx-edit" data-name="${esc(name)}">${ic('sliders')}${tr('Modifier la fiche')}</button><button class="tinted danger-text" data-action="cx-del" data-name="${esc(name)}">${tr('Supprimer')}</button></div>` : ''}
     ${UI.pickFor === 'browse' ? `<button class="plain block" data-action="ex-browse-back" style="margin-top:10px">${tr('Retour à la liste')}</button>` : ``}`;
   showSheet();
-  const pts = lest ? [] : curvePts(H.filter(({ r }) => e1rm(r)));
+  const pts = lest ? [] : freeCut(curvePts(H.filter(({ r }) => e1rm(r)))).L;
   if (pts.length >= 2) setTimeout(() => chart('ch-exs', { title: tr('Force estimée sur {x}', { x: tr(name) }), unit: U(), labels: pts.map((p) => fmtDate(p.date, { day: 'numeric', month: 'numeric' })),
     series: [{ data: pts.map((p) => (p.r.w > 0 ? p.r.w : null)), color: '--faint', dash: true, width: 1.8 }, { data: pts.map((p) => e1rm(p.r)), color: '--brand', width: 2.8 }] }), 60);
 }

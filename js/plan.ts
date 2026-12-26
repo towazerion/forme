@@ -18,7 +18,7 @@ import { ic } from './ui.ts';
 // prot : g de protéines par kg · rate : kg par mois selon le niveau [débutant, intermédiaire, confirmé]
 export const GOALS = {
   muscle: { name: 'Prendre du muscle', short: 'Muscle', icon: 'dumbbell', dir: 1, kcal: 0.1, prot: 2.0, rate: [1.0, 0.7, 0.4],
-    desc: 'Tu manges un peu plus, tes charges montent petit à petit, tu te reposes : le muscle se construit.' },
+    desc: 'Tu manges un peu plus, tu montes tes charges petit à petit, tu te reposes : le muscle se construit.' },
   fat: { name: 'Perdre du gras', short: 'Perte de gras', icon: 'flame', dir: -1, kcal: -0.18, prot: 2.2, rate: [-1.6, -1.6, -1.2],
     desc: 'Tu manges un peu moins que tu ne dépenses, avec beaucoup de protéines : le gras baisse, le muscle reste.' },
   fit: { name: 'Rester en forme', short: 'Forme', icon: 'check', dir: 0, kcal: 0, prot: 1.6, rate: [0, 0, 0],
