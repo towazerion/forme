@@ -9,7 +9,7 @@ import { syncBell } from './feedlife.ts';
 import { logAppError } from './errors.ts';
 import { syncGate } from './friends.ts';
 import { ambient, ambientFor, fxOn, mountSpin, rootColors } from './fx.ts';
-import { skinCols } from './skins.ts';
+import { skinBg, skinCols } from './skins.ts';
 import { levelView } from './level.ts';
 import { renderTabs } from './main.ts';
 import { mamaBoot } from './mama.ts';
@@ -391,8 +391,13 @@ let skinned = false;
 /** v0.10.1 · couleurs de l'écran affiché (aussi appelé seul au changement de thème, sans redessiner la page). */
 export function repaintColors() {
   if (typeof ambientFor !== 'function') return;
-  const cols = ambientFor(document.body.dataset.screen, document.documentElement.classList.contains('dark')).cols;
+  const dark = document.documentElement.classList.contains('dark'), cols = ambientFor(document.body.dataset.screen, dark).cols;
   if (fxOn() || skinCols()) rootColors(cols); else if (skinned) rootColors(null);   // fond animé coupé : un thème choisi colore quand même tout
+  if (skinCols() || skinned) {   // v0.10.328 : le fond et la barre du téléphone prennent aussi la teinte du thème
+    const root = document.documentElement.style, bg = skinCols() ? skinBg(cols, dark) : '';
+    if (bg) root.setProperty('--bg', bg); else root.removeProperty('--bg');
+    document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]').forEach((m) => { m.content = bg || (dark ? '#050506' : '#f4f3f7'); });
+  }
   skinned = !!skinCols();   // avant de remplir l'écran : changer une couleur de la racine recalcule tout ce qu'il y a dessous
   [$('#view'), $('#topbar')].forEach((el) => pageColors(el, cols));
 }

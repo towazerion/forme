@@ -104,7 +104,7 @@ export const FX = (() => {
   /* ======================= Fond : aurore ======================= */
   const FS_AURORA = `precision highp float;
 varying vec2 vUv;
-uniform vec2 uRes; uniform float uTime, uDark, uFocus, uEnergy;
+uniform vec2 uRes; uniform float uTime, uDark, uFocus, uEnergy, uTint;
 uniform vec3 uC1, uC2, uC3; uniform vec2 uPtr;
 float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float noise(vec2 p){ vec2 i = floor(p), f = fract(p); vec2 u = f * f * (3. - 2. * f);
@@ -136,7 +136,14 @@ vec3 paint(vec4 L){
   if (uDark > .5) { vec3 c = L.rgb * .36; return vec3(.018, .017, .022) + mix(c, vec3(dot(c, vec3(.333))), .32); }
   return mix(vec3(.957, .952, .968), mix(L.rgb, vec3(1.), .25), min(L.a, 1.) * .42);
 }
-vec3 scene(vec2 p){ return paint(glow(p)); }
+/* v0.10.328 · thème choisi : toute la page prend ses couleurs, du haut vers le bas (uTint à 0 : rien ne change) */
+vec3 skin(vec2 p, vec4 L){
+  float w = fbm(p * 1.5 + vec2(uTime * .02, 4.)) - .5, y = clamp(p.y + w * .55, 0., 1.);
+  vec3 g = mix(mix(uC3, uC1, smoothstep(0., .55, y)), uC2, smoothstep(.5, 1., y));
+  if (uDark > .5) return vec3(.014, .013, .018) + g * g * .10 + g * .055 + L.rgb * .34;
+  return mix(mix(vec3(.975, .972, .98), g, .2), mix(L.rgb, vec3(1.), .18), min(L.a, 1.) * .42);
+}
+vec3 scene(vec2 p){ vec4 L = glow(p); vec3 c = paint(L); return uTint > .001 ? mix(c, skin(p, L), uTint) : c; }
 void main(){
   float asp = uRes.x / uRes.y;
   vec2 p = vec2((vUv.x - .5) * asp, vUv.y);
@@ -151,7 +158,7 @@ void main(){
     const { gl, U } = P;
     const host = o.host || canvas.parentElement;
     const s = { t: o.seed ?? Math.random() * 40, cs: colors(o.colors), dark: o.dark ? 1 : 0, focus: o.focus ?? 0.72, focusT: o.focus ?? 0.72,
-      ptr: [0.5, 0.5], ptrT: [0.5, 0.5], acc: 1, breathe: !!o.breathe, energy: 1, level: o.energy ?? 1, levelT: o.energy ?? 1 };
+      ptr: [0.5, 0.5], ptrT: [0.5, 0.5], acc: 1, breathe: !!o.breathe, energy: 1, level: o.energy ?? 1, levelT: o.energy ?? 1, tint: o.tint || 0, tintT: o.tint || 0 };
     const win = host === window;
     const rel = (e) => {
       const r = win ? { left: 0, top: 0, width: innerWidth, height: innerHeight } : host.getBoundingClientRect();
@@ -166,14 +173,15 @@ void main(){
       set colors(list) { setColors(s.cs, list); kick(); },
       set focus(v) { s.focusT = v; kick(); },
       set energy(v) { s.levelT = v; kick(); },
+      set tint(v) { s.tintT = v; kick(); },
       set breathe(v) { s.breathe = !!v; kick(); },
       set dark(v) { s.dark = v ? 1 : 0; it.dirty = true; kick(); },
       frame(dt) {
         if (!P.ready) return false;
         let more = stepColors(s.cs, dt);
         const kk = 1 - Math.exp(-dt * 7);
-        if (Math.abs(s.focusT - s.focus) + Math.abs(s.levelT - s.level) > 0.002) more = true;
-        s.focus += (s.focusT - s.focus) * kk; s.level += (s.levelT - s.level) * kk;
+        if (Math.abs(s.focusT - s.focus) + Math.abs(s.levelT - s.level) + Math.abs(s.tintT - s.tint) > 0.002) more = true; else s.tint = s.tintT;
+        s.focus += (s.focusT - s.focus) * kk; s.level += (s.levelT - s.level) * kk; s.tint += (s.tintT - s.tint) * kk;
         const k = 1 - Math.exp(-dt * 2.5);
         const dx = s.ptrT[0] - s.ptr[0], dy = s.ptrT[1] - s.ptr[1];
         if (Math.abs(dx) + Math.abs(dy) > 0.002) more = true;
@@ -182,14 +190,14 @@ void main(){
         s.energy = s.level * (s.breathe && !reduced ? 0.86 + 0.14 * Math.sin(s.t * 1.1) : 1);
         s.acc += dt;
         if (!more && !it.dirty) return false;
-        const moving = s.cs.k < 1 || Math.abs(s.focusT - s.focus) + Math.abs(s.levelT - s.level) > 0.01;
+        const moving = s.cs.k < 1 || Math.abs(s.focusT - s.focus) + Math.abs(s.levelT - s.level) + Math.abs(s.tintT - s.tint) > 0.01;
         it.slow = !moving && Math.abs(dx) + Math.abs(dy) < 0.01;
         if (s.acc < (moving ? 0 : 1 / 30 - 0.006) && !it.dirty) return true;       // 30 images/s suffisent pour un fond flou immobile
         s.acc = 0; it.dirty = false;
         fit(canvas, gl, o.scale || 0.5, 2);
         const [c1, c2, c3] = s.cs.cur;
         gl.uniform2f(U.uRes, canvas.width, canvas.height);
-        gl.uniform1f(U.uTime, s.t); gl.uniform1f(U.uDark, s.dark); gl.uniform1f(U.uFocus, s.focus); gl.uniform1f(U.uEnergy, s.energy);
+        gl.uniform1f(U.uTime, s.t); gl.uniform1f(U.uDark, s.dark); gl.uniform1f(U.uFocus, s.focus); gl.uniform1f(U.uEnergy, s.energy); gl.uniform1f(U.uTint, s.tint);
         gl.uniform3fv(U.uC1, c1); gl.uniform3fv(U.uC2, c2); gl.uniform3fv(U.uC3, c3);
         gl.uniform2f(U.uPtr, s.ptr[0], s.ptr[1]);
         gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -641,13 +649,13 @@ export function ambient() {
   watchFps();
   if (!AMB.bg) {
     const c = document.getElementById('fx-bg');
-    AMB.bg = c ? FX.aurora(c, { host: window, colors: cols, dark, focus, energy, scale: 0.5, onready: () => document.body.classList.add('fx-on') }) : null;
+    AMB.bg = c ? FX.aurora(c, { host: window, colors: cols, dark, focus, energy, tint: skinCols() ? 1 : 0, scale: 0.5, onready: () => document.body.classList.add('fx-on') }) : null;
     if (!AMB.bg) return;
     c.addEventListener('fx-lost', () => { AMB.bg = null; document.body.classList.remove('fx-on'); }, { once: true });
   }
   const key = cols.join() + dark;
   if (key !== AMB.key) { AMB.bg.colors = cols; AMB.key = key; }
-  AMB.bg.dark = dark; AMB.bg.focus = focus; AMB.bg.energy = energy;
+  AMB.bg.dark = dark; AMB.bg.focus = focus; AMB.bg.energy = energy; AMB.bg.tint = skinCols() ? 1 : 0;
   AMB.bg.breathe = document.body.classList.contains('has-timer');
   mountGlass(document, cols, dark, objOf(groups));
 

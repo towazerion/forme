@@ -1,4 +1,4 @@
-import { $, S, UI, save } from './core.ts';
+import { $, S, UI, save, smooth } from './core.ts';
 import { ambient } from './fx.ts';
 import { tr } from './i18n.ts';
 import { plusAsk, plusOn } from './plus.ts';
@@ -11,7 +11,7 @@ import { buzz, ic, showSheet } from './ui.ts';
 const cur = () => (skinCols() ? String(S.settings.skin) : '');
 export const skinName = () => { const v = cur(); return tr(!v ? 'D\'origine' : mineOf(v) ? 'Le mien' : SKINS.find((x) => x.id === v)!.n); };
 const hues = () => mineOf(S.settings.skin) || UI.skinMy || [265, 330];
-const tile = (v: string, n: string, c: string[], on: boolean) => `<button class="skin ${on ? 'on' : ''}" data-action="skin-set" data-v="${v}" aria-pressed="${on}"><i aria-hidden="true" style="--c1:${c[0]};--c2:${c[1]};--c3:${c[2]}"><u>${on ? ic('check') : ''}</u></i><span>${tr(n)}</span></button>`;
+const tile = (v: string, n: string, c: string[], on: boolean) => `<button class="skin ${on ? 'on' : ''}" data-action="skin-set" data-v="${v}" aria-pressed="${on}"><i aria-hidden="true" class="${v ? 'dyed' : ''}" style="--c1:${c[0]};--c2:${c[1]};--c3:${c[2]}"><u>${on ? ic('check') : ''}</u></i><span>${tr(n)}</span></button>`;
 const slide = (i: number, t: string, h: number) => `<label class="skin-hue"><span>${tr(t)}</span><input type="range" min="0" max="359" step="1" value="${h}" data-hue="${i}"></label>`;
 const inner = () => { const v = cur(), my = hues(), mine = !!mineOf(v);
   return `<div class="skin-grid" role="group" aria-label="${tr('Thèmes de couleurs')}">${tile('', 'D\'origine', ['#ff5d73', '#7a7bff', '#34c46e'], !v)}${SKINS.map((x) => tile(x.id, x.n, x.c, v === x.id)).join('')}${tile('my', 'Le mien', mineCols(my[0], my[1]), mine)}</div>
@@ -35,5 +35,5 @@ function put(v: string) {
 export function openSkins() { $('#sheet-title').textContent = tr('Couleurs'); $('#sheet-body').innerHTML = `${plusTag() ? `<p class="skin-tag">${plusTag()}</p>` : ''}${skinsHTML()}`; showSheet(); skinWire(); }
 export const ACTIONS_THEME: Record<string, (el: any) => any> = {
   'skin-open': () => openSkins(),
-  'skin-set': (el) => { const t = el.dataset.v || '', v = t === 'my' ? (mineOf(cur()) ? cur() : `my:${hues().join(',')}`) : t; if (!v || v === cur()) return put(v); const had = plusOn(); plusAsk('theme', () => { put(v); if (!had && mineOf(v)) openSkins(); }); },
+  'skin-set': (el) => { const t = el.dataset.v || '', v = t === 'my' ? (mineOf(cur()) ? cur() : `my:${hues().join(',')}`) : t; if (!v || v === cur()) return put(v); const had = plusOn(); plusAsk('theme', () => { put(v); if (!had && mineOf(v)) openSkins(); if (mineOf(v)) document.querySelector('.skins .skin-mine')?.scrollIntoView?.({ block: 'center', behavior: smooth() }); }); },
 };

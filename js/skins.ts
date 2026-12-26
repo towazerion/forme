@@ -1,14 +1,21 @@
 import { S } from './core.ts';
-/* v0.10.326 · Thèmes de couleurs : trois lumières qui remplacent celles du moment, partout dans l'app.
+/* v0.10.326 · Thèmes de couleurs : trois lumières qui remplacent celles du moment, partout dans l'app. Depuis la 0.10.328, elles teintent aussi tout le fond.
+   La première colore les boutons : assez sombre pour un texte blanc (un test le mesure).
    Sans thème (S.settings.skin vide), rien ne change : les couleurs suivent l'écran et la séance.
    Les écrans sont dans theme.ts ; ici, rien que des couleurs, lues par fx.ts dès le démarrage. */
 export const SKINS: { id: string; n: string; c: [string, string, string] }[] = [
+  { id: 'couchant', n: 'Couchant', c: ['#d9443f', '#ff9440', '#9a4dff'] },
+  { id: 'boreale', n: 'Boréale', c: ['#0f9168', '#8a5cff', '#22b8d8'] },
+  { id: 'bonbon', n: 'Bonbon', c: ['#d93a94', '#48b9ff', '#b06bff'] },
   { id: 'ocean', n: 'Océan', c: ['#2673f2', '#1ba8d6', '#5f6bff'] },
   { id: 'foret', n: 'Forêt', c: ['#1b9359', '#7ab83c', '#17a398'] },
   { id: 'braise', n: 'Braise', c: ['#e8433a', '#ff8a2a', '#ff4d8a'] },
   { id: 'rose', n: 'Rose', c: ['#e23f8b', '#ff7ab8', '#b45bff'] },
   { id: 'lavande', n: 'Lavande', c: ['#8159f5', '#c86bff', '#6d8bff'] },
   { id: 'menthe', n: 'Menthe', c: ['#0c9094', '#34c49a', '#2bb5dc'] },
+  { id: 'minuit', n: 'Minuit', c: ['#4353d2', '#4a5fdc', '#8658e6'] },
+  { id: 'or', n: 'Or', c: ['#a8720a', '#f2b632', '#e0913a'] },
+  { id: 'cafe', n: 'Café', c: ['#96603c', '#cf9a68', '#b07a62'] },
   { id: 'ardoise', n: 'Ardoise', c: ['#64748b', '#94a3b8', '#7c8aa5'] },
 ];
 const lin = (v: number) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
@@ -24,3 +31,5 @@ export const mineOf = (v: any): [number, number] | null => { const m = /^my:(\d{
 export function skinCols(v: any = S.settings?.skin): [string, string, string] | null {
   if (!v) return null; const my = mineOf(v); return my ? mineCols(...my) : SKINS.find((x) => x.id === v)?.c || null;
 }
+/** v0.10.328 · le fond uni qui va avec un thème (barre du téléphone, fond sans animation) : la même teinte que le haut de la page animée. */
+export const skinBg = (c: string[], dark: boolean) => { const at = (i: number) => parseInt(c[1].slice(i, i + 2), 16) / 255; return `#${[1, 3, 5].map((i, k) => { const v = at(i), b = dark ? [0.014, 0.013, 0.018][k] + v * v * 0.1 + v * 0.055 : [0.975, 0.972, 0.98][k] * 0.8 + v * 0.2; return Math.round(b * 255).toString(16).padStart(2, '0'); }).join('')}`; };

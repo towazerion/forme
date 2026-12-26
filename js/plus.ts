@@ -69,7 +69,7 @@ export const PLUS: { k: PlusKey; g: 'coach' | 'train' | 'food' | 'look' | 'style
   { k: 'month', g: 'look', ic: 'calendar', t: 'Bilan du mois', s: 'Ce qui monte, ce qui stagne, quoi faire', d: 'Ce qui monte, ce qui stagne, muscle par muscle, et quoi faire le mois prochain.', a: ['bm-open'] },
   { k: 'year', g: 'look', ic: 'trophy', t: 'Bilan de l\'année', s: 'Tes records et tes habitudes en détail', d: 'Ton année en entier : tes records, tes meilleures semaines, tes habitudes.', a: ['by-open'] },
   { k: 'photos', g: 'look', ic: 'camera', t: 'Avant / après', s: 'Deux photos, un curseur', d: 'Deux photos de ton choix, l\'une sur l\'autre, avec un curseur.', a: ['pc-open'] },
-  { k: 'theme', g: 'style', ic: 'palette', t: 'Thèmes de couleurs', s: 'Sept thèmes, et le tien', d: 'Sept thèmes, et le tien avec deux couleurs au choix. Celui que tu choisis reste, même si tu arrêtes.', a: ['skin-open'] },
+  { k: 'theme', g: 'style', ic: 'palette', t: 'Thèmes de couleurs', s: 'Treize thèmes, et le tien', d: 'Treize thèmes, et le tien avec deux couleurs au choix. Celui que tu choisis reste, même si tu arrêtes.', a: ['skin-open'] },
 ];
 /** Avant 18 ans, « Ta vraie dépense » ne donne jamais de chiffre (spend.ts) et les conseils de calories sont gratuits (nutritionAdvice) : on ne les promet pas. */
 export const plusList = () => PLUS.filter((x) => (!['spend', 'kcal'].includes(x.k) || !isMinor(profileOf())) && (x.k !== 'level' || !!levelUpState()));   // plus de niveau au-dessus : on ne le promet pas
@@ -86,7 +86,7 @@ export const PLUS_VS: [string, string, string, string][] = [
   ['sliders', 'Techniques avancées', 'Drop set, repos-pause, et ta règle de progression par exercice', 'superset, série au max et top set'],
   ['progress', 'Tes progrès', 'Courbes depuis le début, muscles à la loupe, bilans, avant / après', 'tout l\'historique, tes records, 3 mois de courbes'],
   ['plus', 'Ce que tu crées', 'Exercices et recettes sans limite, 5 objectifs de charge', '3 exercices, 5 recettes, 2 objectifs à la fois'],
-  ['palette', 'Les couleurs', 'Sept thèmes, et le tien', 'les couleurs d\'origine, clair ou sombre'],
+  ['palette', 'Les couleurs', 'Treize thèmes, et le tien', 'les couleurs d\'origine, clair ou sombre'],
 ];
 /** Ce que Forme garde gratuit, dit en clair sur l'écran de l'offre. */
 export const PLUS_FREE = [

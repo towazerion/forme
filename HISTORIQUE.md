@@ -2,6 +2,7 @@
 
 La plus récente en haut. Le fonctionnement de l'app est décrit dans le [README](README.md).
 
+- **Treize thèmes, sur toute la page (v0.10.328)** : Les thèmes teintent maintenant tout le fond de l'app, pas seulement les boutons, et six nouveaux arrivent : Couchant, Boréale, Bonbon, Minuit, Or et Café. Les couleurs d'origine ne changent pas
 - **Ce que tu crées : une limite en gratuit (v0.10.327)** : En gratuit : 3 exercices perso, 2 objectifs de charge à la fois et 5 recettes à toi, sans limite (5 objectifs) avec Forme+ ; tout ce qui existe déjà reste, et rien n'est arrêté pendant une séance
 - **Thèmes de couleurs et Forme+ mieux rangé (v0.10.326)** : Sept thèmes de couleurs, et le tien avec deux couleurs au choix (Forme+) ; Forme+ est rangé en cinq onglets, et le comparatif montre toutes les différences
 - **Course et techniques dans Forme+ (v0.10.325)** : La course après 30 min (endurance, fractionné) et les techniques avancées (drop set, repos-pause, progression au choix) se commencent avec Forme+ ; ce qui est déjà commencé continue, « De zéro à 30 min » et la séance express restent gratuits

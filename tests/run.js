@@ -13716,6 +13716,13 @@ test('thèmes (v0.10.326) : choisir demande Forme+, revenir est libre, le thème
   const low = [...T.SKINS.map((x) => [x.id, x.c[0]]), ...Array.from({ length: 36 }, (_, i) => [i * 10, T.mineCols(i * 10, 0)[0]])].filter(([, c]) => white(c) < 4.5).map(([k, c]) => `${k} ${white(c).toFixed(2)}`); expect(low, [], 'boutons :');
 }));
 
+test('thèmes (v0.10.328) : treize thèmes différents, tous annoncés ; le fond se teinte, le texte gris reste lisible dessus, et les couleurs d\'origine rendent le fond d\'origine', () => smKeepS(() => {
+  expect([T.SKINS.length, new Set(T.SKINS.map((x) => x.id)).size, new Set(T.SKINS.map((x) => x.c.join())).size], [13, 13, 13]); expect(/^Treize thèmes/.test(T.PLUS.find((x) => x.k === 'theme').s), true); expect(['ocean', 'foret', 'braise', 'rose', 'lavande', 'menthe', 'ardoise'].filter((k) => !T.SKINS.some((x) => x.id === k)), [], 'un thème déjà choisi reste :');
+  const over = (bg, fg, a) => `#${[1, 3, 5].map((i, k) => Math.round(parseInt(bg.slice(i, i + 2), 16) * (1 - a) + fg[k] * a).toString(16).padStart(2, '0')).join('')}`, ct = (a, b) => { const [x, y] = [T.lumOf(a), T.lumOf(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+  const all = [...T.SKINS.map((x) => [x.id, x.c]), ...Array.from({ length: 36 }, (_, i) => [i * 10, T.mineCols(180, i * 10)])], bad = [];
+  for (const [k, c] of all) for (const dark of [false, true]) { const b = T.skinBg(c, dark), r = ct(b, dark ? over(b, [245, 242, 255], 0.72) : over(b, [21, 19, 27], 0.68)); if (!(r >= 4.5)) bad.push(`${k} ${dark} ${r.toFixed(2)}`); if (dark ? T.lumOf(b) > 0.06 : T.lumOf(b) < 0.6) bad.push(`${k} ${b}`); } expect(bad, []);
+}));
+
 test('limites (v0.10.327) : 3 exercices perso, 2 objectifs, 5 recettes en gratuit ; un de plus demande Forme+, le reste se modifie, supprimer libère ; jamais en séance, en notant le passé ni quand on se soigne', () => smKeepS(() => {
   const cx = (n) => Object.fromEntries(Array.from({ length: n }, (_, i) => [`perso ${i}`, { name: `Perso ${i}`, g: 'Pectoraux', equip: 'm', pattern: 'iso' }])), lg = (n, done) => Array.from({ length: n }, (_, i) => ({ id: `g${i}`, x: 'Chest press', w: 90 + i, r: 5, at: today, s0: 50, ...(done ? { done: today } : {}) })), rc = (n) => Array.from({ length: n }, (_, i) => ({ id: `r${i}`, name: `R${i}`, n: 1, ing: [['Riz', 100, 130, 2, 28, 0]], steps: [] }));
   const go = (plus, set, act, d = {}, more = () => {}) => { smGym({ plus }, {}); T.UI.pickFor = null; T.UI.plusFrom = ''; Object.assign(T.S, set); more(); const t = feuille311(() => (T.ACTIONS[act] || T.ACTIONS_REC[act])({ dataset: d })).t; T.UI.cx = T.UI.rcE = T.UI.lgE = null; return t === 'Forme+' ? 'offre' : t ? 'ouvert' : ''; };
