@@ -49,6 +49,7 @@ import './demogear.ts';   // v0.10.243 : matériel et muscle dans les démos
 import './find.ts';   // v0.10.247 : chercher dans Forme
 import './other.ts';   // v0.10.242 : la feuille « Autre séance »
 import './plus.ts';   // v0.10.311 : Forme+
+import './plusoffer.ts';   // v0.10.320 : les écrans de Forme+
 import './made.ts';   // v0.10.311 : « Séance sur mesure » (Forme+)
 import './menu.ts';   // v0.10.311 : « Que manger maintenant ? » et menu de la semaine
 import './spend.ts';   // v0.10.311 : « Ta vraie dépense »

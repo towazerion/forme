@@ -84,6 +84,7 @@ export interface UiState {
   justSet?: any;
   lastFoodDay?: any;
   lastOpen?: any;
+  plusAt?: number;   // v0.10.320 : heure du dernier écran de Forme+ venu de lui-même (plus.ts › stray)
   autoAt?: any;   // heure de la dernière validation automatique d'un exercice (strayTap, js/main.ts)
   mKey?: any;
   mamaBreast?: any;
@@ -231,6 +232,7 @@ export interface Settings {
   plus?: { on: boolean; plan: 'year' | 'month'; since: string; at: number; trial?: string };   // v0.10.311 : Forme+ (js/plus.ts) ; v0.10.315 : trial = premier jour de l'essai offert
   plusFree?: string;     // v0.10.317 : depuis ce jour, la personne regarde la version gratuite pendant ses jours offerts (à part de plus : ce choix ne doit jamais l'emporter sur un abonnement)
   plusSeen?: 'soon' | 'end';   // v0.10.315 : fin d'essai déjà annoncée sur l'accueil
+  plusPop?: { hi?: string; end?: string; up?: string[]; me?: string };   // v0.10.320 : pleins écrans de Forme+ venus d'eux-mêmes : « Ton mois offert », « Ton mois avec Forme+ », puis chaque invitation ; me : le dernier jour où la personne a ouvert l'offre elle-même (jours ; js/plus.ts › plusMay). À part de plus, dont la date départage deux appareils
   prevProg?: { ids: string[]; n: number };   // v0.10.278 : séances en rotation avant le dernier changement de programme
   goalAsk?: string;      // v0.10.276 : jour de la réponse à « Viser 2 par semaine ? »
   bkTop?: string;        // v0.10.276 : jour où la carte de sauvegarde a été montrée en haut

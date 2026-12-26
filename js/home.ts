@@ -4,7 +4,7 @@ import { GOALS } from './plan.ts';
 import { miniHero } from './pace.ts';
 import { setsHTML } from './foodlog.ts';
 import { softDay, dayPlan, myDays, planSub, restMoves, weekCard, weekLeft1, leftN, goalFit, goalFitHTML } from './day.ts';
-import { VIEWS } from './consts.ts';
+import { AFTER, VIEWS } from './consts.ts';
 import { CARDIO, cardioGroups, cdSoft, cdSub, stageRows, stageTxt, timelineHTML, tplDuration, trackBlocks, trackOf, cdBackTxt, cdPlan, mamaCdTxt, cdSwap, tplReady } from './cardio.ts';
 import { bedHero, careHeroNote, sickOn, recovLeft } from './care.ts';
 import { LOC, getLang, pl, tr, nf } from './i18n.ts';
@@ -15,7 +15,7 @@ import { BASE, EN_FOOD_WORDS } from './foods.ts';
 import { RECIPES, WORDS, contentOk, loadContent } from './content.ts';
 import { mealTextHTML, tableRow, usualRow } from './mealtext.ts';
 import { lfLineHTML } from './menu.ts';
-import { trialCard } from './plus.ts';
+import { plusSoon, trialCard } from './plus.ts';
 import { forme, mineRecs, recOk, recOpen, recRow } from './recipes.ts';
 import { onlineHomeInvite } from './friends.ts';
 import { levelChip } from './level.ts';
@@ -54,6 +54,7 @@ export function lumi(mood = 'happy', size = 96, cls = '') {
 }
 
 /** v0.10.315 · sous la séance : l'essai offert, sinon le bilan de la semaine passée ; une seule carte à la fois. */
+AFTER.home = () => { plusSoon('end'); };   // v0.10.320 : la fin des jours offerts a son écran, une fois, et c'est plus.ts qui décide
 export const homeNews = (today = dk(), tc = trialCard(today)) => tc || weekCard(today);
 /** Emplacement d'objet en verre 3D (js/fx.ts) ; sans WebGL, le logo s'affiche à la place. */
 export const glassSlot = (key, cls = '', attrs = '') => `<div class="glass-obj ${cls}" data-glass="${key}" ${attrs}><img class="glass-fb" src="icons/icon.svg" alt=""></div>`;

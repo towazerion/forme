@@ -64,7 +64,7 @@ const rises = (L: ExRow[]) => L.map((x) => x.prog).filter(Boolean).sort((a, b) =
 export const progTxt = (g: Prog) => (g.k === 'kg' ? `${ld(Math.round(g.a * 2) / 2)} → ${ld(Math.round(g.b * 2) / 2)} ${U()}` : g.k === 'lest' ? `+${ld(g.a)} → +${ld(g.b)} ${U()}` : `${g.a} → ${g.b} ${g.k === 's' ? 's' : tr('reps')}`);
 
 /** Séances de cardio et sorties d'une période (même compte que la carte « Cardio »). */
-function cardioIn(from: string, to: string) {
+export function cardioIn(from: string, to: string) {
   const L = S.sessions.filter((s) => s.cardio && s.date >= from && s.date <= to), A = Object.keys(S.activities || {}).filter((d) => d >= from && d <= to).flatMap((d) => actsOf(d).filter((a) => a?.out || CARDIO[a?.sport]));
   return { n: L.length + A.length, min: Math.round(L.reduce((t, s) => t + (s.duration || 0), 0) / 60) + A.reduce((t, a) => t + (+a.min || 0), 0), km: cardioKm(from, to) };
 }

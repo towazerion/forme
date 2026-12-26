@@ -49,7 +49,7 @@ import { ACTIONS_TOOLS, mxInput } from './tools.ts';
 import { ACTIONS_REC, recInput } from './recipes.ts';
 import { ACTIONS_HIST, edSheet, histPick, redoRecords, edLeave } from './histedit.ts';
 import { ACTIONS_PROG } from './proglib.ts';
-import { TRIAL_DAYS, ACTIONS_PLUS, plusAsk, plusHello, plusOn, trialStart } from './plus.ts';
+import { TRIAL_DAYS, ACTIONS_PLUS, plusAsk, plusHello, plusNudge, plusOn, plusSoon, trialStart } from './plus.ts';
 import { ACTIONS_MENU } from './menu.ts';
 import { ACTIONS_SPEND } from './spend.ts';
 import { ACTIONS_REVIEW } from './review.ts';
@@ -385,6 +385,7 @@ export function obFinish(apply) {
   if (!S.sessions.length) S.settings.news = NEWS_N;   // nouvelle personne : rien n'est « nouveau » pour elle
   S.onboarded = true; trialStart(); UI.ob = 0; UI.obP = null; UI.obOpen = false; keepOldRank();   // v0.10.245 : jamais d'« ancien rang » pour un nouveau
   save(); render(true); renderOnboard();
+  if (first && plusNudge('hi')) return;   // v0.10.320 : « Ton mois offert » dit aussi que le programme est prêt
   if (apply) toast(first ? tr('Programme prêt, {x} !', { x: S.settings.name || tr('bienvenue') }) : tr('Programme et nutrition refaits'), undo ? undo() : undefined);
 }
 
@@ -713,7 +714,7 @@ export const ACTIONS = {
   },
   // v0.10.168 : un double toucher sur « Suivant » ne saute pas d'étape et ne termine pas la présentation sans montrer le plan
   'ob-end': () => { if (Date.now() - obAt < 400) return; obFinish(true); },
-  'ob-skip': () => { const goal = UI.obP?.goal; UI.obP = { ...obDraft(), ...(goal ? { goal } : {}) }; obFinish(true); toast(tr('Programme de départ créé : tout se règle dans Profil')); },
+  'ob-skip': () => { const goal = UI.obP?.goal; UI.obP = { ...obDraft(), ...(goal ? { goal } : {}) }; obFinish(true); if ($('#sheet')?.hidden !== false) toast(tr('Programme de départ créé : tout se règle dans Profil')); },
   'ob-close': () => { UI.ob = 0; UI.obP = null; UI.obOpen = false; renderOnboard(); },
   // v0.10.1 · changer de thème ne redessine plus tout l'écran : le bouton choisi et la phrase dessous changent sur place
   // v0.10.12 · langue : on redessine tout, barre d'onglets comprise
@@ -1159,7 +1160,7 @@ export const ACTIONS = {
     setTrack(t, trackFor(act, t)); buzz(8); save(); render(); },
   'cd-track': (b) => { const t = tplById(UI.editTpl); if (!t?.cardio) return; setTrack(t, b.dataset.v); buzz(8); save(); render(); },
   'cd-stage': (b) => { const c = tplById(UI.editTpl)?.cardio; if (!c) return; c.stage = clampStage(c.track, c.stage + +b.dataset.d); c.ok = 0; c.bad = 0; if (c.top != null && c.stage > c.top) c.top = c.stage; buzz(8); save(); render(); },
-  'summary-close': () => { UI.summary = null; UI.tab = 'home'; render(true, 'zoom'); },
+  'summary-close': () => { UI.summary = null; UI.tab = 'home'; render(true, 'zoom'); plusSoon('record'); },
 
   weigh: () => {
     const W = weightStatus();
@@ -1215,7 +1216,7 @@ export const ACTIONS = {
     const fn = SH.onOk; closeSheet(); fn?.(v);
   },
   // v0.10.211 : fermer la liste d'exercices pendant la saisie d'une séance passée ramène à la saisie (elle n'est pas perdue)
-  'sheet-close': (el?) => { if (el?.classList?.contains('sheet-backdrop') && Date.now() - sheetAt < 450) return; if (UI.pickFor === 'hist' && UI.hE) return edSheet(); edLeave(); keepTyping(el); closeSheet(); },
+  'sheet-close': (el?) => { if (el?.classList?.contains('sheet-backdrop') && Date.now() - sheetAt < 450) return; if (UI.pickFor === 'hist' && UI.hE) return edSheet(); const read = $('#sheet-title')?.textContent === tr('Bilan du mois'); edLeave(); keepTyping(el); closeSheet(); if (read) plusSoon('month'); },
   'timer-add': (el) => {
     shiftTimer(+el.dataset.sec); if (T.on) announceRest(Math.max(0, Math.round((T.end - Date.now()) / 1000)));
     // v0.10.235 : le repos réglé vaut pour les séries suivantes du même exercice ; le programme, seulement si on le demande au bilan
@@ -1486,7 +1487,7 @@ export const ACTIONS = {
       } catch (e) { toast(tr('Connexion nécessaire pour effacer aussi ton compte ({e})', { e: cloudMsg(e) })); return; }
     }
     // v0.10.151 : tout effacer garde la langue (un anglophone retombait sur l'accueil en français)
-    const plus = S.settings?.plus, seen = S.settings?.plusSeen; const lang = S.settings?.lang; dropSession(); forgetLocal(); setS(defaults()); if (lang) S.settings.lang = lang; if (plus) S.settings.plus = acct ? plus : { ...plus, at: 0 }; if (seen) S.settings.plusSeen = seen;   // v0.10.311 : l'abonnement n'est pas une donnée à effacer
+    const plus = S.settings?.plus, seen = S.settings?.plusSeen, pop = S.settings?.plusPop; const lang = S.settings?.lang; dropSession(); forgetLocal(); setS(defaults()); if (lang) S.settings.lang = lang; if (plus) S.settings.plus = acct ? plus : { ...plus, at: 0 }; if (seen) S.settings.plusSeen = seen; if (pop) S.settings.plusPop = pop;   // v0.10.311 : l'abonnement n'est pas une donnée à effacer
     if (acct) S.owner = cloudUser()?.id; else { forgetSync(); dropLost(); }   // v0.10.233 : le téléphone sait encore à qui il est ; sans compte connecté, il ne se compare plus à l'ancien état commun
     if (left.length) social().chLeft = Object.fromEntries(left.map((id) => [id, dk()]));   // défis de club quittés : pas de réinscription d'office
     save(); await PDB.clear().catch(() => {}); setPhotos([]); UI.tab = 'home'; render(true); renderOnboard(); toast(tr('Données effacées'));
@@ -1604,7 +1605,7 @@ export function boot() {
   Object.assign(ACTIONS, ACTIONS_FIND, ACTIONS_OTHER, ACTIONS_RHYTHM, ACTIONS_PLUS, ACTIONS_MADE, ACTIONS_MOVES, ACTIONS_MEET, ACTIONS_AWAY, ACTIONS_PACE, ACTIONS_REST, ACTIONS_STEPS, ACTIONS_CYCLE, ACTIONS_MAMA, ACTIONS_OBPLAN, ACTIONS_FLOW, ACTIONS_BACK, ACTIONS_MOB, ACTIONS_PROG, ACTIONS_HIST, ACTIONS_REC, ACTIONS_WATER, ACTIONS_TOOLS, ACTIONS_LEARN, ACTIONS_CIRC, ACTIONS_SKILL, ACTIONS_LIFTS, ACTIONS_OUT, ACTIONS_NEWS, ACTIONS_MT, ACTIONS_DAY, ACTIONS_FOODLOG, ACTIONS_MENU, ACTIONS_SPEND, ACTIONS_REVIEW, ACTIONS_COMPARE);
   ACTIONS['scan-refresh'] = () => { const c = UI.portion?.code; if (c) lookupBarcode(c, true); };
   const CSV_MAX = 20e6, BACKUP_MAX = 100e6;   // historique CSV : 20 Mo ; sauvegarde (photos comprises, une par mois pendant des années) : 100 Mo
-  const ONCE = new Set(['ob-end', 'ob-skip', 'set-done', 'celeb-close', 'finish', 'meal-copy', 'day-copy', 'meal-custom', 'act-add', 'x-pick', 'portion-ok', 'sheet-ok', 'amrap-ok', 'meal-add', 'mt-add', 'mt-one', 'finish-light', 'share-send', 'food', 'cd-skip', 'cd-pause', 'plus-start', 'plus-stop-ok', 'ob-next', 'ob-back', 'set-undo', 'meal-quick', 'set-add', 'sx-del', 'lf-add', 'wm-add', 'wm-tray', 'wm-shop', 'wm-new']);   // v0.10.109 : finish-light aussi (double toucher)
+  const ONCE = new Set(['ob-end', 'ob-skip', 'set-done', 'celeb-close', 'finish', 'meal-copy', 'day-copy', 'meal-custom', 'act-add', 'x-pick', 'portion-ok', 'sheet-ok', 'amrap-ok', 'meal-add', 'mt-add', 'mt-one', 'finish-light', 'share-send', 'food', 'cd-skip', 'cd-pause', 'plus-start', 'plus-stop-ok', 'plus-no', 'ob-next', 'ob-back', 'set-undo', 'meal-quick', 'set-add', 'sx-del', 'lf-add', 'wm-add', 'wm-tray', 'wm-shop', 'wm-new']);   // v0.10.109 : finish-light aussi (double toucher)
   let lastTap = { key: '', at: 0 }, foundT: any = 0;
   document.addEventListener('click', (ev: Ev) => {
     const el = ev.target.closest<HTMLInputElement>('[data-action]');

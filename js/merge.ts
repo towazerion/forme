@@ -89,6 +89,11 @@ export function plusOf(base: any, l: any, r: any) {
   const m = base !== undefined && same(base, l) ? r : base !== undefined && same(base, r) ? l : (r.at || 0) > (l.at || 0) ? r : l, t = [l.trial, r.trial].filter(Boolean).sort()[0];
   return t && m.trial !== t ? { ...m, trial: t } : m;
 }
+/** v0.10.320 · Pleins écrans de Forme+ déjà montrés : ce que l'un des deux appareils a montré l'a été. Rien ne s'enlève. La fin de l'essai garde le jour le plus RÉCENT : l'invitation suivante attend un mois après le dernier écran vu, sur n'importe lequel des deux. */
+export function popOf(l: any, r: any) {
+  const one = (k: string, i: number) => { const d = [l?.[k], r?.[k]].filter(Boolean).sort().at(i); return d ? { [k]: d } : {}; }, up = [...new Set([...(l?.up || []), ...(r?.up || [])])].sort();
+  return l || r ? { ...one('hi', 0), ...one('end', -1), ...(up.length ? { up } : {}), ...one('me', -1) } : undefined;
+}
 /** Fusion de trois versions d'une même donnée. base peut manquer (première synchronisation). */
 export function merge3(base, local, remote, prefer: Side = 'local', path = '') {
   if (same(local, remote)) return local;
@@ -98,6 +103,7 @@ export function merge3(base, local, remote, prefer: Side = 'local', path = '') {
   // sauf si un seul des deux a changé : c'est lui, même quand l'horloge de l'autre avance (un arrêt était défait à la synchro suivante)
   // v0.10.315 : l'essai offert a commencé le jour le plus ancien des deux (un deuxième téléphone, ou une ancienne version qui l'a oublié, n'en redonne pas un)
   if (path === 'settings.plus' && isObj(local) && isObj(remote)) return plusOf(base, local, remote);
+  if (path === 'settings.plusPop') return popOf(local, remote);
   if (base !== undefined && same(base, local)) return remote;
   // v0.10.237 : un produit scanné se prend en entier (les valeurs vont ensemble : 80 kcal pour 40 g, pas pour 30), le plus récent des deux
   // v0.10.238 : les crans d'une machine aussi (un écart de 5 et un départ de 2 pris de deux piles n'existent nulle part)

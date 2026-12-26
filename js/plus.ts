@@ -1,17 +1,27 @@
 import { progN } from './proglib.ts';
-import { $, S, UI, addDays, daysBetween, dk, fmtDate, save } from './core.ts';
-import { careZones, sickOn } from './care.ts';
+import { $, NOSTORE, S, UI, addDays, catalogOf, daysBetween, dk, norm, save, timed } from './core.ts';
+import { careZones, recovLeft, sickOn } from './care.ts';
+import { cycleRedFlag } from './cycle.ts';
 import { lumi } from './home.ts';
 import { getLang, tr } from './i18n.ts';
+import { FL } from './flow.ts';
 import { foodLow } from './foodlog.ts';
 import { mamaAlert, mamaMode, mamaQuiet } from './mama.ts';
 import { inSess } from './pace.ts';
+import { periodAt } from './period.ts';
 import { isMinor, levelUpState, profileOf } from './plan.ts';
+import { openAsk, openHi, openMonthEnd, openNow, openOffer, openPlusMine, openPlusStop, openPlusTrial, plans, plusBurst } from './plusoffer.ts';
 import { REC_FREE, forme, recOk } from './recipes.ts';
+import { RB } from './restbig.ts';
+import { pauseOn } from './rank.ts';
+import { cardioIn, mamaIn, monthDeep, reviewMonth } from './review.ts';
 import { RECIPES } from './content.ts';
 import { circuitList } from './circuits.ts';
 import { render } from './render.ts';
-import { buzz, closeSheet, ic, showSheet, toast } from './ui.ts';
+import { sheetBack } from './saisie.ts';
+import { coachNext, easedDay } from './session.ts';
+import { accountRead, whenRead } from './sync.ts';
+import { buzz, closeSheet, ic, toast } from './ui.ts';
 /* Forme · plus.ts (v0.10.311, partage revu en 0.10.315) : Forme+, l'abonnement.
    Forme (gratuit) = un bon carnet guidé : la séance, la dernière fois, les repas, l'historique. Forme+ = le coach qui décide : quand monter, de combien, quoi manger, quoi changer.
    Pour l'instant c'est un essai de l'app : un appui l'active, un autre l'arrête, aucun paiement n'existe et c'est écrit à l'écran.
@@ -21,8 +31,11 @@ import { buzz, closeSheet, ic, showSheet, toast } from './ui.ts';
    - Les hausses de charge passent toutes par `nextPrescription` (session.ts) : un seul verrou.
    - Ce qui est commencé continue sans Forme+ (programme pris, cycle lancé, menu fait) : rien n'est effacé ni caché, seuls les nouveaux départs demandent Forme+.
    - Jamais dans Forme+ : la santé et la sécurité (alléger, reprendre, ménager, alertes de poids et de repas), le social, le niveau, la série, l'historique, les données et leur export.
-   - L'offre ne se montre jamais d'elle-même : on touche une fonction Forme+, sa ligne dans Profil, la ligne à la fin de la première présentation, ou l'annonce de fin d'essai (`trialCard`).
-     Jamais en séance, enceinte ou après une naissance, malade, ou une zone à ménager.
+   - Les écrans sont dans plusoffer.ts. On les ouvre en touchant une fonction Forme+ (`plusAsk` : une petite feuille sur elle seule), une ligne ou le Profil (`openPlus` : la page entière).
+   - Plein écran venu de lui-même (0.10.320) : `plusNudge` est la SEULE porte, `plusMay` la règle. « Ton mois offert » une fois, « Ton mois avec Forme+ » une fois, puis une invitation par mois au plus,
+     après un bon moment (record, bilan d'un bon mois) ; deux invitations sans suite : plus jamais. Jamais en séance, avant 18 ans (ni à un âge inconnu, sauf « Ton mois offert », qui ne propose rien), enceinte ou après
+     une naissance, malade ou en convalescence, une zone à ménager, une alerte de repas ou du cycle, pendant un autre message, ni le même jour qu'un autre ou que l'offre ouverte par la personne.
+     Avec un compte, il attend que le compte soit relu : l'autre téléphone l'a peut-être déjà montré. Rien n'est envoyé : les jours sont dans S.settings.plusPop.
    S.settings.plus = { on, plan: 'year' | 'month', since: jour du premier départ, at: heure du dernier changement (fusion entre appareils), trial: premier jour offert (le plus ancien gagne) }. */
 
 export type PlusKey = 'coach' | 'unblock' | 'session' | 'away' | 'cycle' | 'programs' | 'level' | 'circuits' | 'kcal' | 'phrase' | 'left' | 'menu' | 'recipes' | 'spend' | 'curves' | 'muscles' | 'month' | 'year' | 'photos';
@@ -43,14 +56,13 @@ export const PLUS: { k: PlusKey; g: 'train' | 'food' | 'look'; ic: string; t: st
   { k: 'left', g: 'food', ic: 'food', t: 'Que manger maintenant ?', s: 'Des idées avec ce qu\'il te reste', d: 'Des idées qui tombent juste dans les calories et les protéines qu\'il te reste.', a: ['lf-open'] },
   { k: 'menu', g: 'food', ic: 'calendar', t: 'Menu de la semaine', s: 'Selon ton objectif, avec les courses', d: 'Tes repas de la semaine selon ton objectif et ton régime, et la liste de courses.', a: ['wm-open'] },
   { k: 'recipes', g: 'food', ic: 'bulb', t: 'Toutes les recettes', s: '{r} pour ton régime, au lieu de {f}', d: 'Les {r} recettes de ton régime, avec les étapes et la liste de courses. {f} restent gratuites.', a: ['rc-open'] },
-  { k: 'spend', g: 'food', ic: 'flame', t: 'Ta vraie dépense', s: 'Après 3 semaines de repas et de pesées', d: 'Ce que tu dépenses par jour, calculé avec tes repas et ta balance, pas avec une formule.', a: ['sp-open'] },
+  { k: 'spend', g: 'food', ic: 'flame', t: 'Ta vraie dépense', s: 'Après 3 à 5 semaines de repas et de pesées', d: 'Ce que tu dépenses par jour, calculé avec tes repas et ta balance, pas avec une formule.', a: ['sp-open'] },
   { k: 'curves', g: 'look', ic: 'progress', t: 'Tes courbes depuis le début', s: 'Au lieu des 3 derniers mois', d: 'Ta force, exercice par exercice, depuis ta toute première séance.', a: ['goto', { tab: 'progress', p: 'strength' }] },
   { k: 'muscles', g: 'look', ic: 'target', t: 'Muscles à la loupe', s: 'Tes séries sur 4 et 12 semaines', d: 'Tes séries par muscle sur 4 et 12 semaines. En mode avancé, un objectif pour chacun.', a: ['goto', { tab: 'progress', p: 'muscles' }] },
   { k: 'month', g: 'look', ic: 'calendar', t: 'Bilan du mois', s: 'Ce qui monte, ce qui stagne, quoi faire', d: 'Ce qui monte, ce qui stagne, muscle par muscle, et quoi faire le mois prochain.', a: ['bm-open'] },
   { k: 'year', g: 'look', ic: 'trophy', t: 'Bilan de l\'année', s: 'Tes records et tes habitudes en détail', d: 'Ton année en entier : tes records, tes meilleures semaines, tes habitudes.', a: ['by-open'] },
   { k: 'photos', g: 'look', ic: 'camera', t: 'Avant / après', s: 'Deux photos, un curseur', d: 'Deux photos de ton choix, l\'une sur l\'autre, avec un curseur.', a: ['pc-open'] },
 ];
-const GROUPS: [string, string][] = [['train', 'S\'entraîner'], ['food', 'Manger'], ['look', 'Voir ses progrès']];
 /** Avant 18 ans, « Ta vraie dépense » ne donne jamais de chiffre (spend.ts) et les conseils de calories sont gratuits (nutritionAdvice) : on ne les promet pas. */
 export const plusList = () => PLUS.filter((x) => (!['spend', 'kcal'].includes(x.k) || !isMinor(profileOf())) && (x.k !== 'level' || !!levelUpState()));   // plus de niveau au-dessus : on ne le promet pas
 /** L'offre, sujet par sujet : ce que fait Forme+, puis ce que fait Forme. [icône, sujet, Forme+, gratuit] */
@@ -98,8 +110,12 @@ export const eur = (n: number) => { const t = n.toFixed(2); return getLang() ===
 export const plusYearly = () => ({ perMonth: Math.floor(PLUS_PRICE.year / 12 * 100) / 100, off: Math.floor((1 - PLUS_PRICE.year / (PLUS_PRICE.month * 12)) * 100) });
 /** Fin de la première présentation : l'essai offert, en une ligne. Jamais enceinte ou après une naissance ; sans prix, donc à tout âge. */
 export const plusHello = (d: any) => !S.onboarded && !paid() && !S.settings.plus?.trial && !['preg', 'post'].includes(d?.cycle);
-/** Pas le moment de parler d'abonnement de nous-mêmes. */
-export const plusQuiet = () => !!S.active || !!mamaMode() || mamaQuiet() || !!mamaAlert() || !!sickOn() || careZones().length > 0;
+/** Pas le moment de parler d'abonnement de nous-mêmes : séance, grossesse ou naissance, maladie et sa convalescence, zone à ménager, alerte du cycle. */
+export const plusQuiet = () => !!S.active || plusHealth();
+/** La même chose, sans la séance en cours : ce qui tient à la santé. */
+export const plusHealth = () => !!mamaMode() || mamaQuiet() || !!mamaAlert() || !!sickOn() || recovLeft() > 0 || careZones().length > 0 || cycleRedFlag();
+/** Âge inconnu (présentation passée) : rien ne vient de lui-même après l'inscription, et l'accord d'un parent reste écrit sur l'offre. */
+export const ageAsk = () => profileOf().age == null;
 /** Petite étiquette à côté d'une fonction, tant qu'on n'est pas abonné (pendant l'essai aussi : on sait ce qui est prêté). */
 export const plusTag = (cls = '') => (paid() ? '' : ` <span class="plus-tag ${cls}">Forme+</span>`);
 
@@ -109,78 +125,135 @@ export const plusDot = () => (paid() ? '' : `<i class="plus-dot" role="img" aria
 export const plusLine = (k: PlusKey, txt: string, cls = '') => (plusOn() || plusQuiet() || isMinor(profileOf()) ? '' : `<button class="plus-line ${cls}" data-action="plus-see" data-k="${k}"><span class="grow">${txt}</span><span class="plus-tag">Forme+</span>${ic('chevR', 'chev')}</button>`);
 
 let after: null | (() => any) = null;
-/** À poser sur l'action finale. Abonné ou en essai : on fait. Sinon : l'offre s'ouvre sur cette fonction, et l'action part toute seule si la personne active Forme+.
+/** À poser sur l'action finale. Abonné ou en essai : on fait. Sinon : une petite feuille s'ouvre sur cette fonction, et l'action part toute seule si la personne active Forme+.
     En pleine séance, aucune offre : un mot, et la séance continue. */
 export function plusAsk(k: PlusKey, go: () => any) {
   if (plusOn()) { go(); return true; }
   if (inSess()) { toast(tr('Forme+ : à voir après ta séance')); return false; }
-  openPlus(k, go); return false;
+  after = go; UI.plusFrom = k; UI.plusPlan = UI.plusPlan || 'year'; herself(); openAsk(k); return false;
 }
+/** « encore 9 jours », « dernier jour » : aujourd'hui compris. */
+export const leftTxt = (n = trialLeft()) => tr(n <= 1 ? 'dernier jour' : 'encore {n} jours', { n });
 /** v0.10.313 : ce que cette personne voit vraiment, selon son âge, son matériel et son régime. {n} programmes, {c} circuits, {r} recettes dont {f} gratuites. */
 export const plusTxt = (t: string) => { const R = /\{[rf]\}/.test(t) ? RECIPES.map(forme).filter(recOk) : []; return tr(t, { n: progN(), c: circuitList().length, r: R.length, f: R.filter((x) => REC_FREE.has(x.id)).length }); };
-/** Un sujet : ce que fait Forme+, et ce que Forme fait gratuitement. */
-const vsRow = ([i, t, more, free]: any) => `<li class="plus-vs"><span class="learn-ic">${ic(i)}</span><span class="grow"><b>${tr(t)}</b><span class="pv-more">${plusTxt(more)}</span><small>${tr('Gratuit : {x}', { x: plusTxt(free) })}</small></span></li>`;
-/** « encore 9 jours », « dernier jour » : aujourd'hui compris. */
-const leftTxt = (n = trialLeft()) => tr(n <= 1 ? 'dernier jour' : 'encore {n} jours', { n });
-const plans = (v: string) => { const y = plusYearly(); return `<div class="plus-plans" role="group" aria-label="${tr('Choisir une formule')}">
-    ${([['year', 'À l\'année', eur(PLUS_PRICE.year), tr('soit {x} par mois', { x: eur(y.perMonth) }), `−${y.off}${tr(' %')}`], ['month', 'Au mois', eur(PLUS_PRICE.month), tr('sans engagement'), '']] as string[][]).map(([k, t, p, s, b]) =>
-    `<button class="plus-plan ${v === k ? 'on' : ''}" data-action="plus-plan" data-v="${k}" aria-pressed="${v === k}"><span class="plus-plan-t">${tr(t)}${b ? `<i>${b}</i>` : ''}</span><b>${p}</b><small>${s}</small></button>`).join('')}</div>`; };
-const testNote = (on = false) => `<p class="note info plus-test">${ic('info')}<span><b>${tr('Rien n\'est encore en vente.')}</b> ${tr(on ? 'Aucun paiement, aucune carte. Tu l\'arrêtes quand tu veux.' : 'Aucun paiement, aucune carte. Un appui l\'active, et tu l\'arrêtes quand tu veux.')}</span></p>`;
-
-const freeFold = () => `<details class="feel-more plus-free"><summary>${tr('Ce qui reste toujours gratuit')}</summary><ul>${PLUS_FREE.map((x) => `<li>${ic('check')}<span>${tr(x)}</span></li>`).join('')}</ul></details>`;
-const vsList = () => `<ul class="plus-list">${PLUS_VS.filter((x) => x[0] !== 'scale' || !isMinor(profileOf())).map(vsRow).join('')}</ul>`;
-const toolList = () => GROUPS.map(([g, t]) => `<div class="section-label">${tr(t)}</div><div class="plus-mine">${plusList().filter((x) => x.g === g).map((f) => `<button class="food-row" data-action="${f.a[0]}"${Object.entries(f.a[1] || {}).map(([a, v]) => ` data-${a}="${v}"`).join('')}><span class="learn-ic">${ic(f.ic)}</span><span class="grow"><b>${tr(f.t)}</b><small>${plusTxt(f.s)}</small></span>${ic('chevR', 'chev')}</button>`).join('')}</div>`).join('');
-/** Le choix de la formule et le bouton. trial : pendant l'essai offert, on ne fait que garder ce qu'on a. */
-const buy = (trial = false) => { const kid = isMinor(profileOf()); return `<div class="section-label">${tr('Choisir une formule')}</div>
-    <div id="plus-plans">${plans(UI.plusPlan)}</div>
-    ${testNote()}
-    ${kid ? `<p class="small muted" style="margin:0 0 12px">${tr('Tu as moins de 18 ans : regarde ça avec un parent.')}</p>` : ''}
-    <button class="primary block plus-go" data-action="plus-start"><span>${tr(kid ? 'Un parent est d\'accord : activer' : trial ? 'Garder Forme+' : 'Activer Forme+')}</span><small>${tr('0 € pour l\'instant, sans carte')}</small></button>
-    <p class="small muted plus-legal">${tr('Quand Forme+ sera vraiment en vente, rien ne sera payé sans ton accord.')}</p>`; };
-/** L'écran de l'offre. k : la fonction qui y mène, montrée en premier. */
+/** Elle vient d'ouvrir l'offre elle-même : rien ne s'ouvrira tout seul aujourd'hui, même si l'app est relancée. */
+function herself() { const P = S.settings.plusPop, d = dk(); if (P?.me !== d) { S.settings.plusPop = { ...(P || {}), me: d }; save(); } }
+/** L'écran de l'offre, ouvert par la personne. k : la fonction ou l'écran d'où elle vient. Abonnée : sa formule. En essai : ce que le coach a déjà fait. */
 export function openPlus(k: PlusKey | '' = '', go: null | (() => any) = null) {
-  after = go;
-  if (paid()) return openPlusMine();
+  after = go; if (paid()) return openPlusMine();
+  herself();
   UI.plusPlan = UI.plusPlan || 'year'; UI.plusFrom = k;
   if (trialOn()) return openPlusTrial();
-  const f = PLUS.find((x) => x.k === k);
-  $('#sheet-title').textContent = 'Forme+';
-  $('#sheet-body').innerHTML = `<div class="plus-top">${lumi('wink', 74)}<div><b>${tr(f ? f.t : 'Ton coach complet')}</b><p>${plusTxt(f ? f.d : 'Forme te guide. Forme+ décide pour toi : quand monter, quoi manger, quoi changer.')}</p></div></div>
-    ${freeTry() ? `<button class="tinted block plus-back" data-action="plus-back">${tr('Reprendre mes jours offerts')}</button>` : ''}
-    ${f ? `<p class="plus-also">${tr('Et avec Forme+ :')}</p>` : ''}${vsList()}${freeFold()}${buy()}`;
-  showSheet();
+  openOffer(k);
 }
-/** Pendant l'essai offert : les outils d'abord, ce qui changera ensuite, puis comment garder Forme+. */
-function openPlusTrial() {
-  const n = trialLeft() || TRIAL_DAYS;
-  $('#sheet-title').textContent = 'Forme+';
-  $('#sheet-body').innerHTML = `<div class="plus-top">${lumi('cheer', 74)}<div><b>${tr('Forme+ t\'est offert')}${tr(' :')} ${leftTxt(n)}</b><p>${tr('Sans carte. Ensuite, tu repasses tout seul en gratuit, et tout ce que tu as fait reste.')}</p></div></div>
-    ${trialLeft() ? `<button class="plain block plus-try" data-action="plus-free">${tr('Essayer la version gratuite')}</button>` : ''}
-    ${toolList()}
-    <details class="feel-more plus-free plus-then"><summary>${tr('Ce qui changera après l\'essai')}</summary>${vsList()}</details>${freeFold()}${isMinor(profileOf()) ? '' : buy(true)}`;
-  showSheet();
+
+/* ---------- Le coach, avec ses vraies séances ---------- */
+
+/** Un exercice prêt à monter. w, reps : ce que le programme redemande sans Forme+ ; n : réussites de suite à cette charge ; to : ce que le coach demanderait. */
+export type Ready = { name: string; bw: boolean; w: number | null; reps: number; n: number; to: { w: number | null; reps: number }; k: 'w' | 'r' };
+const UPS = ['weight', 'reps', 'range'];
+/** Aujourd'hui, le coach ne ferait rien monter : on ne montre aucune hausse, même en exemple (tout ce qui allège ou retient une séance, une pause, un cycle lancé). */
+const holdOn = (today: string) => plusQuiet() || easedDay() || pauseOn(today) || !!periodAt(today);
+const OKS = ['done', 'easy'], loadOf = (o: any) => o?.w || 0, rangeOf = (x: any) => `${x.min ?? x.reps}-${Math.max(x.max ?? x.reps, x.reps)}`;
+/** Répétitions tenues sur toutes les séries d'un exercice réussi : ce qui a été fait, s'il y en a eu plus que demandé. */
+const repsHeld = (r: any) => Math.max(r.reps, r.log?.length ? Math.min(...r.log.map((l: any) => (l.l != null ? Math.min(l.l, l.r) : l.reps || 0))) : r.actual ?? r.reps);
+/** Ce que le coach aurait fait monter, avec son vrai calcul (coachNext) sur la DERNIÈRE séance de chaque exercice du programme. Les hausses de charge d'abord, puis les réussites les plus longues.
+    Tout ce qui s'affiche doit être vrai, sinon l'exercice est sauté : la dernière charge soulevée est celle que le programme redemande (pas une charge changée à la main, ni une séance importée) ;
+    la séance elle-même avait vu une hausse possible (rise) ; le même mouvement réglé autrement ailleurs (lourd 3-5, léger 12-15) ne prête pas sa charge. */
+export function coachReady(today = dk()): Ready[] {
+  if (holdOn(today)) return [];
+  const from = addDays(today, -45), L = S.sessions.filter((s) => s.results?.length && s.date <= today).sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : (b.end || 0) - (a.end || 0))), out: Ready[] = [], seen = new Set<string>();
+  const P = S.templates.filter((t) => t.rotation), hist = new Map<string, { s: any; R: any[] }[]>();
+  for (const s of L) for (const r of s.results) if (r?.outcome && r.outcome !== 'skip') { const k = norm(r.name), H = hist.get(k) || []; hist.set(k, H); if (H.at(-1)?.s === s) H.at(-1)!.R.push(r); else H.push({ s, R: [r] }); }
+  for (const t of P) for (const x of t.exercises || []) {
+    const k = norm(x.name), H = hist.get(k), a = H?.[0], r = a?.R[0]; if (seen.has(k) || !a || !r || a.s.date < from) continue;
+    if (x.pre || (!x.bw && x.w == null) || (S.settings.advanced && x.prog === 'manual')) continue;
+    if (P.some((o) => (o.exercises || []).some((y) => y !== x && norm(y.name) === k && (o === t || rangeOf(y) !== rangeOf(x)))) && (a.s.tplId !== t.id || t.exercises.filter((y) => norm(y.name) === k).length > 1)) continue;
+    if (a.s.soft || a.s.deload || a.s.back || r.next !== 'own' || !r.rise || r.w < 0) continue;
+    const held = (h: any) => h.R.every((q: any) => OKS.includes(q.outcome) && !q.imp && Math.abs(loadOf(q) - loadOf(x)) < 0.001 && repsHeld(q) >= x.reps); if (!held(a)) continue;
+    const c: any = coachNext({ ...x, name: x.name, w: r.w ?? null, reps: r.reps, fails: 0, outcome: r.outcome, actual: r.actual, log: r.log, prog: S.settings.advanced ? x.prog : undefined });
+    if (!UPS.includes(c.kind)) continue;
+    const up = loadOf(c) > loadOf(x) + 0.001; if (!up && (Math.abs(loadOf(c) - loadOf(x)) > 0.001 || c.reps <= x.reps || x.reps < r.reps)) continue;   // comparé à ce que le programme redemande déjà
+    let n = 0; for (const h of H!) { if (!held(h)) break; n++; }
+    seen.add(k); out.push({ name: x.name, bw: !!x.bw, w: x.w ?? null, reps: x.reps, n, to: { w: c.w ?? null, reps: c.reps }, k: up ? 'w' : 'r' });
+  }
+  return out.sort((a, b) => +(b.k === 'w') - +(a.k === 'w') || b.n - a.n);
 }
-/** Abonné : ce qu'on a, changer de formule, arrêter. */
-export function openPlusMine() {
-  const p: any = S.settings.plus || {};
-  $('#sheet-title').textContent = 'Forme+';
-  $('#sheet-body').innerHTML = `<div class="plus-top">${lumi('cheer', 74)}<div><b>${tr('Forme+ est actif')}</b><p>${p.since ? `${tr('Depuis le {d}', { d: fmtDate(p.since, { day: 'numeric', month: 'long', year: 'numeric' }) })}<br>` : ''}${tr(p.plan === 'month' ? 'Formule au mois' : 'Formule à l\'année')}</p></div></div>
-    ${testNote(true)}
-    ${toolList()}
-    <div class="section-label">${tr('Ma formule')}</div>
-    <div id="plus-plans">${plans(p.plan === 'month' ? 'month' : 'year')}</div>
-    <button class="plain block" data-action="plus-stop">${tr('Arrêter Forme+')}</button>`;
-  showSheet();
+/** Un exemple inventé, et présenté comme tel, quand il n'y a pas encore de séance à montrer. Le calcul, lui, est le vrai : s'il ne monte pas (haltères réglés autrement), aucun exemple. Aucun non plus sans musculation au programme. */
+export function coachDemo(today = dk()): Ready | null {
+  const X = S.templates.flatMap((t) => (t.rotation ? t.exercises || [] : [])); if (holdOn(today) || !X.length) return null;
+  const own = !X.some((x) => !x.bw && !timed(x.name)), lb = S.settings.unit === 'lb';
+  const x: any = own ? { name: 'Pompes', bw: true, w: null, reps: 12, min: 8, max: 15, inc: 0 } : { name: 'Développé couché barre', w: lb ? 95 : 40, reps: 12, min: 8, max: 12, inc: lb ? 5 : 2.5 };
+  const c: any = coachNext({ ...x, fails: 0, outcome: 'done', log: [] }), up = (c.w || 0) > (x.w || 0); if (!UPS.includes(c.kind) || (!up && c.reps <= x.reps)) return null;
+  return { name: x.name, bw: !!x.bw, w: x.w, reps: x.reps, n: 1, to: { w: c.w ?? null, reps: c.reps }, k: up ? 'w' : 'r' };
 }
-/** Avant d'arrêter : ce qui reste, en clair. Un seul écran, aucun détour. */
-function openPlusStop() {
-  $('#sheet-title').textContent = tr('Arrêter Forme+ ?');
-  $('#sheet-body').innerHTML = `<p>${tr('Tout ce que tu as déjà fait reste : tes séances, ton programme, ton cycle en cours, tes menus et tes photos.')}</p>
-    <p class="muted" style="margin:10px 0 18px">${tr(trialLeft() > 0 ? 'Il te reste tes jours offerts : le coach continue jusque-là. Ensuite, c\'est toi qui montes tes charges.' : isMinor(profileOf()) ? 'Mais le coach ne montera plus tes charges : c\'est toi qui décides. Tu peux le réactiver quand tu veux.' : 'Mais le coach ne montera plus tes charges et n\'ajustera plus tes calories : c\'est toi qui décides. Tu peux le réactiver quand tu veux.')}</p>
-    <button class="primary block" data-action="plus-stop-ok">${tr('Arrêter Forme+')}</button>
-    <button class="plain block" data-action="plus-open">${tr('Le garder')}</button>`;
-  showSheet();
+/** Ce que le coach a vraiment fait entre deux jours : hausses décidées (charge, répétitions), charges qui ont monté, repas notés, calories ajustées, séances de cardio faites. Rien n'est arrondi vers le haut, rien n'est compté deux fois. */
+export function coachDid(from: string, to = dk()) {
+  let load = 0, reps = 0, n = 0; const last: Record<string, any[]> = {}, M = new Map<string, { n: string; was: number; first: number; b: number }>(), quiet = mamaIn(from, to);
+  for (const s of [...S.sessions].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : (a.end || 0) - (b.end || 0)))) {
+    if (s.date > to) break; const inside = s.date >= from; if (inside && s.results?.some((r) => r && !r.imp)) n++;
+    for (const r of s.results || []) {
+      if (!r?.outcome || r.outcome === 'skip') continue; const k = norm(r.name), w = Array.isArray(r.nx) ? r.nx[0] : null;
+      if (Array.isArray(r.nx)) {   // la même hausse, redite parce qu'elle n'a pas été prise (même séance du programme) : une seule fois ; pendant un cycle, la hausse se voit à la charge suivante
+        const at = `${s.tplId || ''}|${k}`, p = last[at]; last[at] = r.nx;
+        if (inside && !s.back) { if (r.next === 'weight' ? !(p && w <= p[0]) : r.next === 'period' && !!p && w > p[0]) load++; else if ((r.next === 'reps' || r.next === 'range') && !(p && w === p[0] && r.nx[1] <= p[1])) reps++; }
+      }
+      if (!(r.w > 0) || r.outcome === 'fail' || s.soft || s.deload || s.back) continue;
+      const x = M.get(k) || { n: r.name, was: 0, first: 0, b: 0 }; M.set(k, x);
+      // le départ, pas un progrès : une séance d'avant, une séance importée, la première charge trouvée par l'app (calib : la charge recalée compte aussi)
+      if (!inside || r.imp || r.next === 'calib') x.was = Math.max(x.was, r.w, r.next === 'calib' ? w || 0 : 0); else { x.first = x.first || r.w; x.b = Math.max(x.b, r.w); }
+    }
+  }
+  // le départ est la plus lourde charge déjà réussie avant : retrouver sa charge après une pause n'est pas un kilo gagné
+  const ex = quiet ? [] : [...M.values()].map((x) => ({ name: x.n, bw: !!catalogOf(x.n)?.bw, a: x.was || x.first, b: x.b })).filter((x) => x.b > x.a + 0.001).sort((a, b) => b.b / b.a - a.b / a.a);
+  const meals = Object.entries(S.meals || {}).filter(([d]) => d >= from && d <= to).reduce((t, [, L]) => t + new Set((Array.isArray(L) ? L : []).map((m) => m?.slot || '')).size, 0);
+  const st = S.settings, kcal = !isMinor(profileOf()) && st.kcalBy != null && st.kcalBy === st.kcal && st.kcalSince >= from && st.kcalSince <= to;
+  return { load, reps, ups: load + reps, ex, meals, kcal, sessions: n, runs: cardioIn(from, to).n };
 }
+
+/* ---------- Ce qui s'ouvre tout seul ---------- */
+
+export type Nudge = 'hi' | 'end' | 'record' | 'month';
+const GAP = 30;
+/** Un bon mois : au moins un exercice a monté dans le bilan qu'on vient de lire, et rien à ménager. */
+const goodMonth = (today: string) => { const M = monthDeep(UI.bmM || reviewMonth(today), today); return !M.quiet && M.up.length > 0; };
+/** LA règle de tous les pleins écrans de Forme+ qui viennent d'eux-mêmes. hi : fin de l'inscription ; end : fin des jours offerts ; record, month : une invitation après un bon moment. Ne lit que les données ; `plusNudge` regarde l'écran.
+    Un jour noté dans le futur (horloge remise à l'heure) fait taire : dans le doute, on se tait. */
+export function plusMay(kind: Nudge, today = dk()) {
+  const p: any = S.settings.plus, t = p?.trial, P = S.settings.plusPop || {}, up = P.up || [], all = [P.hi, P.end, ...up].filter(Boolean) as string[];
+  if (kind === 'hi' ? t !== today || P.hi : trialLeft(today) > 0) return false;   // le plus fréquent d'abord : cette règle est relue à chaque passage sur l'accueil
+  if (!S.onboarded || !t || paid() || isMinor(profileOf()) || plusQuiet() || S.outing || foodLow(today) || all.some((d) => d >= today)) return false;
+  if (kind === 'hi') return trialOn(today);
+  if (ageAsk() || P.me === today) return false;   // âge inconnu ; ou l'offre déjà ouverte par elle aujourd'hui
+  const over = addDays(t, TRIAL_DAYS);
+  // fin de l'essai : une fois, dans le mois qui suit ; déjà dite (carte d'avant la 0.10.320), ou version gratuite choisie avant : rien à annoncer
+  if (kind === 'end') return !P.end && S.settings.plusSeen !== 'end' && !S.settings.plusFree && daysBetween(over, today) <= GAP;
+  // une invitation : un mois après la dernière chose dite, la fin de l'essai ou l'arrêt ; deux sans suite, plus jamais (s'abonner entre les deux remet à zéro)
+  if (up.filter((d) => !p.since || d > p.since).length >= 2) return false;
+  const last = [over, ...all, ...(p.since && +p.at ? [dk(new Date(+p.at))] : [])].sort().at(-1)!; if (daysBetween(last, today) < GAP) return false;
+  return kind === 'month' ? goodMonth(today) : S.sessions.some((s) => s.date === today && s.results?.some((r) => r?.record));
+}
+/** Rien d'autre à l'écran : ni séance, ni sortie, ni lecteur, ni feuille, ni fête, ni message ; et le jour pourra être noté (téléphone plein : l'écran reviendrait à chaque ouverture).
+    La fin de l'essai et le record ne s'ouvrent que sur l'accueil : passé ailleurs entre-temps, on ne la suit pas. */
+const screenFree = (kind: Nudge) => !NOSTORE && !S.active && (kind === 'hi' || kind === 'month' || (UI.tab === 'home' && !UI.rank)) && !UI.outOn && !FL.o && !RB.on && !UI.summary && !UI.obOpen && !UI.pendingLink && $('#sheet')?.hidden !== false
+  && !document.querySelector?.('#celebrate, #gate:not(.closing), #onboard:not(.closing), #update, #flow, #restbig, #toast.show');
+/** La seule porte : décide, note le jour, puis montre. Noté AVANT de montrer : une app fermée d'un geste compte comme un « Pas maintenant ». Rend vrai si l'écran s'est ouvert. */
+export function plusNudge(kind: Nudge, today = dk()) {
+  if (!plusMay(kind, today) || !screenFree(kind)) return false;
+  if (kind !== 'hi' && !accountRead()) { if (kind === 'end') whenRead(() => plusSoon('end')); return false; }   // l'autre téléphone l'a peut-être déjà montré ; une invitation, elle, laisse passer son moment
+  const P = S.settings.plusPop || {};
+  S.settings.plusPop = kind === 'hi' ? { ...P, hi: today } : kind === 'end' ? { ...P, end: today } : { ...P, up: [...(P.up || []), today] };
+  if (kind === 'end') S.settings.plusSeen = 'end';
+  after = null; UI.plusAt = Date.now(); UI.plusFrom = ''; UI.plusPlan = UI.plusPlan || 'year'; save();
+  if (kind === 'hi') openHi(); else if (kind === 'end') openMonthEnd(); else openOffer('', kind);
+  return true;
+}
+/** Un écran venu de lui-même a pu recevoir un appui destiné à celui d'avant : pendant 700 ms, ses boutons ne font rien (la croix, si). */
+const stray = () => Math.abs(Date.now() - (UI.plusAt || 0)) < 700;
+/** À appeler quand un écran vient de changer : laisse l'animation finir, puis demande. Une seule demande à la fois. */
+let nudgeT: any = 0;
+export function plusSoon(kind: Nudge, ms = 700) { if (!plusMay(kind)) return false; clearTimeout(nudgeT); nudgeT = setTimeout(() => plusNudge(kind), ms); return true; }
+
 const seenIt = () => { S.settings.plusSeen = trialLeft() ? 'soon' : 'end'; save(); };
 function setPlus(on: boolean, plan?: string) {
   const p: any = S.settings.plus || {};
@@ -191,19 +264,24 @@ function setPlus(on: boolean, plan?: string) {
 function setFree(free: boolean) { if (free) S.settings.plusFree = dk(); else delete S.settings.plusFree; save(); }
 /** La ligne du Profil : une entrée, pas une publicité. Moins de 18 ans : elle n'y est plus après l'essai (l'écran reste accessible depuis une fonction ou la loupe). */
 export const plusRowHTML = () => (!plusOn() && !freeTry() && isMinor(profileOf()) ? '' : `<button class="card plus-card ${plusOn() ? 'on' : ''}" data-action="plus-open"><span class="plus-badge">+</span><span class="grow"><b>Forme+</b><small>${paid() ? tr('Actif : ton coach complet') : trialOn() ? `${tr('Offert')}${tr(' :')} ${leftTxt(trialLeft() || TRIAL_DAYS)}` : freeTry() ? tr('Tu essaies la version gratuite') : tr('Le coach qui décide avec toi')}</small></span>${ic('chevR', 'chev')}</button>`);
-/** Accueil : l'essai se termine dans trois jours ou moins, puis il est fini. Chacune une fois, fermée d'un geste, jamais quand ce n'est pas le moment ; sans prix. */
+/** Accueil : l'essai se termine dans trois jours ou moins, dit une fois, fermé d'un geste, jamais quand ce n'est pas le moment ; sans prix. La fin, elle, a son écran (`plusNudge('end')`).
+    Avant 18 ans, ou à un âge inconnu, l'écran de fin ne vient pas : une carte dit seulement ce qui change dans ses séances. */
 export function trialCard(today = dk()) {
   const t = S.settings.plus?.trial, n = trialLeft(today), seen = S.settings.plusSeen; if (!t || paid() || freeFrom(today) || !S.onboarded || plusQuiet() || foodLow(today)) return '';
-  const end = n === 0; if (end ? seen === 'end' || daysBetween(t, today) > TRIAL_DAYS + 30 : n > 3 || !!seen) return '';
-  // avant 18 ans, Forme+ n'est jamais proposé d'office : seulement ce qui change dans ses séances
-  if (isMinor(profileOf())) return !end ? '' : `<div class="card soft plus-end">${lumi('happy', 48)}<span class="grow"><b>${tr('Tes charges, c\'est toi qui les montes')}</b><small>${tr('Elles ne montent plus toutes seules. Tout ce que tu as fait reste.')}</small>
-    <span class="pe-b"><button class="plain" data-action="plus-seen">${tr('D\'accord')}</button></span></span></div>`;
-  return `<div class="card soft plus-end">${lumi(end ? 'happy' : 'wink', 48)}<span class="grow"><b>${end ? tr('Tes {n} jours de Forme+ sont finis', { n: TRIAL_DAYS }) : `${tr('Forme+ offert')}${tr(' :')} ${leftTxt(n)}`}</b><small>${tr(end ? 'Tu continues gratuitement, et tout ce que tu as fait reste. Tes charges ne montent plus toutes seules : c\'est toi qui les montes.' : 'Ensuite, tu repasses en gratuit : c\'est toi qui monteras tes charges. Rien ne s\'efface.')}</small>
-    <span class="pe-b"><button class="tinted" data-action="plus-see" data-seen="1">${tr('Voir Forme+')}</button><button class="plain" data-action="plus-seen">${tr('D\'accord')}</button></span></span></div>`;
+  const end = n === 0, kid = isMinor(profileOf()), card = (mood: string, b: string, p: string, see: boolean) => `<div class="card soft plus-end">${lumi(mood, 48)}<span class="grow"><b>${b}</b><small>${p}</small>
+    <span class="pe-b">${see ? `<button class="tinted" data-action="plus-see" data-seen="1">${tr('Voir Forme+')}</button>` : ''}<button class="plain" data-action="plus-seen">${tr('D\'accord')}</button></span></span></div>`;
+  if (kid || (end && ageAsk())) return !end || seen === 'end' || daysBetween(t, today) > TRIAL_DAYS + 30 ? '' : card('happy', tr('Tes charges, c\'est toi qui les montes'), tr('Elles ne montent plus toutes seules. Tout ce que tu as fait reste.'), false);
+  if (end || n > 3 || seen) return '';
+  const d = coachDid(t, today).ups;
+  return card('wink', `${tr('Forme+ offert')}${tr(' :')} ${leftTxt(n)}`, `${d > 1 ? `${tr('Ce mois-ci, le coach a décidé {n} hausses pour toi.', { n: d })} ` : ''}${tr('Ensuite, tu repasses en gratuit : c\'est toi qui monteras tes charges. Rien ne s\'efface.')}`, true);
 }
 
 export const ACTIONS_PLUS: Record<string, (el: any) => any> = {
   'plus-open': () => openPlus((UI.plusFrom = '')),
+  // « Tout voir », depuis la petite feuille, « Ton mois offert » ou « Ton mois avec Forme+ » : la page entière, et la fonction demandée s'ouvrira quand même après
+  'plus-all': () => stray() ? undefined : openPlus((UI.plusFrom || '') as PlusKey, after),
+  // « Pas maintenant », « Continuer en gratuit », « C'est parti » : la feuille d'où l'on vient, sinon l'écran
+  'plus-no': () => { if (stray()) return; after = null; buzz(6); const back = sheetBack(); if (back) back(); else closeSheet(); },
   // une ligne « Forme+ » dans un écran (k : la fonction), ou l'annonce de fin d'essai (seen : elle ne revient pas)
   'plus-see': (el) => { if (el.dataset.seen) { seenIt(); render(); } openPlus((el.dataset.k || '') as PlusKey, ['unblock', 'kcal', 'level'].includes(el.dataset.k) ? () => {} : null); },   // activé d'ici : on retrouve l'écran, déjà redessiné
   'plus-seen': () => { seenIt(); buzz(6); render(); },
@@ -213,11 +291,10 @@ export const ACTIONS_PLUS: Record<string, (el: any) => any> = {
     const b = $('#plus-plans'); if (b) { b.innerHTML = plans(v); (b.querySelector?.(`[data-v="${v}"]`) as any)?.focus?.({ preventScroll: true }); }
   },
   'plus-start': () => {
-    if (paid()) return; const go = after; after = null;
+    if (paid() || stray()) return; const go = after, first = !S.settings.plus?.since; after = null;
     setPlus(true, UI.plusPlan); buzz(20); closeSheet(); if (!inSess()) render();
-    toast(tr('Forme+ est actif. Aucun paiement.'));
-    if (go) setTimeout(go, 260);   // la feuille se ferme d'abord : la fonction demandée s'ouvre toute seule
-    else setTimeout(() => openPlusMine(), 260);
+    if (go) { toast(tr('Forme+ est actif. Aucun paiement.')); if (first) plusBurst(); setTimeout(go, 260); }   // la feuille se ferme d'abord : la fonction demandée s'ouvre toute seule
+    else setTimeout(() => { openNow(); if (first) plusBurst(); }, 260);
   },
   // pendant les jours offerts : voir la version gratuite, puis revenir (et ouvrir la fonction demandée, s'il y en avait une)
   'plus-free': () => { if (!trialOn() || !trialLeft()) return; setFree(true); buzz(10); closeSheet(); if (!inSess()) render(); toast(tr('Version gratuite. Pour revenir : Profil › Forme+'), () => { setFree(false); if (!inSess()) render(); }); },
