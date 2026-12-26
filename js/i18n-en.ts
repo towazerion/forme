@@ -1732,7 +1732,7 @@ export default {
   'Poulet, 200 g de riz…': 'Chicken, 200 g rice…',
   'Poulet ou 200 g de riz…': 'Chicken or 200 g rice…',
   'Nouvel objectif : {k} kcal': 'New goal: {k} kcal',
-  // Forme+ : le coach décide, 14 jours offerts (v0.10.315)
+  // Forme+ : le coach décide, jours offerts (v0.10.315)
   'Une seule paire : on progresse en répétitions, pas en charge.': 'Just one pair: you progress with reps, not load.',
   'Indique la tienne : on progresse en répétitions, pas en charge.': 'Tell us yours: you progress with reps, not load.',
   'Ton poids ne monte pas comme prévu, alors que tu tiens tes calories. Le calcul de départ est une estimation, et tu dépenses sans doute un peu plus : une collation de plus par jour peut suffire.': 'Your weight isn\'t going up as planned, even though you hit your calories. The starting number is an estimate, and you probably burn a bit more: one extra snack a day may be enough.',
@@ -1750,7 +1750,7 @@ export default {
   'Réussi. Fais une rep de plus si tu peux': 'Done. Do one more rep if you can',
   'Retour après la maladie : une série de moins, charges à 90 % (ou 2 reps de moins). Ensuite, tu reprends comme avant.': 'Back after illness: one set fewer, loads at 90% (or 2 fewer reps). Then you pick up where you left off.',
   'Recopie tes séances comme tu les fais : je garde tes exercices et je m\'occupe du suivi et des repos.': 'Copy your workouts the way you do them: I keep your exercises and take care of tracking and rest.',
-  'Forme+ t\'est offert 14 jours, sans carte.': 'Forme+ is free for 14 days, no card needed.',
+  'Forme+ t\'est offert {n} jours, sans carte.': 'Forme+ is free for {n} days, no card needed.',
   'Pour changer de niveau : « Refaire mon programme ».': 'To change level: “Redo my program”.',
   '{w} : vise {n} reps': '{w}: aim for {n} reps',
   '{w} : ta paire la plus lourde. Continue avec plus de reps.': '{w}: your heaviest pair. Keep going with more reps.',
@@ -1818,7 +1818,7 @@ export default {
   'Actif : ton coach complet': 'Active: your full coach',
   'Offert': 'Free',
   'Le coach qui décide avec toi': 'The coach that decides with you',
-  'Tes 14 jours de Forme+ sont finis': 'Your 14 days of Forme+ are over',
+  'Tes {n} jours de Forme+ sont finis': 'Your {n} days of Forme+ are over',
   'Forme+ offert': 'Forme+ for free',
   'Tu continues gratuitement, et tout ce que tu as fait reste. Tes charges ne montent plus toutes seules : c\'est toi qui les montes.': 'You carry on for free, and everything you did stays. Your loads no longer go up on their own: you raise them yourself.',
   'Ensuite, tu repasses en gratuit : c\'est toi qui monteras tes charges. Rien ne s\'efface.': 'After that, you go back to the free version: you\'ll raise your loads yourself. Nothing is erased.',

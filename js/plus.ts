@@ -15,7 +15,7 @@ import { buzz, closeSheet, ic, showSheet, toast } from './ui.ts';
 /* Forme · plus.ts (v0.10.311, partage revu en 0.10.315) : Forme+, l'abonnement.
    Forme (gratuit) = un bon carnet guidé : la séance, la dernière fois, les repas, l'historique. Forme+ = le coach qui décide : quand monter, de combien, quoi manger, quoi changer.
    Pour l'instant c'est un essai de l'app : un appui l'active, un autre l'arrête, aucun paiement n'existe et c'est écrit à l'écran.
-   - 14 jours offerts à tous (`trialStart`), sans carte, puis retour tout seul au gratuit.
+   - 30 jours offerts à tous (0.10.316 ; 14 avant : les calories ajustées et « Ta vraie dépense » arrivaient après la fin) (`trialStart`), sans carte, puis retour tout seul au gratuit.
    - `plusOn()` est le SEUL endroit qui dit si la personne a Forme+ (abonnée ou en essai) : un vrai paiement (magasins d'apps, serveur) se branchera ici. `paid()` : abonnée.
    - `plusAsk(clé, faire)` se pose sur l'action FINALE d'une fonction Forme+ (jamais sur l'ouverture : on peut toujours regarder).
    - Les hausses de charge passent toutes par `nextPrescription` (session.ts) : un seul verrou.
@@ -27,7 +27,7 @@ import { buzz, closeSheet, ic, showSheet, toast } from './ui.ts';
 
 export type PlusKey = 'coach' | 'unblock' | 'session' | 'away' | 'cycle' | 'programs' | 'level' | 'circuits' | 'kcal' | 'phrase' | 'left' | 'menu' | 'recipes' | 'spend' | 'curves' | 'muscles' | 'month' | 'year' | 'photos';
 export const PLUS_PRICE = { month: 7.99, year: 39.99 };
-export const TRIAL_DAYS = 14;
+export const TRIAL_DAYS = 30;
 /** Dans l'ordre de l'écran. s : en une ligne (listes) ; d : en une phrase (l'offre ouverte depuis cette fonction) ; a : l'action qui l'ouvre. */
 export const PLUS: { k: PlusKey; g: 'train' | 'food' | 'look'; ic: string; t: string; s: string; d: string; a: [string, Record<string, string>?] }[] = [
   { k: 'coach', g: 'train', ic: 'up', t: 'Le coach monte tes charges', s: 'Quand, de combien, et pourquoi', d: 'Après chaque séance, il décide quand monter, de combien, et te dit pourquoi.', a: ['goto', { tab: 'home' }] },
@@ -190,7 +190,7 @@ export function trialCard(today = dk()) {
   // avant 18 ans, Forme+ n'est jamais proposé d'office : seulement ce qui change dans ses séances
   if (isMinor(profileOf())) return !end ? '' : `<div class="card soft plus-end">${lumi('happy', 48)}<span class="grow"><b>${tr('Tes charges, c\'est toi qui les montes')}</b><small>${tr('Elles ne montent plus toutes seules. Tout ce que tu as fait reste.')}</small>
     <span class="pe-b"><button class="plain" data-action="plus-seen">${tr('D\'accord')}</button></span></span></div>`;
-  return `<div class="card soft plus-end">${lumi(end ? 'happy' : 'wink', 48)}<span class="grow"><b>${end ? tr('Tes 14 jours de Forme+ sont finis') : `${tr('Forme+ offert')}${tr(' :')} ${leftTxt(n)}`}</b><small>${tr(end ? 'Tu continues gratuitement, et tout ce que tu as fait reste. Tes charges ne montent plus toutes seules : c\'est toi qui les montes.' : 'Ensuite, tu repasses en gratuit : c\'est toi qui monteras tes charges. Rien ne s\'efface.')}</small>
+  return `<div class="card soft plus-end">${lumi(end ? 'happy' : 'wink', 48)}<span class="grow"><b>${end ? tr('Tes {n} jours de Forme+ sont finis', { n: TRIAL_DAYS }) : `${tr('Forme+ offert')}${tr(' :')} ${leftTxt(n)}`}</b><small>${tr(end ? 'Tu continues gratuitement, et tout ce que tu as fait reste. Tes charges ne montent plus toutes seules : c\'est toi qui les montes.' : 'Ensuite, tu repasses en gratuit : c\'est toi qui monteras tes charges. Rien ne s\'efface.')}</small>
     <span class="pe-b"><button class="tinted" data-action="plus-see" data-seen="1">${tr('Voir Forme+')}</button><button class="plain" data-action="plus-seen">${tr('D\'accord')}</button></span></span></div>`;
 }
 

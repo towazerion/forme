@@ -49,7 +49,7 @@ import { ACTIONS_TOOLS, mxInput } from './tools.ts';
 import { ACTIONS_REC, recInput } from './recipes.ts';
 import { ACTIONS_HIST, edSheet, histPick, redoRecords, edLeave } from './histedit.ts';
 import { ACTIONS_PROG } from './proglib.ts';
-import { ACTIONS_PLUS, plusAsk, plusHello, plusOn, trialStart } from './plus.ts';
+import { TRIAL_DAYS, ACTIONS_PLUS, plusAsk, plusHello, plusOn, trialStart } from './plus.ts';
 import { ACTIONS_MENU } from './menu.ts';
 import { ACTIONS_SPEND } from './spend.ts';
 import { ACTIONS_REVIEW } from './review.ts';
@@ -289,7 +289,7 @@ export function renderOnboard(soft = false) {
     </div></div>
     <div class="ob-foot"><div class="ob-dots">${steps.slice(1).map((_, i) => `<i class="${i + 1 === k ? 'on' : i + 1 < k ? 'done' : ''}"></i>`).join('')}</div>
     <button class="primary block big" data-action="${last ? 'ob-end' : 'ob-next'}">${tr(step === 'hello' ? 'On y va' : last ? 'C\'est parti' : 'Suivant')}</button>
-      ${(step === 'hello' || step === 'goal') && !UI.obOpen ? `<button class="plain ob-alt" data-action="ob-own">${tr(d.own ? 'Finalement, crée mon programme' : 'J\'ai déjà mon programme')}</button>` : ''}${last && plusHello(d) ? `<p class="small muted ob-plus">${tr('Forme+ t\'est offert 14 jours, sans carte.')}</p>` : ''}</div>
+      ${(step === 'hello' || step === 'goal') && !UI.obOpen ? `<button class="plain ob-alt" data-action="ob-own">${tr(d.own ? 'Finalement, crée mon programme' : 'J\'ai déjà mon programme')}</button>` : ''}${last && plusHello(d) ? `<p class="small muted ob-plus">${tr('Forme+ t\'est offert {n} jours, sans carte.', { n: TRIAL_DAYS })}</p>` : ''}</div>
   </div>`;
   if (soft) { el.querySelector('.ob-card').classList.add('ob-soft'); el.querySelector('.ob-scroll').scrollTop = keepScroll; }
   if (step === 'hello') mountLumi(el);
@@ -1596,7 +1596,7 @@ export function boot() {
   watchAvatars();   // photos de profil chargées à la demande (profile.ts)
   try { kbWatch(); } catch (e) { /* hors navigateur */ }   // v0.10.1 : clavier ouvert (ui.ts)
   // v0.9.55 : l'ancien rang devient un badge ; le niveau de force du jour est retenu (sans fête, v0.9.56 : il peut baisser)
-  if (trialStart()) save();   // v0.10.315 : qui est déjà là a ses 14 jours aussi
+  if (trialStart()) save();   // v0.10.315 : qui est déjà là a ses jours offerts aussi
   if (S.onboarded) { const a = keepOldRank(), was = JSON.stringify(S.settings.lvl ?? null); levelKeep(); if (a || JSON.stringify(S.settings.lvl) !== was) save(); }
   oldRankBadge();
   mamaBoot();   // v0.10.231 : supplément d'allaitement après un an (js/mama.ts)
