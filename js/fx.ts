@@ -521,7 +521,7 @@ void main(){
 export const AURA = {
   pecs: ['#ff5d73', '#ff4d6d'], delts: ['#ff9a3d', '#ff8a2a'], rdelt: ['#ff8f6b', '#ff7a59'], tri: ['#ffc247', '#b45bff'],
   abs: ['#b5d94a', '#b9e04a'], quads: ['#34c46e', '#2fc46a'], hams: ['#22bfae', '#19c2b0'], glutes: ['#ff66b5', '#ff4fa8'],
-  calves: ['#2bb5dc', '#1fb0d8'], lats: ['#4d8dff', '#3d8bff'], back: ['#7a7bff', '#6b6bff'], bi: ['#9a7bff', '#8f6bff'],
+  calves: ['#2bb5dc', '#1fb0d8'], lats: ['#4d8dff', '#3d8bff'], fore: ['#c76bff', '#b85cff'], neck: ['#d9c25a', '#8f7bff'], back: ['#7a7bff', '#6b6bff'], bi: ['#9a7bff', '#8f6bff'],
 };
 export const AURA_SCREEN = {
   home: [['#7a7bff', '#ff5d8f', '#4d8dff'], ['#6b6bff', '#ff4d8a', '#3d8bff']],
@@ -542,7 +542,7 @@ export function auraOf(groups, dark, fallback?) {
 }
 /** Objet en verre d'une séance : haltère (pousser ou mixte), kettlebell (tirer), disque (jambes). */
 export function objOf(groups) {
-  const fam = { pecs: 'push', delts: 'push', tri: 'push', lats: 'pull', back: 'pull', bi: 'pull', rdelt: 'pull', quads: 'legs', hams: 'legs', glutes: 'legs', calves: 'legs' };
+  const fam = { pecs: 'push', delts: 'push', tri: 'push', lats: 'pull', back: 'pull', bi: 'pull', fore: 'pull', rdelt: 'pull', quads: 'legs', hams: 'legs', glutes: 'legs', calves: 'legs' };
   const n = { push: 0, pull: 0, legs: 0 };
   for (const g of groups) { const f = fam[MUSCLES[g]?.c]; if (f) n[f]++; }
   const best = ['pull', 'legs'].reduce((a, b) => (n[b] > n[a] ? b : a), 'push');   // à égalité : haltère

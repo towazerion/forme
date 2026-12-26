@@ -1,3 +1,4 @@
+import { plusTag, plusCount, plusGroup } from './plusui.ts';
 import { inSess } from './pace.ts';
 import { pl, tr } from './i18n.ts';
 import { bedAsk, careLoad, sickOn } from './care.ts';
@@ -9,7 +10,7 @@ import type { FlowBack, FlowBlock } from './flow.ts';
 import { mamaFlag, mamaNote, pregInfo, postRest, postEarly, mamaStop, lost, mamaQuiet } from './mama.ts';
 import { fmtSec } from './cardio.ts';
 import { cueOf, profileOf } from './plan.ts';
-import { plusAsk, plusOn, plusTag } from './plus.ts';
+import { plusAsk, plusOn } from './plus.ts';
 import { weekLog, ACT_MIN, actWeekDays, pauseOn } from './rank.ts';
 import { render } from './render.ts';
 import { streak, streakAfter } from './session.ts';
@@ -93,13 +94,14 @@ function groups(): [string, Circuit[]][] {
   const L = circuitList(), G = THEMES.map(([l, ids]) => [l, L.filter((c) => ids.includes(c.id))] as [string, Circuit[]]), rest = L.filter((c) => !THEMES.some(([, ids]) => ids.includes(c.id)));
   if (rest.length) G.push(['Autres', rest]);
   if (capacityOf(profileOf()).senior) G.unshift(G.splice(THEMES.length - 1, 1)[0]);
-  if (!plusOn()) { const n = (c: Circuit) => +!CIRC_FREE.includes(c.id); for (const g of G) g[1].sort((a, b) => n(a) - n(b)); G.sort((a, b) => +a[1].every(n) - +b[1].every(n)); }   // ce qui est gratuit d'abord
   return G.filter(([, x]) => x.length);
 }
+/** Sans Forme+ : les gratuits, rangés par envie, puis tous les autres sous un seul titre (vide : plusGroup). */
+const split = (): [string, Circuit[]][] => { const G = groups(), own = (C: Circuit) => CIRC_FREE.includes(C.id); return [...G.map(([l, L]) => [l, L.filter(own)] as [string, Circuit[]]), ['', G.flatMap(([, L]) => L.filter((C) => !own(C)))] as [string, Circuit[]]].filter(([, L]) => L.length); };
 export function openCircuits() {
   $('#sheet-title').textContent = tr('Circuits guidés');
   $('#sheet-body').innerHTML = `<p class="small muted center" style="margin:2px 0 8px">${tr('Tu suis l\'écran, il compte pour toi.')}</p>
-    ${groups().map(([l, G]) => `<div class="section-label" style="margin:16px 0 6px">${tr(l)}</div>${G.map((C) => { const M = circuitMoves(C); return `<button class="food-row mob-row" data-action="ci-open" data-id="${C.id}"><span class="grow"><b>${tr(C.name)}${CIRC_FREE.includes(C.id) ? '' : plusTag()}</b><br><span class="small muted">${tr(C.sub)}</span></span><span class="mob-min">${Math.round(circuitSec(C, M.x) / 60)}<small>min</small></span></button>`; }).join('')}`).join('')}`;
+    ${plusCount(circuitList().filter((C) => CIRC_FREE.includes(C.id)).length, circuitList().length)}${(plusOn() ? groups() : split()).map(([l, G]) => `${l ? `<div class="section-label" style="margin:16px 0 6px">${tr(l)}</div>` : plusGroup()}${G.map((C) => { const M = circuitMoves(C); return `<button class="food-row mob-row" data-action="ci-open" data-id="${C.id}"><span class="grow"><b>${tr(C.name)}</b><br><span class="small muted">${tr(C.sub)}</span></span><span class="mob-min">${Math.round(circuitSec(C, M.x) / 60)}<small>min</small></span></button>`; }).join('')}`).join('')}`;
   showSheet();
 }
 export function openCircuit(id: string) {

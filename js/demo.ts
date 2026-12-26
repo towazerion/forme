@@ -319,6 +319,7 @@ export function demoKey(name) {
   if (/^kickback haltère/.test(n)) return 'tkick';
   if (p !== 'iso') return DEMOS[p] ? p : null;
   if (g === 'Biceps') return 'curl';
+  if (g === 'Avant-bras') return 'wrist'; if (g === 'Cou') return 'neckfront';   // exercices perso
   if (g === 'Triceps') return 'pushdown';
   if (g === 'Épaules') return 'raise';
   if (g === 'Arrière d\'épaule') return 'rearfly';
@@ -384,7 +385,7 @@ function poseSvg(d: Demo, still: boolean, dur: number, caption = '', x: { name: 
   const toe = d.a.t && d.b.t ? `<polyline class="demo-leg" points="${q.f} ${q.t}">${anim('points', `${d.a.f} ${d.a.t}`, `${d.b.f} ${d.b.t}`)}</polyline>` : '';
   const part = ([cls, keys]: [string, (keyof Pose)[]]) => ((cls === 'leg2' && !d.a.k2 && !d.b.k2) || (keys[1] === 'e2' && !d.a.e2) ? '' : `<polyline class="demo-${cls}" points="${pts(q, ...keys)}">${anim('points', pts(d.a, ...keys), pts(d.b, ...keys))}</polyline>`);
   const head = `<circle class="demo-head" r="7.4" cx="${q.h[0]}" cy="${q.h[1]}">${anim('cx', d.a.h[0], d.b.h[0])}${anim('cy', d.a.h[1], d.b.h[1])}</circle>`;
-  const gear = x ? gearSvg(x.name, x.key, x.eq, K) : { under: '', over: '' }, work = x ? workSvg(x.g, muscleColor(x.g), x.name, x.key, K) : '', arm = /^(Biceps|Triceps|Épaules|Arrière)/.test(x?.g || '');
+  const gear = x ? gearSvg(x.name, x.key, x.eq, K) : { under: '', over: '' }, work = x ? workSvg(x.g, muscleColor(x.g), x.name, x.key, K) : '', arm = /^(Biceps|Triceps|Épaules|Arrière|Avant)/.test(x?.g || '');
   return `<figure class="ex-demo"><svg viewBox="${top ? top / 2 : 0} ${top} ${120 - top} ${120 - top}" aria-hidden="true">
     <line x1="4" y1="118" x2="116" y2="118" class="demo-floor"/>${d.prop || ''}${gear.under}${foot('k2', 'f2', 'leg2')}${part(lines[0])}${toe || foot('k', 'f', 'leg')}${part(lines[1])}${part(lines[2])}${head}${arm ? '' : work}${part(lines[4])}${part(lines[3])}${arm ? work : ''}${gear.over}</svg>${caption ? `<figcaption>${esc(caption)}</figcaption>` : ''}</figure>`;
 }

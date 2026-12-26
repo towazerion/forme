@@ -1,6 +1,7 @@
+import { NECK_WARN } from './care.ts';
 import { gearNow } from './away.ts';
 import { tr } from './i18n.ts';
-import { S, catalogOf, esc, norm } from './core.ts';
+import { S, catalogOf, esc, norm, groupOf } from './core.ts';
 import { ageNow, noBench, CHAIR_ROW } from './plan.ts';
 import { HOWTO_SETUP, contentOk, loadContent } from './content.ts';
 import { LIB, MORE_ERRORS } from './library.ts';
@@ -26,6 +27,7 @@ export function howtoKind(name) {
   if (/hip thrust|glute bridge|pont fessier/.test(n)) return 'bridge';
   if (p !== 'iso') return p || null;
   if (g === 'Biceps') return 'curl';
+  if (g === 'Avant-bras') return 'wrist'; if (g === 'Cou') return 'neckmove';   // v0.10.318
   if (g === 'Triceps') return 'triceps';
   if (g === 'Épaules') return 'raise';
   if (g === 'Arrière d\'épaule') return 'rearfly';
@@ -187,6 +189,7 @@ export const HOWTO_SAFETY: Record<string, string> = {
   d: 'Ramène les haltères près du corps avant de te relever ou de les poser ; ne les lâche pas de haut.',
   c: 'Kettlebell : garde le poignet droit et de la place autour de toi. Pose-la au sol, ne la lâche pas.',
   e: 'Vérifie l\'élastique avant chaque séance (fissures, usure) et accroche-le solidement : un élastique qui lâche peut blesser.',
+  p: 'Garde tes pieds loin du disque : il peut glisser de ta main.',   // v0.10.318 : la pince de disque ; le cou a sa propre mise en garde (care.ts › NECK_WARN), en haut de la fiche
   w: 'Choisis la variante qui te permet de faire toutes tes reps proprement, puis passe à la plus difficile.',
   g: 'Choisis la variante qui te permet de faire toutes tes reps proprement ; une assistance ou un élastique aide au début.',
 };
@@ -201,7 +204,7 @@ export function howtoOf(name) {
   const errors = [...(HOWTO_ERRORS[kind] || MORE_ERRORS[kind] || [])];
   if (/^mollets assis/i.test(key)) errors.splice(errors.findIndex((x) => /^Plier les genoux/.test(x)), 1, 'Pieds trop avancés : garde les talons sous les genoux.');   // v0.10.221 : assis, les genoux sont pliés
   if (HOWTO_EXTRA[key]) errors.push(HOWTO_EXTRA[key]);
-  return { setup: noBench(key, gearNow()) ? CHAIR_ROW : HOWTO_SETUP[key] || '', errors, breath: HOWTO_BREATH[kind] || BREATH_DEFAULT, safety: c.equip === 'm' && !/leg curl|leg extension|abducteurs|adducteurs|pec deck|curl|crunch/i.test(c.name) ? HOWTO_SAFETY.m2 : HOWTO_SAFETY[c.equip] || '', pain: PAIN };
+  return { setup: noBench(key, gearNow()) ? CHAIR_ROW : HOWTO_SETUP[key] || '', errors, breath: HOWTO_BREATH[kind] || BREATH_DEFAULT, safety: (groupOf(key) === 'Cou' && c.equip !== 'e') ? '' : /^pince de disque/i.test(key) ? HOWTO_SAFETY.p : c.equip === 'm' && !/leg curl|leg extension|abducteurs|adducteurs|pec deck|curl|crunch/i.test(c.name) ? HOWTO_SAFETY.m2 : HOWTO_SAFETY[c.equip] || '', pain: PAIN };
 }
 
 /* v0.10.47 · une consigne selon l'âge, visible au-dessus des blocs repliés (2.3.9 et 2.3.10 du a-faire).
@@ -226,7 +229,7 @@ export function howtoHTML(name) {
   const first = !S.sessions.some((s) => s.results?.some((r) => norm(r.name) === norm(name) && r.outcome !== 'skip'));   // v0.10.252 : jamais fait : « Bien se placer » est déjà ouvert
   const row = (title, body, open = false) => `<details${open ? ' open' : ''}><summary><span class="grow">${esc(title)}</span>${ic('chevR', 'chev')}</summary>${body}</details>`;
   const note = ageNote();
-  return `${note ? `<div class="hint with-ic howto-age">${ic('info')}<span>${esc(tr(note))}</span></div>` : ''}<div class="faq ex-howto">
+  return `${groupOf(name) === 'Cou' ? `<div class="hint with-ic howto-age">${ic('shield')}<span>${esc(tr(NECK_WARN))}</span></div>` : ''}${note ? `<div class="hint with-ic howto-age">${ic('info')}<span>${esc(tr(note))}</span></div>` : ''}<div class="faq ex-howto">
     ${h.setup ? row(tr('Bien se placer'), `<p>${esc(tr(h.setup))}</p>`, first) : ''}
     ${h.errors.length ? row(tr('Erreurs à éviter'), `<ul class="howto-list">${h.errors.map((e) => `<li>${esc(tr(e))}</li>`).join('')}</ul>`) : ''}
     ${row(tr('Respiration et sécurité'), `<p>${esc(tr(h.breath))}</p>${h.safety ? `<p>${esc(tr(h.safety))}</p>` : ''}<p>${esc(tr(h.pain))}</p>`)}

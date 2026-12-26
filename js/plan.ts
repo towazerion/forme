@@ -1,3 +1,4 @@
+import { focusOf, focusProgram } from './focus.ts';
 import { careLoad } from './care.ts';
 import { mamaHold, mamaSoft } from './mama.ts';
 import { nf, tr } from './i18n.ts';
@@ -45,6 +46,7 @@ export const profileOf = () => {
   if (!LEVELS[o.level]) o.level = 'new';
   if (!DAILY[o.daily]) o.daily = 'sit';
   if (o.renfoN !== 1 && o.renfoN !== 2) delete o.renfoN;
+  if ('focus' in o) { const f = focusOf(o.focus); if (f) o.focus = f; else delete o.focus; }
   for (const k of ['days', 'minutes', 'age', 'height', 'cardioLv', 'cardioDays']) if (o[k] != null) o[k] = Number.isFinite(+o[k]) && typeof o[k] !== 'object' ? +o[k] : def[k] ?? null;
   return o;
 };
@@ -295,14 +297,14 @@ export function planExercise(c, p) {
     [min, reps, max] = K.kid ? [8, 10, 12] : K.young && p.level !== 'adv' ? [6, 8, 10] : older || K.gentle || p.level === 'new' || c[5] === 'd' || c[6] === 'lunge' || /hip thrust|glute|pont/i.test(c[0]) ? [6, 7, 8] : [4, 5, 6];   // v0.9.70 : le 4-6 reste aux gros mouvements de base
     if (c[5] !== 'd') inc = Math.max(inc, 2.5);   // haltères : on garde leurs paliers (2 kg)
   }
-  else if ((p.goal === 'fit' || older) && !bw) { min += 2; reps += 2; max += 2; }   // charges plus légères, plus de reps : plus doux pour les articulations
+  else if ((p.goal === 'fit' || older) && !bw && groupOf(c[0]) !== 'Cou') { min += 2; reps += 2; max += 2; }   // charges plus légères, plus de reps : plus doux pour les articulations
   // jeunes : jamais moins de 8 répétitions (10 avant 16 ans) avec une charge
   // v0.9.60 : à 16-17 ans, un confirmé s'entraîne comme un adulte ; la précaution reste pour les débutants et intermédiaires
   if ((K.kid || (K.young && p.level !== 'adv')) && !bw && c[6] !== 'balance') { const lo = K.kid ? 10 : 8; if (min < lo) { const d = lo - min; min += d; reps += d; max += d; } }
   let sets = p.level === 'adv' ? (compound ? 4 : 3) : p.level === 'mid' ? 3 : compound ? 3 : 2;
   if (K.kid || K.senior) sets = Math.min(sets, compound ? 3 : 2);   // volume modéré : les jeunes et les plus âgés récupèrent mieux ainsi
-  if (c[6] === 'balance' || c[6] === 'core') sets = 2;   // v0.9.70 : les abdos reviennent à presque chaque séance : 2 séries suffisent
-  let rest = (p.goal === 'strength' && compound && !bw ? (min <= 4 ? 180 : 150) : compound ? (bw ? 90 : 120) : c[6] === 'core' || c[6] === 'calf' || c[6] === 'balance' ? 60 : 75) + (K.senior ? 30 : older ? 15 : 0);
+  if (groupOf(c[0]) === 'Cou') sets = 1; else if (c[6] === 'balance' || c[6] === 'core') sets = 2;   // v0.9.70 : les abdos reviennent à presque chaque séance : 2 séries suffisent
+  let rest = (p.goal === 'strength' && compound && !bw ? (min <= 4 ? 180 : 150) : compound ? (bw ? 90 : 120) : c[6] === 'core' || c[6] === 'calf' || c[6] === 'balance' || groupOf(c[0]) === 'Cou' ? 60 : 75) + (K.senior ? 30 : older ? 15 : 0);
   if ((p.minutes || 45) <= 30) rest = Math.min(rest, 90);   // séance courte : repos resserrés
   const x: any = E(c[0], sets, [min, reps, max], null, incU(inc), rest, cueOf(c[0]));
   if (bw) x.bw = true;
@@ -395,7 +397,7 @@ export function buildProgram(p) {
   const ex = make('Express (20 min)', 'express', false, { ...p, minutes: 20 });
   ex.exercises = ex.exercises.slice(0, 4).map((x) => ({ ...x, sets: 2, rest: Math.min(x.rest || 90, 90) }));
   out.push(ex);
-  return out;
+  return p.focus ? focusProgram(out, p) : out;   // v0.10.318 : « Mes priorités » (js/focus.ts) ; sans priorité, rien ne change
 }
 
 /* ---------- Consignes techniques ----------
@@ -624,14 +626,15 @@ export function suggestWeight(name, p = profileOf(), bodyweight = weightStatus()
   }
   if (!c || c.bw || !bodyweight) return null;
   let r = startRatio(c, name);
-  r *= { new: 1, mid: 1.35, adv: 1.7 }[p.level] || 1;
+  const neck = c.g === 'Cou';   // v0.10.318 : personne ne l'a travaillé avant : même départ pour tous les niveaux, un seul petit disque
+  r *= neck ? 1 : { new: 1, mid: 1.35, adv: 1.7 }[p.level] || 1;
   if (p.sex === 'f') r *= 0.75;
   if (p.age >= 65) r *= 0.7; else if (p.age >= 50) r *= 0.85;   // on démarre plus prudemment : tendons et articulations s'adaptent moins vite
   else if (p.age && p.age < 16) r *= 0.6; else if (p.age && p.age < 18) r *= 0.8;   // jeunes : on apprend le geste avec une charge légère
   // forte corpulence : la force suit surtout la masse maigre ; on part du poids d'un IMC de 27 au plus
   if (p.height) bodyweight = Math.min(bodyweight, 27 * (p.height / 100) ** 2);
   const bar = barW(barOf(name)), inc = incU(c.inc || 2.5);
-  const own = roundTo(fromKg(bodyweight * r), inc), nb = near1 ? neighborLift(name) : null, A: any = S.active;
+  const own = Math.min(roundTo(fromKg(bodyweight * r), inc), neck ? inc * 2 : Infinity), nb = near1 && !neck ? neighborLift(name) : null, A: any = S.active;
   // jamais plus de 2 fois le départ habituel (1,5 pour un petit muscle, un débutant, avant 18 ans ou après 65) ; reprise, décharge, retour de maladie : allégé comme le reste
   const cap = fromKg(bodyweight * r) * (c.pattern === 'iso' || p.level === 'new' || (p.age && p.age < 18) || p.age >= 65 ? 1.5 : 2.2), day = A?.back?.f ?? (A?.deload || A?.recov ? 0.9 : A?.reset ? 0.7 : 1);
   const nw = nb ? roundTo(Math.min(cap, (nb.e / (1 + (Math.min(20, reps || 10) + 3) / 30)) * day), inc) : null;
@@ -661,9 +664,10 @@ export function applyPlan(p, weight, goalKg, months, { keepProgram = false, swap
   // auto = passage de niveau : rien n'est mis hors rotation, et une séance de l'app seulement renommée est remplacée comme les autres
   const kept = !keepProgram && S.onboarded ? myOwn().filter((t) => !auto || t.own || t.cardio || !t.rotation).map((t) => ({ ...t, own: t.own || true, rotation: auto && !!t.rotation })) : [];
   const prev = S.settings.profile || {};
+  if (p.focus === undefined && prev.focus) p = { ...p, focus: prev.focus };   // v0.10.318 : les priorités suivent le programme ; null les enlève
   // v0.10.138 : p.age est déjà vieilli (profileOf) ; s'il n'a pas changé, on garde l'âge donné ET sa date, sinon l'âge comptait deux fois
   const ref = prev.ageAt || prev.builtAt, same = !!ref && p.age === ageNow(prev);
-  S.settings.profile = { goal: p.goal, sex: p.sex, age: same ? prev.age : p.age, ageAt: same ? ref : k, height: p.height, level: p.level, equip: p.equip, ...((p.place || prev.place) ? { place: p.place || prev.place } : {}), ...(p.bands != null ? { bands: !!p.bands } : {}), ...(p.bench != null ? { bench: !!p.bench } : {}), ...(p.kb ? { kb: true } : {}), ...(p.pbar ? { pbar: true } : {}), ...(mine ? { own: true } : {}), /* v0.10.201 : banc à part ; own = programme recopié par la personne */ ...(p.bulk != null ? { bulk: !!p.bulk } : prev.bulk != null ? { bulk: prev.bulk } : {}), /* v0.10.115 : « prendre du poids quand même » gardé */ days: p.days, minutes: p.minutes, daily: p.daily || 'sit',
+  S.settings.profile = { goal: p.goal, sex: p.sex, age: same ? prev.age : p.age, ageAt: same ? ref : k, height: p.height, level: p.level, equip: p.equip, ...((p.place || prev.place) ? { place: p.place || prev.place } : {}), ...(p.bands != null ? { bands: !!p.bands } : {}), ...(p.bench != null ? { bench: !!p.bench } : {}), ...(p.kb ? { kb: true } : {}), ...(p.pbar ? { pbar: true } : {}), ...(focusOf(p.focus) ? { focus: focusOf(p.focus) } : {}), ...(mine ? { own: true } : {}), /* v0.10.201 : banc à part ; own = programme recopié par la personne */ ...(p.bulk != null ? { bulk: !!p.bulk } : prev.bulk != null ? { bulk: prev.bulk } : {}), /* v0.10.115 : « prendre du poids quand même » gardé */ days: p.days, minutes: p.minutes, daily: p.daily || 'sit',
     cardio: p.cardio || 'none', cardioAct: p.cardioAct || 'walk', cardioLv: p.cardioLv ?? 0, cardioDays: p.cardioDays || 1, ...(p.renfoN ? { renfoN: p.renfoN } : {}), builtAt: k,
     // date du dernier changement de niveau (le passage automatique attend 8 semaines après)
     levelSince: S.settings.profile?.level && S.settings.profile.level !== p.level ? k : S.settings.profile?.levelSince };
@@ -711,7 +715,8 @@ export function applyPlan(p, weight, goalKg, months, { keepProgram = false, swap
       if (x.bw || o.w == null || o.w <= 0) return { ...x, w: o.w ?? x.w, reps: o.reps ?? x.reps, min: o.min ?? x.min, max: o.max ?? x.max, fails: o.fails || 0, ...pre };
       const reps = Math.min(x.max, Math.max(x.min, o.reps)), inc = x.inc || 2.5;
       const w = reps === o.reps ? o.w : Math.max(inc, roundTo((o.w * (1 + Math.min(12, o.reps) / 30)) / (1 + Math.min(12, reps) / 30), inc));
-      const n = { ...x, w, reps, fails: 0, ...(reps === o.reps ? pre : {}) }; if (o.reps > 0 && o.reps < x.min) under.push([n, o]);
+      const n = { ...x, w, reps, fails: 0, ...(reps === o.reps || (x.min === o.min && x.max === o.max) ? pre : {}) };   // v0.10.318 : même fourchette, la remontée continue (un petit exercice allégé peut demander plus de reps qu'elle)
+      if (o.reps > 0 && o.reps < x.min) under.push([n, o]);
       return n;
     });
     keepStages(next);
@@ -766,13 +771,16 @@ export function levelUpApply(today = dk()) {
   else {
     // programme retouché : on garde les exercices, on met le nombre de séries du nouveau niveau
     S.settings.profile = { ...S.settings.profile, level: u.to };
+    // v0.10.318 : avec des priorités, les muscles baissés exprès ne remontent que si la séance tient dans la durée choisie
+    const lim = focusOf(np.focus) ? (np.cardio === 'main' ? Math.min(30, np.minutes || 45) : np.minutes || 45) + 5 : 1e9;
     // v0.10.201 : programme recopié par la personne, ou séance créée par elle : ses séries restent les siennes
     for (const t of S.templates) if (!S.settings.profile.own && t.own !== true && !t.cardio && t.rotation !== false) for (const x of t.exercises) {
       const c = catalogOf(x.name), compound = COMPOUND.includes(c?.pattern);
-      if (c?.pattern === 'balance') continue;
+      if (c?.pattern === 'balance' || c?.g === 'Cou') continue;   // v0.10.318 : le cou garde ses séries légères
       let sets = u.to === 'adv' ? (compound ? 4 : 3) : 3;
       if (capacityOf(np).kid || capacityOf(np).senior) sets = Math.min(sets, compound ? 3 : 2);
-      x.sets = Math.max(x.sets || 0, sets);
+      const was = x.sets || 0; x.sets = Math.max(was, sets);
+      while (x.sets > was && tplMinutes(t.exercises) > lim) x.sets--;
     }
   }
   S.settings.profile = { ...S.settings.profile, level: u.to, levelSince: today };

@@ -1,12 +1,13 @@
 import { czKeep, sessionItem, settleItems } from './session.ts';
 import { cdHurts, cdPlan } from './cardio.ts';
 import { gearNow } from './away.ts';
+import { redoDay } from './comeback.ts';
 import { tr } from './i18n.ts';
 import { $, CATALOG, autoPick, JOINT, S, SWAP_RESET, UI, addDays, bodySvg, capacityOf, catalogOf, daysBetween, dk, equipSet, esc, exerciseSetup, fits, fmtDate, fold, groupOf, lvOf, norm, save } from './core.ts';
-import { cueOf, profileOf } from './plan.ts';
+import { cueOf, isMinor, profileOf } from './plan.ts';
 import { dayPlan } from './day.ts';
 import { LIB } from './library.ts';
-import { mamaFlag } from './mama.ts';
+import { lost, mamaFlag, mamaMode, postEarly, postInfo } from './mama.ts';
 import { pauseSet } from './rank.ts';
 import { render } from './render.ts';
 import { buzz, closeSheet, ic, showSheet, toast, T, stopTimer } from './ui.ts';
@@ -25,6 +26,7 @@ import { buzz, closeSheet, ic, showSheet, toast, T, stopTimer } from './ui.ts';
 
 /** Les zones, avec leur repère sur la silhouette de face (moitié gauche ; la droite est son reflet). */
 export const ZONES = {
+  neck: { n: 'Cou', de: 'le cou', p: [50, 30], mid: true },   // v0.10.318
   shoulder: { n: 'Épaule', de: "l'épaule", p: [30, 44] },
   elbow: { n: 'Coude', de: 'le coude', p: [21.5, 81] },
   wrist: { n: 'Poignet', de: 'le poignet', p: [16.5, 113] },
@@ -47,12 +49,49 @@ function guess(n) {
         : /crunch|planche|gainage|releve/.test(n) ? 'core' : 'iso';
   return { pattern: p, equip: /barre/.test(n) ? 'b' : /haltere/.test(n) ? 'd' : 'm' };
 }
-const Z_CODE = { shoulder: 's', elbow: 'e', wrist: 'w', lowback: 'b', hip: 'h', knee: 'k', ankle: 'a' };
+const Z_CODE = { neck: 'n', shoulder: 's', elbow: 'e', wrist: 'w', lowback: 'b', hip: 'h', knee: 'k', ankle: 'a' };
 /** v0.10.280 · Au moins « un peu » pour ces mouvements, que les fiches laissaient à zéro (relevés de jambes et hanche, oiseau et épaule…). Le tableau complet
     des exercices et des zones est gardé dans tests/ref-zones.txt : un test montre tout changement. */
 const Z_MIN = { hip: /adduct|releves de (jambes|genoux)|squat haltere|goblet|kickback fessier/, shoulder: /oiseau|y-t-w|gainage lateral|roulette abdominale/, ankle: /equilibre sur une jambe|talon-pointe/ };
 /** Sollicitation d'une zone par un exercice : 2 fort (remplacé), 1 un peu (gardé avec un repère), 0 rien. */
-export const zoneLoad = (name, z) => Math.max(zoneBase(name, z), Z_MIN[z]?.test(fold(name)) ? 1 : 0);
+export const zoneLoad = (name, z) => (z === 'neck' ? neckZone(name) : z === 'shoulder' && groupOf(name) === 'Cou' ? 2 : Math.max(zoneBase(name, z), Z_MIN[z]?.test(fold(name)) ? 1 : 0));
+/** v0.10.318 · Le cou, pour tout le catalogue : 2 ce qui le charge (ses exercices, les trapèzes, la tête en bas), 1 ce qui le contracte (barre sur le dos, bras au-dessus de la tête, tête décollée du sol). */
+function neckZone(name) {
+  const n = fold(name), c: any = catalogOf(name) || guess(n), P = c.pattern;
+  if (groupOf(name) === 'Cou' || /shrug|tirage menton|push press|rack pull|pompes piquees pieds/.test(n)) return 2;
+  return P === 'vpush' || P === 'vpull' || (P === 'core' && /crunch|sit-up|v-ups|gainage creux|battements|marche (?:du fermier|valise)/.test(n)) || /elevations (?:laterales|frontales|en y)/.test(n) || ((c.equip === 'b' || /smith/.test(n)) && /^(?:squat|box squat|front squat|good morning|fentes|mollets debout|souleve de terre)/.test(n)) ? 1 : 0;
+}
+/* v0.10.318 · Le cou se renforce doucement, et pas chez tout le monde : jamais avant 18 ans, ni enceinte, ni dans les premiers mois après une naissance, ni avec le cou ou l'épaule
+   à ménager. À partir de 65 ans, seulement les maintiens contre la main. careLoad le dit partout : séance du jour, remplaçants, séance sur mesure, priorités.
+   p : le profil, ou le brouillon de la présentation (UI.obP) : « Enceinte » ou « Jeune maman », répondu deux écrans plus tôt, compte déjà. */
+export function neckShut(p: any = profileOf(), today = dk()): '' | 'age' | 'preg' | 'post' | 'loss' | 'care' {
+  const said = p?.sex === 'f' ? p.cycle : null, now = mamaMode();
+  return isMinor(p) ? 'age' : (said || now) === 'preg' ? 'preg'
+    : (said === 'post' && now !== 'post' && !(p.birth && daysBetween(p.birth, today) >= 365)) || (postEarly(today) && ((postInfo(today) as any)?.stage ?? 'rest') !== 'run') ? (lost(today) ? 'loss' : 'post')
+    : careZones(today).some((z) => z.z === 'neck' || z.z === 'shoulder') ? 'care' : '';
+}
+/** Pourquoi le cou n'est pas proposé, en une phrase. */
+export const NECK_NO: Record<string, string> = {
+  age: 'Cou : pas avant 18 ans.', preg: 'Cou : pas pendant la grossesse.', post: 'Cou : pas dans les premiers mois après la naissance.', loss: 'Cou : on laisse de côté pour l\'instant.', care: 'Cou : on le laisse tranquille tant que tu ménages ton cou ou ton épaule.',
+};
+/** À lire avant : dans la fiche de chaque exercice du cou, sous la ligne en séance, et quand on le choisit dans ses priorités. */
+export const NECK_WARN = 'Léger, lent, loin de l\'échec. Arrête en cas de douleur, de vertige ou de fourmillements. Cou déjà blessé ou opéré, hernie, rhumatisme : demande d\'abord un avis médical.';
+/** Avant le premier exercice du cou, une question de santé, une fois par téléphone. Seul « aucun » est retenu, dans S.care, qui ne quitte jamais ce téléphone ; un « oui » n'est noté nulle part. */
+let neckGo: (() => any) | null = null, neckBack: (() => any) | null = null;
+export const neckAsked = () => !!S.care?.neckOk;
+export function neckAsk(go: () => any, back: (() => any) | null = null) {
+  if (neckAsked()) { go(); return; }
+  neckGo = go; neckBack = back;
+  $('#sheet-title').textContent = tr('Avant de travailler ton cou');
+  $('#sheet-body').innerHTML = `<p>${tr('Est-ce que l\'un de ces points te concerne ?')}</p>
+    <ul class="neck-ask">${[...((!S.onboarded && UI.obP ? UI.obP : profileOf()).age == null ? ['Moins de 18 ans'] : []), 'Cou ou dos blessé ou opéré, hernie', 'Rhumatisme inflammatoire, os ou articulations fragiles', 'Vertiges, ou maux de tête inhabituels', 'Fourmillements ou perte de force dans un bras'].map((x) => `<li>${ic('info')}<span>${tr(x)}</span></li>`).join('')}</ul>
+    <button class="primary block" data-action="neck-ok">${tr('Non, aucun')}</button>
+    <button class="plain block" data-action="neck-no" style="margin-top:6px">${tr('Oui, ou je ne sais pas')}</button>
+    <p class="small muted feel-priv">${ic('lock')}${tr('Ta réponse reste sur ce téléphone.')}</p>`;
+  showSheet();
+}
+export const neckSoft = (name) => /\(secondes/.test(name);
+export const neckNo = (name, p: any = profileOf()) => groupOf(name) === 'Cou' && (!!neckShut(p) || (p.age >= 65 && !neckSoft(name)));
 function zoneBase(name, z) {
   const n = fold(name), c: any = catalogOf(name) || guess(n), g = catalogOf(name)?.g || groupOf(name) || '', P = c.pattern, b = c.equip === 'b';
   const lib = LIB[c.name];   // v0.10.205 : fiche écrite exercice par exercice
@@ -89,7 +128,7 @@ function zoneBase(name, z) {
 }
 /** Sollicitation la plus forte parmi les zones ménagées, et les zones concernées. */
 export function careLoad(name, zones = careZones()) {
-  let l = 0; const hit = [];
+  let l = neckNo(name) ? 2 : 0; const hit = [];
   for (const { z } of zones) { const v = zoneLoad(name, z); if (v) hit.push(z); l = Math.max(l, v); }
   return { l, hit };
 }
@@ -111,7 +150,7 @@ export function careSwap(name, taken, zones = careZones()) {
  * Rend les exercices gardés (remplaçants compris) et la liste des changements pour la note de la séance.
  */
 export function careAdjust(items, zones = careZones()) {
-  if (!zones.length) return { items, changes: [] };
+  if (!zones.length && !items.some((x) => neckNo(x.name))) return { items, changes: [] };
   const taken = new Set<any>(items.map((x) => norm(x.name))), out = [], changes = [];
   for (const it of items) {
     const { l, hit } = careLoad(it.name, zones);
@@ -163,7 +202,7 @@ export function careNote(a) {
   return `<p class="soft-note care-sn">${ic('shield')}<span>${(() => { const zs = a.careZ?.length ? a.careZ : careZones(); return zs.length ? tr('On ménage {z}', { z: zonesTxt(zs) }) : tr('Séance adaptée'); })()}${sw.length ? `${tr(' :')} ${sw.map((c) => `${esc(tr(c.from))} → <b>${esc(tr(c.to))}</b>`).join(', ')}` : ''}${rm.length ? `${sw.length ? ' ;' : tr(' :')} ${tr(rm.length > 1 ? '{x} retirés pour l\'instant' : '{x} retiré pour l\'instant', { x: rm.map((c) => esc(tr(c.from))).join(', ') })}` : ''}.</span></p>`;
 }
 /** Repère sous un exercice gardé qui sollicite un peu la zone. */
-export const careHint = (it) => (it.cz?.length && (!it.setsDone || it.czNew) && !it.outcome ? `<div class="tech-line care-line">${ic('shield')}<span>${tr('Sollicite un peu {z} : une gêne jusqu\'à 3 sur 10 qui ne s\'aggrave pas, ça va. Au-delà, touche <b>Ça fait mal ?</b>, plus bas.', { z: zonesTxt(it.cz) })}</span></div>` : '');
+export const careHint = (it) => (groupOf(it.name) === 'Cou' && !it.setsDone && !it.outcome ? `<div class="tech-line care-line">${ic('shield')}<span>${tr('Léger et lent. Arrête en cas de douleur, de vertige ou de fourmillements.')}</span></div>` : '') + (it.cz?.length && (!it.setsDone || it.czNew) && !it.outcome ? `<div class="tech-line care-line">${ic('shield')}<span>${tr('Sollicite un peu {z} : une gêne jusqu\'à 3 sur 10 qui ne s\'aggrave pas, ça va. Au-delà, touche <b>Ça fait mal ?</b>, plus bas.', { z: zonesTxt(it.cz) })}</span></div>` : '');
 
 /** Effet sur une séance du programme : remplacés, retirés, à surveiller. */
 export function carePreview(tpl, zones) {
@@ -264,7 +303,7 @@ export function careHTML() {
         ${uniq(watch, (x) => x.name).map((x) => `<div class="cp-row watch">${ic('info')}<span>${esc(tr(x.name))} <small>${tr('gardé : gêne jusqu\'à 3 sur 10, sinon on remplace')}</small></span></div>`).join('')}`
         : `<p class="small muted">${tr('Aucun exercice de ton programme ne sollicite vraiment {z} : rien ne change.', { z: tr(ZONES[sel].de) })}</p>`}</div>
       ${cur ? '' : `<button class="primary block" data-action="care-save" style="margin-top:14px">${tr('Ménager {z}', { z: tr(ZONES[sel].de) })}</button>`}` : ''}
-    <div class="care-alert">${ic('info')}<span>${tr('<b>Consulte un médecin</b> en cas de douleur vive ou soudaine, de gonflement, de perte de force ou de mobilité, de fourmillements ou de douleur la nuit.')}</span></div>
+    <div class="care-alert">${ic('info')}<span>${tr('<b>Consulte un médecin</b> en cas de douleur vive ou soudaine, de gonflement, de perte de force ou de mobilité, de fourmillements ou de douleur la nuit.')}${sel === 'neck' ? ` ${tr('Pour le cou, aussi en cas de vertige, de fièvre ou de mal de tête inhabituel.')}` : ''}</span></div>
     <p class="small muted feel-priv">${ic('lock')}${tr('Reste sur ce téléphone, jamais partagé. Pas un diagnostic : Forme ajuste l\'entraînement autour de la zone.')}</p>
   </div>`;
 }
@@ -274,33 +313,40 @@ function carePause(on) {
   pauseSet(on, true);   // compte dans les 4 semaines par an ; sans pause disponible, la maladie est notée quand même
 }
 
+/** Ce qu'une zone notée aujourd'hui garde des autres : celles en cours, et celles déjà finies. Finies, elles ne posent plus leur question, mais elles expliquent encore la pause (session.ts › healthWhy) : « C'est fini » ne doit pas rendre les charges d'avant. */
+const pastZones = (L: any[], z: string, today = dk()) => L.filter((x) => (x.e && x.e < today ? x.e > addDays(today, -120) : x.z !== z)).map((x) => (x.e && x.e < today ? { ...x, q: 1 } : x));
+
+export const ACTIONS_NECK: Record<string, (el: any) => any> = {
+  'neck-ok': () => { const go = neckGo; neckGo = neckBack = null; care().neckOk = true; save(); buzz(8); if (go) go(); else closeSheet(); },
+  'neck-no': () => { const back = neckBack; neckGo = neckBack = null; buzz(6); if (back) back(); else closeSheet(); toast(tr('Demande d\'abord l\'avis d\'un médecin ou d\'un kiné. Tu pourras l\'ajouter ensuite.')); },
+};
 export const ACTIONS_CARE = {
   'bed-rest': () => { bedGo = null; closeSheet(); toast(tr('Un jour de repos, c\'est aussi avancer.')); },
   'bed-go': () => { const go = bedGo; bedGo = null; closeSheet(); go?.(); },
   'care-open': (el) => openCare(el?.dataset?.z || null),
   'care-z': (el) => { UI.care.z = el.dataset.z; buzz(6); careRefresh(); },
   'care-fine': (el) => { for (const x of care().zones) if (x.z === el.dataset.z) x.q = 1; save(); buzz(10); render(); toast(tr('{z} : retour à la normale', { z: tr(ZONES[el.dataset.z].n) })); },
-  'care-more': (el) => { const c = care(), z = el.dataset.z, today = dk(); c.zones = c.zones.filter((x) => x.z !== z).concat({ z, s: today, e: addDays(today, 13) }); save(); buzz(10); render(); toast(tr('On ménage {z}', { z: tr(ZONES[z].de) })); },
+  'care-more': (el) => { const c = care(), z = el.dataset.z, today = dk(); if (z === 'neck') delete c.neckOk; c.zones = pastZones(c.zones, z).concat({ z, s: today, e: addDays(today, 13) }); save(); buzz(10); render(); toast(tr('On ménage {z}', { z: tr(ZONES[z].de) })); },
   'care-len': (el) => { UI.care.len = +el.dataset.d; buzz(6); careRefresh(); },
   'care-save': () => {
-    const c = care(), z = UI.care.z, today = dk(), zones0 = JSON.stringify(c.zones);
-    c.zones = c.zones.filter((x) => x.z !== z && (!x.e || x.e >= today));
-    c.zones.push({ z, s: today, e: UI.care.len ? addDays(today, UI.care.len - 1) : null });
-    const id = S.active?.id, was = JSON.stringify(S.active || null), ch = careLive(), n = ch?.length || 0, done = () => JSON.stringify((S.active?.items || []).map((x) => [x.name, x.setsDone, x.outcome, x.w, x.reps, x.log])), now = done();
+    const c = care(), z = UI.care.z, today = dk(), zones0 = JSON.stringify(c.zones), was = JSON.stringify(S.active || null), ok0 = c.neckOk;
+    if (z === 'neck') delete c.neckOk;   // le cou fait mal : son « Non, aucun » ne vaut plus, la question revient après la zone
+    redoDay(() => { c.zones = pastZones(c.zones, z).concat({ z, s: today, e: UI.care.len ? addDays(today, UI.care.len - 1) : null }); }, 'on');   // au retour d'une pause : la santé allège, la séance ouverte aussi
+    const id = S.active?.id, ch = careLive(), n = ch?.length || 0, done = () => JSON.stringify((S.active?.items || []).map((x) => [x.name, x.setsDone, x.outcome, x.w, x.reps, x.log])), now = done();
     save(); buzz(10); closeSheet(); render();
     toast(`${tr('On ménage {z}', { z: tr(ZONES[z].de) })}${n ? ` · ${tr(n > 1 ? '{n} exercices adaptés aujourd\'hui' : '{n} exercice adapté aujourd\'hui', { n })}` : ''}`,
       ch ? () => {
         // une série notée entre-temps ne s'efface pas : la zone se retire alors depuis « Ménager une zone »
         if (S.active?.id !== id || done() !== now) { toast(tr('La séance a déjà continué : rien n\'est annulé')); return; }
-        S.active = JSON.parse(was); care().zones = JSON.parse(zones0); save(); render(); } : undefined);
+        S.active = JSON.parse(was); care().zones = JSON.parse(zones0); if (ok0) care().neckOk = true; save(); render(); } : undefined);
   },
   'care-end': (el) => {
     const c = care(), z = el.dataset.z, today = dk();
-    c.zones = c.zones.filter((x) => !(x.z === z && x.s === today)).map((x) => (x.z === z && (!x.e || x.e >= today) ? { ...x, e: addDays(today, -1), q: 1 } : x)).filter((x) => !x.e || x.e >= x.s);
+    redoDay(() => { c.zones = c.zones.filter((x) => !(x.z === z && x.s === today)).map((x) => (x.z === z && (!x.e || x.e >= today) ? { ...x, e: addDays(today, -1), q: 1 } : x)).filter((x) => !x.e || x.e >= x.s); }, 'off');
     save(); buzz(8); render(); careRefresh(); toast(tr('{z} : retour à la normale', { z: tr(ZONES[z].n) }));
   },
   'care-sick': (el) => {
-    const c = care(); c.sick = { s: addDays(dk(), -(UI.sickAgo || 0)), k: el.dataset.k }; c.after = 0; UI.sickAgo = 0;
+    const c = care(); redoDay(() => { c.sick = { s: addDays(dk(), -(UI.sickAgo || 0)), k: el.dataset.k }; c.after = 0; }, 'on'); UI.sickAgo = 0;
     carePause(true); save(); buzz(10); closeSheet(); render();
     toast(tr(el.dataset.k === 'heavy' ? 'Repos. Série en pause, soigne-toi bien' : 'Noté : on y va doucement'));
   },

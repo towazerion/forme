@@ -1,5 +1,7 @@
-import { plusLine, plusOn, plusRowHTML, plusTag } from './plus.ts';
+import { plusTag, plusLine, plusRowHTML } from './plusui.ts';
+import { plusOn } from './plus.ts';
 import { spendRow, spendVs } from './spend.ts';
+import { focusLine } from './focusview.ts';
 import { formeProg, daysSum, myDays } from './day.ts';
 import { oldProg } from './proglib.ts';
 import { render } from './render.ts';
@@ -104,6 +106,7 @@ VIEWS.settings = () => {
     <label class="switch-row"><span><b>${tr('Voix pendant la muscu')}</b><small>${tr(U() === 'lb' ? 'À la fin du repos : « Série 3, 8 répétitions, 130 livres » ; avec les sons' : 'À la fin du repos : « Série 3, 8 répétitions, 60 kilos » ; avec les sons')}</small></span><input type="checkbox" class="switch" data-setting="gymVoice" ${st.gymVoice ? 'checked' : ''}></label>
     <label class="switch-row"><span><b>${tr('Voix pendant le cardio')}</b><small>${tr('Annonce chaque bloc (« Course lente, 2 minutes ») ; avec les sons')}</small></span><input type="checkbox" class="switch" data-setting="voice" ${st.voice !== false ? 'checked' : ''}></label>
     <label class="switch-row"><span><b>${tr('Notification')}</b><small>${tr('Fin de repos et changement de bloc cardio quand l\'app est en arrière-plan')}</small></span><input type="checkbox" class="switch" data-setting="notif" ${st.notif ? 'checked' : ''}></label>
+    <label class="switch-row"><span><b>${tr('Alléger après une pause')}</b><small>${tr('Après 10 jours sans séance, tes charges baissent un peu, puis remontent. Coupé : elles ne bougent pas.')}</small></span><input type="checkbox" class="switch" data-setting="easeBack" ${st.easeBack === false ? '' : 'checked'}></label>
     <label class="switch-row"><span><b>${tr('Mode avancé')}</b><small>${tr('Reps en réserve, supersets et séries lourdes, ordre et nombre de séries, cycles de progression')}</small></span><input type="checkbox" class="switch" data-setting="advanced" ${st.advanced ? 'checked' : ''}></label>`;
   const data = dataHTML();
   // v0.10.236 : le point vert de l'avatar mène à quelque chose : la nouveauté est en haut tant qu'on ne l'a pas ouverte
@@ -117,7 +120,7 @@ VIEWS.settings = () => {
       ${t.cardio ? `<span class="mrow"><span class="cd-ic sm">${ic(CARDIO[trackOf(t.cardio.track).act].icon)}</span></span>` : `<span class="mrow">${[...new Set<any>(t.exercises.map((x) => groupOf(x.name)).filter(Boolean))].map((g) => muscleBadge(g, 22)).join('')}</span>`}</span>${ic('chevR', 'chev')}</button>`;
   return `
   ${newsNew() ? newsBtn : ''}
-  <div class="card me-card">
+  <div class="card me-card ${plusOn() ? 'fp-ring' : ''}">
     ${heroHTML({ ...me, name: st.name || tr('Toi'), me: true, goal: st.showGoal ? pf.goal : '', per_week: st.showGoal ? st.perWeek : 0,
       line: me.since ? tr('membre depuis {x}', { x: monthYear(me.since) }) : esc(tr(LEVELS[pf.level]?.name || 'Débutant')) }, avatar(me.id, st.name, true, 'xl'))}
     ${levelRow()}
@@ -135,7 +138,7 @@ VIEWS.settings = () => {
     <button class="plan-head prog-head" data-action="more" data-k="progOpen" aria-expanded="${!!UI.progOpen}"><span class="prog-ic">${ic('dumbbell')}</span>
       <span class="grow"><b>${tr('Mon programme')}</b><small>${mainT.length ? `${tr(pl(mainT.length) ? '{n} séances' : '{n} séance', { n: mainT.length })} · ${esc(namesShort(mainT.map((t) => tr(t.name))))}` : tr('Aucune séance pour l\'instant')}</small>
         ${UI.progOpen || !mainT.length ? '' : `<span class="mrow prog-muscles">${[...new Set<any>(mainT.flatMap((t) => (t.exercises || []).map((x) => groupOf(x.name))).filter(Boolean))].slice(0, 8).map((g) => muscleBadge(g, 22)).join('')}</span>`}</span>${ic('chevR', UI.progOpen ? 'chev open' : 'chev')}</button>
-    ${UI.progOpen ? `<button class="prof-line plan-prof rh-line" data-action="rhythm-open">${ic('clock')}<span class="grow"><b>${tr('Mon rythme')}</b><small>${tr(pl(st.perWeek) ? '{n} séances par semaine' : '{n} séance par semaine', { n: st.perWeek })}${formeProg() ? ` · ${esc(pf.minutes)} min` : ''}</small></span>${ic('chevR', 'chev')}</button>` : ''}
+    ${UI.progOpen ? `<button class="prof-line plan-prof rh-line" data-action="rhythm-open">${ic('clock')}<span class="grow"><b>${tr('Mon rythme')}</b><small>${tr(pl(st.perWeek) ? '{n} séances par semaine' : '{n} séance par semaine', { n: st.perWeek })}${formeProg() ? ` · ${esc(pf.minutes)} min` : ''}</small></span>${ic('chevR', 'chev')}</button>${mainT.some((t) => !t.cardio) ? focusLine() : ''}` : ''}
     ${!UI.progOpen ? '' : `${[...mainT, ...quick].map(tplRow).join('')}${offT.length ? `<button class="ex-row prog-off" data-action="more" data-k="progOff" aria-expanded="${!!UI.progOff}"><span class="grow"><b>${tr(pl(offT.length) ? 'Autres séances · {n}' : 'Autre séance · {n}', { n: offT.length })}</b><br><span class="small muted">${tr('à faire quand tu veux')}</span></span>${ic('chevR', UI.progOff ? 'chev open' : 'chev')}</button>${UI.progOff ? offT.map(tplRow).join('') : ''}` : ''}${oldProg().length ? `<button class="tinted block with-ic" data-action="prog-back" style="margin-top:10px">${ic('undo')}${tr('Reprendre l\'ancien programme')}</button>` : ''}`}
     ${UI.progOpen ? stageFold() : ''}
     ${UI.progOpen && S.templates.some((t) => t.rotation) ? `<button class="tinted block with-ic" data-action="days-open" style="margin-top:10px">${ic('calendar')}${tr('Mes jours et rappels')}</button>` : ''}
@@ -329,7 +332,7 @@ function stageHTML() {
 export const FAQ: [string, string][] = [
   ['Comment sont calculées mes calories ?', 'Forme estime ce que tu dépenses : ton corps au repos, ta journée et tes séances. Puis elle ajoute un peu pour prendre du muscle, ou retire un peu pour perdre du gras. Le détail est dans Profil › Mon objectif.'],
   ['Mes calories changent-elles toutes seules ?', 'Non, rien ne change sans ton appui. Si tu manges trop peu ou si tu perds trop vite, Forme te prévient. Avec Forme+, le coach te propose aussi un nouvel objectif d\'après ta balance.'],
-  ['Pourquoi la charge proposée a-t-elle changé ?', 'Si c\'est trop dur, elle reste ou baisse. Après une coupure de 10 jours ou plus, tu reprends un peu plus léger, puis tu remontes. Quand tu réussis tout, le coach de Forme+ la monte pour toi. Sans Forme+, c\'est toi qui la montes : touche-la pendant la séance.'],
+  ['Pourquoi la charge proposée a-t-elle changé ?', 'Si c\'est trop dur, elle reste ou baisse. Après une coupure de 10 jours ou plus, tu reprends un peu plus léger, puis tu remontes (ça se coupe dans Réglages, « Pendant la séance »). Quand tu réussis tout, le coach de Forme+ la monte pour toi. Sans Forme+, c\'est toi qui la montes : touche-la pendant la séance.'],
   ['Je ne suis pas à la salle aujourd\'hui', 'Avec Forme+ : Accueil › « Autre séance » › « Chez moi, en voyage ». Dis ce que tu as sous la main, l\'app remplace ce qui n\'est pas faisable. Sans Forme+ : les circuits guidés gratuits se font partout, sans matériel.'],
   ['Je manque de temps pendant une séance', 'Touche « encore … min » en haut de la séance, puis choisis le temps que tu as. L\'app garde les exercices importants avec moins de séries. La séance compte, et tes charges ne baissent pas.'],
   ['Ma machine n\'a pas la charge proposée', 'Pendant la séance, touche « crans » sous la charge et dis de combien en combien va ta machine. L\'app ne proposera plus que des charges qui existent.'],

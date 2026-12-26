@@ -1,299 +1,326 @@
-shoulder elbow wrist lowback hip knee ankle
-Abducteurs machine | s0 e0 w0 l0 h1 k0 a0
-Abduction allongé sur le côté | s0 e0 w0 l0 h1 k0 a0
-Abduction à la poulie | s0 e0 w0 l0 h1 k0 a0
-Abduction à quatre pattes | s0 e0 w1 l0 h1 k0 a0
-Abductions élastique | s0 e0 w0 l0 h1 k0 a0
-Adducteurs machine | s0 e0 w0 l0 h1 k0 a0
-Adduction allongé sur le côté | s0 e0 w0 l0 h1 k0 a0
-Adduction à la poulie | s0 e0 w0 l0 h1 k0 a0
-Barre au front (EZ) | s1 e2 w2 l0 h0 k0 a0
-Barre au front haltères | s1 e2 w1 l0 h0 k0 a0
-Battements de jambes (secondes) | s0 e0 w0 l2 h1 k0 a0
-Belt squat | s0 e0 w0 l0 h1 k2 a0
-Bird dog | s0 e0 w1 l0 h0 k0 a0
-Box squat barre | s0 e0 w0 l2 h1 k2 a1
-Boxe assise | s1 e1 w0 l0 h0 k0 a0
-Burpees sans saut | s1 e0 w2 l1 h1 k2 a1
-Burpees | s1 e0 w2 l1 h1 k2 a2
-Bûcheron à la poulie | s1 e0 w0 l1 h0 k0 a0
-Chaise contre un mur (secondes) | s0 e0 w0 l0 h0 k2 a0
-Chest press convergente | s1 e1 w1 l0 h0 k0 a0
-Chest press | s1 e1 w1 l0 h0 k0 a0
-Coquillage | s0 e0 w0 l0 h1 k0 a0
-Coquillage élastique | s0 e0 w0 l0 h1 k0 a0
-Crunch bicyclette | s0 e0 w0 l1 h1 k0 a0
-Crunch inversé | s0 e0 w0 l1 h1 k0 a0
-Crunch machine | s0 e0 w0 l1 h0 k0 a0
-Crunch obliques | s0 e0 w0 l1 h0 k0 a0
-Crunch poulie | s0 e0 w0 l1 h0 k0 a0
-Crunch | s0 e0 w0 l1 h0 k0 a0
-Curl Zottman | s0 e2 w2 l0 h0 k0 a0
-Curl araignée haltères | s0 e2 w1 l0 h0 k0 a0
-Curl barre EZ | s0 e2 w1 l0 h0 k0 a0
-Curl barre droite | s0 e2 w2 l0 h0 k0 a0
-Curl biceps haltère | s0 e2 w1 l0 h0 k0 a0
-Curl biceps machine | s0 e2 w1 l0 h0 k0 a0
-Curl concentré | s0 e2 w1 l0 h0 k0 a0
-Curl incliné haltères | s0 e2 w1 l0 h0 k0 a0
-Curl inversé barre EZ | s0 e2 w2 l0 h0 k0 a0
-Curl marteau croisé | s0 e2 w0 l0 h0 k0 a0
-Curl marteau | s0 e2 w1 l0 h0 k0 a0
-Curl poulie un bras | s0 e2 w1 l0 h0 k0 a0
-Curl poulie | s0 e2 w1 l0 h0 k0 a0
-Curl poulie à la corde | s0 e2 w0 l0 h0 k0 a0
-Curl pupitre barre EZ | s0 e2 w1 l0 h0 k0 a0
-Curl pupitre machine | s0 e2 w1 l0 h0 k0 a0
-Curl serviette (le pied résiste) | s0 e2 w1 l0 h0 k0 a0
-Curl élastique | s0 e2 w1 l0 h0 k0 a0
-Dead bug | s0 e0 w0 l0 h0 k0 a0
-Dips machine | s2 e2 w2 l0 h0 k0 a0
-Dips sur banc | s2 e2 w2 l0 h0 k0 a0
-Dips | s2 e2 w2 l0 h0 k0 a0
-Développé Arnold | s2 e1 w1 l0 h0 k0 a0
-Développé au sol barre | s1 e1 w2 l0 h0 k0 a0
-Développé au sol haltères | s1 e1 w1 l0 h0 k0 a0
-Développé couché barre | s2 e1 w2 l0 h0 k0 a0
-Développé couché haltères | s1 e1 w1 l0 h0 k0 a0
-Développé couché prise serrée | s1 e2 w2 l0 h0 k0 a0
-Développé couché à la Smith machine | s1 e1 w1 l0 h0 k0 a0
-Développé debout à la poulie | s1 e1 w1 l0 h0 k0 a0
-Développé debout élastique | s1 e1 w1 l0 h0 k0 a0
-Développé décliné barre | s2 e1 w2 l0 h0 k0 a0
-Développé décliné machine | s1 e1 w1 l0 h0 k0 a0
-Développé haltères prise neutre | s1 e1 w1 l0 h0 k0 a0
-Développé incliné barre | s2 e1 w2 l0 h0 k0 a0
-Développé incliné convergent | s1 e1 w1 l0 h0 k0 a0
-Développé incliné haltères | s1 e1 w1 l0 h0 k0 a0
-Développé incliné machine | s1 e1 w1 l0 h0 k0 a0
-Développé incliné à la Smith machine | s1 e1 w1 l0 h0 k0 a0
-Développé kettlebell un bras | s2 e1 w1 l1 h0 k0 a0
-Développé landmine | s1 e1 w1 l0 h0 k0 a0
-Développé militaire barre | s2 e1 w2 l1 h0 k0 a0
-Développé militaire haltères | s2 e1 w1 l0 h0 k0 a0
-Développé serré haltères | s1 e1 w1 l0 h0 k0 a0
-Développé un bras haltère | s2 e1 w1 l1 h0 k0 a0
-Développé épaules machine | s2 e1 w1 l0 h0 k0 a0
-Développé épaules à la Smith machine | s2 e1 w1 l0 h0 k0 a0
-Développé épaules élastique | s2 e1 w1 l0 h0 k0 a0
-Extension de genou assis | s0 e0 w0 l0 h0 k1 a0
-Extension de hanche à quatre pattes | s0 e0 w1 l0 h1 k0 a0
-Extension triceps au sol haltères | s1 e2 w1 l0 h0 k0 a0
-Extension triceps haltère nuque | s2 e2 w1 l0 h0 k0 a0
-Extension triceps machine | s0 e2 w1 l0 h0 k0 a0
-Extension triceps poulie nuque | s2 e2 w1 l0 h0 k0 a0
-Extension triceps poulie prise inversée | s0 e2 w1 l0 h0 k0 a0
-Extension triceps poulie un bras | s0 e2 w1 l0 h0 k0 a0
-Extension triceps poulie | s0 e2 w1 l0 h0 k0 a0
-Extension triceps poulie à la corde | s0 e2 w1 l0 h0 k0 a0
-Extension triceps élastique nuque | s2 e2 w1 l0 h0 k0 a0
-Extension triceps élastique | s0 e2 w1 l0 h0 k0 a0
-Extensions des poignets haltères | s0 e2 w2 l0 h0 k0 a0
-Extensions lombaires (banc à 45°) | s0 e0 w0 l0 h0 k0 a0
-Extensions lombaires machine | s0 e0 w0 l2 h0 k0 a0
-Face pull | s0 e0 w0 l0 h0 k0 a0
-Face pull élastique | s0 e0 w0 l0 h0 k0 a0
-Fentes arrière avec appui | s0 e0 w0 l0 h2 k2 a2
-Fentes arrière haltères | s0 e0 w0 l1 h2 k2 a2
-Fentes barre | s0 e0 w1 l1 h2 k2 a2
-Fentes bulgares | s0 e0 w0 l1 h2 k2 a2
-Fentes croisées haltères | s0 e0 w0 l0 h2 k2 a2
-Fentes haltères | s0 e0 w0 l1 h2 k2 a2
-Fentes latérales (poids du corps) | s0 e0 w0 l0 h2 k2 a1
-Fentes latérales haltère | s0 e0 w0 l1 h2 k2 a1
-Fentes marchées (poids du corps) | s0 e0 w0 l0 h2 k2 a2
-Fentes marchées haltères | s0 e0 w0 l1 h2 k2 a2
-Fentes sautées | s0 e0 w0 l0 h2 k2 a2
-Fentes à la Smith machine | s0 e0 w0 l0 h2 k2 a2
-Flexion latérale haltère | s0 e0 w0 l1 h0 k0 a0
-Flexions des poignets haltères | s0 e1 w2 l0 h0 k0 a0
-Frog pump | s0 e0 w0 l0 h1 k0 a0
-Front squat | s0 e0 w2 l2 h1 k2 a1
-Gainage creux (secondes) | s0 e0 w0 l1 h0 k0 a0
-Gainage latéral (secondes) | s1 e0 w0 l0 h0 k0 a0
-Gainage latéral sur les genoux (secondes) | s1 e0 w0 l0 h0 k0 a0
-Glute bridge haltère | s0 e0 w0 l0 h1 k0 a0
-Glute bridge | s0 e0 w0 l0 h1 k0 a0
-Goblet squat kettlebell | s0 e0 w0 l1 h1 k2 a1
-Goblet squat talons surélevés | s0 e0 w0 l1 h1 k2 a0
-Goblet squat | s0 e0 w0 l0 h1 k2 a1
-Good morning barre | s0 e0 w0 l2 h1 k0 a0
-Good morning poids du corps | s0 e0 w0 l1 h1 k0 a0
-Grimpeur (mountain climber) | s1 e0 w2 l0 h1 k0 a0
-Hack squat machine | s0 e0 w0 l1 h1 k2 a0
-Hip thrust barre | s0 e0 w0 l1 h1 k0 a0
-Hip thrust haltère | s0 e0 w0 l0 h1 k0 a0
-Hip thrust machine | s0 e0 w0 l0 h1 k0 a0
-Hip thrust une jambe | s0 e0 w0 l0 h1 k0 a0
-Hip thrust à la Smith machine | s0 e0 w0 l0 h1 k0 a0
-Kickback fessier machine | s0 e0 w1 l0 h1 k0 a0
-Kickback haltère | s0 e2 w1 l0 h0 k0 a0
-Kickback poulie | s0 e0 w1 l0 h1 k0 a0
-Kickback élastique | s0 e0 w0 l0 h1 k0 a0
-Leg curl allongé | s0 e0 w0 l0 h0 k1 a0
-Leg curl assis | s0 e0 w0 l0 h0 k1 a0
-Leg curl debout une jambe | s0 e0 w0 l0 h0 k1 a0
-Leg curl glissé (serviette) | s0 e0 w0 l0 h0 k1 a0
-Leg curl | s0 e0 w0 l0 h0 k1 a0
-Leg extension une jambe | s0 e0 w0 l0 h0 k2 a0
-Leg extension | s0 e0 w0 l0 h0 k2 a0
-Marche assise | s0 e0 w0 l0 h1 k0 a0
-Marche du fermier haltères (secondes) | s1 e0 w2 l1 h0 k0 a0
-Marche du fermier kettlebells (secondes) | s1 e0 w2 l1 h0 k0 a0
-Marche latérale élastique (pas) | s0 e0 w0 l0 h1 k1 a0
-Marche talon-pointe (pas) | s0 e0 w0 l0 h0 k0 a1
-Marche valise haltère (secondes) | s0 e0 w2 l1 h0 k0 a0
-Marche valise kettlebell (secondes) | s0 e0 w2 l1 h0 k0 a0
-Mollets assis (poids du corps) | s0 e0 w0 l0 h0 k0 a1
-Mollets assis haltères | s0 e0 w0 l0 h0 k0 a2
-Mollets assis | s0 e0 w0 l0 h0 k0 a2
-Mollets debout (poids du corps) | s0 e0 w0 l0 h0 k0 a2
-Mollets debout barre | s0 e0 w0 l1 h0 k0 a2
-Mollets debout haltères | s0 e0 w0 l0 h0 k0 a2
-Mollets debout machine | s0 e0 w0 l0 h0 k0 a2
-Mollets une jambe (poids du corps) | s0 e0 w0 l0 h0 k0 a2
-Mollets une jambe haltère | s0 e0 w0 l0 h0 k0 a2
-Mollets à la Smith machine | s0 e0 w0 l0 h0 k0 a2
-Mollets à la hack squat | s0 e0 w0 l0 h0 k0 a2
-Mollets à la presse | s0 e0 w0 l0 h0 k0 a2
-Montées de bras assis | s1 e0 w0 l0 h0 k0 a0
-Nordic curl | s0 e0 w0 l0 h0 k2 a0
-Oiseau haltères appui poitrine | s1 e0 w0 l0 h0 k0 a0
-Oiseau haltères | s1 e0 w0 l0 h0 k0 a0
-Oiseau machine | s1 e0 w0 l0 h0 k0 a0
-Oiseau poulie vis-à-vis | s1 e0 w0 l0 h0 k0 a0
-Pallof press poulie | s0 e0 w0 l0 h0 k0 a0
-Pallof press élastique | s0 e0 w0 l0 h0 k0 a0
-Pec deck (butterfly) | s2 e0 w0 l0 h0 k0 a0
-Pendulum squat | s0 e0 w0 l1 h1 k2 a1
-Pistol squat assisté | s0 e0 w0 l0 h1 k2 a2
-Planche (secondes) | s0 e0 w0 l0 h0 k0 a0
-Planche Copenhague (secondes) | s1 e0 w0 l0 h2 k2 a0
-Planche latérale dynamique | s1 e0 w1 l0 h0 k0 a0
-Planche sur les genoux (secondes) | s0 e0 w0 l0 h0 k0 a0
-Planche toucher d'épaules | s1 e0 w2 l0 h0 k0 a0
-Pompes archer | s2 e2 w2 l0 h0 k0 a0
-Pompes contre un mur | s1 e1 w2 l0 h0 k0 a0
-Pompes diamant | s1 e2 w2 l0 h0 k0 a0
-Pompes déclinées (pieds surélevés) | s1 e1 w2 l1 h0 k0 a0
-Pompes explosives | s2 e2 w2 l0 h0 k0 a0
-Pompes piquées mains surélevées | s2 e1 w2 l0 h0 k0 a0
-Pompes piquées pieds surélevés | s2 e1 w2 l1 h0 k0 a0
-Pompes piquées | s2 e1 w2 l0 h0 k0 a0
-Pompes prise large | s2 e1 w2 l0 h0 k0 a0
-Pompes prise serrée | s0 e2 w2 l0 h0 k0 a0
-Pompes sur les genoux | s1 e1 w2 l0 h0 k0 a0
-Pompes surélevées (mains sur un support) | s1 e1 w2 l0 h0 k0 a0
-Pompes | s1 e1 w2 l0 h0 k0 a0
-Pont fessier une jambe | s0 e0 w0 l0 h1 k1 a0
-Presse à cuisses horizontale | s0 e0 w0 l1 h1 k2 a0
-Presse à cuisses une jambe | s0 e0 w0 l1 h1 k2 a0
-Presse à cuisses | s0 e0 w0 l1 h1 k2 a0
-Pull-through à la poulie | s0 e0 w0 l1 h1 k0 a0
-Pullover haltère | s2 e0 w0 l0 h0 k0 a0
-Pullover poulie haute | s2 e0 w0 l0 h0 k0 a0
-Pullover poulie à la corde | s2 e0 w0 l0 h0 k0 a0
-Pullover élastique | s2 e0 w0 l0 h0 k0 a0
-Push press | s2 e1 w2 l1 h0 k1 a0
-Rack pull | s0 e0 w1 l2 h1 k0 a0
-Relevés de genoux allongé | s0 e0 w0 l1 h1 k0 a0
-Relevés de genoux suspendu | s2 e0 w1 l0 h1 k0 a0
-Relevés de genoux à la chaise romaine | s1 e0 w0 l0 h1 k0 a0
-Relevés de jambes allongé | s0 e0 w0 l2 h1 k0 a0
-Relevés de jambes | s0 e0 w0 l1 h1 k0 a0
-Relevés de pointes contre un mur | s0 e0 w0 l0 h0 k0 a2
-Rotation du buste assis | s0 e0 w0 l1 h0 k0 a0
-Rotation du buste machine | s0 e0 w0 l0 h0 k0 a0
-Rotation externe poulie | s1 e0 w0 l0 h0 k0 a0
-Rotation externe élastique | s1 e0 w0 l0 h0 k0 a0
-Roulette abdominale | s1 e0 w0 l0 h0 k0 a0
-Rowing Pendlay | s1 e1 w1 l2 h0 k0 a0
-Rowing T-bar | s0 e1 w1 l2 h0 k0 a0
-Rowing assis | s0 e1 w0 l0 h0 k0 a0
-Rowing barre buste penché | s0 e1 w1 l2 h0 k0 a0
-Rowing coudes ouverts haltères | s1 e1 w0 l2 h0 k0 a0
-Rowing debout élastique | s0 e1 w0 l0 h0 k0 a0
-Rowing haltère un bras | s0 e1 w1 l0 h0 k0 a0
-Rowing haltères appui poitrine | s1 e1 w1 l0 h0 k0 a0
-Rowing haltères buste penché | s0 e1 w1 l2 h0 k0 a0
-Rowing inversé (sous une table ou une barre) | s0 e1 w1 l0 h0 k0 a0
-Rowing kettlebell un bras | s0 e1 w1 l1 h0 k0 a0
-Rowing machine appui pectoral | s0 e1 w0 l0 h0 k0 a0
-Rowing poulie basse un bras | s0 e1 w0 l0 h0 k0 a0
-Rowing poulie haute | s1 e1 w0 l0 h0 k0 a0
-Rowing poulie prise large | s1 e1 w0 l0 h0 k0 a0
-Rowing renégat | s1 e1 w2 l1 h0 k0 a0
-Rowing à la Smith machine | s1 e1 w0 l2 h0 k0 a0
-Rowing à la serviette (porte) | s0 e1 w1 l0 h0 k0 a0
-Rowing élastique | s0 e1 w1 l0 h0 k0 a0
-Russian twist | s0 e0 w0 l2 h0 k0 a0
-Saut sur caisse | s0 e0 w0 l0 h1 k2 a2
-Serrage d'omoplates assis | s1 e0 w0 l0 h0 k0 a0
-Shrugs barre | s0 e0 w1 l1 h0 k0 a0
-Shrugs haltères | s0 e0 w0 l0 h0 k0 a0
-Shrugs machine | s0 e0 w0 l0 h0 k0 a0
-Sissy squat | s0 e0 w0 l0 h0 k2 a1
-Sit-up | s0 e0 w0 l2 h1 k0 a0
-Soulevé de terre barre hexagonale | s0 e0 w1 l2 h1 k1 a0
-Soulevé de terre jambes tendues | s0 e0 w1 l2 h1 k0 a0
-Soulevé de terre kettlebell | s0 e0 w0 l2 h1 k0 a0
-Soulevé de terre roumain barre | s0 e0 w0 l2 h1 k0 a0
-Soulevé de terre roumain haltères | s0 e0 w0 l2 h1 k0 a0
-Soulevé de terre roumain une jambe (poids du corps) | s0 e0 w0 l1 h1 k1 a0
-Soulevé de terre roumain une jambe haltère | s0 e0 w0 l1 h1 k1 a1
-Soulevé de terre roumain à la Smith machine | s0 e0 w0 l2 h1 k0 a0
-Soulevé de terre sumo | s0 e0 w1 l2 h2 k1 a0
-Soulevé de terre | s0 e0 w0 l2 h1 k0 a0
-Squat barre | s0 e0 w0 l2 h1 k2 a1
-Squat bulgare (poids du corps) | s0 e0 w0 l0 h2 k2 a2
-Squat bulgare à la Smith machine | s0 e0 w0 l0 h2 k2 a2
-Squat haltères | s0 e0 w0 l1 h1 k2 a1
-Squat poids du corps | s0 e0 w0 l0 h1 k2 a1
-Squat sauté | s0 e0 w0 l0 h1 k2 a2
-Squat sumo haltère | s0 e0 w0 l1 h1 k2 a0
-Squat sur chaise (assis-debout) | s0 e0 w0 l0 h1 k1 a1
-Squat à la Smith machine | s0 e0 w0 l1 h1 k2 a0
-Step-up (poids du corps) | s0 e0 w0 l0 h2 k2 a2
-Step-up haltères | s0 e0 w0 l1 h2 k2 a2
-Superman (secondes) | s1 e0 w0 l2 h0 k0 a0
-Suspension (secondes) | s2 e1 w1 l0 h0 k0 a0
-Swing kettlebell | s1 e0 w1 l2 h1 k0 a0
-Tirage allongé à la serviette | s1 e1 w1 l0 h0 k0 a0
-Tirage menton barre EZ | s2 e1 w2 l0 h0 k0 a0
-Tirage menton haltères | s2 e1 w1 l0 h0 k0 a0
-Tirage prise serrée | s1 e1 w0 l0 h0 k0 a0
-Tirage vertical machine | s1 e1 w0 l0 h0 k0 a0
-Tirage vertical prise large | s1 e1 w0 l0 h0 k0 a0
-Tirage vertical prise neutre | s1 e1 w0 l0 h0 k0 a0
-Tirage vertical supination | s1 e1 w1 l0 h0 k0 a0
-Tirage vertical un bras | s1 e1 w0 l0 h0 k0 a0
-Tirage vertical | s1 e1 w0 l0 h0 k0 a0
-Tirage vertical élastique | s1 e1 w1 l0 h0 k0 a0
-Tractions assistées | s1 e1 w0 l0 h0 k0 a0
-Tractions avec élastique | s1 e1 w1 l0 h0 k0 a0
-Tractions négatives | s2 e2 w1 l0 h0 k0 a0
-Tractions prise large | s2 e1 w1 l0 h0 k0 a0
-Tractions prise neutre | s1 e1 w1 l0 h0 k0 a0
-Tractions supination | s1 e2 w1 l0 h0 k0 a0
-Tractions | s1 e1 w1 l0 h0 k0 a0
-V-ups | s0 e0 w0 l2 h1 k0 a0
-Y-T-W allongé au sol | s1 e0 w0 l0 h0 k0 a0
-Écarté haltères | s2 e0 w0 l0 h0 k0 a0
-Écarté incliné haltères | s2 e1 w1 l0 h0 k0 a0
-Écarté poulie basse | s2 e1 w1 l0 h0 k0 a0
-Écarté poulie haute | s2 e1 w1 l0 h0 k0 a0
-Écarté poulie vis-à-vis | s2 e0 w0 l0 h0 k0 a0
-Écarté élastique | s2 e1 w0 l0 h0 k0 a0
-Écartés élastique (pull-apart) | s1 e0 w0 l0 h0 k0 a0
-Élévations en Y haltères | s2 e0 w0 l0 h0 k0 a0
-Élévations frontales haltères | s2 e0 w0 l0 h0 k0 a0
-Élévations frontales poulie | s2 e0 w0 l0 h0 k0 a0
-Élévations latérales assis haltères | s2 e1 w0 l0 h0 k0 a0
-Élévations latérales haltères | s2 e0 w0 l0 h0 k0 a0
-Élévations latérales machine | s2 e0 w0 l0 h0 k0 a0
-Élévations latérales poulie | s2 e0 w0 l0 h0 k0 a0
-Élévations latérales élastique | s2 e0 w0 l0 h0 k0 a0
-Équilibre sur une jambe (secondes par jambe) | s0 e0 w0 l0 h0 k0 a1
+neck shoulder elbow wrist lowback hip knee ankle
+Abducteurs machine | n0 s0 e0 w0 l0 h1 k0 a0
+Abduction allongé sur le côté | n0 s0 e0 w0 l0 h1 k0 a0
+Abduction à la poulie | n0 s0 e0 w0 l0 h1 k0 a0
+Abduction à quatre pattes | n0 s0 e0 w1 l0 h1 k0 a0
+Abductions élastique | n0 s0 e0 w0 l0 h1 k0 a0
+Adducteurs machine | n0 s0 e0 w0 l0 h1 k0 a0
+Adduction allongé sur le côté | n0 s0 e0 w0 l0 h1 k0 a0
+Adduction à la poulie | n0 s0 e0 w0 l0 h1 k0 a0
+Adduction élastique | n0 s0 e0 w0 l0 h1 k0 a0
+Barre au front (EZ) | n0 s1 e2 w2 l0 h0 k0 a0
+Barre au front haltères | n0 s1 e2 w1 l0 h0 k0 a0
+Battements de jambes (secondes) | n1 s0 e0 w0 l2 h1 k0 a0
+Belt squat | n0 s0 e0 w0 l0 h1 k2 a0
+Bird dog | n0 s0 e0 w1 l0 h0 k0 a0
+Box squat barre | n1 s0 e0 w0 l2 h1 k2 a1
+Boxe assise | n0 s1 e1 w0 l0 h0 k0 a0
+Burpees sans saut | n0 s1 e0 w2 l1 h1 k2 a1
+Burpees | n0 s1 e0 w2 l1 h1 k2 a2
+Bûcheron à la poulie | n0 s1 e0 w0 l1 h0 k0 a0
+Chaise contre un mur (secondes) | n0 s0 e0 w0 l0 h0 k2 a0
+Chest press convergente | n0 s1 e1 w1 l0 h0 k0 a0
+Chest press | n0 s1 e1 w1 l0 h0 k0 a0
+Coquillage | n0 s0 e0 w0 l0 h1 k0 a0
+Coquillage élastique | n0 s0 e0 w0 l0 h1 k0 a0
+Cou sur le côté contre la main (secondes par côté) | n2 s2 e0 w0 l0 h0 k0 a0
+Cou vers l'arrière contre les mains (secondes) | n2 s2 e0 w0 l0 h0 k0 a0
+Cou vers l'avant contre la main (secondes) | n2 s2 e0 w0 l0 h0 k0 a0
+Crunch bicyclette | n1 s0 e0 w0 l1 h1 k0 a0
+Crunch inversé | n1 s0 e0 w0 l1 h1 k0 a0
+Crunch machine | n1 s0 e0 w0 l1 h0 k0 a0
+Crunch obliques | n1 s0 e0 w0 l1 h0 k0 a0
+Crunch poulie | n1 s0 e0 w0 l1 h0 k0 a0
+Crunch | n1 s0 e0 w0 l1 h0 k0 a0
+Curl Zottman | n0 s0 e2 w2 l0 h0 k0 a0
+Curl araignée haltères | n0 s0 e2 w1 l0 h0 k0 a0
+Curl barre EZ | n0 s0 e2 w1 l0 h0 k0 a0
+Curl barre droite | n0 s0 e2 w2 l0 h0 k0 a0
+Curl biceps haltère | n0 s0 e2 w1 l0 h0 k0 a0
+Curl biceps machine | n0 s0 e2 w1 l0 h0 k0 a0
+Curl concentré | n0 s0 e2 w1 l0 h0 k0 a0
+Curl incliné haltères | n0 s0 e2 w1 l0 h0 k0 a0
+Curl inversé barre EZ | n0 s0 e2 w2 l0 h0 k0 a0
+Curl inversé haltères | n0 s0 e2 w2 l0 h0 k0 a0
+Curl inversé poulie | n0 s0 e2 w2 l0 h0 k0 a0
+Curl inversé élastique | n0 s0 e2 w1 l0 h0 k0 a0
+Curl marteau croisé | n0 s0 e2 w0 l0 h0 k0 a0
+Curl marteau | n0 s0 e2 w1 l0 h0 k0 a0
+Curl poulie un bras | n0 s0 e2 w1 l0 h0 k0 a0
+Curl poulie | n0 s0 e2 w1 l0 h0 k0 a0
+Curl poulie à la corde | n0 s0 e2 w0 l0 h0 k0 a0
+Curl pupitre barre EZ | n0 s0 e2 w1 l0 h0 k0 a0
+Curl pupitre machine | n0 s0 e2 w1 l0 h0 k0 a0
+Curl serviette (le pied résiste) | n0 s0 e2 w1 l0 h0 k0 a0
+Curl élastique | n0 s0 e2 w1 l0 h0 k0 a0
+Dead bug | n0 s0 e0 w0 l0 h0 k0 a0
+Dips machine | n0 s2 e2 w2 l0 h0 k0 a0
+Dips sur banc | n0 s2 e2 w2 l0 h0 k0 a0
+Dips | n0 s2 e2 w2 l0 h0 k0 a0
+Développé Arnold | n1 s2 e1 w1 l0 h0 k0 a0
+Développé au sol barre | n0 s1 e1 w2 l0 h0 k0 a0
+Développé au sol haltères | n0 s1 e1 w1 l0 h0 k0 a0
+Développé couché barre | n0 s2 e1 w2 l0 h0 k0 a0
+Développé couché haltères | n0 s1 e1 w1 l0 h0 k0 a0
+Développé couché prise serrée | n0 s1 e2 w2 l0 h0 k0 a0
+Développé couché à la Smith machine | n0 s1 e1 w1 l0 h0 k0 a0
+Développé debout à la poulie | n0 s1 e1 w1 l0 h0 k0 a0
+Développé debout élastique | n0 s1 e1 w1 l0 h0 k0 a0
+Développé décliné barre | n0 s2 e1 w2 l0 h0 k0 a0
+Développé décliné machine | n0 s1 e1 w1 l0 h0 k0 a0
+Développé haltères prise neutre | n0 s1 e1 w1 l0 h0 k0 a0
+Développé incliné barre | n0 s2 e1 w2 l0 h0 k0 a0
+Développé incliné convergent | n0 s1 e1 w1 l0 h0 k0 a0
+Développé incliné haltères | n0 s1 e1 w1 l0 h0 k0 a0
+Développé incliné machine | n0 s1 e1 w1 l0 h0 k0 a0
+Développé incliné à la Smith machine | n0 s1 e1 w1 l0 h0 k0 a0
+Développé incliné élastique | n0 s2 e1 w1 l0 h0 k0 a0
+Développé kettlebell un bras | n1 s2 e1 w1 l1 h0 k0 a0
+Développé landmine | n1 s1 e1 w1 l0 h0 k0 a0
+Développé militaire barre | n1 s2 e1 w2 l1 h0 k0 a0
+Développé militaire haltères | n1 s2 e1 w1 l0 h0 k0 a0
+Développé serré haltères | n0 s1 e1 w1 l0 h0 k0 a0
+Développé un bras haltère | n1 s2 e1 w1 l1 h0 k0 a0
+Développé épaules machine | n1 s2 e1 w1 l0 h0 k0 a0
+Développé épaules à la Smith machine | n1 s2 e1 w1 l0 h0 k0 a0
+Développé épaules élastique | n1 s2 e1 w1 l0 h0 k0 a0
+Essorer une serviette (secondes) | n0 s0 e1 w2 l0 h0 k0 a0
+Extension de genou assis | n0 s0 e0 w0 l0 h0 k1 a0
+Extension de hanche à quatre pattes | n0 s0 e0 w1 l0 h1 k0 a0
+Extension du cou au disque | n2 s2 e0 w0 l0 h0 k0 a0
+Extension du cou élastique | n2 s2 e0 w0 l0 h0 k0 a0
+Extension triceps au sol haltères | n0 s1 e2 w1 l0 h0 k0 a0
+Extension triceps haltère nuque | n0 s2 e2 w1 l0 h0 k0 a0
+Extension triceps machine | n0 s0 e2 w1 l0 h0 k0 a0
+Extension triceps poulie nuque | n0 s2 e2 w1 l0 h0 k0 a0
+Extension triceps poulie prise inversée | n0 s0 e2 w1 l0 h0 k0 a0
+Extension triceps poulie un bras | n0 s0 e2 w1 l0 h0 k0 a0
+Extension triceps poulie | n0 s0 e2 w1 l0 h0 k0 a0
+Extension triceps poulie à la corde | n0 s0 e2 w1 l0 h0 k0 a0
+Extension triceps élastique nuque | n0 s2 e2 w1 l0 h0 k0 a0
+Extension triceps élastique | n0 s0 e2 w1 l0 h0 k0 a0
+Extensions des poignets haltères | n0 s0 e2 w2 l0 h0 k0 a0
+Extensions des poignets élastique | n0 s0 e2 w2 l0 h0 k0 a0
+Extensions lombaires (banc à 45°) | n0 s0 e0 w0 l0 h0 k0 a0
+Extensions lombaires machine | n0 s0 e0 w0 l2 h0 k0 a0
+Face pull | n0 s0 e0 w0 l0 h0 k0 a0
+Face pull élastique | n0 s0 e0 w0 l0 h0 k0 a0
+Fentes arrière avec appui | n0 s0 e0 w0 l0 h2 k2 a2
+Fentes arrière haltères | n0 s0 e0 w0 l1 h2 k2 a2
+Fentes barre | n1 s0 e0 w1 l1 h2 k2 a2
+Fentes bulgares | n0 s0 e0 w0 l1 h2 k2 a2
+Fentes croisées haltères | n0 s0 e0 w0 l0 h2 k2 a2
+Fentes haltères | n0 s0 e0 w0 l1 h2 k2 a2
+Fentes latérales (poids du corps) | n0 s0 e0 w0 l0 h2 k2 a1
+Fentes latérales haltère | n0 s0 e0 w0 l1 h2 k2 a1
+Fentes marchées (poids du corps) | n0 s0 e0 w0 l0 h2 k2 a2
+Fentes marchées haltères | n0 s0 e0 w0 l1 h2 k2 a2
+Fentes sautées | n0 s0 e0 w0 l0 h2 k2 a2
+Fentes à la Smith machine | n1 s0 e0 w0 l0 h2 k2 a2
+Flexion du cou au disque | n2 s2 e0 w0 l0 h0 k0 a0
+Flexion du cou élastique | n2 s2 e0 w0 l0 h0 k0 a0
+Flexion latérale haltère | n0 s0 e0 w0 l1 h0 k0 a0
+Flexions des poignets barre EZ | n0 s0 e1 w2 l0 h0 k0 a0
+Flexions des poignets haltères | n0 s0 e1 w2 l0 h0 k0 a0
+Flexions des poignets élastique | n0 s0 e1 w2 l0 h0 k0 a0
+Frog pump | n0 s0 e0 w0 l0 h1 k0 a0
+Front squat | n1 s0 e0 w2 l2 h1 k2 a1
+Gainage creux (secondes) | n1 s0 e0 w0 l1 h0 k0 a0
+Gainage latéral (secondes) | n0 s1 e0 w0 l0 h0 k0 a0
+Gainage latéral sur les genoux (secondes) | n0 s1 e0 w0 l0 h0 k0 a0
+Glute bridge haltère | n0 s0 e0 w0 l0 h1 k0 a0
+Glute bridge | n0 s0 e0 w0 l0 h1 k0 a0
+Goblet squat kettlebell | n0 s0 e0 w0 l1 h1 k2 a1
+Goblet squat talons surélevés | n0 s0 e0 w0 l1 h1 k2 a0
+Goblet squat | n0 s0 e0 w0 l0 h1 k2 a1
+Good morning barre | n1 s0 e0 w0 l2 h1 k0 a0
+Good morning poids du corps | n0 s0 e0 w0 l1 h1 k0 a0
+Grimpeur (mountain climber) | n0 s1 e0 w2 l0 h1 k0 a0
+Hack squat machine | n0 s0 e0 w0 l1 h1 k2 a0
+Hip thrust barre | n0 s0 e0 w0 l1 h1 k0 a0
+Hip thrust haltère | n0 s0 e0 w0 l0 h1 k0 a0
+Hip thrust machine | n0 s0 e0 w0 l0 h1 k0 a0
+Hip thrust une jambe | n0 s0 e0 w0 l0 h1 k0 a0
+Hip thrust à la Smith machine | n0 s0 e0 w0 l0 h1 k0 a0
+Inclinaison du cou élastique | n2 s2 e0 w0 l0 h0 k0 a0
+Kickback fessier machine | n0 s0 e0 w1 l0 h1 k0 a0
+Kickback haltère | n0 s0 e2 w1 l0 h0 k0 a0
+Kickback poulie | n0 s0 e0 w1 l0 h1 k0 a0
+Kickback élastique | n0 s0 e0 w0 l0 h1 k0 a0
+Leg curl allongé | n0 s0 e0 w0 l0 h0 k1 a0
+Leg curl assis | n0 s0 e0 w0 l0 h0 k1 a0
+Leg curl debout une jambe | n0 s0 e0 w0 l0 h0 k1 a0
+Leg curl glissé (serviette) | n0 s0 e0 w0 l0 h0 k1 a0
+Leg curl | n0 s0 e0 w0 l0 h0 k1 a0
+Leg extension une jambe | n0 s0 e0 w0 l0 h0 k2 a0
+Leg extension | n0 s0 e0 w0 l0 h0 k2 a0
+Lever la tête, allongé sur le côté | n2 s2 e0 w0 l0 h0 k0 a0
+Lever la tête, allongé sur le dos | n2 s2 e0 w0 l0 h0 k0 a0
+Lever la tête, à plat ventre | n2 s2 e0 w0 l0 h0 k0 a0
+Levées de paumes à quatre pattes | n0 s0 e0 w2 l0 h0 k0 a0
+Marche assise | n0 s0 e0 w0 l0 h1 k0 a0
+Marche du fermier haltères (secondes) | n1 s1 e0 w2 l1 h0 k0 a0
+Marche du fermier kettlebells (secondes) | n1 s1 e0 w2 l1 h0 k0 a0
+Marche latérale élastique (pas) | n0 s0 e0 w0 l0 h1 k1 a0
+Marche talon-pointe (pas) | n0 s0 e0 w0 l0 h0 k0 a1
+Marche valise haltère (secondes) | n1 s0 e0 w2 l1 h0 k0 a0
+Marche valise kettlebell (secondes) | n1 s0 e0 w2 l1 h0 k0 a0
+Mollets assis (poids du corps) | n0 s0 e0 w0 l0 h0 k0 a1
+Mollets assis haltères | n0 s0 e0 w0 l0 h0 k0 a2
+Mollets assis | n0 s0 e0 w0 l0 h0 k0 a2
+Mollets debout (poids du corps) | n0 s0 e0 w0 l0 h0 k0 a2
+Mollets debout barre | n1 s0 e0 w0 l1 h0 k0 a2
+Mollets debout haltères | n0 s0 e0 w0 l0 h0 k0 a2
+Mollets debout machine | n0 s0 e0 w0 l0 h0 k0 a2
+Mollets une jambe (poids du corps) | n0 s0 e0 w0 l0 h0 k0 a2
+Mollets une jambe haltère | n0 s0 e0 w0 l0 h0 k0 a2
+Mollets à la Smith machine | n0 s0 e0 w0 l0 h0 k0 a2
+Mollets à la hack squat | n0 s0 e0 w0 l0 h0 k0 a2
+Mollets à la presse | n0 s0 e0 w0 l0 h0 k0 a2
+Montées de bras assis | n0 s1 e0 w0 l0 h0 k0 a0
+Nordic curl | n0 s0 e0 w0 l0 h0 k2 a0
+Oiseau haltères appui poitrine | n0 s1 e0 w0 l0 h0 k0 a0
+Oiseau haltères | n0 s1 e0 w0 l0 h0 k0 a0
+Oiseau machine | n0 s1 e0 w0 l0 h0 k0 a0
+Oiseau poulie vis-à-vis | n0 s1 e0 w0 l0 h0 k0 a0
+Pallof press poulie | n0 s0 e0 w0 l0 h0 k0 a0
+Pallof press élastique | n0 s0 e0 w0 l0 h0 k0 a0
+Pec deck (butterfly) | n0 s2 e0 w0 l0 h0 k0 a0
+Pendulum squat | n0 s0 e0 w0 l1 h1 k2 a1
+Pince de disque (secondes) | n0 s0 e1 w2 l0 h0 k0 a0
+Pistol squat assisté | n0 s0 e0 w0 l0 h1 k2 a2
+Planche (secondes) | n0 s0 e0 w0 l0 h0 k0 a0
+Planche Copenhague (secondes) | n0 s1 e0 w0 l0 h2 k2 a0
+Planche latérale dynamique | n0 s1 e0 w1 l0 h0 k0 a0
+Planche sur les genoux (secondes) | n0 s0 e0 w0 l0 h0 k0 a0
+Planche toucher d'épaules | n0 s1 e0 w2 l0 h0 k0 a0
+Pompes archer | n0 s2 e2 w2 l0 h0 k0 a0
+Pompes contre un mur | n0 s1 e1 w2 l0 h0 k0 a0
+Pompes diamant | n0 s1 e2 w2 l0 h0 k0 a0
+Pompes déclinées (pieds surélevés) | n0 s1 e1 w2 l1 h0 k0 a0
+Pompes explosives | n0 s2 e2 w2 l0 h0 k0 a0
+Pompes piquées mains surélevées | n1 s2 e1 w2 l0 h0 k0 a0
+Pompes piquées pieds surélevés | n2 s2 e1 w2 l1 h0 k0 a0
+Pompes piquées | n1 s2 e1 w2 l0 h0 k0 a0
+Pompes prise large | n0 s2 e1 w2 l0 h0 k0 a0
+Pompes prise serrée | n0 s0 e2 w2 l0 h0 k0 a0
+Pompes sur les genoux | n0 s1 e1 w2 l0 h0 k0 a0
+Pompes surélevées (mains sur un support) | n0 s1 e1 w2 l0 h0 k0 a0
+Pompes | n0 s1 e1 w2 l0 h0 k0 a0
+Pont fessier une jambe | n0 s0 e0 w0 l0 h1 k1 a0
+Presse à cuisses horizontale | n0 s0 e0 w0 l1 h1 k2 a0
+Presse à cuisses une jambe | n0 s0 e0 w0 l1 h1 k2 a0
+Presse à cuisses | n0 s0 e0 w0 l1 h1 k2 a0
+Pull-through à la poulie | n0 s0 e0 w0 l1 h1 k0 a0
+Pullover haltère | n0 s2 e0 w0 l0 h0 k0 a0
+Pullover poulie haute | n0 s2 e0 w0 l0 h0 k0 a0
+Pullover poulie à la corde | n0 s2 e0 w0 l0 h0 k0 a0
+Pullover élastique | n0 s2 e0 w0 l0 h0 k0 a0
+Push press | n2 s2 e1 w2 l1 h0 k1 a0
+Rack pull | n2 s0 e0 w1 l2 h1 k0 a0
+Relevés de genoux allongé | n0 s0 e0 w0 l1 h1 k0 a0
+Relevés de genoux suspendu | n0 s2 e0 w1 l0 h1 k0 a0
+Relevés de genoux à la chaise romaine | n0 s1 e0 w0 l0 h1 k0 a0
+Relevés de jambes allongé | n0 s0 e0 w0 l2 h1 k0 a0
+Relevés de jambes | n0 s0 e0 w0 l1 h1 k0 a0
+Relevés de pointes contre un mur | n0 s0 e0 w0 l0 h0 k0 a2
+Rentrer le menton contre un mur | n2 s2 e0 w0 l0 h0 k0 a0
+Rotation du buste assis | n0 s0 e0 w0 l1 h0 k0 a0
+Rotation du buste machine | n0 s0 e0 w0 l0 h0 k0 a0
+Rotation externe poulie | n0 s1 e0 w0 l0 h0 k0 a0
+Rotation externe élastique | n0 s1 e0 w0 l0 h0 k0 a0
+Rotations de l'avant-bras haltère | n0 s0 e2 w2 l0 h0 k0 a0
+Roulette abdominale | n0 s1 e0 w0 l0 h0 k0 a0
+Rowing Pendlay | n0 s1 e1 w1 l2 h0 k0 a0
+Rowing T-bar | n0 s0 e1 w1 l2 h0 k0 a0
+Rowing assis | n0 s0 e1 w0 l0 h0 k0 a0
+Rowing barre buste penché | n0 s0 e1 w1 l2 h0 k0 a0
+Rowing coudes ouverts haltères | n0 s1 e1 w0 l2 h0 k0 a0
+Rowing debout élastique | n0 s0 e1 w0 l0 h0 k0 a0
+Rowing haltère un bras | n0 s0 e1 w1 l0 h0 k0 a0
+Rowing haltères appui poitrine | n0 s1 e1 w1 l0 h0 k0 a0
+Rowing haltères buste penché | n0 s0 e1 w1 l2 h0 k0 a0
+Rowing inversé (sous une table ou une barre) | n0 s0 e1 w1 l0 h0 k0 a0
+Rowing kettlebell un bras | n0 s0 e1 w1 l1 h0 k0 a0
+Rowing machine appui pectoral | n0 s0 e1 w0 l0 h0 k0 a0
+Rowing poulie basse un bras | n0 s0 e1 w0 l0 h0 k0 a0
+Rowing poulie haute | n0 s1 e1 w0 l0 h0 k0 a0
+Rowing poulie prise large | n0 s1 e1 w0 l0 h0 k0 a0
+Rowing renégat | n0 s1 e1 w2 l1 h0 k0 a0
+Rowing à la Smith machine | n0 s1 e1 w0 l2 h0 k0 a0
+Rowing à la serviette (porte) | n0 s0 e1 w1 l0 h0 k0 a0
+Rowing élastique | n0 s0 e1 w1 l0 h0 k0 a0
+Russian twist | n0 s0 e0 w0 l2 h0 k0 a0
+Saut sur caisse | n0 s0 e0 w0 l0 h1 k2 a2
+Serrage d'omoplates assis | n0 s1 e0 w0 l0 h0 k0 a0
+Shrugs barre | n2 s0 e0 w1 l1 h0 k0 a0
+Shrugs haltères | n2 s0 e0 w0 l0 h0 k0 a0
+Shrugs machine | n2 s0 e0 w0 l0 h0 k0 a0
+Shrugs élastique | n2 s0 e0 w1 l0 h0 k0 a0
+Sissy squat | n0 s0 e0 w0 l0 h0 k2 a1
+Sit-up | n1 s0 e0 w0 l2 h1 k0 a0
+Soulevé de terre barre hexagonale | n1 s0 e0 w1 l2 h1 k1 a0
+Soulevé de terre jambes tendues | n1 s0 e0 w1 l2 h1 k0 a0
+Soulevé de terre kettlebell | n0 s0 e0 w0 l2 h1 k0 a0
+Soulevé de terre roumain barre | n1 s0 e0 w0 l2 h1 k0 a0
+Soulevé de terre roumain haltères | n0 s0 e0 w0 l2 h1 k0 a0
+Soulevé de terre roumain une jambe (poids du corps) | n0 s0 e0 w0 l1 h1 k1 a0
+Soulevé de terre roumain une jambe haltère | n0 s0 e0 w0 l1 h1 k1 a1
+Soulevé de terre roumain à la Smith machine | n1 s0 e0 w0 l2 h1 k0 a0
+Soulevé de terre sumo | n1 s0 e0 w1 l2 h2 k1 a0
+Soulevé de terre | n1 s0 e0 w0 l2 h1 k0 a0
+Squat barre | n1 s0 e0 w0 l2 h1 k2 a1
+Squat bulgare (poids du corps) | n0 s0 e0 w0 l0 h2 k2 a2
+Squat bulgare à la Smith machine | n1 s0 e0 w0 l0 h2 k2 a2
+Squat haltères | n0 s0 e0 w0 l1 h1 k2 a1
+Squat poids du corps | n0 s0 e0 w0 l0 h1 k2 a1
+Squat sauté | n0 s0 e0 w0 l0 h1 k2 a2
+Squat sumo haltère | n0 s0 e0 w0 l1 h1 k2 a0
+Squat sur chaise (assis-debout) | n0 s0 e0 w0 l0 h1 k1 a1
+Squat à la Smith machine | n1 s0 e0 w0 l1 h1 k2 a0
+Step-up (poids du corps) | n0 s0 e0 w0 l0 h2 k2 a2
+Step-up haltères | n0 s0 e0 w0 l1 h2 k2 a2
+Superman (secondes) | n0 s1 e0 w0 l2 h0 k0 a0
+Suspension (secondes) | n1 s2 e1 w1 l0 h0 k0 a0
+Suspension à la serviette (secondes) | n0 s2 e1 w2 l0 h0 k0 a0
+Swing kettlebell | n0 s1 e0 w1 l2 h1 k0 a0
+Tirage allongé à la serviette | n1 s1 e1 w1 l0 h0 k0 a0
+Tirage menton barre EZ | n2 s2 e1 w2 l0 h0 k0 a0
+Tirage menton haltères | n2 s2 e1 w1 l0 h0 k0 a0
+Tirage prise serrée | n1 s1 e1 w0 l0 h0 k0 a0
+Tirage vertical machine | n1 s1 e1 w0 l0 h0 k0 a0
+Tirage vertical prise large | n1 s1 e1 w0 l0 h0 k0 a0
+Tirage vertical prise neutre | n1 s1 e1 w0 l0 h0 k0 a0
+Tirage vertical supination | n1 s1 e1 w1 l0 h0 k0 a0
+Tirage vertical un bras | n1 s1 e1 w0 l0 h0 k0 a0
+Tirage vertical | n1 s1 e1 w0 l0 h0 k0 a0
+Tirage vertical élastique | n1 s1 e1 w1 l0 h0 k0 a0
+Tractions assistées | n1 s1 e1 w0 l0 h0 k0 a0
+Tractions avec élastique | n1 s1 e1 w1 l0 h0 k0 a0
+Tractions négatives | n1 s2 e2 w1 l0 h0 k0 a0
+Tractions prise large | n1 s2 e1 w1 l0 h0 k0 a0
+Tractions prise neutre | n1 s1 e1 w1 l0 h0 k0 a0
+Tractions supination | n1 s1 e2 w1 l0 h0 k0 a0
+Tractions | n1 s1 e1 w1 l0 h0 k0 a0
+V-ups | n1 s0 e0 w0 l2 h1 k0 a0
+Y-T-W allongé au sol | n0 s1 e0 w0 l0 h0 k0 a0
+Écarté haltères | n0 s2 e0 w0 l0 h0 k0 a0
+Écarté incliné haltères | n0 s2 e1 w1 l0 h0 k0 a0
+Écarté poulie basse | n0 s2 e1 w1 l0 h0 k0 a0
+Écarté poulie haute | n0 s2 e1 w1 l0 h0 k0 a0
+Écarté poulie vis-à-vis | n0 s2 e0 w0 l0 h0 k0 a0
+Écarté élastique | n0 s2 e1 w0 l0 h0 k0 a0
+Écartés élastique (pull-apart) | n0 s1 e0 w0 l0 h0 k0 a0
+Élévations en Y haltères | n1 s2 e0 w0 l0 h0 k0 a0
+Élévations frontales haltères | n1 s2 e0 w0 l0 h0 k0 a0
+Élévations frontales poulie | n1 s2 e0 w0 l0 h0 k0 a0
+Élévations latérales assis haltères | n1 s2 e1 w0 l0 h0 k0 a0
+Élévations latérales avec deux bouteilles | n1 s2 e1 w0 l0 h0 k0 a0
+Élévations latérales haltères | n1 s2 e0 w0 l0 h0 k0 a0
+Élévations latérales machine | n1 s2 e0 w0 l0 h0 k0 a0
+Élévations latérales poulie | n1 s2 e0 w0 l0 h0 k0 a0
+Élévations latérales élastique | n1 s2 e0 w0 l0 h0 k0 a0
+Équilibre sur une jambe (secondes par jambe) | n0 s0 e0 w0 l0 h0 k0 a1
 
 charges à 90, 80, 70 et 60 %
 salle | Développé couché barre | 6 | 6 6 6 6

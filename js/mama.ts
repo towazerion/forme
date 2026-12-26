@@ -186,8 +186,10 @@ function lossHero(I, k) {
 /* Exercices à adapter. Repères : OMS 2020 (pas d'exercice sur le dos après le 1er trimestre ; sports avec risque de
    chute), recommandation canadienne 2019, et le bon sens du ventre qui grossit (équilibre, abdos en flexion). */
 export const MAMA_FLAGS = [
+  // v0.10.318 : le cou ne se renforce pas pendant la grossesse ni juste après (js/care.ts › neckShut le retire de la séance)
+  { c: 'N', re: /^$/, preg: 0, post: 'rebuild', swap: true, txt: 'Cou : on laisse de côté pour l\'instant.' },
   // v0.10.199 : « rowing inversé » se fait sur le dos (sous une table ou une barre) ; « relevés de genoux » est aussi un abdo en flexion
-  { c: 'B', re: /couché|barre au front|écarté haltères|pullover haltère|dead bug|allongé|glute bridge|pont fessier|floor press|rowing inversé/i, preg: 13, swap: true,
+  { c: 'B', re: /couché|barre au front|écarté haltères|pullover haltère|dead bug|allongé(?! à la serviette| au sol)|glute bridge|pont fessier|floor press|rowing inversé/i, preg: 13, swap: true,
     txt: 'Sur le dos : à partir du 2e trimestre, fais-le sur un banc incliné (30 à 45°), assise ou sur le côté. Arrête si la tête tourne.' },
   { c: 'A', re: /crunch|relevés de jambes|relevés de genoux|crunch machine|sit-up|v-up|russian twist|roulette abdominale|ab wheel/i, preg: 14, post: 'rebuild', swap: true,
     txt: 'Abdos en flexion : remplace par du gainage adapté (planche sur les genoux, gainage latéral). Si le ventre forme un dôme, c\'est trop.' },
@@ -198,6 +200,9 @@ export const MAMA_FLAGS = [
     txt: 'Sauts : prends la version sans saut. Pendant la grossesse l\'équilibre change ; après l\'accouchement, pas d\'impacts avant 12 semaines.' },
   { c: 'p', re: /^leg curl$|leg curl allongé|leg curl couché/i, preg: 14, swap: true,
     txt: 'À plat ventre : prends le leg curl assis.' },
+  // « Y-T-W allongé au sol » et « Tirage allongé à la serviette » : sur le ventre, le conseil parlait du dos et d'un banc incliné
+  { c: 'v', re: /allongé (?:à la serviette|au sol)$/i, preg: 13, swap: true,
+    txt: 'À plat ventre : à partir du 2e trimestre, prends une version assise ou debout.' },
   { c: 'H', re: /soulevé de terre$|squat barre|front squat|militaire barre|good morning barre/i, preg: 0, post: 'rebuild',
     txt: 'Charge lourde : garde 2 ou 3 répétitions en réserve, souffle pendant l\'effort, ne bloque pas ta respiration.' },
   // v0.10.205 : exercices de js/library.ts posés sur le ventre (banc incliné, sol)
@@ -239,8 +244,8 @@ export const mamaNote = (name, k = dk()) => { const f = mamaFlag(name, k); retur
 /* v0.9.96 · Les exercices à adapter sont remplacés d'office pour la séance (sur le dos, abdos en flexion, sauts,
    à plat ventre) : même muscle, matériel du profil, même mouvement de préférence, sans repère actif.
    Le programme ne change pas : le jour où le repère ne s'applique plus, l'exercice prévu revient.
-   Rien d'équivalent : l'exercice reste, avec son conseil. Les charges lourdes gardent seulement leur conseil. */
-export function mamaSwap(name, taken, k = dk()) {
+   Rien d'équivalent : enceinte, on cherche dans tout le catalogue (all), sinon l'exercice part pour la séance du jour (mamaAdjust) ; après la naissance, il reste avec son conseil. Les charges lourdes gardent seulement leur conseil. */
+export function mamaSwap(name, taken, k = dk(), all = false) {
   const g = groupOf(name), P = catalogOf(name)?.pattern, ok = equipSet(gearNow());
   if (!g) return null;
   const G = pregInfo(k), I = postInfo(k), known = (n) => !!exerciseSetup(n).w;
@@ -250,34 +255,40 @@ export function mamaSwap(name, taken, k = dk()) {
     .sort((a, b) => +(b[6] === P) - +(a[6] === P) || +known(b[0]) - +known(a[0]));
   // v0.10.246 : abdos en flexion → gainage sur les genoux, pas une planche complète (HAS 2019 et 2022 : pas de contraction tenue longtemps)
   const flag = mamaFlag(name, k, G, I)?.c;
-  let list = from(false); if (!list.length && flag === 'L') list = from(true);   // v0.10.280 : bassin douloureux : on cherche dans tout le catalogue avant de garder un exercice sur une jambe
+  let list = from(false); if (!list.length && (all || flag === 'L')) list = from(true);   // v0.10.280 : bassin douloureux : on cherche dans tout le catalogue avant de garder un exercice sur une jambe
   if (flag === 'A' || flag === 'C') { const knee = list.find((c) => /sur les genoux \(secondes/.test(c[0])) || list.find((c) => !timed(c[0])); if (knee) return knee[0]; }
-  return list[0]?.[0] || null;
+  return ((all && P === 'hinge' && list.find((c) => /extension de hanche/i.test(c[0]))) || list[0])?.[0] || null;   // le pont fessier : une autre extension de hanche d'abord
 }
 const DOME = 'Reste sur les genoux, corps aligné, et respire. Si le ventre forme un dôme, raccourcis ou passe sur le côté.';
+/** Une séance adaptée au jour k : { items, changes: [{ from, to }], hard }. to null : retiré ce jour-là (v0.10.320, enceinte et rien ne le remplace) ; le programme le garde. Jamais une séance vide : s'il ne resterait rien, les exercices restent, avec leur conseil.
+    hard : combien n'ont pas de remplaçant habituel (js/focus.ts). Le cou a sa propre règle (js/care.ts). */
 export function mamaAdjust(items, k = dk()) {
   const G = pregInfo(k), I = postInfo(k);
-  if (!G && !I) return { items, changes: [] };
-  const taken = new Set<any>(items.map((x) => norm(x.name))), out = [], changes = [];
+  if (!G && !I) return { items, changes: [], hard: 0 };
+  const taken = new Set<any>(items.map((x) => norm(x.name))), out: any[] = [], changes: any[] = [], cou = (x) => groupOf(x.name) === 'Cou'; let hard = 0;
+  // enceinte : 25 s au plus par exercice tenu, sans allongement ; la durée d'avant (hs) reste dans le programme
+  const held = (x) => (G && timed(x.name) && x.reps > 25 ? { ...x, reps: 25, hs: x.hs ?? x.bk ?? x.reps } : G && timed(x.name) ? { ...x, hs: x.hs ?? x.bk ?? x.reps } : x);
   for (const it of items) {
-    // enceinte : 25 s au plus par exercice tenu, sans allongement ; la durée d'avant (hs) reste dans le programme
-    const held = (x) => (G && timed(x.name) && x.reps > 25 ? { ...x, reps: 25, hs: x.hs ?? x.bk ?? x.reps } : G && timed(x.name) ? { ...x, hs: x.hs ?? x.bk ?? x.reps } : x);
     if (!mamaFlag(it.name, k, G, I)?.swap) { out.push(held(it)); continue; }
-    const alt = mamaSwap(it.name, taken, k);
-    if (!alt) { out.push(held(it)); continue; }
+    let alt = mamaSwap(it.name, taken, k);
+    if (!alt && !cou(it)) { hard++; if (G) alt = mamaSwap(it.name, taken, k, true); }
+    if (!alt && (!G || cou(it))) { out.push(held(it)); continue; }
+    if (!alt) { changes.push({ from: it.name, to: null }); if (out.length && out[out.length - 1].ss) out[out.length - 1] = { ...out[out.length - 1], ss: false }; continue; }   // comme pour une zone ménagée : celui d'avant ne s'enchaîne plus avec le suivant
     taken.add(norm(alt));
     const st = exerciseSetup(alt);
     out.push(held({ ...it, name: alt, w: st.w, reps: st.reps, min: st.min, max: st.max, inc: st.inc, fails: st.fails, bw: !!st.bw, note: /sur les genoux/.test(alt) && timed(alt) ? DOME : cueOf(alt), orig: it.orig || it.name, ...SWAP_RESET, hs: undefined }));
     changes.push({ from: it.name, to: alt });
   }
-  return { items: out, changes };
+  if (changes.some((c) => !c.to) && out.every(cou)) return { items: items.map(held), changes: [], hard };
+  return { items: out, changes, hard };
 }
 /** Note en tête de séance : ce qui a été remplacé pour la grossesse ou le post-partum. */
 export function mamaSwapNote(a) {
   if (!a.mamaSw?.length) return '';
   const G = pregInfo(a.date);
   const why = G ? tr(!G.tri ? 'Grossesse' : G.tri === 1 ? '1er trimestre' : G.tri === 2 ? '2ᵉ trimestre' : '3ᵉ trimestre') : tr(postOf().loss ? 'Reprise en douceur' : 'Après l\'accouchement');
-  return `<p class="soft-note mama-sn">${ic('heart')}<span>${why}${tr(' :')} ${a.mamaSw.map((c) => `${esc(tr(c.from))} → <b>${esc(tr(c.to))}</b>`).join(', ')}. ${tr('L\'exercice prévu reviendra quand il sera de nouveau adapté.')}</span></p>`;
+  const sw = a.mamaSw.filter((c) => c.to), rm = a.mamaSw.filter((c) => !c.to);
+  return `<p class="soft-note mama-sn">${ic('heart')}<span>${why}${tr(' :')} ${sw.map((c) => `${esc(tr(c.from))} → <b>${esc(tr(c.to))}</b>`).join(', ')}${rm.length ? `${sw.length ? ' ; ' : ''}${tr(rm.length > 1 ? '{x} retirés pour l\'instant' : '{x} retiré pour l\'instant', { x: rm.map((c) => esc(tr(c.from))).join(', ') })}` : ''}. ${tr('L\'exercice prévu reviendra quand il sera de nouveau adapté.')}</span></p>`;
 }
 
 /* ---------- Nutrition ----------

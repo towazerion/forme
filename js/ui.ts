@@ -189,10 +189,14 @@ setInterval(() => {
 let toastTimer = 0;
 /** v0.10.287 · « Annuler » qui défait ce qu'on vient de faire : « Undo » en anglais, alors que fermer une question se dit « Cancel ». */
 export const undoWord = () => (getLang() === 'en' ? 'Undo' : 'Annuler');
-/** v0.10.287 · en séance, le message se pose sous l'en-tête et le suit : il cachait le temps restant et « Mettre en petit » pendant 8 s. En-tête hors de l'écran : tout en haut, comme ailleurs. */
+/** v0.10.287 · en séance, le message se pose sous l'en-tête et le suit : il cachait le temps restant et « Mettre en petit » pendant 8 s. En-tête hors de l'écran : tout en haut, comme ailleurs.
+    v0.10.318 : sur un écran plein de Forme+ (.po-full), et pour le message de l'activation (.apart, toast), sous le titre de la feuille : sa croix était sous « Annuler », et la toucher défaisait tout sans le dire.
+    Lu dans la mise en page (offset…), pas à l'écran : la feuille est encore en train de monter. */
 export function toastPlace(t = $('#toast')) {
-  const s = $('#sheet'), over = document.querySelector('#flow, #restbig, #celebrate') || (s && !s.hidden && !s.classList.contains('closing')), h = over ? null : document.querySelector('#view .session-head');
-  t.classList.toggle('low', !!h); if (h) t.style.setProperty('--ty', `${Math.round(h.getBoundingClientRect().bottom + 8)}px`);
+  const s = $('#sheet'), open = !!s && !s.hidden && !s.classList.contains('closing'), h = document.querySelector('#flow, #restbig, #celebrate') || open ? null : document.querySelector('#view .session-head');
+  const p: any = open && (t.classList.contains?.('apart') || s.querySelector?.('.po-full')) ? s.querySelector?.('.sheet-panel') : null, H: any = p ? $('#sheet-title') : null, top = p ? innerHeight - p.offsetHeight : 0;
+  const y = p && 14 + t.offsetHeight > top + Math.min(H.offsetTop, p.querySelector('.sheet-x')?.offsetTop ?? H.offsetTop) ? top + H.offsetTop + H.offsetHeight + 8 : h ? h.getBoundingClientRect().bottom + 8 : 0;
+  t.classList.toggle('low', !!y); if (y) t.style.setProperty('--ty', `${Math.round(y)}px`);
 }
 /** Aussi après chaque affichage (render) : un message de l'accueil, encore là quand on revient à sa séance, cachait son en-tête. */
 export const toastFollow = () => { const t = $('#toast'); if (t?.classList?.contains?.('show') === true) toastPlace(t); };
@@ -201,10 +205,10 @@ window.addEventListener('scroll', toastFollow, { passive: true }); window.addEve
 const toastEmpty = (t) => { t.textContent = ''; t.classList.remove('has-undo'); };
 /** Retiré avant la fin : son « Annuler » part aussi (hors de l'écran, il restait à portée du clavier et du lecteur d'écran sur le bilan). */
 export const hideToast = () => { const t = $('#toast'); if (!t) return; t.classList.remove('show', 'has-undo'); t.querySelectorAll?.('.toast-undo').forEach((x: any) => { x.onclick = null; x.remove(); }); clearTimeout(toastTimer); toastTimer = setTimeout(() => toastEmpty(t), 600); };
-/** Petit message en haut de l'écran. Avec undo : un bouton « Annuler » (5 s) pour rattraper un appui par erreur. */
-export function toast(msg, undo?: () => void, label = '') {
+/** Petit message en haut de l'écran. Avec undo : un bouton « Annuler » (5 s) pour rattraper un appui par erreur. apart : il précède une feuille haute, et ne doit pas couvrir sa croix. */
+export function toast(msg, undo?: () => void, label = '', apart = false) {
   const t = $('#toast');
-  t.textContent = msg;
+  t.textContent = msg; t.classList.toggle('apart', apart);
   t.classList.toggle('has-undo', !!undo);
   if (undo) {
     const b = document.createElement('button');

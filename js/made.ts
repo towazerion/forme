@@ -4,16 +4,18 @@
    légère, maladie, zone ménagée, grossesse, cycle de 8 ou 12 semaines, comme partout.
    La séance part hors programme (tplId « x-… », comme « Faire cette séance » d'un ami) : elle nourrit l'historique, les records et les charges, jamais la rotation.
    On regarde et on règle sans abonnement ; « Démarrer » et « La garder » passent par plusAsk. Une séance gardée est une séance à soi, hors rotation : elle reste. */
+import { plusTag } from './plusui.ts';
 import { openOther } from './other.ts';
 import { withGear } from './away.ts';
-import { ZONES, care as careOf, careLoad, careSwap, careZones, sickOn, zoneLoad, zonesTxt } from './care.ts';
+import { TARGETS, neckPair, tCredit, targetEx } from './focus.ts';
+import { NECK_NO, NECK_WARN, ZONES, care as careOf, careLoad, neckAsk, neckAsked, neckShut, careSwap, careZones, sickOn, zoneLoad, zonesTxt } from './care.ts';
 import { $, CATALOG, JOINT, S, UI, addDays, addToRotation, autoPick, capacityOf, catalogOf, dk, equipPickHTML, equipSet, esc, exerciseSetup, fits, groupOf, haveOf, haveToggle, lvOf, newExercise, nextTemplate, norm, placeDefaults, placeOf, save, timed, tplById, uid, tooLight } from './core.ts';
 import { demoSlot, fillDemos } from './demo.ts';
 import { own, pl, tr } from './i18n.ts';
 import { lost, mamaAlert, mamaFlag, mamaMode, mamaQuiet, ONE_LEG, mamaStop, postRest, pregInfo } from './mama.ts';
 import { busySess } from './pace.ts';
 import { COMPOUND, candidates, planExercise, profileOf, similarTo, tplMinutes } from './plan.ts';
-import { plusAsk, plusTag } from './plus.ts';
+import { plusAsk } from './plus.ts';
 import { comebackTxt, dayItems, easedDay, loadTxt, recState, recovery, shortGroup, startSession, sugFor } from './session.ts';
 import { muscleRange, muscleSets } from './stats.ts';
 import { buzz, closeSheet, ic, showSheet, srSay, toast } from './ui.ts';
@@ -33,7 +35,15 @@ export const SM_Z: Record<string, { part: 'up' | 'low' | 'mid'; big?: boolean; s
   'Triceps': { part: 'up', s: [['iso', 'Triceps'], ['iso', 'Triceps']] },
   'Mollets': { part: 'low', s: [['calf', 'Mollets'], ['calf', 'Mollets']] },
 };
-const ZK = Object.keys(SM_Z), groups = (z: string) => [...new Set(SM_Z[z].s.map(([, g]) => g))];
+/** v0.10.318 · En plus, jamais proposés d'office : avant-bras, cou, et les muscles précis de « Mes priorités » (focus.ts). Leur créneau : ['t', cible]. fine : derrière « Plus précis ». */
+const xz = (k: string, part: 'up' | 'low' | 'mid') => ({ part, s: [['t', k], ['t', k]] as Slot[] });
+export const SM_X: Record<string, { part: 'up' | 'low' | 'mid'; big?: boolean; fine?: boolean; s: Slot[] }> = {
+  'Avant-bras': xz('forearm', 'up'), 'Cou': xz('neck', 'mid'),
+  ...Object.fromEntries(([['Haut des pectoraux', 'upchest', 'up'], ['Côtés d\'épaules', 'side', 'up'], ['Arrière d\'épaules', 'rear', 'up'], ['Dos en largeur', 'width', 'up'], ['Dos en épaisseur', 'thick', 'up'], ['Trapèzes', 'traps', 'up'], ['Bas du dos', 'lowback', 'mid'], ['Obliques', 'obl', 'mid'], ['Côté des fessiers', 'gside', 'low'], ['Intérieur des cuisses', 'inner', 'low']] as [string, string, 'up' | 'low' | 'mid'][]).map(([n, k, part]) => [n, { ...xz(k, part), fine: true }])),
+};
+const ZK = Object.keys(SM_Z), zOf = (z: string) => SM_Z[z] || SM_X[z], gOf = ([p, g]: Slot) => (p === 't' ? TARGETS[g].g : g), groups = (z: string) => [...new Set(zOf(z).s.map(gOf))];
+/** Le cou : ni avant 18 ans, ni enceinte, ni ménagé (care.ts), et deux séances par semaine au plus. */
+const neckWhy = () => { const no = neckShut(), from = addDays(dk(), -6); return no ? tr(NECK_NO[no]) : new Set(S.sessions.filter((s) => s.date >= from && (s.results || []).some((r) => r.outcome && r.outcome !== 'skip' && groupOf(r.name) === 'Cou')).map((s) => s.date)).size >= 2 ? tr('Cou : déjà deux fois cette semaine, laisse-le récupérer.') : ''; };
 export const SM_MODES: [string, string][] = [['auto', 'Conseillé'], ['full', 'Tout le corps'], ['up', 'Haut'], ['low', 'Bas']];
 /** Combien de muscles pour ce temps : [en tout, dont gros]. */
 const HOW: Record<number, [number, number]> = { 15: [3, 3], 20: [3, 3], 30: [4, 3], 45: [5, 4], 60: [6, 4] };
@@ -65,7 +75,9 @@ const lastDay = (n: string) => { for (let i = S.sessions.length - 1; i >= 0; i--
 /** Le meilleur exercice d'un créneau : celui de son programme (sa charge est connue), sinon ce que le programme choisirait, déjà fait d'abord. */
 function pick([pat, g]: Slot, p: any, used: Set<string>, extra = false, any = false): string | null {   // any : sans tenir compte de la santé
   const allow = equipSet(p), nx = new Set((nextTemplate()?.exercises || []).map((x) => norm(x.name))), ok = (n) => !used.has(norm(n)) && (any || safe(n));
-  const mine = [...new Set<string>(rotX().map((x) => x.name))].filter((n) => { const c = catalogOf(n); return !!c && c.g === g && c.pattern === pat && fits(allow, c.name, c.equip) && ok(n); });
+  const T = pat === 't' ? (g === 'neck' ? neckPair(p) : targetEx(g, p)) : null;   // un muscle précis ; le cou : une flexion, puis une extension
+  const mine = [...new Set<string>(rotX().map((x) => x.name))].filter((n) => { const c = catalogOf(n); return !!c && (T ? (g === 'neck' ? T.some((r) => r[0] === c.name) : tCredit(n, g) === 1) : c.g === g && c.pattern === pat) && fits(allow, c.name, c.equip) && ok(n); });
+  if (T) { const F = T.filter((c) => fits(allow, c[0], c[5]) && ok(c[0])), kn = mine.filter((n) => !nx.has(norm(n))); return g === 'neck' ? F[0]?.[0] || null : kn[0] || (F.find((c) => own(S.library, norm(c[0]))) || F[0])?.[0] || mine[0] || null; }
   // la prochaine séance du programme garde ses exercices si un autre fait l'affaire ; puis celui qui attend depuis le plus longtemps
   if (mine.length) { const d = new Map(mine.map((n) => [n, lastDay(n)])); return mine.sort((a, b) => +nx.has(norm(a)) - +nx.has(norm(b)) || +!d.get(a) - +!d.get(b) || (d.get(a) < d.get(b) ? -1 : d.get(a) > d.get(b) ? 1 : 0))[0]; }
   // en deuxième exercice du même muscle, rien au-dessus de son niveau (en premier, « le plus accessible qui existe », comme le programme)
@@ -97,11 +109,11 @@ export function smBuild({ min, zones, at = null, sw = {} }: { min: number; zones
     const used = new Set<string>(), L: { x: any; from: string; hid?: boolean; z: string; pt?: string; r: number }[] = [], none: string[] = [], time = (X = L) => tplMinutes(X.map((l) => l.x)), top = min + 1, allow = equipSet(p), care = careZones().length > 0 || !!mamaMode();
     // le tirage le moins fait ces 7 jours d'abord
     const D7 = addDays(dk(), -6), n7 = (g) => S.sessions.reduce((n, s) => (s.date < D7 ? n : n + (s.results || []).reduce((m, r) => m + (r.outcome && r.outcome !== 'skip' && groupOf(r.name) === g ? r.sets || 0 : 0), 0)), 0);
-    const slotsOf = (z): Slot[] => (z === 'Dos' && n7('Dos (tirage horizontal)') < n7('Dos (tirage vertical)') ? [SM_Z.Dos.s[1], SM_Z.Dos.s[0], SM_Z.Dos.s[2]] : SM_Z[z].s);
+    const slotsOf = (z): Slot[] => (z === 'Dos' && n7('Dos (tirage horizontal)') < n7('Dos (tirage vertical)') ? [SM_Z.Dos.s[1], SM_Z.Dos.s[0], SM_Z.Dos.s[2]] : zOf(z).s);
     const put = (slot: Slot, z: string, extra = false) => {
       const a = pick(slot, p, used, extra); if (!a) return null;
       const b = sw[norm(a)], c = b ? catalogOf(b) : null, n = c && !used.has(norm(b)) && safe(b) && fits(allow, c.name, c.equip) ? b : a;
-      const pt = catalogOf(a)?.pattern; return { x: ready(n, p), from: a, hid: care && pick(slot, p, used, extra, true) !== a, z, pt, twin: extra && pt !== slot[0] && L.some((o) => o.z === z && o.pt === pt), r: COMPOUND.includes(pt) ? 0 : pt === 'balance' ? 1 : pt === 'calf' ? 4 : pt === 'core' ? 5 : SM_Z[z].big ? 2 : 3 };
+      const pt = catalogOf(a)?.pattern; return { x: ready(n, p), from: a, hid: care && pick(slot, p, used, extra, true) !== a, z, pt, twin: extra && slot[0] !== 't' && pt !== slot[0] && L.some((o) => o.z === z && o.pt === pt), r: COMPOUND.includes(pt) ? 0 : pt === 'balance' ? 1 : pt === 'calf' ? 4 : pt === 'core' ? 5 : ['Avant-bras', 'Cou'].includes(groupOf(a) || '') ? 6 : zOf(z)?.big ? 2 : 3 };
     };
     // un tour par muscle, puis un deuxième : ce qui tient dans le temps (deux exercices au moins)
     let full = false; const at0: Record<string, number> = {}, spare: Record<string, Slot> = {};   // où en est chaque muscle dans ses créneaux : un créneau impossible passe au suivant
@@ -133,10 +145,10 @@ function freeName(n: string) { let v = n; for (let i = 2; S.templates.some((t) =
 export const smRest = () => (mamaAlert() || postRest() ? 'mama' : sickOn()?.k === 'heavy' ? 'sick' : '');
 
 /* ---------- La feuille ---------- */
-type Sm = { min: number; mode: string; zones: string[]; at: any; sw: Record<string, string>; open: string; kept: string; keptId?: string; last?: string };
+type Sm = { min: number; mode: string; zones: string[]; at: any; sw: Record<string, string>; open: string; kept: string; keptId?: string; last?: string; fine?: boolean };
 const sm = (): Sm => UI.sm;
 export const smNear = (m: number) => SM_MIN.reduce((a, b) => (Math.abs(b - m) < Math.abs(a - m) ? b : a));
-export const smZones = (o: { mode: string; min: number; zones: string[]; at: any }) => (o.mode === 'auto' ? smAuto(o.min, o.at) : o.mode === 'full' ? [...ZK] : o.mode === 'own' ? ZK.filter((z) => o.zones.includes(z)) : ZK.filter((z) => SM_Z[z].part === o.mode));
+export const smZones = (o: { mode: string; min: number; zones: string[]; at: any }) => (o.mode === 'auto' ? smAuto(o.min, o.at) : o.mode === 'full' ? [...ZK] : o.mode === 'own' ? [...ZK, ...Object.keys(SM_X)].filter((z) => o.zones.includes(z)) : ZK.filter((z) => SM_Z[z].part === o.mode));
 export function openMade() {
   const o: Sm = { min: smNear(+profileOf().minutes || 45), mode: 'auto', zones: [], at: null, sw: {}, open: '', kept: '' }; UI.sm = o;
   if (!smRest() && !smAuto(o.min).length) o.open = 'g';   // tout récupère encore : le choix est sous les yeux
@@ -175,7 +187,9 @@ export function smHTML(M: Made) {
   const o = sm(), Z = M.zones, rec = recovery(), tired = Z.filter((z) => !smFresh(z, rec)), rest = smRest(), p = { ...profileOf(), ...(o.at || {}) }, n = M.items.length, why = whyTxt(M), full = Z.length === ZK.length || M.left.length > 0 || n >= mostOf(o.min);
   const fold = (k, i, t, v, sub, body) => `<button class="food-row sm-set" data-action="sm-fold" data-k="${k}" aria-expanded="${o.open === k}"><span class="learn-ic">${ic(i)}</span><span class="grow"><small>${tr(t)}</small><b>${v}</b>${sub ? `<small>${sub}</small>` : ''}</span>${ic('chevR', 'chev')}</button>${o.open === k ? `<div class="sm-panel">${body()}</div>` : ''}`;
   const gHTML = () => `<div class="seg mini portion-mode sm-seg" role="radiogroup" aria-label="${tr('Muscles du jour')}">${SM_MODES.map(([k, l]) => `<button class="${o.mode === k ? 'on' : ''}" role="radio" aria-checked="${o.mode === k}" data-action="sm-mode" data-v="${k}">${tr(l)}</button>`).join('')}</div>
-    <div class="sm-zs">${ZK.map((z) => `<button class="chip ${Z.includes(z) ? 'on' : ''}" aria-pressed="${Z.includes(z)}" data-action="sm-z" data-z="${esc(z)}">${esc(zTxt(z))}</button>`).join('')}</div>`;
+    <div class="sm-zs">${[...ZK, ...Object.keys(SM_X).filter((z) => !SM_X[z].fine || more)].map((z) => `<button class="chip ${Z.includes(z) ? 'on' : ''}" aria-pressed="${Z.includes(z)}" data-action="sm-z" data-z="${esc(z)}" ${z === 'Cou' && neckNot && !Z.includes(z) ? 'disabled' : ''}>${esc(zTxt(z))}</button>`).join('')}</div>
+    ${neckNot || Z.includes('Cou') ? `<p class="small muted fo-neck">${Z.includes('Cou') ? tr(NECK_WARN) : neckNot}</p>` : ''}
+    ${Z.some((z) => SM_X[z]?.fine) ? '' : `<button class="plain mini sm-fine" data-action="sm-fine" aria-expanded="${more}">${tr(more ? 'Moins de choix' : 'Plus précis')}${ic('chevR', more ? 'chev open' : 'chev')}</button>`}`, neckNot = neckWhy(), more = !!o.fine || Z.some((z) => SM_X[z]?.fine);
   const gV = o.mode === 'full' ? tr('Tout le corps') : o.mode === 'up' ? tr('Haut du corps') : o.mode === 'low' ? tr('Bas du corps') : Z.length ? esc(zList(Z)) : tr('Aucun muscle choisi');
   const gS = o.mode === 'auto' && Z.length && S.sessions.length ? tr('Reposés, peu travaillés ces 7 jours') : '';
   if (rest) return `<div class="sm-none"><span class="learn-ic">${ic('heart')}</span><b>${tr('Repos aujourd\'hui')}</b><p class="small muted">${tr(rest === 'sick' ? 'Avec de la fièvre, c\'est repos. Ta séance t\'attendra.' : 'Pas de séance avant le feu vert de ton médecin ou de ta sage-femme.')}</p></div>`;
@@ -215,7 +229,7 @@ export function smName(zones: string[], mode: string, min: number) {
 }
 /** Gardée : une séance à soi, hors rotation. Elle se lance depuis « Autre séance », avec ou sans Forme+. */
 export function smKeep(M: Made, mode: string, min: number) {
-  const got = M.zones.filter((z) => M.tpl.exercises.some((x) => shortGroup(groupOf(x.name) || '') === z || SM_Z[z].s.some(([, g]) => g === groupOf(x.name))));
+  const got = M.zones.filter((z) => M.tpl.exercises.some((x) => shortGroup(groupOf(x.name) || '') === z || zOf(z).s.some((s) => gOf(s) === groupOf(x.name))));
   const t = addToRotation({ id: uid(), name: smName(got.length ? got : M.zones, mode, min), rotation: false, own: true, made: true, exercises: M.tpl.exercises.map((x) => ({ ...x, id: uid() })) });
   hidPut(t.id, M.hid); return t;
 }
@@ -277,7 +291,10 @@ export const ACTIONS_MADE: Record<string, (el: any) => any> = {
   'sm-min': (el) => set({ min: +el.dataset.n }),
   'sm-fold': (el) => { const o = sm(); if (!o) return; o.open = o.open === el.dataset.k ? '' : el.dataset.k; buzz(6); paint(); },
   'sm-mode': (el) => set({ mode: el.dataset.v }),
-  'sm-z': (el) => { const o = sm(); if (!o) return; const z = el.dataset.z, L = smZones(o); set({ mode: 'own', zones: L.includes(z) ? L.filter((x) => x !== z) : [...L, z] }); },
+  'sm-fine': () => { const o = sm(); if (!o) return; o.fine = !o.fine; buzz(6); paint(); },
+  'sm-z': (el) => { const o = sm(); if (!o) return; const z = el.dataset.z, L = smZones(o);
+    if (z === 'Cou' && !L.includes(z)) { const no = neckWhy(); if (no) { toast(no); return; } if (!neckAsked()) { const back = () => { UI.sm = o; paint(); showSheet(); }; neckAsk(() => { UI.sm = o; ACTIONS_MADE['sm-z']({ dataset: { z } }); showSheet(); }, back); return; } }
+    set({ mode: 'own', zones: L.includes(z) ? L.filter((x) => x !== z) : [...L, z] }); },
   'sm-place': (el) => set({ at: gearAt(placeOf(profileOf()) === el.dataset.v ? {} : placeDefaults(el.dataset.v)) }),
   'sm-have': (el) => { const o = sm(); if (o) set({ at: gearAt(haveToggle({ ...profileOf(), ...(o.at || {}) }, el.dataset.k)) }); },
   'sm-swap': (el) => {

@@ -1,3 +1,4 @@
+import { plusTag } from './plusui.ts';
 import { isDayKey } from './cycle.ts';
 import { $, S, UI, addDays, avg7, bwT, daysBetween, dk, esc, fmtDate, save } from './core.ts';
 import { lumi } from './home.ts';
@@ -5,7 +6,7 @@ import { tr } from './i18n.ts';
 import { goTo } from './main.ts';
 import { mamaModeAt, mamaNoGoal } from './mama.ts';
 import { isMinor, profileOf } from './plan.ts';
-import { plusAsk, plusOn, plusTag } from './plus.ts';
+import { plusAsk, plusOn } from './plus.ts';
 import { PHOTOS } from './progress.ts';
 import { buzz, closeSheet, ic, showSheet } from './ui.ts';
 /* Forme · compare.ts (v0.10.311) : « Avant / après » (Forme+). Deux photos de progrès l'une sur l'autre, un curseur au doigt ou au clavier.

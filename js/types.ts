@@ -14,6 +14,7 @@ export interface UiState {
   hE?: any; noteFor?: string | null; histQ?: string;   // v0.10.208 : séance de l'historique en cours de saisie, note, recherche
   ciId?: string | null; ciSoft?: boolean;   // v0.10.213 : circuit ouvert, version douce
   tray?: { day: string; ids: string[]; adds: { name: string; ids: string[] }[]; ok: boolean; eve?: boolean } | null; cmPer?: string; cmCode?: string; cmSure?: string;   // v0.10.237 (js/foodlog.ts)
+  fo?: any;   // v0.10.318 : « Mes priorités », ce qui est choisi et pas encore appliqué (js/focus.ts)
   sm?: any;   // v0.10.311 : « Séance sur mesure », ce qui est choisi (js/made.ts)
   away?: { tpl: string; at: any } | null;   // v0.10.241 : feuille « La même séance, ailleurs »
   mini?: string | null;   // v0.10.239 : séance réduite (son identifiant)
@@ -40,7 +41,8 @@ export interface UiState {
   progOpen?: boolean;   // « Programme » déplié dans le Profil
   slotBack?: string | null;
   weighAll?: boolean;   // v0.9.90 : historique des pesées déplié (Progrès › Corps)
-  pickFor?: string | null;   // ajout d'exercice : 'session' pendant une séance (mode avancé), sinon le programme
+  pickFor?: string | null;   // ajout d'exercice : 'session' pendant une séance (mode avancé), 'off' dans « Séances sans l'app », sinon le programme
+  off?: any;   // v0.10.318 : feuille « Séances sans l'app » en cours (js/offapp.ts)
   setEd?: any;
   memoFor?: string;
   mvOpen?: string;
@@ -174,7 +176,7 @@ export interface Session {
   name: string;
   date: string;          // AAAA-MM-JJ
   duration?: number;     // secondes
-  results: any[];        // { name, sets, reps, w, outcome, actual, next, record }
+  results: any[];        // { name, sets, reps, w, outcome, actual, next, record, kp?: 1, la hausse a attendu cette séance (charges gardées au retour d'une pause) ; ratée : wait, cette hausse [charge, reps], pour une correction ; cx : la hausse du coach (js/plusui.ts), 0 : jugé, rien à annoncer }
   note?: string;         // v0.10.208 : note personnelle, jamais partagée
   cardio?: any;          // { track, stage, feel, kcal, km, mod, vig, up }
   [k: string]: any;
@@ -199,6 +201,8 @@ export interface Settings {
   gps?: boolean;   // v0.10.213 : mesurer la distance avec le téléphone (cardio dehors)
   timer?: { w: number; r: number; n: number };   // v0.10.206 : minuteur d'intervalles à ta façon (effort, repos, tours)
   deload?: any;   // v0.9.37 : semaine de décharge { start, end, snooze }
+  easeBack?: boolean;   // v0.10.318 : false = ne pas alléger tout seul après une pause (absent : allumé)
+  backPick?: string;    // v0.10.318 : choix pour une seule coupure, « full », « less » ou « light », puis « :AAAA-MM-JJ » (dernier jour d'entraînement avant elle)
   name: string;
   perWeek: number;
   perWeekLog?: { until: string; n: number }[];
@@ -218,7 +222,7 @@ export interface Settings {
   kcal: number;
   protein: number;
   kcalSince: string;
-  kcalLog?: { until: string; kcal: number }[];
+  kcalLog?: { until: string; kcal: number; by?: number }[];   // by (v0.10.318) : ce jour-là, l'objectif a changé d'après la balance (Forme+)
   seasonStart: string;
   rankPauses?: { s: string, e?: string, care?: boolean }[];   // pauses de la série (blessure, maladie, vacances)
   levelUps?: { date: string, from: string, to: string, rebuilt?: boolean }[];   // passages de niveau automatiques (js/plan.ts, v0.9.58)
@@ -226,13 +230,14 @@ export interface Settings {
   lvlShow?: 'none' | 'friends' | 'all';   // qui voit le niveau (rien tant que pas choisi)
   oldRank?: number;   // meilleur rang d'avant la v0.9.55, gardé en badge (-1 : aucun)
   plan: { date: string; kg: number }[];   // courbe d'objectif de poids
-  profile?: any;         // réponses de la présentation (js/plan.ts)
+  profile?: any;         // réponses de la présentation (js/plan.ts) ; focus: { id, t? } = « Mes priorités » (js/focus.ts)
   goal?: string;
   remind?: any;          // rappel d'entraînement (agenda) ; picked : jours choisis par la personne (js/day.ts)
   plus?: { on: boolean; plan: 'year' | 'month'; since: string; at: number; trial?: string };   // v0.10.311 : Forme+ (js/plus.ts) ; v0.10.315 : trial = premier jour de l'essai offert
   plusFree?: string;     // v0.10.317 : depuis ce jour, la personne regarde la version gratuite pendant ses jours offerts (à part de plus : ce choix ne doit jamais l'emporter sur un abonnement)
   plusSeen?: 'soon' | 'end';   // v0.10.315 : fin d'essai déjà annoncée sur l'accueil
   plusPop?: { hi?: string; end?: string; up?: string[]; me?: string };   // v0.10.320 : pleins écrans de Forme+ venus d'eux-mêmes : « Ton mois offert », « Ton mois avec Forme+ », puis chaque invitation ; me : le dernier jour où la personne a ouvert l'offre elle-même (jours ; js/plus.ts › plusMay). À part de plus, dont la date départage deux appareils
+  plusGift?: string;     // v0.10.318 : jour où le coach a offert sa dernière décision (une charge, ou une répétition de plus), en gratuit (une par semaine, js/plusui.ts)
   prevProg?: { ids: string[]; n: number };   // v0.10.278 : séances en rotation avant le dernier changement de programme
   goalAsk?: string;      // v0.10.276 : jour de la réponse à « Viser 2 par semaine ? »
   bkTop?: string;        // v0.10.276 : jour où la carte de sauvegarde a été montrée en haut
@@ -281,8 +286,10 @@ export interface State {
   food: Record<string, 'ok' | 'mid' | 'no'>;
   lastBackup: string | null;
   library: Record<string, any>;
+  /** v0.10.318 : entraînements faits sans l'app (js/offapp.ts). Ce ne sont pas des séances : rien d'autre que les charges ne les lit. */
+  off?: { id: string; d: string; at: number; x: { name: string; inc: number; bw?: boolean; at?: number; p: any[] }[] }[];
   customEx?: Record<string, { name: string; g: string; equip: string; pattern: string }>;   // v0.9.71 : fiches des exercices perso
-  care?: { zones: { z: string; s: string; e: string | null; q?: number }[]; sick: { s: string; k: 'light' | 'heavy' } | null; after: number; at?: string; pauseS?: string; hid?: Record<string, string[]> };   // v0.10.140 pauseS : pause de série posée pour maladie ; v0.9.44 : zones ménagées, maladie (sur ce téléphone seulement)
+  care?: { zones: { z: string; s: string; e: string | null; q?: number }[]; sick: { s: string; k: 'light' | 'heavy' } | null; after: number; at?: string; pauseS?: string; hid?: Record<string, string[]>; neckOk?: boolean };   // neckOk (v0.10.318) : a répondu « aucun » à la question de santé sur le cou   // v0.10.140 pauseS : pause de série posée pour maladie ; v0.9.44 : zones ménagées, maladie (sur ce téléphone seulement)
   exMemo?: Record<string, string>;   // v0.9.39 : réglages de machine par exercice (nom normalisé → « siège 4, dossier 2 »)
   meals: Record<string, any[]>;
   measures: any[];

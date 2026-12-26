@@ -1,3 +1,4 @@
+import { ACTIONS_PLUSUI } from './plusui.ts';
 import { ACTIONS_MEET } from './meet.ts';
 import { movesWait, ACTIONS_MOVES } from './moves.ts';
 import { ACTIONS_FIND, paintFind } from './find.ts';
@@ -18,10 +19,11 @@ import { AFTER, TABS, TAB_ORDER, VIEWS } from './consts.ts';
 import { ACTIONS_AMIS, addSessionPhoto, sumPhotoFeed, sumPhotoPick } from './amis.ts';
 import { CARDIO, CARDIO_LV, CARDIO_MODES, cardioPlan, cardioTemplate, cdGo, cdPause, cdRaw, cdSkip, cdStop, clampStage, finishCardio, setTrack, stageLabel, stageMinutes, stageTxt, startStage, timelineHTML, tplDuration, trackBlocks, trackOf, sameTrack, cardioSplit, cdResume, cdCut, runOn, trackFor, cdName } from './cardio.ts';
 import { ACTIONS_CARDS_LAZY, cardChange, openCard } from './cardsLazy.ts';
-import { ACTIONS_CARE, careLoad, sickOn } from './care.ts';
+import { noNeck } from './focus.ts';
+import { ACTIONS_CARE, ACTIONS_NECK, NECK_NO, careLoad, neckAsk, neckAsked, neckNo, neckShut, sickOn } from './care.ts';
 import { CLOUD, CloudError, cloudMsg, cloudOn, cloudPushScores, cloudPushSummary, cloudState, cloudUser, dropLost, resetOnline, isPosted } from './cloud.ts';
 import { ACTIONS_CLUBS } from './clubs.ts';
-import { timed, $, actsOf, addDays, APP_VERSION, avg7, BU, bwk, bwN, bwT, bwv, capacityOf, CATALOG, convertLoads, daysBetween, defaults, distK, dk, DU, equipPickHTML, esc, equipSet, exerciseSetup, exFiltersHTML, exListHTML, fits, equipTxt, fday, fmtDate, foodStatus, forgetLocal, gear, groupOf, haveToggle, kg, LEN, mealsOf, MODELS, muscleBadge, newExercise, nextTemplate, norm, num, nutritionAdvice, phoneImperial, setUnits, openCustomEx, openExPicker, openGear, openPlates, placeDefaults, placeOf, PLATES, PLATES_LB, platesList, RESTORED, round1, round2, S, save, saveCustomEx, setKcal, setPerWeek, setS, smooth, SWAP_RESET, tplById, U, UI, uid, weightStatus, summarySession, dbGear, catalogOf, onePair, addToRotation, moveRotation, setRotation, pickedTxt, againFrom } from './core.ts';
+import { timed, $, actsOf, addDays, APP_VERSION, avg7, BU, bwk, bwN, bwT, bwv, capacityOf, CATALOG, convertLoads, daysBetween, defaults, distK, dk, DU, equipPickHTML, esc, equipSet, exerciseSetup, exFiltersHTML, exListHTML, fits, equipTxt, fday, fmtDate, foodStatus, forgetLocal, gear, groupOf, haveToggle, kg, LEN, mealsOf, MODELS, muscleBadge, newExercise, nextTemplate, norm, pickWho, num, nutritionAdvice, phoneImperial, setUnits, openCustomEx, openExPicker, openGear, openPlates, placeDefaults, placeOf, PLATES, PLATES_LB, platesList, RESTORED, round1, round2, S, save, saveCustomEx, setKcal, setPerWeek, setS, smooth, SWAP_RESET, tplById, U, UI, uid, weightStatus, summarySession, dbGear, catalogOf, onePair, addToRotation, moveRotation, setRotation, pickedTxt, againFrom, neckEx } from './core.ts';
 import { ACTIONS_CYCLE, CY, cyPeriods, cyc, periodStart } from './cycle.ts';
 import { errorsBoot, logAppError } from './errors.ts';
 import { ACTIONS_FEEDLIFE, findPost, refreshPost, setPostPhoto } from './feedlife.ts';
@@ -48,12 +50,15 @@ import { ACTIONS_WATER } from './water.ts';
 import { ACTIONS_TOOLS, mxInput } from './tools.ts';
 import { ACTIONS_REC, recInput } from './recipes.ts';
 import { ACTIONS_HIST, edSheet, histPick, redoRecords, edLeave } from './histedit.ts';
+import { ACTIONS_COMEBACK, offerFull, setEase } from './comeback.ts';
+import { ACTIONS_OFF, offDate, offLeave, offPick, offSheet, offTyped } from './offapp.ts';
 import { ACTIONS_PROG } from './proglib.ts';
 import { TRIAL_DAYS, ACTIONS_PLUS, plusAsk, plusHello, plusNudge, plusOn, plusSoon, trialStart } from './plus.ts';
 import { ACTIONS_MENU } from './menu.ts';
 import { ACTIONS_SPEND } from './spend.ts';
 import { ACTIONS_REVIEW } from './review.ts';
 import { ACTIONS_COMPARE } from './compare.ts';
+import { ACTIONS_FOCUS, ACTIONS_MVPRIO, focusOb } from './focusview.ts';
 import { ACTIONS_FLOW, FL, openFlow } from './flow.ts';
 import { ACTIONS_MOB, holdBlocks } from './mobility.ts';
 import { demoSvg, demoSlot, fillDemos } from './demo.ts';
@@ -88,7 +93,7 @@ export function obDraft() {
   return { name: S.settings.name || '', goal: p.goal, sex: p.sex, age: p.age, height: p.height, weight: last?.kg ?? null,
     level: p.level, equip: p.equip, bands: p.bands, bench: p.bench, kb: p.kb, pbar: p.pbar, place: placeOf(p), bulk: !!p.bulk, days, minutes: p.minutes, daily: p.daily || 'sit', goalKg: null, months: 6,
     // jamais choisi : rien par défaut, le choix est proposé selon l'objectif (voir obCardio)
-    cardio: S.settings.profile?.cardio || null, cardioAct: p.cardioAct || 'walk', cardioLv: p.cardioLv ?? 0, cardioDays: p.cardioDays || 1, renfoN: S.settings.profile?.renfoN ?? null,
+    cardio: S.settings.profile?.cardio || null, cardioAct: p.cardioAct || 'walk', cardioLv: p.cardioLv ?? 0, cardioDays: p.cardioDays || 1, renfoN: S.settings.profile?.renfoN ?? null, focus: p.focus || null,
     // cycle menstruel (js/cycle.ts) : proposé si « Femme » ; null = pas encore répondu
     cycle: S.cycle?.on ? S.cycle.mode || 'natural' : S.cycle?.asked ? 'off' : null, lastPeriod: cyPeriods().slice(-1)[0]?.s || '',
     plen: S.cycle?.plen || CY.plen, len: S.cycle?.len || CY.len, due: S.cycle?.on && S.cycle.mode === 'preg' ? S.cycle.preg?.due || '' : '', ...obPost() };
@@ -113,7 +118,7 @@ export const obSay = {
 /** Place du cardio : celle choisie, sinon une proposition selon l'objectif (perdre du gras ou rester en forme : en complément). */
 export const obCardio = (d) => (d.own ? 'none' : null) || d.cardio || (d.goal === 'fat' || d.goal === 'fit' ? 'add' : 'none');
 export const obProfile = (d) => ({ goal: d.goal, sex: d.sex, age: d.age, height: d.height, weight: d.weight, level: d.level, equip: d.equip, bands: d.bands, bench: d.bench, kb: d.kb, pbar: d.pbar, place: placeOf(d), bulk: !!d.bulk, days: d.days, minutes: d.minutes, daily: d.daily,
-  cardio: obCardio(d), cardioAct: d.cardioAct, cardioLv: d.cardioLv, cardioDays: d.cardioDays, renfoN: d.renfoN ?? null });
+  cardio: obCardio(d), cardioAct: d.cardioAct, cardioLv: d.cardioLv, cardioDays: d.cardioDays, renfoN: d.renfoN ?? null, focus: ['', 'care'].includes(neckShut(d)) ? d.focus || null : noNeck(d.focus) });   // v0.10.318 : cou choisi puis « Enceinte » répondu : pas de cou dans le programme
 export function obChoice(key, val, cur, html) { return `<button class="ob-choice ${cur === val ? 'on' : ''}" data-action="ob-set" data-k="${key}" data-v="${esc(val)}">${html}${cur === val ? `<span class="ob-tick">${ic('check')}</span>` : ''}</button>`; }
 /** v0.9.99 · Après une pesée : la moyenne sur 7 jours, pour qu'une pesée isolée ne fasse pas paniquer. */
 export function weighToast(d, before) {
@@ -219,6 +224,7 @@ export function obStepHTML(step, d) {
         : `<button class="ob-tpl ${d.openTpl === i ? 'open' : ''}" data-action="ob-tpl" data-i="${i}" aria-expanded="${d.openTpl === i}"><span class="grow"><b>${esc(tr(t.name))}</b><small>${tr(pl(t.exercises.length) ? '{n} exercices' : '{n} exercice', { n: t.exercises.length })} · ~${Math.round(tplMinutes(t.exercises) / 5) * 5} min</small></span><span class="mrow">${[...new Set<any>(t.exercises.map((x) => groupOf(x.name)).filter(Boolean))].slice(0, 4).map((gr) => muscleBadge(gr, 22)).join('')}</span>${ic('chevR', 'chev')}</button>
         ${d.openTpl === i ? obExRows(t, d) : ''}`)).join('')}
       ${d.own ? `<p class="ob-note">${tr('Touche une séance pour la voir.')}</p>` : tpls.some((t) => !t.cardio) ? `<p class="ob-note">${tr('{x} : {y}', { x: esc(tr(LEVELS[d.level].name)), y: tr(d.level === 'adv' ? '3 à 4 séries, barres et haltères d\'abord' : d.level === 'mid' ? '3 séries' : d.equip === 'gym' ? '2 à 3 séries, machines et mouvements simples' : '2 à 3 séries, mouvements simples') })} · ${((L) => { const a = Math.min(...L), b = Math.max(...L); return a === b ? tr('{n} exercices par séance', { n: a }) : tr('{a} à {b} exercices par séance', { a, b }); })(tpls.filter((t) => !t.cardio && t.exercises.length).map((t) => t.exercises.length))}${d.goal === 'strength' ? ' · ' + tr('force : séries courtes et longs repos sur les gros mouvements') : ''}. ${tr('Touche une séance pour la voir ou changer un exercice.')}</p>` : `<p class="ob-note">${tr('Touche une séance pour la voir.')}</p>`}</div>
+    ${focusOb(d)}
     ${(() => { const K = S.onboarded ? myOwn().filter((t) => !t.cardio || !tpls.some((x) => x.cardio?.track === t.cardio.track)) : []; return K.length ? `<p class="ob-note">${tr(K.length > 1 ? 'Tes séances à toi restent dans la liste : {x}.' : 'Ta séance à toi reste dans la liste : {x}.', { x: K.map((t) => esc(tr(t.name))).join(', ') })}</p>` : ''; })()}
     ${mamaOb ? `<div class="ob-sec"><div class="ob-lab">${tr('Nutrition')}</div><p class="ob-note">${tr(d.cycle === 'preg' ? 'Pendant la grossesse, pas de perte de poids : tu manges ce que tu dépenses, plus le supplément de chaque trimestre.' : 'Après la naissance, tu ne manges pas moins que ce que tu dépenses tant que tu n\'as pas le feu vert de ton médecin (et pendant l\'allaitement, tu manges un peu plus).')} ${tr('Ton objectif de poids pourra se fixer plus tard dans Profil.')}</p></div>`
     : n ? `<div class="ob-sec"><div class="ob-lab">${tr('Nutrition')} · ${esc(tr(g.short).toLowerCase())}</div>
@@ -359,6 +365,7 @@ export function obFinish(apply) {
   if (d.level === 'adv' && S.settings.advanced == null) S.settings.advanced = true;   // v0.9.35 : confirmé → mode avancé d'office (réglable)
   // v0.10.236 : les haltères qu'on a vraiment à la maison (toute la progression en dépend)
   if (apply && d.db && placeOf(d) === 'home') S.settings.gear = { ...(S.settings.gear || {}), [U()]: { ...gear(), db: { step: d.dbOne ? d.db : U() === 'lb' ? 5 : 2, max: d.db } } };   // une seule paire : l'écart vaut la paire
+  if (apply && d.focus) delete S.settings.musclePrio;   // v0.10.318 : l'ancien réglage par muscle est repris dans les priorités
   if (apply) applyPlan(obProfile(d), d.weight, d.goalKg, d.months, { keepProgram: false, swaps: d.swaps, mine: d.own && mineTemplates(d).length ? mineTemplates(d) : null });
   if (d.sex === 'f' && d.cycle) {   // cycle menstruel : réglé à la présentation (js/cycle.ts)
     const c = cyc(); c.asked = true;
@@ -437,7 +444,7 @@ export function itemAgain(i) { const id = S.active.id, n = norm(S.active.items[i
 function kcalGo(k: string) {
   const a: any = nutritionAdvice(); if (a?.lock) return plusAsk('kcal', () => goTo('food'));   // essai fini, page pas encore redessinée
   if (a?.action !== k || !(a.kcal > 0)) return render();
-  setKcal(a.kcal); S.settings.kcalBy = S.settings.kcal; save(); render(); toast(tr('Nouvel objectif : {k} kcal', { k: nf(S.settings.kcal) }));
+  setKcal(a.kcal); S.settings.kcalBy = S.settings.kcal; const e = S.settings.kcalLog?.at(-1); if (e?.until === addDays(dk(), -1)) e.by = 1; save(); render(); toast(tr('Nouvel objectif : {k} kcal', { k: nf(S.settings.kcal) }));
 }
 /** v0.10.315 · Sans Forme+, charge montée soi-même avant la 1re série : l'objectif repart du bas de la fourchette, comme quand le coach monte (52,5 kg visés à 10 reps étaient ratés d'avance). Redescendue : l'objectif d'avant revient. Rend l'objectif s'il a changé. */
 function ownUp(it, old) {
@@ -450,7 +457,7 @@ function ownUp(it, old) {
 /** v0.10.232 · charge du dessus pour les séries qui restent, si la monter a un sens aujourd'hui (pas en reprise, décharge, version douce, grossesse, zone ménagée, cycle). */
 function heavierFor(it) {
   const a = S.active;
-  if (!(it.w > 0) || it.bw || it.cz?.length || it.pz || (S.settings.advanced && it.tech === 'topset') || a.mama || a.soft || a.back || a.reset || a.deload || a.recov || it.gap || mamaHold(a.date)) return null;
+  if (!(it.w > 0) || it.bw || neckEx(it.name) || it.cz?.length || it.pz || (S.settings.advanced && it.tech === 'topset') || a.mama || a.soft || a.back || a.reset || a.deload || a.recov || it.gap || mamaHold(a.date)) return null;
   const w = upLoad(it); return w && w > it.w ? w : null;
 }
 /** v0.10.232 · série ratée et il en reste : garder la charge, alléger, ou s'arrêter là (les séries faites restent). */
@@ -614,7 +621,6 @@ export const ACTIONS = {
   'mv-open': (el) => openMuscle(el.dataset.g),
   'crv-all': (el) => { const n = el.dataset.name; plusAsk('curves', () => { if (n) openExSheet(n); else render(); }); },   // v0.10.315 · courbe de force depuis le début
   'mv-span': (el) => { const v = +el.dataset.v, go = () => { UI.mvSpan = v; buzz(6); render(); }; v > 1 ? plusAsk('muscles', go) : go(); },   // v0.10.42 · séries par muscle : 7 jours, 4 ou 12 semaines
-  'mv-prio': (el) => { if (el.dataset.v !== 'norm' && !plusOn()) return plusAsk('muscles', () => ACTIONS['mv-prio'](el)); S.settings.musclePrio = { ...(S.settings.musclePrio || {}) }; if (el.dataset.v === 'norm') delete S.settings.musclePrio[el.dataset.g]; else S.settings.musclePrio[el.dataset.g] = el.dataset.v; buzz(8); save(); render(); openMuscle(el.dataset.g); },
   'mv-set': (el) => { const x = S.templates.flatMap((t) => t.exercises).find((e) => e.id === el.dataset.id); if (!x) return; x.sets = Math.max(1, Math.min(8, x.sets + +el.dataset.d)); buzz(8); save(); render(); openMuscle(UI.mvOpen); srSay(tr(pl(x.sets) ? '{n} séries' : '{n} série', { n: x.sets })); },   // v0.9.40 : fiche de l'exercice
   'memo-chip': (el) => { const t = $('#memo-txt') as HTMLTextAreaElement; if (!t) return; const v = t.value.trim(); t.value = `${v}${v && !/[,;]$/.test(v) ? ', ' : v ? ' ' : ''}${el.dataset.t.toLowerCase()} `; t.focus(); t.setSelectionRange(t.value.length, t.value.length); },
   'memo-save': () => {
@@ -775,7 +781,8 @@ export const ACTIONS = {
     const inSession = new Set<any>([...S.active.items, ...(tplById(S.active.tplId)?.exercises || [])].map((x) => norm(x.name)));
     // v0.10.205 : hors salle, seulement ce qui se fait avec le matériel qu'on a (s'il en reste) ; le même mouvement d'abord, et le matériel est écrit
     const allow = equipSet(gearNow()), can = groups.flatMap((gr) => CATALOG[gr]).some((c) => fits(allow, c[0], c[5]) && !inSession.has(norm(c[0])));
-    const items = groups.flatMap((gr) => CATALOG[gr].filter((c) => !can || fits(allow, c[0], c[5])).map((c) => [swapRank(c, name), c]).sort((a, b) => a[0] - b[0]).map(([, c]) => c).filter(([n]) => !inSession.has(norm(n)) && norm(n) !== norm(name) && !mamaFlag(n)?.swap && careLoad(n).l < 2).map(([n, , , , , e]) => {
+    // v0.10.318 : nom sans muscle connu : tous les groupes sont proposés, le cou seulement si sa question de santé a déjà sa réponse
+    const items = groups.flatMap((gr) => CATALOG[gr].filter((c) => !can || fits(allow, c[0], c[5])).map((c) => [swapRank(c, name), c]).sort((a, b) => a[0] - b[0]).map(([, c]) => c).filter(([n]) => (g === 'Cou' || neckAsked() || groupOf(n) !== 'Cou') && !inSession.has(norm(n)) && norm(n) !== norm(name) && !mamaFlag(n)?.swap && careLoad(n).l < 2).map(([n, , , , , e]) => {
       const st = exerciseSetup(n);
       return { action: 'swap-pick', data: { i, name: n }, html: `<span class="sw-row">${demoSlot(n)}<span class="grow"><b>${esc(tr(n))}</b><br><span class="small muted">${g ? '' : `${tr(gr)} · `}${equipTxt(e)}${st.w ? ` · ${kg(st.w)} ${U()}` : ''}</span></span></span>` };
     }));
@@ -807,7 +814,7 @@ export const ACTIONS = {
       if (rest) it.rest = rest;
       // v0.10.232 : reprise, décharge, après l'accouchement : le remplaçant suit l'allègement annoncé (avant : 100 % de la charge), et la charge normale revient ensuite
       it.w0 = undefined;
-      { const li: any = sessionItem(name, home); if (li.w != null && li.w < (st.w ?? Infinity)) Object.assign(it, { w: li.w, back: li.back, base: li.base, gap: li.gap, gapF: li.gapF }); else if (li.br) Object.assign(it, { reps: li.reps, br: li.br, base: li.base }); else if (li.bk) Object.assign(it, { reps: li.reps, bk: li.bk, gap: li.gap, ...(li.hs != null ? { hs: li.hs } : {}) }); else if (li.hs != null) Object.assign(it, { reps: li.reps, hs: li.hs }); else if (S.active.soft || S.active.deload || S.active.recov) it.base = st.w; }
+      { const li: any = sessionItem(name, home); if (li.kp) Object.assign(it, { w: li.w, reps: li.reps, kp: 1, base: li.base, ...(li.br ? { br: li.br } : {}) }); else if (li.w != null && li.w < (st.w ?? Infinity)) Object.assign(it, { w: li.w, back: li.back, base: li.base, gap: li.gap, gapF: li.gapF }); else if (li.br) Object.assign(it, { reps: li.reps, br: li.br, base: li.base }); else if (li.bk) Object.assign(it, { reps: li.reps, bk: li.bk, gap: li.gap, ...(li.hs != null ? { hs: li.hs } : {}) }); else if (li.hs != null) Object.assign(it, { reps: li.reps, hs: li.hs }); else if (S.active.soft || S.active.deload || S.active.recov) it.base = st.w; }
       if (home) { it.prog = home.prog; it.tech = home.tech; if (home.pre && !it.back) it.pre = home.pre; }
       // zone ménagée : la hausse prévue attend, comme à l'ouverture de la séance (dayItems)
       if (it.cz?.length && !it.back && !it.pre && !it.bk && !S.active.deload && !S.active.recov && !S.active.back && !S.active.reset) { const k = czKeep(it); if (k) Object.assign(it, k, it.base != null ? { base: k.w } : {}); }
@@ -1216,7 +1223,7 @@ export const ACTIONS = {
     const fn = SH.onOk; closeSheet(); fn?.(v);
   },
   // v0.10.211 : fermer la liste d'exercices pendant la saisie d'une séance passée ramène à la saisie (elle n'est pas perdue)
-  'sheet-close': (el?) => { if (el?.classList?.contains('sheet-backdrop') && Date.now() - sheetAt < 450) return; if (UI.pickFor === 'hist' && UI.hE) return edSheet(); const read = $('#sheet-title')?.textContent === tr('Bilan du mois'); edLeave(); keepTyping(el); closeSheet(); if (read) plusSoon('month'); },
+  'sheet-close': (el?) => { if (el?.classList?.contains('sheet-backdrop') && Date.now() - sheetAt < 450) return; if (UI.pickFor === 'hist' && UI.hE) return edSheet(); if (UI.pickFor === 'off' && UI.off) return offSheet(); const read = $('#sheet-title')?.textContent === tr('Bilan du mois'); offLeave(!!el?.closest?.('#sheet-body')); edLeave(); keepTyping(el); closeSheet(); if (read) plusSoon('month'); },
   'timer-add': (el) => {
     shiftTimer(+el.dataset.sec); if (T.on) announceRest(Math.max(0, Math.round((T.end - Date.now()) / 1000)));
     // v0.10.235 : le repos réglé vaut pour les séries suivantes du même exercice ; le programme, seulement si on le demande au bilan
@@ -1280,6 +1287,10 @@ export const ACTIONS = {
   'x-pick': (el) => {
     if (UI.pickFor === 'browse') { if (el.dataset.name) openExSheet(el.dataset.name); return; }
     if (UI.pickFor === 'hist') { const n = el.dataset.name || (prompt(tr('Nom de l\'exercice')) || '').trim().slice(0, 60); if (n) histPick(n); return; }   // v0.10.208 : séance de l'historique
+    if (el.dataset.name && neckNo(el.dataset.name, pickWho())) { toast(tr(NECK_NO[neckShut(pickWho())] || 'Pas conseillé en ce moment')); return; }   // v0.10.318 : la liste le cache déjà ; ici, aucun chemin ne passe à côté
+    if (UI.pickFor === 'off') { if (el.dataset.name) offPick(el.dataset.name); return; }   // v0.10.318 : « Séances sans l'app »
+    // v0.10.318 : premier exercice du cou, une question de santé d'abord ; la liste revient ensuite
+    if (el.dataset.name && groupOf(el.dataset.name) === 'Cou' && !neckAsked()) { const data = { ...el.dataset }, was = UI.pickFor; neckAsk(() => { UI.pickFor = was; return ACTIONS['x-pick']({ dataset: data }); }, () => { UI.pickFor = was; openExPicker(true); }); return; }
     if (UI.pickFor === 'ob' && UI.obP) { if (el.dataset.name) minePick(el.dataset.name); return; }   // v0.10.201 : programme recopié dans la présentation
     if (UI.pickFor === 'session' && S.active) {   // ajout pendant la séance (mode avancé)
       const name = el.dataset.name || (prompt(tr('Nom de l\'exercice')) || '').trim(); if (!name) return;
@@ -1602,10 +1613,10 @@ export function boot() {
   oldRankBadge();
   mamaBoot();   // v0.10.231 : supplément d'allaitement après un an (js/mama.ts)
   // défis, liens (social.ts) ; amis en ligne, compte (friends.ts) ; onglet Amis (amis.ts)
-  Object.assign(ACTIONS, ACTIONS_FIND, ACTIONS_OTHER, ACTIONS_RHYTHM, ACTIONS_PLUS, ACTIONS_MADE, ACTIONS_MOVES, ACTIONS_MEET, ACTIONS_AWAY, ACTIONS_PACE, ACTIONS_REST, ACTIONS_STEPS, ACTIONS_CYCLE, ACTIONS_MAMA, ACTIONS_OBPLAN, ACTIONS_FLOW, ACTIONS_BACK, ACTIONS_MOB, ACTIONS_PROG, ACTIONS_HIST, ACTIONS_REC, ACTIONS_WATER, ACTIONS_TOOLS, ACTIONS_LEARN, ACTIONS_CIRC, ACTIONS_SKILL, ACTIONS_LIFTS, ACTIONS_OUT, ACTIONS_NEWS, ACTIONS_MT, ACTIONS_DAY, ACTIONS_FOODLOG, ACTIONS_MENU, ACTIONS_SPEND, ACTIONS_REVIEW, ACTIONS_COMPARE);
+  Object.assign(ACTIONS, ACTIONS_FIND, ACTIONS_OTHER, ACTIONS_COMEBACK, ACTIONS_OFF, ACTIONS_RHYTHM, ACTIONS_PLUS, ACTIONS_MADE, ACTIONS_MOVES, ACTIONS_MEET, ACTIONS_AWAY, ACTIONS_PACE, ACTIONS_REST, ACTIONS_STEPS, ACTIONS_CYCLE, ACTIONS_MAMA, ACTIONS_OBPLAN, ACTIONS_FLOW, ACTIONS_BACK, ACTIONS_MOB, ACTIONS_PROG, ACTIONS_HIST, ACTIONS_REC, ACTIONS_WATER, ACTIONS_TOOLS, ACTIONS_LEARN, ACTIONS_CIRC, ACTIONS_SKILL, ACTIONS_LIFTS, ACTIONS_OUT, ACTIONS_NEWS, ACTIONS_MT, ACTIONS_DAY, ACTIONS_FOODLOG, ACTIONS_MENU, ACTIONS_SPEND, ACTIONS_REVIEW, ACTIONS_COMPARE, ACTIONS_PLUSUI, ACTIONS_FOCUS, ACTIONS_MVPRIO, ACTIONS_NECK);
   ACTIONS['scan-refresh'] = () => { const c = UI.portion?.code; if (c) lookupBarcode(c, true); };
   const CSV_MAX = 20e6, BACKUP_MAX = 100e6;   // historique CSV : 20 Mo ; sauvegarde (photos comprises, une par mois pendant des années) : 100 Mo
-  const ONCE = new Set(['ob-end', 'ob-skip', 'set-done', 'celeb-close', 'finish', 'meal-copy', 'day-copy', 'meal-custom', 'act-add', 'x-pick', 'portion-ok', 'sheet-ok', 'amrap-ok', 'meal-add', 'mt-add', 'mt-one', 'finish-light', 'share-send', 'food', 'cd-skip', 'cd-pause', 'plus-start', 'plus-stop-ok', 'plus-no', 'ob-next', 'ob-back', 'set-undo', 'meal-quick', 'set-add', 'sx-del', 'lf-add', 'wm-add', 'wm-tray', 'wm-shop', 'wm-new']);   // v0.10.109 : finish-light aussi (double toucher)
+  const ONCE = new Set(['ob-end', 'ob-skip', 'set-done', 'celeb-close', 'finish', 'meal-copy', 'day-copy', 'meal-custom', 'act-add', 'x-pick', 'portion-ok', 'sheet-ok', 'amrap-ok', 'meal-add', 'mt-add', 'mt-one', 'finish-light', 'share-send', 'food', 'cd-skip', 'cd-pause', 'plus-start', 'plus-stop-ok', 'ob-next', 'ob-back', 'set-undo', 'meal-quick', 'set-add', 'sx-del', 'lf-add', 'wm-add', 'wm-tray', 'wm-shop', 'wm-new', 'off-save', 'back-keep', 'back-ease', 'plus-no', 'fo-go', 'fo-add']);   // v0.10.109 : finish-light aussi (double toucher)
   let lastTap = { key: '', at: 0 }, foundT: any = 0;
   document.addEventListener('click', (ev: Ev) => {
     const el = ev.target.closest<HTMLInputElement>('[data-action]');
@@ -1648,6 +1659,8 @@ export function boot() {
     // v0.10.201 : poids visé tapé dans le plan : calories et rythme recalculés (un peu après, pour ne pas avaler l'appui qui a fermé le clavier)
     if (t.id === 'ob-target' && UI.obP && obSteps(UI.obP)[UI.ob || 0] === 'plan') { setTimeout(() => { if (UI.obP && document.activeElement?.id !== 'ob-target' && $('#ob-target')) { obRead(UI.obP); renderOnboard(true); } }, 250); return; }
     if (t.id === 'ob-age' && UI.obP) { document.querySelectorAll<HTMLElement>('#onboard [data-k="cycle"]').forEach((b) => { b.hidden = cyHide(b.dataset.v, { age: t.value, cycle: UI.obP.cycle }); }); return; }
+    if (t.dataset.off !== undefined) return offTyped(t);   // v0.10.318 : « Séances sans l'app »
+    if (t.id === 'off-date' && UI.off) { offDate(t); return; }
     if (t.id === 'act-day' && UI.act) { const v = t.value; if (/^\d{4}-\d\d-\d\d$/.test(v) && v >= '2000-01-01' && v <= dk()) { UI.act.day = v; refreshActDay(); } return; }
     if (t.id === 'act-own-on' && UI.act) { UI.act.own = t.checked ? actKcal(UI.act) : null; refreshActivity(); if (t.checked) $('#act-own')?.select(); return; }
     if (t.dataset.xid) {
@@ -1731,6 +1744,7 @@ export function boot() {
         if (val === '1') navigator.geolocation?.getCurrentPosition?.(() => {}, (e) => { if (e.code === 1) { S.settings.gps = false; save(); if (t.isConnected) t.checked = false; toast(tr('Position refusée par le téléphone')); } }, { enableHighAccuracy: true, timeout: 15000 });
         return;
       }
+      if (k === 'easeBack') { setEase(val === '1'); if (val !== '1') offerFull(); return; }   // v0.10.318 (js/comeback.ts)
       if (k === 'waterOff') { if (val === '1') delete S.settings.waterOff; else S.settings.waterOff = true; save(); return; }
       if (k === 'advanced') { S.settings.advanced = val === '1'; save(); toast(tr(val === '1' ? 'Mode avancé activé' : 'Mode avancé coupé')); return; }
       if (k === 'perWeek') { const v = num(val); if (v != null && v > 0) setPerWeek(v); t.value = String(S.settings.perWeek); save(); planRepaint(); if (!askAdapt()) toast(tr('Objectif : {n} par semaine', { n: S.settings.perWeek })); return; }   // 7 jours au plus ; le passé garde son objectif

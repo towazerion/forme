@@ -24,6 +24,7 @@ const PREP = 6, SWITCH = 4;   // secondes pour se mettre en place, puis pour cha
 
 /** Mouvements à écarter pour chaque zone ménagée (js/care.ts › ZONES). */
 const ZONE_OFF: Record<string, string[]> = {
+  neck: ['neck', 'chin', 'threadn', 'sphinx'],
   shoulder: ['doorway', 'dislocate', 'wallslide', 'scappush', 'triover', 'inchworm', 'armcirc', 'crossarm', 'threadn', 'lungerot', 'chairext', 'child', 'sidebendst'],
   elbow: ['scappush', 'inchworm', 'triover', 'sphinx', 'lungerot'],
   wrist: ['wristflex', 'wristext', 'wristcirc', 'scappush', 'inchworm', 'catcow', 'threadn', 'lungerot'],

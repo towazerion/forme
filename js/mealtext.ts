@@ -1,3 +1,4 @@
+import { plusTag } from './plusui.ts';
 import { trayAdd } from './foodlog.ts';
 import { getLang, pl, tr } from './i18n.ts';
 import { WORDS, contentOk } from './content.ts';
@@ -5,7 +6,7 @@ import { $, UI, dec, esc, fold, U } from './core.ts';
 import { BASE, EN_FOOD_WORDS } from './foods.ts';
 import { FOODS, SNACKS, foodHits, mealListHTML, recentMeals } from './home.ts';
 import { addMeals, openMealSheet } from './nutrition.ts';
-import { plusAsk, plusOn, plusQuiet, plusTag } from './plus.ts';
+import { plusAsk, plusOn, plusQuiet } from './plus.ts';
 import { isMinor, profileOf } from './plan.ts';
 import { buzz, closeSheet, ic } from './ui.ts';
 /* Forme · mealtext.ts (v0.10.223, réécrit en v0.10.225) : écrire (ou dicter) son repas en une phrase dans le champ de recherche :

@@ -11,7 +11,7 @@ import { foodNoted, foodLow } from './foodlog.ts';
 import { afterLeft, careZones, sickOn, recovLeft } from './care.ts';
 import { periodAt } from './period.ts';
 import { LOC, nf, pl, tr, getLang } from './i18n.ts';
-import { $, BU, S, U, UI, addDays, avg7, bwN, catalogOf, daysBetween, dk, esc, fmtDate, fromKey, groupOf, kcalOf, kcalGoalOf, nextTemplate, norm, protOf, round1, save, weekStart, perWeekAt, mealsOf, setPerWeek, nutritionAdvice, actsOf, foodWeek, repsAt, timed, topW, dayN, aside, ld, weightStatus } from './core.ts';
+import { $, BU, S, U, UI, addDays, avg7, bwN, catalogOf, daysBetween, dk, esc, fmtDate, fromKey, groupOf, kcalOf, kcalGoalOf, nextTemplate, norm, protOf, round1, save, weekStart, perWeekAt, mealsOf, setPerWeek, nutritionAdvice, actsOf, foodWeek, repsAt, timed, topW, dayN, aside, ld, weightStatus, neckEx } from './core.ts';
 import { mamaAlert, mamaNoGoal, mamaRestHero, mamaSoft, mamaQuiet, mamaLate, mamaMode } from './mama.ts';
 import { weekLog, pauseOn, perWeekOf, actCounts, pauseSet, pauseLeft } from './rank.ts';
 import { render } from './render.ts';
@@ -232,7 +232,7 @@ export function weekTip(F: WeekFacts) {
   if (F.foodDays >= 4 && F.ticks <= F.foodDays && F.kcal < Math.min(F.aim, +S.settings.kcal || F.aim) * 0.85) return tr('Tes repas notés font {a} kcal par jour pour {b} prévues : il manque peut-être des repas ou des portions.', { a: nf(F.kcal), b: nf(F.aim) });
   // v0.10.315 : sans Forme+, rien ne monte tout seul : « refais la même semaine » chaque lundi invitait à ne jamais monter
   // seulement si une séance réussie le permet, et jamais en semaine légère, zone ménagée, cycle ou reprise
-  const own = F.n >= F.goal && !plusOn() && !F.ups && !easedDay() && !mamaMode() && !periodAt() && !careZones().length ? S.sessions.filter((s) => s.date >= F.ws && s.date <= F.we).flatMap((s) => s.results || []).filter((r: any) => r.rise && r.outcome !== 'fail') : [];
+  const own = F.n >= F.goal && !plusOn() && !F.ups && !easedDay() && !mamaMode() && !periodAt() && !careZones().length ? S.sessions.filter((s) => s.date >= F.ws && s.date <= F.we).flatMap((s) => s.results || []).filter((r: any) => r.rise && r.outcome !== 'fail' && !neckEx(r.name)) : [];
   if (own.length) return tr(own.some((r) => r.w > 0 && !catalogOf(r.name)?.bw) ? 'Semaine complète. Si c\'était facile, monte un peu tes charges cette semaine.' : 'Semaine complète. Si c\'était facile, fais une rep de plus cette semaine.');
   return F.n >= F.goal ? tr('Rien à changer : refais la même semaine.') : tr('Une seule séance cette semaine relance tout.');
 }

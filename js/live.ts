@@ -2,7 +2,8 @@ import { mamaMode } from './mama.ts';
 import { plusOn } from './plus.ts';
 import { neighborLift, suggestWeight } from './plan.ts';
 import { nf, pl, tr } from './i18n.ts';
-import { S, U, UI, catalogOf, esc, fmtDate, fmtDur, kg, norm, round1, timed, topW, tplById, ld } from './core.ts';
+import { offWhy } from './offapp.ts';
+import { S, U, UI, catalogOf, esc, fmtDate, fmtDur, kg, norm, round1, timed, topW, tplById, ld, neckEx } from './core.ts';
 import { exHistory, setsOfResult } from './progress.ts';
 import { easedDay, lastResult, loadTxt, max1, sugFor, lastFor } from './session.ts';
 import { fmtTons, sessionVolume } from './stats.ts';
@@ -54,7 +55,7 @@ export function whyLine(it) {
   if (r.next === 'deload' && (dw < 0 || (!dw && dr < 0))) return { t: tr(!plusOn() ? 'Moins que prévu deux fois : on allège aujourd\'hui' : dw < 0 && !bw ? 'Moins que prévu deux fois : on allège pour mieux repartir' : 'Moins que prévu deux fois : un peu plus facile aujourd\'hui, pour mieux repartir') };
   // v0.10.315 · sans Forme+, rien ne monte tout seul : ce qui a été réussi, et le geste pour monter soi-même
   // enceinte, après une naissance, malade, en reprise ou en semaine légère : aucune invitation à monter
-  if (r.next === 'own' && !dw && r.rise) return plusOn() || easedDay() || mamaMode(a.date) ? null : { t: ownTxt(it.w, bw, s) };
+  if (r.next === 'own' && !dw && r.rise) return plusOn() || easedDay() || mamaMode(a.date) || neckEx(it.name) ? null : { t: ownTxt(it.w, bw, s) };
   if (r.next === 'retry' && !dw && !dr) return { t: tr('Moins que prévu la dernière fois : on retente la même chose') };
   if (r.next === 'limit' && !dw) return { t: tr('C\'était tout juste : on refait pareil avant de monter') };
   if (r.next === 'calib' && dw) return { t: tr('Charge recalée sur ta première séance') };
@@ -63,13 +64,15 @@ export function whyLine(it) {
 /** v0.10.246 · Les cas où la charge ne vient pas de la dernière séance : cycle, rattrapage, réglage. La raison manquait justement quand la charge surprenait. */
 export function ctxLine(it): { up?: boolean; t: string } | null {
   const a = S.active; if (!a || it.outcome || it.orig || it.back || it.gap || a.soft || a.deload || a.recov || a.back || a.reset) return null;
+  if (it.kp && it.w === it.w0) return { t: tr('Comme la dernière fois : la hausse attend') };   // v0.10.318 : charges gardées après une pause (doneLast)
   if (it.pz) return { t: tr('Ton cycle : {n} reps, {r} gardées en réserve', { n: it.reps, r: it.prir ?? 2 }) };
   if (it.pre > it.w) return { up: true, t: tr('On remonte vers {w}, ta charge d\'avant', { w: `${kg(it.pre)} ${U()}` }) };
   const r: any = lastHere(it); if (r && Array.isArray(r.nx) && it.w > 0 && it.w !== r.w && (r.nx[0] ?? null) !== it.w) return { t: tr('Charge réglée depuis la dernière fois') };
   return null;
 }
 export function lastHTML(it) {
-  const l = lastLine(it.name, lastHere(it)), w = whyLine(it) || ctxLine(it);
+  const l = lastLine(it.name, lastHere(it)), off = offWhy(it, homeOf(it)), w = off || whyLine(it) || ctxLine(it);
+  if (!l && off) return `<div class="ex-last">${ic('history')}<span><b>${esc(off.t)}</b></span></div>`;   // v0.10.318 : jamais fait avec l'app
   // v0.10.247 : jamais fait, mais un exercice voisin est connu : dire d'où vient la charge proposée
   if (!l && it.w == null && !it.bw && !it.outcome) { const n = neighborLift(it.name), own = suggestWeight(it.name, undefined, undefined, it.reps, false); if (n && own !== sugFor(it)) return `<div class="ex-last">${ic('bulb')}<span>${tr('Charge proposée d\'après ton {x}', { x: `<b>${esc(tr(n.from))}</b>` })}</span></div>`; }
   return l ? `<div class="ex-last">${ic('history')}<span>${esc(l)}${w ? `<b class="${w.up ? 'up' : ''}">${esc(w.t)}</b>` : ''}</span></div>` : '';

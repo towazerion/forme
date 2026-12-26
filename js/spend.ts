@@ -1,3 +1,4 @@
+import { plusTag } from './plusui.ts';
 import { afterLeft, sickOn } from './care.ts';
 import { $, BU, S, UI, actKcalOf, addDays, bwT, daysBetween, dk, esc, fmtDate, kcalGoalOf, kcalOf, mealsOf, weightStatus } from './core.ts';
 import { cyc, cycleOn, cycleRedFlag } from './cycle.ts';
@@ -6,7 +7,7 @@ import { nf, pl, tr } from './i18n.ts';
 import { goTo } from './main.ts';
 import { mamaKcal, mamaLately, mamaMode, mamaModeAt, mamaNoGoal, pregInfo } from './mama.ts';
 import { GOALS, advisedNutrition, bmr, isMinor, isObese, kcalFloor, noDeficit, profileOf } from './plan.ts';
-import { plusAsk, plusOn, plusTag, trialLeft, trialOn } from './plus.ts';
+import { plusAsk, plusOn, trialLeft, trialOn } from './plus.ts';
 import { chart } from './render.ts';
 import { buzz, closeSheet, ic, showSheet } from './ui.ts';
 

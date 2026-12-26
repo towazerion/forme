@@ -1,9 +1,10 @@
+import { plusTag, plusCount, plusGroup } from './plusui.ts';
 import { restT } from './cardio.ts';
 import { inSess } from './pace.ts';
 import { pl, tr } from './i18n.ts';
 import { $, JOINT, S, UI, capacityOf, catalogOf, equipSet, equipTxt, esc, fits, groupOf, lvOf, muscleBadge, norm, placeOf, save, setPerWeek, smooth, glue } from './core.ts';
 import { LEVELS, altFor, profileOf, tplMinutes } from './plan.ts';
-import { plusAsk, plusOn, plusTag } from './plus.ts';
+import { plusAsk, plusOn } from './plus.ts';
 import { render } from './render.ts';
 import { acceptTemplate, undoAccept } from './social.ts';
 import { buzz, closeSheet, ic, showSheet, toast } from './ui.ts';
@@ -141,9 +142,10 @@ const daysTxt = (n) => tr('{n} séances / sem.', { n });
 export function openProgs() {
   const cur = place(), rank = { new: 0, mid: 1, adv: 2 }, me = rank[profileOf().level] ?? 0;
   const list = PROGS.filter((P) => P.place === cur && progOk(P)).sort((a, b) => (plusOn() ? 0 : +progFree(b.id) - +progFree(a.id)) || Math.abs(rank[a.lv] - me) - Math.abs(rank[b.lv] - me));
+  const row = (P: Prog) => `<button class="food-row pl-row" data-action="pl-open" data-id="${P.id}"><span class="grow"><b>${tr(P.name)}</b><br><span class="small muted">${tr(P.sub)}</span><br><span class="small muted">${daysTxt(P.days)} · ~${progMin(P)} min · ${tr(LEVELS[P.lv].name)}</span></span>${ic('chevR', 'chev')}</button>`, own = plusOn() ? list : list.filter((P) => progFree(P.id)), more = list.filter((P) => !own.includes(P));
   $('#sheet-title').textContent = tr('Programmes tout prêts');
-  $('#sheet-body').innerHTML = `<div class="seg mini portion-mode pl-seg" role="radiogroup" aria-label="${tr('Où t\'entraînes-tu ?')}">${[['gym', 'Salle'], ['home', 'Maison'], ['bw', 'Poids du corps']].map(([k, l]) => `<button class="${cur === k ? 'on' : ''}" role="radio" aria-checked="${cur === k}" data-action="pl-place" data-v="${k}">${tr(l)}</button>`).join('')}</div>
-    ${list.map((P) => `<button class="food-row pl-row" data-action="pl-open" data-id="${P.id}"><span class="grow"><b>${tr(P.name)}${progFree(P.id) ? '' : plusTag()}</b><br><span class="small muted">${tr(P.sub)}</span><br><span class="small muted">${daysTxt(P.days)} · ~${progMin(P)} min · ${tr(LEVELS[P.lv].name)}</span></span>${ic('chevR', 'chev')}</button>`).join('')}`;
+  $('#sheet-body').innerHTML = `${plusCount(PROGS.filter((P) => progOk(P) && progFree(P.id)).length, progN())}<div class="seg mini portion-mode pl-seg" role="radiogroup" aria-label="${tr('Où t\'entraînes-tu ?')}">${[['gym', 'Salle'], ['home', 'Maison'], ['bw', 'Poids du corps']].map(([k, l]) => `<button class="${cur === k ? 'on' : ''}" role="radio" aria-checked="${cur === k}" data-action="pl-place" data-v="${k}">${tr(l)}</button>`).join('')}</div>
+    ${own.map(row).join('')}${more.length ? plusGroup() + more.map(row).join('') : ''}`;
   showSheet();
 }
 export function openProg(id: string) {

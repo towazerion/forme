@@ -1,12 +1,13 @@
+import { plusTag, plusCount, plusGroup, foodDoors } from './plusui.ts';
 import { usualRow } from './mealtext.ts';
 import { pl, tr } from './i18n.ts';
-import { $, S, UI, dec, esc, fold, norm, num, round1, save, uid, U, dk } from './core.ts';
+import { $, S, UI, dec, esc, fold, norm, num, round1, save, uid, U, dk, fday } from './core.ts';
 import { BASE } from './foods.ts';
 import { AVOID, DIETS, SLOT_CODE, foodHits, slotNow, bigFoods } from './home.ts';
 import { pregInfo } from './mama.ts';
-import { easyOf, recTags, wmShopHTML, wmTopHTML } from './menu.ts';
+import { easyOf, recTags, wmShopHTML } from './menu.ts';
 import { macroLine, openPortion } from './nutrition.ts';
-import { plusAsk, plusOn, plusTag, paid } from './plus.ts';
+import { plusAsk, plusOn } from './plus.ts';
 import { RECIPES, contentOk, withContent } from './content.ts';
 import { buzz, ic, showSheet, srSay, toast } from './ui.ts';
 /* Forme · recipes.ts (v0.10.209) : recettes et liste de courses.
@@ -98,10 +99,11 @@ export function recListHTML(q = '') {
   const day = ids.slice(0, 4).map((id) => all.find((x) => x.id === id)).filter(Boolean), slot = slotNow();
   const lower = tr(slot === 'Petit-déj' ? 'le petit-déj' : slot === 'Collation' ? 'la collation' : slot === 'Déjeuner' ? 'le déjeuner' : 'le dîner');
   // v0.10.315 : trois idées suffisent (petit-déj sans gluten, recettes gratuites) ; puis les recettes gratuites, et celles de Forme+ sous leur titre
-  const some = day.length >= 3, rest = all.filter((x) => !some || !day.includes(x)), own = paid() ? rest : rest.filter((x) => REC_FREE.has(x.id)), more = paid() ? [] : rest.filter((x) => !REC_FREE.has(x.id));
-  return `${some ? `<div class="section-label" style="margin:14px 0 4px">${tr('Pour {x}', { x: lower })}</div>${day.map((x) => recRow(x)).join('')}` : ''}${mine.length && !F ? `<div class="section-label" style="margin:14px 0 4px">${tr('Tes recettes')}</div>${mine.map((x) => recRow(x)).join('')}` : ''}
+  const some = day.length >= 3, rest = all.filter((x) => !some || !day.includes(x)), own = plusOn() ? rest : rest.filter((x) => REC_FREE.has(x.id)), more = plusOn() ? [] : rest.filter((x) => !REC_FREE.has(x.id));
+  const seen = !F && !f ? RECIPES.map(forme).filter(recOk) : [];
+  return `${seen.length ? plusCount(seen.filter((x) => REC_FREE.has(x.id)).length, seen.length) : ''}${some ? `<div class="section-label" style="margin:14px 0 4px">${tr('Pour {x}', { x: lower })}</div>${day.map((x) => recRow(x)).join('')}` : ''}${mine.length && !F ? `<div class="section-label" style="margin:14px 0 4px">${tr('Tes recettes')}</div>${mine.map((x) => recRow(x)).join('')}` : ''}
     ${own.length ? `<div class="section-label" style="margin:14px 0 4px">${tr('Recettes de Forme')}</div>${own.map((x) => recRow(x)).join('')}` : ''}
-    ${more.length ? `<div class="section-label rc-more" style="margin:14px 0 4px">${tr('Avec Forme+')}</div>${more.map((x) => recRow(x, false)).join('')}` : ''}
+    ${more.length ? `${plusGroup()}${more.map((x) => recRow(x, false)).join('')}` : ''}
     ${!mine.length && !all.length ? `<p class="empty">${tr('Aucune recette trouvée.')}</p>` : ''}`;
 }
 export function openRecipes() {
@@ -109,7 +111,7 @@ export function openRecipes() {
   const d = S.settings.diet && S.settings.diet !== 'all' ? tr(DIETS[S.settings.diet]?.name || '') : '', av = (S.settings.avoid || []).map((a) => tr(AVOID[a] || '')).filter(Boolean);
   const n = shopList().filter((x) => !x.ok).length;
   $('#sheet-title').textContent = tr('Recettes');
-  $('#sheet-body').innerHTML = `${wmTopHTML()}<input id="rc-q" type="search" enterkeyhint="search" autocomplete="off" aria-label="${tr('Rechercher une recette')}" placeholder="${tr('Recette ou ingrédient')}" style="margin-top:10px">
+  $('#sheet-body').innerHTML = `${fday() !== dk() ? foodDoors() : ''}<input id="rc-q" type="search" enterkeyhint="search" autocomplete="off" aria-label="${tr('Rechercher une recette')}" placeholder="${tr('Recette ou ingrédient')}" style="margin-top:10px">
     <div class="ex-filt" id="rc-f" role="group" aria-label="${tr('Filtrer')}">${filt()}</div>
     ${d || av.length ? `<p class="small muted" style="margin:8px 2px 0">${tr('Selon ton plan : {x}', { x: [d, ...av].filter(Boolean).join(' · ') })}</p>` : ''}
     <div id="rc-list" class="food-list meals">${recListHTML()}</div>

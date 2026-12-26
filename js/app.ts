@@ -48,9 +48,14 @@ import './foodlog.ts';   // v0.10.237 : ajouts à la suite, codes retenus, repas
 import './demogear.ts';   // v0.10.243 : matériel et muscle dans les démos
 import './find.ts';   // v0.10.247 : chercher dans Forme
 import './other.ts';   // v0.10.242 : la feuille « Autre séance »
+import './comeback.ts';   // v0.10.318 : au retour d'une pause, alléger est un choix
+import './offapp.ts';   // v0.10.318 : « Séances sans l'app »
 import './plus.ts';   // v0.10.311 : Forme+
 import './plusoffer.ts';   // v0.10.320 : les écrans de Forme+
+import './plusui.ts';   // v0.10.318 : ce qui montre la différence entre gratuit et Forme+
 import './made.ts';   // v0.10.311 : « Séance sur mesure » (Forme+)
+import './focus.ts';   // v0.10.318 : « Mes priorités », les règles
+import './focusview.ts';   // v0.10.318 : « Mes priorités », l'écran
 import './menu.ts';   // v0.10.311 : « Que manger maintenant ? » et menu de la semaine
 import './spend.ts';   // v0.10.311 : « Ta vraie dépense »
 import './review.ts';   // v0.10.311 : bilan du mois et de l'année

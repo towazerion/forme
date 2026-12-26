@@ -1,3 +1,5 @@
+import { plusTag } from './plusui.ts';
+import { neckShut } from './care.ts';
 import { weekBoard } from './amis.ts';
 import { isCardio } from './cardio.ts';
 import { cloudUser, cloudOn } from './cloud.ts';
@@ -7,7 +9,6 @@ import { getLang, tr } from './i18n.ts';
 import { FICHES, RECIPES, contentOk, loadContent } from './content.ts';
 import { CIRCUITS, circOpen } from './circuits.ts';
 import { recOpen } from './recipes.ts';
-import { plusTag } from './plus.ts';
 import { ROUTINES } from './mobdata.ts';
 import { SKILLS } from './skills.ts';
 import { FAQ } from './settings.ts';
@@ -19,6 +20,7 @@ import { buzz, closeSheet, ic, showSheet } from './ui.ts';
 type Go = [string, string, string, string, Record<string, string>, string];
 export const SPOTS: Go[] = [
   ['dumbbell', 'Mon programme', 'Profil', 'prog-go', {}, 'seance modifier changer ajouter exercices split program edit workout ordre reordonner monter descendre rotation dupliquer order reorder ancien'],
+  ['target', 'Mes priorités', 'Profil › Mon programme', 'fo-open', {}, 'muscle priorite cibler cible specialiser specialisation carrure en v large epaules dos bras avant bras cou nuque trapezes fessiers jambes mollets abdos posture polyvalent esthetique fonctionnel objectif target priority priorities focus wider v taper arms forearms neck glutes legs calves aesthetic functional'],
   ['dumbbell', 'Programmes tout prêts', 'Profil › Mon programme', 'pl-list', {}, 'modele full body ppl push pull legs upper lower 5x5 stronglifts force template ready made'],
   ['swap', 'Superset, drop set, techniques', 'Profil › Réglages › Pendant la séance', 'find-set', { k: 'session' }, 'superset superserie bi set biset dropset degressive rest pause top set amrap mode avance advanced enchainer circuit supersets'],
   ['history', 'Semaine légère', 'Accueil', 'deload-ask', {}, 'decharge deload repos fatigue legere light week'],
@@ -26,10 +28,12 @@ export const SPOTS: Go[] = [
   ['home', 'Chez moi, en voyage', 'Accueil › Autre séance', 'away-open', {}, 'salle fermee maison hotel voyage vacances materiel travel hotel home'],
   ['plus', 'Séance libre', 'Accueil › Autre séance', 'other-session', {}, 'vide improviser freestyle empty'],
   ['history', 'Ajouter une séance passée', 'Progrès › Historique', 'he-past', {}, 'oubliee oublie rattraper past forgotten log'],
+  ['history', 'Séances sans l\'app', 'Accueil › Autre séance', 'off-open', {}, 'entraine sans telephone oublie carnet vacances noter charges progres mettre a jour ajuster trained without phone offline notebook update loads'],
   ['history', 'Corriger ou supprimer une séance', 'Progrès › Historique', 'hist-go', {}, 'modifier effacer erreur anciennes seances historique passee passees edit delete history past fix'],
   ['clock', 'Mon rythme', 'Profil › Mon programme', 'rhythm-open', {}, 'duree frequence temps par seance nombre de seances par semaine minutes rythme plus court plus long length duration frequency how long how many workouts per week pace schedule'],
   ['calendar', 'Mes jours et rappels', 'Accueil › Autre séance', 'days-open', {}, 'a venir prochaines seances semaine upcoming next planning repos semaine lundi schedule days rest jours agenda calendrier'],
   ['sun', 'Je pars quelques jours', 'Mes jours et rappels', 'days-open', {}, 'vacances pause serie absence holiday vacation away streak'],
+  ['sliders', 'Garder mes charges au retour', 'Profil › Réglages › Pendant la séance', 'find-set', { k: 'session' }, 'alleger apres une pause reprise coupure retour baisse charge pourcentage 90 garder mes charges desactiver comeback break lighter lower loads keep'],
   ['heart', 'Maladie ou blessure', 'Accueil', 'sick-open', {}, 'malade grippe covid fievre rhume douleur blessure genou epaule dos menager sick injury operation chirurgie arthrose tendinite sciatique lumbago hernie entorse surgery arthritis tendonitis sciatica'],
   ['shield', 'Ménager une zone', 'Maladie ou blessure', 'care-open', {}, 'douleur genou epaule dos coude poignet cheville hanche tendinite sciatique lumbago arthrose reeducation injury knee shoulder back ankle hip tendonitis'],
   ['sliders', 'Mes disques, ma barre et mes haltères', 'Profil › Mon matériel', 'gear-open', {}, 'plaques poids materiel plates bar dumbbells equipment gear'],
@@ -74,6 +78,7 @@ export const SPOTS: Go[] = [
   ['trophy', 'Classement de la semaine', 'Amis', 'am-board', {}, 'ranking leaderboard place semaine amis'],
   ['swords', 'Duels et défis entre amis', 'Amis › Défis', 'am-tab', { k: 'challenges' }, 'duel challenge competition rejoindre lancer'],
   ['info', 'Quoi de neuf', 'Profil', 'news-open', {}, 'nouveaute version news mettre a jour mise a jour update'],
+  ['up', 'Ton coach', 'Accueil', 'coach-open', {}, 'coach charges montees progression decisions raison pourquoi calories ajustees coach loads why progress'],
   ['plus', 'Forme+', 'Profil', 'plus-open', {}, 'abonnement abonner payer prix tarif premium formule essai gratuit gratuite version resilier arreter subscription subscribe price premium pro upgrade cancel free trial'],
   ['zap', 'Séance sur mesure', 'Accueil › Autre séance', 'sm-open', {}, 'generer creer proposer muscles temps duree rapide courte personnalisee ia generate custom workout builder time today quick made for me'],
   ['bulb', 'Que manger maintenant ?', 'Nutrition', 'lf-open', {}, 'idee idees repas faim quoi manger ce soir midi reste calories proteines what to eat now meal ideas hungry dinner lunch left'],
@@ -112,7 +117,7 @@ function findW(W: string[]): { l: string; hits: Hit[] }[] {
   // v0.10.298 : ceux de ton programme, puis ceux que tu as déjà faits, passent devant (« développé » en propose vingt)
   const prog = new Set(S.templates.flatMap((t) => (t.exercises || []).map((x) => norm(x.name)))), did = new Set(S.sessions.flatMap((s) => (s.results || []).filter((r) => r.outcome !== 'skip').map((r) => norm(r.name))));
   const mine = (n: string) => (prog.has(norm(n)) ? 4 : did.has(norm(n)) ? 2 : 0), tag = (n: string) => (prog.has(norm(n)) ? ` · ${tr('dans ton programme')}` : did.has(norm(n)) ? ` · ${tr('déjà fait')}` : '');
-  const ex: Hit[] = Object.entries<any[]>(CATALOG as any).flatMap(([g, L]) => L.map((c) => { const n = hitScore(W, tr(c[0]), `${tr(g)} ${both(c[0])}`, true); return { ic: 'dumbbell', t: tr(c[0]), s: tr(g) + tag(c[0]), a: 'ex-sheet', d: { name: c[0] }, n: n && n + mine(c[0]) }; })).concat(Object.values<any>(S.customEx || {}).filter((x) => x?.name).map((x) => ({ ic: 'dumbbell', t: x.name, s: tr('Mes exercices'), a: 'ex-sheet', d: { name: x.name }, n: hitScore(W, x.name, tr(x.g || ''), true) })));
+  const ex: Hit[] = Object.entries<any[]>(CATALOG as any).filter(([g]) => g !== 'Cou' || !neckShut()).flatMap(([g, L]) => L.map((c) => { const n = hitScore(W, tr(c[0]), `${tr(g)} ${both(c[0])}`, true); return { ic: 'dumbbell', t: tr(c[0]), s: tr(g) + tag(c[0]), a: 'ex-sheet', d: { name: c[0] }, n: n && n + mine(c[0]) }; })).concat(Object.values<any>(S.customEx || {}).filter((x) => x?.name).map((x) => ({ ic: 'dumbbell', t: x.name, s: tr('Mes exercices'), a: 'ex-sheet', d: { name: x.name }, n: hitScore(W, x.name, tr(x.g || ''), true) })));
   const out = [
     { l: 'Dans l\'app', hits: top(SPOTS.filter(shown).map(([i, t, s, a, d, k]) => ({ ic: i, t: tr(t), s: tr(s), a, d, n: hitScore(W, tr(t), `${tr(s)} ${k} ${both(t)}${a === 'sick-open' ? both(' pain') : ''}`) })), 6) },   // « pain » : un aliment en français
     { l: 'Exercices', hits: top(ex, 8) },

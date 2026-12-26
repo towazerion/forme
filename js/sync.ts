@@ -203,7 +203,7 @@ export function oneProgram(base, local, remote, merged) {
   if (!both || !merged.settings) return { ...merged, templates: next };
   // ce qui décrit ce programme vient avec lui : son ancien programme, son nombre de séances, ses réponses (3 corps entier et « 4 jours » de l'autre téléphone n'iraient pas ensemble)
   const take = (to, from, keys) => { const o = { ...to }; for (const k of keys) if (from?.[k] === undefined) delete o[k]; else o[k] = from[k]; return o; }, st = take(merged.settings, local.settings, ['prevProg', 'perWeek']);
-  if (st.profile) st.profile = take(st.profile, local.settings?.profile, ['days', 'minutes', 'cardio', 'cardioAct', 'cardioLv', 'cardioDays', 'renfoN', 'own']);
+  if (st.profile) st.profile = take(st.profile, local.settings?.profile, ['days', 'minutes', 'cardio', 'cardioAct', 'cardioLv', 'cardioDays', 'renfoN', 'own', 'focus']);
   return { ...merged, templates: next, settings: st };
 }
 /** v0.10.311 · Forme+ ne s'efface pas, il s'arrête (on: false) : absent, c'est qu'un appareil resté en 0.10.310 a repris un fichier ou tout effacé sans le connaître. */
@@ -388,7 +388,7 @@ export const phoneIsEmpty = () => !S.sessions.length && !S.weights.length && !Ob
 export const phoneHasPrivate = () => !!(S.cycle?.on || S.cycle?.periods?.length || S.measures?.length);
 /** v0.10.233 · le reste de ce qu'on peut avoir noté sans séance, ni pesée, ni repas : sport, recettes, objectifs, défis solo, fiches… */
 export const phoneHasMore = () => phoneHasPrivate() || Object.values(S.activities || {}).some((l: any) => l?.length > 0)
-  || ['mob', 'water', 'food', 'recipes', 'shop', 'goals', 'skills', 'customEx', 'exMemo', 'scans', 'mealSets', 'menu'].some((k) => { const v = (S as any)[k]; return v && typeof v === 'object' && (Array.isArray(v) ? v.length : Object.keys(v).length) > 0; });
+  || ['mob', 'water', 'food', 'recipes', 'shop', 'goals', 'skills', 'customEx', 'exMemo', 'scans', 'mealSets', 'menu', 'off'].some((k) => { const v = (S as any)[k]; return v && typeof v === 'object' && (Array.isArray(v) ? v.length : Object.keys(v).length) > 0; });
 export const backupCount = (d) => (Array.isArray(d?.sessions) ? d.sessions.length : 0);
 
 /** Remplace les données du téléphone par la sauvegarde en ligne. Une copie de l'état d'avant reste à part. */
@@ -535,7 +535,7 @@ export function importState(d): boolean | null {
   // (les séances allégées qui restent après une maladie d'ici, elles, ne se perdent pas)
   // v0.10.169 : les accords de ce téléphone (cycle en ligne, poids et repas gardés ici) ne viennent jamais d'un fichier
   const C = S.care, F = d.care && typeof d.care === 'object' && !Array.isArray(d.care) ? { ...d.care, ...(d.care.sick?.s >= addDays(dk(), -21) ? {} : { sick: null }) } : null;   // une maladie notée il y a des mois dans un vieux fichier ne revient pas
-  const next = hydrate({ ...d, owner: S.owner, active: activeFor(d), care: !F ? C : { ...(C?.zones?.length || C?.sick ? C : { ...C, ...F, ...(C?.after > 0 && (afterLeft() || !(F.after > 0)) ? { after: C.after, at: C.at } : { after: F.after, at: F.at }) }), ...(F.hid || C?.hid ? { hid: { ...F.hid, ...C?.hid } } : {}) },   // v0.10.314 : les exercices à taire (hid) des deux côtés
+  const next = hydrate({ ...d, owner: S.owner, active: activeFor(d), care: !F ? C : { ...(C?.zones?.length || C?.sick ? C : { ...C, ...F, ...(C?.after > 0 && (afterLeft() || !(F.after > 0)) ? { after: C.after, at: C.at } : { after: F.after, at: F.at }) }), ...(F.hid || C?.hid ? { hid: { ...F.hid, ...C?.hid } } : {}), neckOk: C?.neckOk },   // v0.10.314 : les exercices à taire (hid) des deux côtés ; v0.10.318 : la réponse à la question du cou, elle, ne vient jamais d'un fichier (c'est peut-être celle de quelqu'un d'autre)
     settings: { ...(d.settings && typeof d.settings === 'object' ? d.settings : {}), healthN: S.settings.healthN, bodyN: S.settings.bodyN, plus: S.settings.plus, plusFree: S.settings.plusFree, plusSeen: S.settings.plusSeen, plusPop: S.settings.plusPop, healthCloud: S.settings.healthCloud, bodyLocal: S.settings.bodyLocal } });
   const was = copyRead(), put = () => { try { localStorage.setItem(KEY, JSON.stringify(next)); return true; } catch (e) { return false; } };
   let kept = keepBefore(importWhy(), brought(next));   // v0.10.82 : l'import s'annule (Réglages › Données) ; avec un compte aussi
@@ -548,7 +548,7 @@ export function importState(d): boolean | null {
    la copie telle quelle l'effaçait du compte. La copie retient donc ce que le fichier avait apporté (imp) : tout ce qui n'était ni dans la copie ni
    dans le fichier a été noté depuis, ici ou ailleurs, et reste. */
 /** Ce qui se note au fil des jours : listes (et la clé d'un élément), ou journaux rangés par jour (clé vide). */
-const NOTED: [string, string][] = [['sessions', 'id'], ['weights', 'date'], ['measures', 'date'], ['goals', 'id'], ['skills', 'id'], ['recipes', 'id'], ['mealSets', 'id'], ['social.challenges', 'id'], ['cycle.periods', 's'],
+const NOTED: [string, string][] = [['sessions', 'id'], ['weights', 'date'], ['measures', 'date'], ['goals', 'id'], ['skills', 'id'], ['recipes', 'id'], ['mealSets', 'id'], ['off', 'id'], ['social.challenges', 'id'], ['cycle.periods', 's'],
   ['cycle.log', ''], ['meals', ''], ['activities', ''], ['mob', ''], ['water', ''], ['food', '']];
 const inPath = (d, p: string) => p.split('.').reduce((o, k) => o?.[k], d);
 export function notedKeys(d): string[] {
@@ -586,7 +586,7 @@ export function undoImport(): boolean {
   const u = (d) => (d.settings?.unit === 'lb' ? 'lb' : 'kg'), now: any = { ...withIds(S) };
   // v0.10.105 : copie d'une version d'avant (sans imp) : seulement les séances terminées après la copie
   if (!Array.isArray(imp)) for (const k of Object.keys(now)) if (k === 'sessions') now.sessions = now.sessions.filter((s) => +s.end > at); else if (k !== 'settings') delete now[k];
-  if (u(prev) !== u(S)) { const o = { settings: { unit: u(S) }, sessions: JSON.parse(JSON.stringify(now.sessions)) }; convertData(o, u(prev)); now.sessions = o.sessions; }   // fichier en livres : les séances faites depuis reviennent en kilos
+  if (u(prev) !== u(S)) { const o = { settings: { unit: u(S) }, sessions: JSON.parse(JSON.stringify(now.sessions)), off: JSON.parse(JSON.stringify(now.off || [])) }; convertData(o, u(prev)); now.sessions = o.sessions; if (now.off) now.off = o.off; }   // fichier en livres : les séances faites depuis, et les notes sans l'app, reviennent en kilos
   const no = new Set<string>(Array.isArray(imp) ? imp : []), c = S.care;
   const care = c && { ...c, zones: (c.zones || []).filter((z) => !no.has(`zone ${z.z} ${z.s}`)), sick: c.sick && no.has(`sick ${c.sick.s}`) ? null : c.sick, after: no.has('after') ? 0 : c.after };   // la zone d'un fichier repart avec lui
   // les accords de ce téléphone (cycle en ligne, poids et repas gardés ici) restent ceux d'aujourd'hui, jamais ceux de la copie
@@ -608,7 +608,7 @@ export async function syncAfterSignIn() {
   const other = !!(S.owner && id && S.owner !== id && (!phoneIsEmpty() || phoneHasMore() || PHOTOS.length > 0));
   const b = await cloudBackup();
   if (other) return { other: true, backup: b };   // données d'un autre compte : on ne mélange pas
-  if (id && S.owner !== id) { forgetSync(); if (S.owner) { delete S.settings.plus; delete S.settings.plusFree; delete S.settings.plusSeen; delete S.settings.plusPop; trialStart(); } S.owner = id; save(); }   // v0.10.315 : le Forme+ et l'essai d'un autre compte ne passent pas à celui-ci
+  if (id && S.owner !== id) { forgetSync(); if (S.owner) { delete S.settings.plus; delete S.settings.plusFree; delete S.settings.plusSeen; delete S.settings.plusPop; delete S.settings.plusGift; trialStart(); } S.owner = id; save(); }   // v0.10.315 : le Forme+ et l'essai d'un autre compte ne passent pas à celui-ci
   if (!b) { await backupNow(); return 'saved'; }
   if (phoneIsEmpty() && !phoneHasMore()) { const r = await restoreBackup(b); return r.locked ? 'restored-locked' : 'restored'; }
   // ce téléphone et le compte ont chacun des données : on les réunit (une copie de ce téléphone reste à part)

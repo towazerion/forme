@@ -49,6 +49,7 @@ export function fitPose(name: string, key: string, eq: string, a: Pose, b: Pose)
   if (/hexagonale/.test(n)) return [{ h: [79, 49], n: [72, 59], p: [46, 82], k: [71, 91], f: [62, 116], e: [68, 82], w: [64, 104] }, b];
   if (/roumain à la smith/.test(n)) return [{ ...a, w: [66, 72] }, b];
   if (key === 'wrist') return [{ ...a, w: [80, 78] }, { ...b, w: [80, 78] }];
+  if (key === 'standpress' && /incliné/.test(n)) return [{ ...a, e: [57, 58], w: [68, 46] }, { ...b, e: [78, 36], w: [90, 24] }];
   if (key === 'calf' && /une jambe/.test(n)) return [{ ...a, k2: [65, 90], f2: [48, 103] }, { ...b, k2: [65, 82], f2: [48, 95] }];
   if (key === 'deadlift' && eq === 'c') return [{ ...a, e: [73, 79], w: [71, 95] }, b];   // la kettlebell est posée au sol
   return [a, b];
@@ -65,13 +66,16 @@ export function gearSvg(name: string, key: string, eq: string, K: Kit): { under:
   const cable = (from: P, k: keyof Pose = 'w', post = true) => { if (post) out.under += PULLEY(from[0], from[1]); line(from, k, 'demo-cable'); };
   const between = (i: keyof Pose, j: keyof Pose) => { const g = (q: Pose, k: keyof Pose) => (q[k] || q.f) as P, q = still ? b : a; out.over += `<line x1="${g(q, i)[0]}" y1="${g(q, i)[1]}" x2="${g(q, j)[0]}" y2="${g(q, j)[1]}" class="demo-band">${an('x1', g(a, i)[0], g(b, i)[0])}${an('y1', g(a, i)[1], g(b, i)[1])}${an('x2', g(a, j)[0], g(b, j)[0])}${an('y2', g(a, j)[1], g(b, j)[1])}</line>`; };
 
-  if (key === 'wrist') { const A = [a.w, [88, 84]], B = [b.w, [86, 68]]; out.over += `<polyline class="demo-arm" points="${still ? B.join(' ') : A.join(' ')}">${an('points', A.join(' '), B.join(' '))}</polyline>`; on([88, 84], [86, 68], DUMB); return out; }
+  if (key === 'wrist') { const A = [a.w, [88, 84]], B = [b.w, [86, 68]]; out.over += `<polyline class="demo-arm" points="${still ? B.join(' ') : A.join(' ')}">${an('points', A.join(' '), B.join(' '))}</polyline>`; if (eq === 'e') { const q = still ? [86, 68] : [88, 84]; out.under += `<circle cx="92" cy="115" r="2.6" class="demo-dot"/><line x1="92" y1="115" x2="${q[0]}" y2="${q[1]}" class="demo-band">${an('x2', 88, 86)}${an('y2', 84, 68)}</line>`; } on([88, 84], [86, 68], eq === 'b' ? PLATE_S : eq === 'e' ? GRIP : DUMB); return out; }
+  if (key === 'wring') { const r = (q: Pose) => `${q.w[0] - 7},${q.w[1] + 3} ${q.w[0] + 8},${q.w[1] - 3}`; out.over += `<polyline class="demo-bar" points="${r(still ? b : a)}">${an('points', r(a), r(b))}</polyline>`; return out; }
+  if (key === 'wristturn') { hand(DUMB_V); return out; }
   if (key === 'rackpull') out.under += '<rect x="62" y="91" width="36" height="3.5" rx="1.5" class="demo-prop"/><rect x="94" y="16" width="4" height="100" rx="2" class="demo-prop"/>';
   if (eq === 'b') {
     if (/t-bar/.test(n)) { out.under += '<circle cx="8" cy="113" r="3" class="demo-dot"/>'; line([8, 113], 'w', 'demo-bar'); }
     if (key === 'hipthrust') { on(add(a.p, -2, -10), add(b.p, -2, -10), PLATE); return out; }
     if (key === 'landmine') { out.under += '<circle cx="114" cy="113" r="3" class="demo-dot"/>'; line([114, 113], 'w', 'demo-bar'); hand(PLATE_S); return out; }
-    hand(/^(curl|skull|preacher|upright)/.test(key) ? PLATE_S : PLATE); return out;
+    if (key === 'pinch') { on(add(a.w, 0, 9), add(b.w, 0, 9), PLATE_S); return out; }   // v0.10.318 : un disque, pas une barre
+    hand(/^(curl|skull|preacher|upright|neck)/.test(key) ? PLATE_S : PLATE); return out;
   }
   if (eq === 'g' && key === 'abwheel') { hand('<circle r="6.5" class="demo-gear"/><circle r="2.2" class="demo-dot"/>'); return out; }
   if (eq === 'g' && /avec élastique/.test(n)) { line([53, 23], 'f', 'demo-band'); return out; }
@@ -88,6 +92,7 @@ export function gearSvg(name: string, key: string, eq: string, K: Kit): { under:
   if (eq === 'c') { hand(KB); return out; }
   if (eq === 'e') {
     const band = (from: P, k: keyof Pose = 'w') => { out.under += `<circle cx="${from[0]}" cy="${from[1]}" r="2.6" class="demo-dot"/>`; line(from, k, 'demo-band'); };
+    if (/^neckband/.test(key)) { band(key === 'neckbandback' ? [116, 25] : [4, 25], 'h'); return out; }
     if (key === 'latraise') { band([60, 114]); band([60, 114], 'w2'); at('w2', GRIP); hand(GRIP); return out; }
     if (key === 'abduct') between('k', 'k2'); else if (key === 'latwalk') between('k', 'k2'); else if (key === 'clam') between('k', 'k2'); else if (key === 'kickback') between('f', 'f2');
     else if (key === 'vpull') { out.under += TOP(62); band([62, 4]); } else if (/^(pushdown|pullover)$/.test(key)) band([92, 3]);
@@ -160,7 +165,7 @@ export function gearSvg(name: string, key: string, eq: string, K: Kit): { under:
 /** Silhouettes à plat ventre, tête à gauche : la poitrine est en bas. */
 const PRONE = new Set(['pikeup', 'pikedown', 'sidehold', 'sideknee', 'sideplank', 'copenhagen', 'pushup', 'decpush', 'incpush', 'kneepush', 'plank', 'kneeplank', 'climber', 'taps', 'renegade', 'superman', 'ytw', 'pronepull', 'pronecurlleg', 'pike', 'burpee', 'wallpush', 'invrow']);
 /** Démos vues de face : pas d'avant ni d'arrière. */
-export const FACE = new Set(['flyseat', 'revfly', 'standfly', 'pallof', 'chop', 'seattwist', 'rotator', 'abduct', 'adduct', 'sidelunge', 'standabd', 'standadd', 'latwalk', 'sidebend', 'latraise', 'latseat']);
+export const FACE = new Set(['flyseat', 'revfly', 'standfly', 'pallof', 'chop', 'seattwist', 'rotator', 'abduct', 'adduct', 'sidelunge', 'standabd', 'standadd', 'latwalk', 'sidebend', 'latraise', 'latseat', 'neckside', 'neckbandside']);
 export function workSvg(group: string, color: string, name: string, key: string, K: Kit): string {
   const flip = PRONE.has(key) && key !== 'wallpush' && key !== 'invrow' ? -1 : 1, flat = FACE.has(key), n = name.toLowerCase();
   /** morceau de membre, de t0 à t1, décalé vers l'avant (+) ou l'arrière (−) du corps */
@@ -178,7 +183,9 @@ export function workSvg(group: string, color: string, name: string, key: string,
     case 'Épaules': return dot('n', 'e', flat ? 0.3 : 0.12, 0, 4.8) + (flat && K.a.e2 && key !== 'rotator' && !/poulie/.test(n) ? dot('n', 'e2', 0.3, 0, 4.8) : '');
     case 'Arrière d\'épaule': return dot('n', 'e', flat ? 0.3 : 0.12, -1, 4.8) + (flat && K.a.e2 ? dot('n', 'e2', 0.3, 0, 4.8) : '');
     case 'Abdos': return seg('n', 'p', 0.45, 0.92, 3, 6);
-    case 'Biceps': if (key === 'wrist') return seg('e', 'w', 0.08, 0.7, 1.4, 5); return seg('n', 'e', 0.3, 0.88, 1.4, 5);
+    case 'Avant-bras': return seg('e', 'w', 0.08, 0.7, 1.4, 5);
+    case 'Cou': return seg('n', 'h', -0.12, 0.42, 0, 6);
+    case 'Biceps': return seg('n', 'e', 0.3, 0.88, 1.4, 5);
     case 'Triceps': return seg('n', 'e', 0.25, 0.9, -1.4, 5);
     case 'Quadriceps': return seg('p', 'k', 0.18, 0.86, 1.8, 6) + (flat && two ? seg('p', 'k2', 0.18, 0.86, 0, 6) : '');
     case 'Ischios': if (/lombaires|superman/.test(n)) return seg('n', 'p', 0.55, 0.95, -3, 6) + dot('p', 'k', 0.02, -3, 6); return seg('p', 'k', 0.2, 0.9, -1.8, 6);

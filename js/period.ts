@@ -1,9 +1,11 @@
+import { plusTag } from './plusui.ts';
 import { pl, tr } from './i18n.ts';
 import { $, S, U, addDays, catalogOf, daysBetween, dk, esc, fmtDate, kg, norm, round1, save, weekStart } from './core.ts';
 import { lost, mamaSoft, pregInfo } from './mama.ts';
-import { plusAsk, plusOn, plusTag } from './plus.ts';
+import { plusAsk, plusOn } from './plus.ts';
 import { render } from './render.ts';
-import { e1rm, roundTo, snapLoad, comeback } from './session.ts';
+import { offAt, offLast } from './offapp.ts';
+import { comeback, cutOf, e1rm, lastReal, offOk, roundTo, sessionEnd, snapLoad } from './session.ts';
 import { buzz, closeSheet, ic, showSheet, toast } from './ui.ts';
 /* =========================================================
    v0.9.45 · Cycles de 8 ou 12 semaines (mode avancé) : la périodisation par blocs.
@@ -35,11 +37,26 @@ export const inPeriod = (x) => !x.bw && x.w > 0 && x.prog !== 'manual' && BASE.i
 /** Où en est le cycle : semaine (0…), bloc, semaine dans le bloc ; null sans cycle ou une fois fini. */
 /** v0.10.156 · cycle lisible : 8 ou 12 semaines et une vraie date (une sauvegarde abîmée faisait planter Accueil et Réglages). */
 const periodOk = (p) => !!(p && PLAN[p.len] && typeof p.start === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(p.start) && !isNaN(+new Date(p.start)));
+/** v0.10.318 : de retour après une pause, la semaine est celle où l'on s'était arrêté. periodShift recale ensuite tout le cycle dessus. */
 export function periodAt(today = dk()) {
   const p = S.settings.period;
   if (!periodOk(p) || !S.settings.advanced) return null;
   if (pregInfo(today) || mamaSoft(today)) return null;   // v0.9.89 : grossesse, post-partum : pas de blocs de force (charges gardées)
-  const wi = Math.floor(daysBetween(p.start, weekStart(today)) / 7);
+  const n = lagOf(today), at = weekAt(addDays(today, -7 * n));
+  return at && n ? { ...at, end: addDays(at.end, 7 * n) } : at;
+}
+/** Jours que le cycle n'a pas vécus : depuis le dernier jour d'entraînement (vrai, ou noté sans l'app) d'avant un trou de 10 jours ou plus. 0 : aucun, ou déjà recalé (off).
+    Des séances notées sans trou laissent le cycle avancer, mais jamais jusqu'à « terminé » : il attend sur sa dernière semaine. */
+export function awayDays(today = dk()) {
+  const p: any = S.settings.period, last = lastReal(today); if (!periodOk(p) || !last || !weekAt(last)) return 0;
+  const c = cutOf(today), N = [...new Set(offOk(last, today).filter((d) => d > last))], D = [last, ...N, ...(N.includes(today) ? [] : [today])];
+  const i = D.findIndex((d, k) => k > 0 && daysBetween(D[k - 1], d) >= 10 && (N.includes(d) || !!c)), at = i > 0 && weekAt(D[i - 1]) ? D[i - 1] : '';
+  if (at) return p.off === at ? 0 : daysBetween(at, today);
+  return N.length && weekAt(last).wi < p.len - 1 ? 7 * Math.max(0, Math.floor(daysBetween(p.start, weekStart(today)) / 7) - p.len + 1) : 0;
+}
+const lagOf = (today) => { const n = awayDays(today); return n ? Math.round(daysBetween(weekStart(addDays(today, -n)), weekStart(today)) / 7) : 0; };
+function weekAt(today) {
+  const p: any = S.settings.period, wi = Math.floor(daysBetween(p.start, weekStart(today)) / 7);
   if (wi < 0 || wi >= p.len) return null;
   const plan = PLAN[p.len], ph = plan[wi];
   let k = 0; while (wi - k - 1 >= 0 && plan[wi - k - 1] === ph) k++;
@@ -53,7 +70,7 @@ export function periodShift(days, today = dk()) {
   p.from ??= p.start; p.start = addDays(p.start, 7 * n); p.off = last;
 }
 /** Le cycle est fini (et pas encore refermé) : on montre le bilan. */
-export const periodDone = (today = dk()) => { const p = S.settings.period; return !!(periodOk(p) && S.settings.advanced && weekStart(today) >= addDays(p.start, p.len * 7)); };
+export const periodDone = (today = dk()) => { const p = S.settings.period; if (!periodOk(p) || !S.settings.advanced) return false; return weekStart(today) >= addDays(p.start, 7 * (p.len + lagOf(today))); };
 
 /** Force estimée d'une séance, reps en réserve comprises (notées, ou visées par le cycle). */
 export function perfE(r) {
@@ -65,8 +82,8 @@ export function perfE(r) {
 }
 /** Force de référence : la meilleure des 4 dernières semaines, sinon celle que donne la charge du programme (2 reps en réserve). */
 export function periodE(x, today = dk()) {
-  let best = null;
-  for (const s of S.sessions) if (s.date >= addDays(today, -28)) for (const r of s.results) if (norm(r.name) === norm(x.name)) { const v = perfE(r); if (v) best = Math.max(best ?? 0, v); }
+  let best = null; const o = offLast(x.name);   // v0.10.318 : charge notée sans l'app : c'est elle qui dit la force, jusqu'à la séance suivante
+  for (const s of S.sessions) if (s.date >= addDays(today, -28) && (!o || sessionEnd(s) > offAt(o, x.name))) for (const r of s.results) if (norm(r.name) === norm(x.name)) { const v = perfE(r); if (v) best = Math.max(best ?? 0, v); }
   return best ?? (x.w > 0 ? round1(x.w * (1 + ((x.reps || 8) + 2) / 30)) : null);
 }
 /** Reps visées selon le bloc, d'après la fourchette de l'exercice. */
@@ -96,8 +113,7 @@ export function periodNext(it) {
 /** Ligne de la carte « Prochaine séance ». */
 export function periodHero(today = dk()) {
   const at = periodAt(today);
-  // de retour d'une absence en plein cycle : il reprendra après la séance, il n'est pas « terminé »
-  if (periodDone(today)) { const b = comeback(today); if (b && periodAt(addDays(today, -b.days))) return ''; }
+  if (at && comeback(today)) return '';   // séance de reprise allégée : le cycle reprend après elle
   if (periodDone(today)) return `<button class="rec-note period-note" data-action="period-open">${ic('trophy')}<span class="grow">${tr('<b>Cycle de {n} semaines terminé</b> : vois ton bilan', { n: S.settings.period.len })}</span>${ic('chevR', 'go-ic')}</button>`;
   if (!at) return '';
   const P = PZ_PHASES[at.ph];

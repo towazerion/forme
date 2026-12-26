@@ -1,11 +1,12 @@
 /* v0.10.241 · La même séance, ailleurs : salle fermée, voyage, chez soi.
    Chaque exercice infaisable avec le matériel du jour est remplacé (même muscle, même mouvement de préférence, à la portée du profil).
    Rien d'autre ne change : le programme garde ses exercices et ses charges, la séance compte dans la rotation. S.active.at = matériel du jour. */
+import { plusTag } from './plusui.ts';
 import { isCardio } from './cardio.ts';
 import { $, CATALOG, JOINT, S, SWAP_RESET, UI, autoPick, capacityOf, catalogOf, equipPickHTML, equipSet, esc, exerciseSetup, fits, groupOf, haveToggle, kg, lvOf, nextTemplate, norm, placeDefaults, placeOf, save, timed, tooLight, tplById, U, turnFirst } from './core.ts';
 import { pl, tr } from './i18n.ts';
 import { cueOf, profileOf } from './plan.ts';
-import { plusAsk, plusTag } from './plus.ts';
+import { plusAsk } from './plus.ts';
 import { dayItems, startSession, sugFor } from './session.ts';
 import { buzz, closeSheet, ic, showSheet, toast } from './ui.ts';
 

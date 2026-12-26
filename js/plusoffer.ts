@@ -1,4 +1,4 @@
-import { $, S, U, UI, addDays, catalogOf, daysBetween, dk, esc, fmtDate, fromKey, glue, groupOf, kg, muscleBadge, nextTemplate, norm, timed, topW } from './core.ts';
+import { $, S, U, UI, addDays, catalogOf, daysBetween, dk, esc, fmtDate, fromKey, glue, groupOf, kg, muscleBadge, nextTemplate, norm, timed, topW, neckEx } from './core.ts';
 import { sickOn } from './care.ts';
 import { RECIPES } from './content.ts';
 import { CIRC_FREE, circuitList } from './circuits.ts';
@@ -15,7 +15,7 @@ import { PROGS, progFree, progOk } from './proglib.ts';
 import { PHOTOS, curvePts, exHistory, freeCut } from './progress.ts';
 import { REC_FREE, forme, recOk } from './recipes.ts';
 import { monthDeep, reviewMonth } from './review.ts';
-import { coachNext, confettiHTML, e1rm, lastFor, loadTxt, todayLoad } from './session.ts';
+import { coachNext, confettiHTML, dayItems, e1rm, lastFor, loadTxt, todayLoad } from './session.ts';
 import { buzz, ic, showSheet } from './ui.ts';
 /* Forme · plusoffer.ts (v0.10.319) : les écrans de Forme+. La logique (qui l'a, quand un écran vient de lui-même, ce que le coach a fait) est dans plus.ts.
    - `openOffer` : la page d'offre, en plein écran. Un titre pour cette personne, puis SON app deux fois : la même séance, les mêmes repas, la même courbe, en gratuit et avec Forme+ (`viewHTML`), que l'on bascule du doigt.
@@ -77,7 +77,7 @@ function scrTrain(): Scr | null {
   const sign = (w: number | null) => (r.bw && w ? (w > 0 ? '+' : '−') : '') + kg(Math.abs(w || 0)), a = sign(r.w), b = sign(r.to.w), last = me ? lastFor(T!.t, me.x) : { name: r.name, sets, reps: r.reps, w: r.w, outcome: 'done' };
   const say = me ? lastLine(r.name, last) : lastLine(r.name, { ...last, date: dk() }).replace(/ · [^·]*$/, ''), plus = up ? `+${kg(Math.round(dw * 100) / 100)} ${U()}` : `+${r.to.reps - r.reps} ${s ? 's' : r.to.reps - r.reps > 1 ? 'reps' : 'rep'}`;
   const rest = (T?.X || []).filter((e) => e !== me).sort((p, q) => +!!q.r - +!!p.r), at = (x: any, v: { w?: number | null; reps: number }) => `${x.sets}×${v.reps}${v.w ? ` · ${loadTxt(v.w, !!x.bw)}` : ''}`;
-  const now = (x: any) => ({ ...x, ...todayLoad(x, undefined, T!.t) });   // ce que l'app redemande aujourd'hui, allégé s'il a été laissé de côté
+  const day: any[] = T ? dayItems(T.t).items : [], now = (x: any) => { const i = day.find((o) => o.slot === x.id && norm(o.name) === norm(x.name)); return i ? { ...x, sets: i.sets, reps: i.reps, w: i.w ?? null } : { ...x, ...todayLoad(x, undefined, T!.t) }; };   // ce que l'app redemande aujourd'hui, allégé s'il a été laissé de côté
   // sans séance à montrer : les deux fois d'après, avec le vrai calcul du coach (même exemple que coachDemo)
   const then: { w: number | null; reps: number }[] = []; if (demo) for (let v = r.to; then.length < 2; ) { const c: any = coachNext({ name: r.name, bw: r.bw, ...v, min: 8, max: r.bw ? 15 : 12, fails: 0, outcome: 'done', log: [] }); if (c.kind !== 'reps') break; then.push((v = { w: c.w ?? null, reps: c.reps })); }
   return { k: 'train', i: 'dumbbell', t: 'Séance', n: 'C\'est toi qui montes tes charges.', y: L.length > 1 ? tr('{n} exercices prêts à monter. Voilà ce que le coach ferait.', { n: L.length }) : 'Le coach monte tes charges, et te dit pourquoi.', html: `<p class="sr-only pv-txt">${tr(me ? 'Avec ta dernière séance' : 'Exemple')}${tr(' :')} ${sayOf(r, L.length > 0)}</p><div aria-hidden="true">
@@ -86,7 +86,7 @@ function scrTrain(): Scr | null {
     <div class="target"><div class="${up ? '' : 'hot'}">${up ? '' : `<i class="pv-up y">${plus}</i>`}<div class="big-num" style="--n:${wide(`${sets}${r.reps}`, `${sets}${r.to.reps}`) + 0.75}">${sets}<small>×</small>${two(String(r.reps), String(r.to.reps))}</div><div class="sub">${up ? tr(s ? 'séries × secondes' : 'séries × reps') : was(tr(s ? 'séries × secondes' : 'séries × reps'), `${sets}×${r.reps}`)}</div></div>
       <div class="${up ? 'hot' : ''}">${up ? `<i class="pv-up y">${plus}</i>` : ''}${r.w || r.to.w ? `<div class="big-num" style="--n:${wide(a, b)}">${two(a, b)}<small>${U()}</small></div><div class="sub">${up ? was(tr(r.bw ? 'lest' : 'charge'), `${a} ${U()}`) : tr(r.bw ? 'lest' : 'charge')}</div>` : `<div class="big-num bw-mark">${ic('user')}</div><div class="sub">${tr('poids du corps')}</div>`}</div></div>
     <div class="ex-last">${ic('history')}<span>${esc(say)}<b>${two(ownTxt(r.w, r.bw, s), up ? riseTxt(r.to.w || 0, dw, r.to.reps, s) : moreTxt(r.to.reps - r.reps, s))}</b></span></div>
-    ${rest.length ? `<div class="plan-list">${rest.slice(0, 2).map(({ x, r: q }) => pvRow(muscleBadge(groupOf(x.name), 28), esc(nm(x.name)), at(x, now(x)), q ? `<em>${at(x, q.to)}${ic('up')}</em>` : at(x, now(x)))).join('')}</div>` : then.length ? `<div class="plan-list">${then.map((v, i) => pvRow(`<span class="pv-i">${ic('calendar')}</span>`, tr(i ? 'Et encore après' : 'La fois d\'après'), at({ sets, bw: r.bw }, r), `<em>${at({ sets, bw: r.bw }, v)}${ic('up')}</em>`)).join('')}</div>` : ''}</div>` };
+    ${rest.length ? `<div class="plan-list">${rest.slice(0, 2).map(({ x, r: q }) => pvRow(muscleBadge(groupOf(x.name), 28), esc(nm(x.name)), at(now(x), now(x)), q ? `<em>${at(now(x), q.to)}${ic('up')}</em>` : at(now(x), now(x)))).join('')}</div>` : then.length ? `<div class="plan-list">${then.map((v, i) => pvRow(`<span class="pv-i">${ic('calendar')}</span>`, tr(i ? 'Et encore après' : 'La fois d\'après'), at({ sets, bw: r.bw }, r), `<em>${at({ sets, bw: r.bw }, v)}${ic('up')}</em>`)).join('')}</div>` : ''}</div>` };
 }
 /** Ses repas : le menu tel qu'il s'ouvre aujourd'hui (les mêmes plats), un jour ou sept. Ni calories ni protéines avant 18 ans, enceinte ou après une naissance ; pas de ligne de calories pendant une alerte. */
 function scrFood(): Scr | null {
@@ -205,7 +205,7 @@ const stick = (title: string, html: string, foot: string, full = true) => { $('#
 /** Le titre : l'endroit d'où elle vient, sinon son objectif. */
 function headFor(k: string, from?: Nudge): [string, string] {
   const f = PLUS.find((x) => x.k === k), goal = mamaMode() ? '' : goalNow(), rest = tr(mamaMode() ? 'Forme te guide. Forme+ ajoute des séances sur mesure, des menus et des bilans.' : 'Forme te guide. Forme+ décide pour toi : quand monter, quoi manger, quoi changer.');
-  if (from === 'record') { const r = [...S.sessions].reverse().find((s) => s.date === dk() && s.results?.some((x) => x?.record))?.results.find((x) => x?.record); return [tr('Nouveau record !'), r ? tr('{x} : {w}. Avec Forme+, le coach décide de la suite : quand monter, et de combien.', { x: nm(r.name), w: glue(loadTxt(topW(r), !!catalogOf(r.name)?.bw)) }) : rest]; }
+  if (from === 'record') { const r = [...S.sessions].reverse().find((s) => s.date === dk() && s.results?.some((x) => x?.record && !neckEx(x.name)))?.results.find((x) => x?.record && !neckEx(x.name)); return [tr('Nouveau record !'), r ? tr('{x} : {w}. Avec Forme+, le coach décide de la suite : quand monter, et de combien.', { x: nm(r.name), w: glue(loadTxt(topW(r), !!catalogOf(r.name)?.bw)) }) : rest]; }
   if (from === 'month') { const n = monthDeep(UI.bmM || reviewMonth()).up.length; return [tr('Un bon mois'), tr(n > 1 ? '{n} exercices ont avancé. Avec Forme+, le coach décide de la suite : quand monter, et de combien.' : 'Un exercice a avancé. Avec Forme+, le coach décide de la suite : quand monter, et de combien.', { n })]; }
   const h = f?.g === 'food' ? 'Tes repas, réglés sur ton objectif' : f?.g === 'look' ? 'Tout ton chemin, depuis le début' : ({ muscle: 'Ton coach pour prendre du muscle', strength: 'Ton coach pour gagner en force', fat: 'Ton coach pour tenir ton objectif', fit: 'Ton coach pour garder la forme' } as Record<string, string>)[goal] || 'Ton coach complet';
   return [tr(h), f ? plusTxt(f.d) : rest];

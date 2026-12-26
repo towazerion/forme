@@ -1,3 +1,4 @@
+import { plusTag } from './plusui.ts';
 import { sickOn } from './care.ts';
 import { $, S, UI, actKcalOf, addDays, dk, esc, fday, fmtDate, fold, foodStatus, fromKey, kcalBaseAt, kcalGoalOf, kcalOf, mealsOf, norm, protOf, round1, save, weightStatus } from './core.ts';
 import { RECIPES, contentOk, withContent } from './content.ts';
@@ -10,7 +11,7 @@ import { mamaKcal, mamaMode, postInfo, pregInfo } from './mama.ts';
 import { merge3 } from './merge.ts';
 import { addMeals, fmtQ, openPortion } from './nutrition.ts';
 import { GOALS, advisedNutrition, isMinor, kcalFloor, noDeficit, profileOf } from './plan.ts';
-import { plusAsk, plusOn, plusDot, plusTag } from './plus.ts';
+import { plusAsk, plusOn } from './plus.ts';
 import { forme, mineRecs, openShop, perPortion, recOf, recOpen, recPreg, shopMove, type Rec } from './recipes.ts';
 import { render } from './render.ts';
 import { buzz, closeSheet, ic, showSheet, srSay, toast } from './ui.ts';
@@ -447,7 +448,6 @@ const setMenu = (M: WeekMenu) => { S.menu = M; save(); };
 const backTo = (M: WeekMenu) => () => { setMenu({ ...M, at: Date.now() }); if (here()) wmAgain(); };
 
 /** En tête des recettes et de la liste de courses (recipes.ts). */
-export const wmTopHTML = () => `<div class="grid2 wm-top"><button class="tinted" data-action="lf-open">${ic('bulb')}<span>${tr('Que manger maintenant ?')}</span>${plusDot()}</button><button class="tinted" data-action="wm-open">${ic('calendar')}<span>${tr('Menu de la semaine')}</span>${plusDot()}</button></div>`;
 export const wmShopHTML = () => `<button class="snack-btn wm-line" data-action="wm-open">${ic('calendar')}<span class="grow">${tr(wmLive() ? 'Menu de la semaine' : 'Remplir avec un menu')}</span>${wmLive() ? '' : plusTag()}${ic('chevR', 'chev')}</button>`;
 
 export const ACTIONS_MENU: Record<string, (el: any) => any> = {

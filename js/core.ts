@@ -7,9 +7,10 @@ import { cycleRedFlag, cycleWater, cycleLate } from './cycle.ts';
 import { mamaKcal, postInfo, pregGain, mamaNoGoal, mamaQuiet, mamaMode } from './mama.ts';
 import { advisedNutrition, cueOf, isMinor, kcalBounds, noDeficit, profileOf } from './plan.ts';
 import { plusOn } from './plus.ts';
-import { sickOn, careZones, afterLeft } from './care.ts';
+import { sickOn, careZones, afterLeft, neckNo, neckShut, NECK_NO } from './care.ts';
 import { LOC, getLang, nf, own, pl, tr } from './i18n.ts';
-import { roundTo, liveW, comeback } from './session.ts';
+import { roundTo, liveW, cutOf } from './session.ts';
+import { offDays } from './offapp.ts';
 import { backupSoon } from './sync.ts';
 import { IC, ic, showSheet, toast } from './ui.ts';
 import { IMPORT_ALIAS } from './importcsv.ts';
@@ -27,7 +28,7 @@ import type { State, UiState } from './types.ts';
 
 export const KEY = 'forme.v3';
 /** Version de l'app, affichée en bas du Profil : majeure.mineure.correctif (à monter à chaque mise en ligne ; la construction en tire la VERSION du service worker). */
-export const APP_VERSION = '0.10.319';
+export const APP_VERSION = '0.10.320';
 export const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 
 /** Premier élément qui correspond (typé comme un champ : value, checked, dataset… sont disponibles). */
@@ -223,6 +224,7 @@ export const CATALOG = {
     ['Curl élastique', 12, 15, 20, 0, 'e', 'iso', 'bw'], ['Curl serviette (le pied résiste)', 10, 12, 15, 0, 'w', 'iso', 'bw'], ['Tractions supination', 4, 6, 10, 0, 'g', 'vpull', 'bw'],
     ['Curl biceps machine', 10, 12, 15, 2.5, 'm', 'iso'],
   ],
+  'Avant-bras': [], 'Cou': [],   // v0.10.318 : tout est dans js/library.ts
   'Abdos': [
     ['Crunch machine', 10, 12, 15, 2.5, 'm', 'core'], ['Crunch poulie', 10, 12, 15, 2.5, 'm', 'core'], ['Relevés de jambes', 10, 12, 15, 0, 'g', 'core', 'bw'],
     ['Crunch', 12, 15, 20, 0, 'w', 'core', 'bw'], ['Relevés de genoux allongé', 12, 15, 20, 0, 'w', 'core', 'bw'], ['Dead bug', 10, 12, 15, 0, 'w', 'core', 'bw'],
@@ -262,6 +264,8 @@ export const CATALOG = {
 };
 // v0.10.205 : la suite du catalogue (js/library.ts), après les exercices de base de chaque muscle
 for (const [g, rows] of Object.entries(MORE)) CATALOG[g].push(...rows);
+/** v0.10.318 · Exercices rangés ailleurs qui font aussi travailler la poigne : ils apparaissent avec les avant-bras (liste filtrée) et y comptent (js/stats.ts). */
+export const ALSO: Record<string, string> = Object.fromEntries(['Marche du fermier haltères (secondes)', 'Marche du fermier kettlebells (secondes)', 'Marche valise haltère (secondes)', 'Marche valise kettlebell (secondes)', 'Suspension (secondes)'].map((n) => [n, 'Avant-bras']));
 /** Index nom → ligne du catalogue (près de 290 exercices : on ne relit pas toute la liste à chaque appel). */
 const CAT_IDX = new Map<string, { g: string; c: any[] }>();
 for (const [g, list] of Object.entries<any>(CATALOG)) for (const c of list) if (!CAT_IDX.has(norm(c[0]))) CAT_IDX.set(norm(c[0]), { g, c });
@@ -280,7 +284,7 @@ export const CUSTOM_EQUIP = { m: 'Machine ou poulie', d: 'Haltères', b: 'Barre'
 /** v0.10.206 · Exercice tenu ou porté, compté en secondes (planche, marche du fermier) : ni tonnage, ni force estimée, ni record par reps. */
 export const timed = (name) => /\(secondes/.test(String(name || ''));
 /** v0.10.236 · charge « par main » ou un seul haltère ? Les deux ne se devinent pas au nom (« Curl biceps haltère » se fait à deux). */
-const ONE_DB = /^(goblet squat|squat sumo haltère|hip thrust haltère|glute bridge haltère|fentes latérales haltère|développé un bras haltère|extension triceps haltère nuque|pullover haltère|rowing haltère un bras|flexion latérale haltère|marche valise|curl concentré|kickback haltère|mollets une jambe haltère|mollets debout haltères|soulevé de terre roumain une jambe haltère)/i;
+const ONE_DB = /^(goblet squat|squat sumo haltère|hip thrust haltère|glute bridge haltère|fentes latérales haltère|développé un bras haltère|extension triceps haltère nuque|pullover haltère|rowing haltère un bras|flexion latérale haltère|marche valise|curl concentré|kickback haltère|mollets une jambe haltère|mollets debout haltères|soulevé de terre roumain une jambe haltère|rotations de l'avant-bras)/i;
 export const dumbTxt = (name) => { const c = catalogOf(name); return c?.equip !== 'd' ? '' : ONE_DB.test(c.name) ? 'un seul haltère' : 'par haltère'; };
 export const equipTxt = (e) => tr(e === 'm' ? 'Machine' : CUSTOM_EQUIP[e] || 'Agrès');
 /** Matériel disponible selon le lieu d'entraînement (profil) : les codes du catalogue autorisés. */
@@ -295,7 +299,8 @@ export const hasBench = (p) => (!p?.equip || p.equip === 'gym' ? true : p.bench 
 export const fits = (allow, name, equip) => (allow.includes(equip) || (PULLBAR.has(name) && allow.includes('t'))) && (!BENCH.has(name) || allow.includes('k'));
 /** v0.10.205 · Ce que Forme peut choisir toute seule (programme, remplacement d'office) : les exercices de base. Ceux de js/library.ts
     se choisissent à la main ; exception : les kettlebells quand on n'a pas d'haltères. */
-export const autoPick = (c, allow) => !LIB[c[0]] || (c[5] === 'c' && !allow.includes('d'))
+const SOLO = new Set<string>([...MORE['Avant-bras'], ...MORE['Cou']].map((c) => c[0]));   // v0.10.318 : ces deux muscles n'ont que des exercices de js/library.ts, et aucun créneau du programme d'origine
+export const autoPick = (c, allow) => !LIB[c[0]] || SOLO.has(c[0]) || (c[5] === 'c' && !allow.includes('d'))
   // v0.10.215 : une barre de traction chez soi : tractions avec l'élastique, sinon en négatif, plutôt que le tirage à la serviette
   || (allow.includes('t') && !allow.includes('g') && c[0] === (allow.includes('e') ? 'Tractions avec élastique' : 'Tractions négatives'));
 /** v0.9.98 · Élastiques : un réglage à part (profile.bands). Par défaut oui à la maison et au poids du corps, non en salle et sans matériel. */
@@ -450,6 +455,8 @@ export const MUSCLES = {
   'Dos (tirage horizontal)': { c: 'back', v: 'b', b: ['traps', 'scap', 'lats'], f: ['traps'] },
   'Arrière d\'épaule': { c: 'rdelt', v: 'b', b: ['delt'] },
   'Biceps': { c: 'bi', v: 'f', f: ['bi'] },
+  'Avant-bras': { c: 'fore', v: 'f', f: ['fore'], b: ['fore'] },
+  'Cou': { c: 'neck', v: 'f', f: ['neck'], b: ['neck'] },
   'Abdos': { c: 'abs', v: 'f', f: ['abs', 'obl'], b: ['obl'] },
   'Quadriceps': { c: 'quads', v: 'f', f: ['quads'] },
   'Ischios': { c: 'hams', v: 'b', b: ['hams'] },
@@ -493,6 +500,7 @@ export const BODY_Z = {
       add: '42,107! 50.6,107! 50.6,120 49.8,130 48.4,142 46.5,149!',
       abs: '50,58! 45.6,60 43.4,65 43.2,75 43.4,87 44.4,97 46.4,105 50,111.5!',
       traps: '44.5,30! 42,29.5 40.8,33.6 37,35.4 31,38.2 30,41.6! 36,41.2 41.5,40 46,39.4!',
+      neck: '50,27! 44,27! 44.3,31 45,34.6 47.2,38.6 50,40!',
       chest: '50,40.6! 45.5,40.4 40,41.2 34,42.4 30,45 28.4,51 29,57 31.2,61 35.5,63.6 41,64.4 46.2,63.2 50,60.6!',
       quads: '29.5,100! 34.5,100.6 40,104.6 43.4,109.5 44.6,117 44.8,127 45.5,137 46.8,145 47.2,151 45.2,155 42,154 38.6,152.2 35.4,150.6 32,147.5 29.6,134 28.6,122 29,110',
       shin: '35.6,157.5 33.4,161 32.2,168 32,177 33.4,188 36.6,198.5! 39.2,199! 40.8,190 41.6,178 41.6,167 40.6,160.5 38.4,157.6',
@@ -509,6 +517,7 @@ export const BODY_Z = {
       low: '50,66! 47.4,70 46,80 45,90 43.6,97 45.6,101.6 50,103.5!',
       scap: '33,44! 40,46 44.6,55 44,61 40,63.5 34,61 30.5,56.5 30.5,49',
       traps: '50,25! 42.6,25.5 42.6,30.5 41,33.4 37,35.4 31,38.2 30,41.5! 34,43.6 39.4,46.6 43.6,54 46.6,63 50,73.5!',
+      neck: '50,24! 45.4,24! 45,28 45.8,31.6 47.6,35 50,37!',
       hams: '29,114! 50.6,114! 50.4,128 49,140 47.8,149 47.2,154.5 45.4,157.6 43.4,155.4 42,151.5 40.8,149.5 39.6,151.5 38.2,155.4 36.4,157.6 34.4,154.5 32,145 30,133',
       glutes: '50,99.5! 45,98 38.5,98.6 32.5,101.5 29.6,108 29.2,114 31.2,118.5 36.5,121.8 43.5,121.4 48.4,119 50.6,116!',
       sol: '32.5,176! 48.4,176! 47.2,186 45.4,195 43.4,202! 39.2,202! 36.6,195 33.8,186',
@@ -544,7 +553,7 @@ export function bodySvg(view, colors = {}, viewBox = BODY_VB) {
   return `<svg class="bodyfig" viewBox="${viewBox}" style="${style}" aria-hidden="true"><use href="#bd-${view}"/></svg>`;
 }
 /* Cadrage des petites icônes : on zoome sur la région du muscle pour qu'il reste lisible à 28 px. */
-export const BADGE_CROP = { 'Pectoraux': '19 22 62 62', 'Épaules': '19 20 62 62', 'Triceps': '19 28 62 62', 'Biceps': '19 30 62 62',
+export const BADGE_CROP = { 'Pectoraux': '19 22 62 62', 'Épaules': '19 20 62 62', 'Triceps': '19 28 62 62', 'Biceps': '19 30 62 62', 'Avant-bras': '2 68 52 52', 'Cou': '28 8 44 44',
   'Dos (tirage vertical)': '17 30 66 66', 'Dos (tirage horizontal)': '17 24 66 66', 'Arrière d\'épaule': '19 20 62 62',
   'Abdos': '22 56 56 56', 'Quadriceps': '21 98 58 58', 'Ischios': '21 104 58 58', 'Fessiers': '21 84 58 58', 'Mollets': '24 146 52 52' };
 export function muscleBadge(group, size = 30) {
@@ -554,6 +563,10 @@ export function muscleBadge(group, size = 30) {
 }
 
 export const groupOf = (name) => CAT_IDX.get(norm(name))?.g || (own(CATALOG, own(S?.customEx, norm(name))?.g) ? S.customEx[norm(name)].g : null);
+/** v0.10.318 · Le cou : léger, loin de l'échec. Rien n'y monte vite, et rien n'y invite à monter. */
+export const neckEx = (name) => groupOf(name) === 'Cou';
+/** Le plus longtemps qu'on fait tenir un exercice en secondes : 30 s pour le cou. */
+export const holdMax = (name) => (neckEx(name) ? 30 : 120);
 
 /* Modèles de séances, pour créer un programme en un geste. */
 export const MODELS = {
@@ -571,11 +584,11 @@ export const BIG = ['Pectoraux', 'Dos (tirage vertical)', 'Dos (tirage horizonta
 /** Nouvel exercice de programme, avec les réglages connus (charge déjà utilisée, sinon catalogue). */
 export function newExercise(name) {
   const st = exerciseSetup(name), g = groupOf(name);
-  return { id: uid(), name, sets: 3, min: st.min, reps: st.reps, max: st.max, w: st.w, inc: st.inc, rest: BIG.includes(g) ? 120 : 75, note: typeof cueOf === 'function' ? cueOf(name) : '', fails: st.fails || 0, ...(st.bw ? { bw: true } : {}) };
+  return { id: uid(), name, sets: g === 'Cou' ? 1 : 3, min: st.min, reps: st.reps, max: st.max, w: st.w, inc: st.inc, rest: BIG.includes(g) ? 120 : 75, note: typeof cueOf === 'function' ? cueOf(name) : '', fails: st.fails || 0, ...(st.bw ? { bw: true } : {}) };
 }
 
 /** v0.10.217 · Façons courantes de chercher un exercice : abréviations de salle et noms anglais (les alias de l'import, js/importcsv.ts). */
-const SEARCH: Record<string, string> = { dc: 'developpe couche', dm: 'developpe militaire', di: 'developpe incline', sdt: 'souleve de terre', rdl: 'souleve de terre roumain', ohp: 'developpe militaire', abdos: 'abdos', gainage: 'planche', ischio: 'ischios', fesses: 'fessiers', cuisses: 'quadriceps', pecs: 'pectoraux', trapezes: 'shrugs', 'avant-bras': 'poignets', lombaires: 'lombaires' };
+const SEARCH: Record<string, string> = { dc: 'developpe couche', dm: 'developpe militaire', di: 'developpe incline', sdt: 'souleve de terre', rdl: 'souleve de terre roumain', ohp: 'developpe militaire', abdos: 'abdos', gainage: 'planche', ischio: 'ischios', fesses: 'fessiers', cuisses: 'quadriceps', pecs: 'pectoraux', trapezes: 'shrugs', 'avant-bras': 'fermier', poigne: 'poignets', nuque: 'cou', lombaires: 'lombaires' };
 let ALIAS_N: [string, string][] | null = null;
 export function searchNames(f: string): Set<string> {
   ALIAS_N ||= Object.entries(IMPORT_ALIAS).map(([k, v]) => [` ${k}`, norm(v)]);
@@ -587,9 +600,11 @@ export function recentEx(skip: Set<string>, n = 6): string[] {
   for (let i = S.sessions.length - 1; i >= 0 && i >= S.sessions.length - 40 && out.size < n; i--) for (const r of S.sessions[i].results || []) { const k = norm(r.name); if (out.size < n && r.outcome && r.outcome !== 'skip' && CAT_IDX.has(k) && !skip.has(k)) out.set(k, CAT_IDX.get(k).c[0]); }
   return [...out.values()];
 }
+/** Pour qui on choisit : le profil, ou le brouillon de la présentation (« J'ai déjà mon programme »). */
+export const pickWho = () => (UI.pickFor === 'ob' && UI.obP ? UI.obP : profileOf());
 export function exListHTML(q = '') {
   const look = UI.pickFor === 'browse';   // v0.10.213 : on consulte, on n'ajoute rien
-  const f0 = fold(q).trim(), f = f0, syn = own(SEARCH, f0), hit = (t) => { const x = fold(t); return x.includes(f0) || (!!syn && x.includes(syn)); }, alias = searchNames(f0), inTpl = new Set<any>(((look ? [] : UI.pickFor === 'session' ? S.active?.items : UI.pickFor === 'hist' ? UI.hE?.items : UI.pickFor === 'ob' ? UI.obP?.mine?.[UI.obPick]?.ex : tplById(UI.editTpl)?.exercises) || []).map((x) => norm(x.name)));
+  const f0 = fold(q).trim().replace(/\bavant ?-?(?=b)/, 'avant-'), f = f0, syn = own(SEARCH, f0), neck = f0 === 'cou' || syn === 'cou' || f0 === 'neck', who = pickWho(), shut = neckShut(who), okNeck = (c) => look || UI.pickFor === 'hist' || !neckNo(c[0], who), hit = (t) => { const x = fold(t); return x.includes(f0) || (!!syn && (syn === 'cou' ? x === syn : x.includes(syn))); }, alias = searchNames(f0), inTpl = new Set<any>(((look || UI.pickFor === 'off' ? [] : UI.pickFor === 'session' ? S.active?.items : UI.pickFor === 'hist' ? UI.hE?.items : UI.pickFor === 'ob' ? UI.obP?.mine?.[UI.obPick]?.ex : tplById(UI.editTpl)?.exercises) || []).map((x) => norm(x.name)));
   // v0.10.205 : filtres (muscle, matériel) et exercices perso dans leur groupe ; une recherche passe outre le muscle choisi
   const eq = UI.exE || '', allow = eq === 'mine' ? equipSet(UI.pickFor === 'ob' ? UI.obP : UI.pickFor === 'session' ? gearNow() : profileOf()) : '', mine = Object.values<any>(S.customEx || {});
   const okEq = (c) => !eq || (eq === 'mine' ? fits(allow, c[0], c[5]) : eq === 'w' ? 'wg'.includes(c[5]) : c[5] === eq);
@@ -600,11 +615,14 @@ export function exListHTML(q = '') {
           <button class="icon ex-peek" data-action="ex-peek" data-name="${esc(n)}" aria-label="${esc(tr('Bien faire : {x}', { x: tr(n) }))}">${ic('info')}</button>`}</div>`; };
   // v0.10.278 : ce qu'on vient d'ajouter reste à sa place dans « Récents », coché (la ligne partait : le deuxième appui tombait sur la suivante)
   const old = new Set([...inTpl].filter((n) => UI.pickFor != null || !(tplById(UI.editTpl)?.exercises || []).some((x) => UI.picked?.includes(x.id) && norm(x.name) === n)));
-  const rec = !f && !UI.exG ? recentEx(old).map((n) => CAT_IDX.get(norm(n)).c).filter(okEq) : [];
+  const rec = !f && !UI.exG ? recentEx(old).map((n) => CAT_IDX.get(norm(n)).c).filter((c) => okEq(c) && okNeck(c)) : [];
   const recent = rec.length ? `<div class="ex-group"><div class="ex-group-head">${ic('history')}<b>${tr('Récents')}</b></div>${rec.map(row).join('')}</div>` : '';
-  const out = recent + Object.entries<any>(CATALOG).filter(([g]) => f || !UI.exG || UI.exG === g).map(([g, base]) => {
-    const list = [...mine.filter((x) => x?.g === g && x.name && !CAT_IDX.has(norm(x.name))).map((x) => [x.name, 0, 0, 0, 0, x.equip]), ...base];
-    const rows = list.filter((c) => okEq(c)).filter(([n]) => !f || alias.has(norm(n)) || hit(n) || hit(g) || hit(tr(n)) || hit(tr(g)));   // recherche aussi en anglais
+  // v0.10.318 : « Avant-bras » montre aussi ce qui les fait porter ou s'accrocher ; « cou » passe devant « couché », et n'est pas proposé à qui ne doit pas le charger
+  const also = (g) => UI.exG === 'Avant-bras' && !f && g !== UI.exG, G = Object.entries<any>(CATALOG).filter(([g]) => (f || !UI.exG || UI.exG === g || (also(g) && CATALOG[g].some((c) => ALSO[c[0]]))) && !(g === 'Cou' && shut));
+  if (neck || UI.exG === 'Avant-bras') G.sort((a, b) => +(b[0] === (neck ? 'Cou' : UI.exG)) - +(a[0] === (neck ? 'Cou' : UI.exG)));
+  const out = recent + (neck && shut ? `<p class="small muted">${tr(NECK_NO[shut])}</p>` : '') + G.map(([g, all]) => {
+    const base = also(g) ? all.filter((c) => ALSO[c[0]]) : all, list = also(g) ? base : [...mine.filter((x) => x?.g === g && x.name && !CAT_IDX.has(norm(x.name))).map((x) => [x.name, 0, 0, 0, 0, x.equip]), ...base];
+    const rows = list.filter((c) => okEq(c) && okNeck(c)).filter(([n]) => !f || alias.has(norm(n)) || hit(n) || hit(g) || hit(tr(n)) || hit(tr(g)));   // recherche aussi en anglais
     if (!rows.length) return '';
     return `<div class="ex-group"><div class="ex-group-head">${muscleBadge(g, 26)}<b>${tr(g)}</b></div>
       ${rows.map(row).join('')}</div>`;
@@ -616,7 +634,7 @@ export function exFiltersHTML() {
   const own = UI.pickFor === 'ob' ? UI.obP : profileOf(), chip = (k, v, l, cur) => `<button class="chip ${(cur || '') === v ? 'on' : ''}" aria-pressed="${(cur || '') === v}" data-action="ex-filt" data-k="${k}" data-v="${esc(v)}">${esc(tr(l))}</button>`;
   const eqs = [['', 'Tout'], ...(placeOf(own) !== 'gym' ? [['mine', 'Mon matériel']] : []), ['m', 'Machine'], ['d', 'Haltères'], ['b', 'Barre'], ['w', 'Poids du corps'], ['c', 'Kettlebell'], ['e', 'Élastique']];
   return `<div class="ex-filt" role="group" aria-label="${tr('Matériel')}">${eqs.map(([v, l]) => chip('exE', v, l, UI.exE)).join('')}</div>
-    <div class="ex-filt" role="group" aria-label="${tr('Muscle principal')}">${chip('exG', '', 'Tous les muscles', UI.exG)}${Object.keys(CATALOG).map((g) => chip('exG', g, g, UI.exG)).join('')}</div>`;
+    <div class="ex-filt" role="group" aria-label="${tr('Muscle principal')}">${chip('exG', '', 'Tous les muscles', UI.exG)}${Object.keys(CATALOG).filter((g) => g !== 'Cou' || !neckShut(pickWho())).map((g) => chip('exG', g, g, UI.exG)).join('')}</div>`;
 }
 export function openExPicker(keep = false) {
   // à la maison ou au poids du corps, la liste s'ouvre sur ce qu'on a
@@ -642,7 +660,7 @@ export function openCustomEx() {
     <label class="ob-lab" for="cx-name">${tr('Nom')}</label>
     <input id="cx-name" type="text" maxlength="60" ${c.edit ? 'readonly' : ''} placeholder="${tr('Ex. : Presse à cuisses inclinée')}" value="${esc(c.name)}" autocomplete="off">
     <div class="ob-lab" style="margin-top:12px">${tr('Muscle principal')}</div>
-    <div class="chips">${Object.keys(CATALOG).map((g) => chip('g', g, g)).join('')}</div>
+    <div class="chips">${Object.keys(CATALOG).filter((g) => g !== 'Cou' || g === c.g || !neckShut()).map((g) => chip('g', g, g)).join('')}</div>
     <div class="ob-lab" style="margin-top:12px">${tr('Matériel')}</div>
     <div class="chips">${Object.entries(CUSTOM_EQUIP).map(([k, l]) => chip('equip', k, l)).join('')}</div>
     ${CUSTOM_PATTERN[c.g] ? `<div class="ob-lab" style="margin-top:12px">${tr('Type')}</div>
@@ -678,14 +696,14 @@ export function exerciseSetup(name) {
 export const stagnation = (name, all = false) => once((all ? 'stagA|' : 'stag|') + name, () => stagnationN(name, all));   // all : remontée après un allègement comprise (semaine légère)
 function stagnationN(name, all) {
   // v0.10.246 : enceinte ou après une naissance, c'est l'app qui garde les charges : ce n'est pas stagner, et ces séances ne comptent pas ensuite
-  const cy: any = S.cycle || {}, mam = typeof mamaQuiet === 'function' && mamaQuiet(); if (mam) return null;
+  const cy: any = S.cycle || {}, mam = typeof mamaQuiet === 'function' && mamaQuiet(); if (mam || neckEx(name)) return null;   // v0.10.318 : le cou s'arrête exprès à 30 s, ce n'est pas stagner
   const held = (d) => ['preg', 'post'].some((m) => cy[m]?.since && d >= cy[m].since && (!cy[m].until || d <= cy[m].until)) || (cy.post?.birth && d >= cy.post.birth && d < addDays(cy.post.birth, 84));
   // v0.9.70 : par date ; une baisse voulue (reprise, décharge, retour de maladie) remet le compteur à zéro,
   // et les séances douces ou courtes ne comptent pas ; les séries notées font foi quand elles existent
   const ss = once('ssort', () => [...S.sessions].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0))), nn = norm(name);
   const cut = ss.reduce((k, s, i) => (s.back || s.deload || s.recov ? i : k), -1);
   // v0.9.89 : « Alléger et repartir » remet aussi le compteur de cet exercice à zéro (sinon la carte revient à chaque séance)
-  const reset = own(S.stuckReset, norm(name)) || '';
+  const reset = [own(S.stuckReset, norm(name)) || '', offDays(dk(), name).pop() || ''].sort().pop();   // v0.10.318 : charge notée sans l'app : on repart de là
   const own2 = RM ? new Set(sessOf(name)) : null, res = ss.slice(cut + 1).filter((s) => (!own2 || own2.has(s)) && !s.soft && !s.short && s.date > reset && !held(s.date)).flatMap((s) => s.results.filter((r) => norm(r.name) === nn && r.outcome !== 'skip' && r.next !== 'part'));   // v0.10.239 : une séance raccourcie n'est pas une stagnation
   if (res.length < 5) return null;
   // v0.10.246 : la charge vient de monter, ou les séances suivaient un cycle : « Tu stagnes » sous « +2,5 kg » se contredisait
@@ -746,12 +764,13 @@ export function defaults() {
       plan: [],   // rempli à la présentation, ou au premier objectif de poids
     },
     templates: defaultTemplates(),
-    sessions: [],   // { id, tplId, name, date, duration, results:[{ name, sets, reps, w, outcome, actual, next, record }], cardio?: { track, stage, feel, kcal, km, mod, vig, up } }
+    sessions: [],   // { id, tplId, name, date, duration, results:[{ name, sets, reps, w, outcome, actual, next, record, kp?: la hausse a attendu (js/session.ts, doneLast) }], cardio?: { track, stage, feel, kcal, km, mod, vig, up } }
     active: null,   // séance en cours
     weights: [],
     food: {},       // { 'AAAA-MM-JJ': 'ok' | 'mid' | 'no' } : calories atteintes ?
     lastBackup: null,
     library: {},    // progression des exercices hors programme (remplacements)
+    off: [],        // entraînements faits sans l'app (offapp.ts) : { id, d, at, x: [{ name, inc, bw, p }] }, jamais comptés comme des séances
     meals: {},      // { 'AAAA-MM-JJ': [{ id, name, kcal, p, slot }] }
     measures: [],   // { date, arm, chest, waist, thigh, hips, calf } en cm, une fois par mois environ
     activities: {}, // { 'AAAA-MM-JJ': [{ id, sport, name, min, int, kcal, own }] } : sports en plus du programme
@@ -777,13 +796,14 @@ export const RENAMED = {
 const RENAMED_N = Object.fromEntries(Object.entries(RENAMED).map(([a, b]) => [norm(a), b]));
 /** Nom actuel d'un exercice (un ancien nom est traduit, sans tenir compte des majuscules). */
 /** v0.9.69 · à remettre à zéro quand un exercice en remplace un autre en séance : charge d'avant, cycle, technique… */
-export const SWAP_RESET = { up0: undefined, rest0: undefined, firstW: undefined, gap: undefined, gapF: undefined, limit: undefined, tech: undefined, ss: undefined, prog: undefined, base: undefined, back: undefined, bk: undefined, hs: undefined, pre: undefined, pz: undefined, prir: undefined, br: undefined, pw: undefined };   // v0.10.108 : pre aussi (sinon l'exercice remplaçant « rattrapait » la charge de l'ancien)
+export const SWAP_RESET = { up0: undefined, kp: undefined, hw: undefined, rest0: undefined, firstW: undefined, gap: undefined, gapF: undefined, limit: undefined, tech: undefined, ss: undefined, prog: undefined, base: undefined, back: undefined, bk: undefined, hs: undefined, pre: undefined, pz: undefined, prir: undefined, br: undefined, pw: undefined };   // v0.10.108 : pre aussi (sinon l'exercice remplaçant « rattrapait » la charge de l'ancien)
 export const exName = (n) => (typeof n === 'string' && own(RENAMED_N, norm(n))) || n;
 function renameExercises(d) {
   const fix = (o) => { if (!o) return; if (o.name) o.name = exName(o.name); if (o.orig) o.orig = exName(o.orig); };
   for (const t of d.templates || []) for (const x of t.exercises || []) fix(x);
   for (const s of d.sessions || []) for (const r of s.results || []) fix(r);
-  for (const it of d.active?.items || []) fix(it);
+  for (const it of [...(d.active?.items || []), ...(Array.isArray(d.active?.src) ? d.active.src : [])]) fix(it);
+  for (const e of Array.isArray(d.off) ? d.off : []) for (const x of e.x || []) fix(x);
   const rekey = (o) => { if (!o || typeof o !== 'object') return; for (const k of Object.keys(o)) { const nk = norm(exName(k)); if (nk !== k) { if (!(nk in o)) o[nk] = o[k]; delete o[k]; } } };
   rekey(d.library); rekey(d.exMemo); rekey(d.settings?.bars);
   for (const c of d.social?.challenges || []) if (c.x) c.x = exName(c.x);
@@ -885,13 +905,13 @@ function deepClean(out) {
   const item = (x) => { if (!obj(x)) return x; x = ID(N(x, EX, EXD)); return Array.isArray(x.log) ? { ...x, log: x.log.map(LOG) } : x; };
   out.templates = out.templates.map((t) => { t = ID(t); return Array.isArray(t.exercises) ? { ...t, exercises: t.exercises.map(item) } : t; });
   out.sessions = out.sessions.map((x) => {
-    x = ID(N(x, ['duration', 'end', 'start']));
-    if (Array.isArray(x.results)) x = { ...x, results: x.results.map((r) => { r = N(r, ['sets', 'reps', 'w', 'actual', 'min', 'max']); return obj(r) && Array.isArray(r.log) ? { ...r, log: r.log.map(LOG) } : r; }) };
+    x = ID(N(x, ['duration', 'end', 'start', 'kept']));
+    if (Array.isArray(x.results)) x = { ...x, results: x.results.map((r) => { r = N(r, ['sets', 'reps', 'w', 'actual', 'min', 'max', 'kp']); return obj(r) && Array.isArray(r.log) ? { ...r, log: r.log.map(LOG) } : r; }) };
     // v0.10.184 : « full » (séance cardio allée au bout) est un booléen : passé dans N, il était effacé à chaque chargement (« arrêtée avant la fin » partout)
     if (obj(x.cardio)) { x = { ...x, cardio: N(x.cardio, ['kcal', 'km', 'n', 'mod', 'vig', 'stage']) }; if (x.cardio.full != null && typeof x.cardio.full !== 'boolean') { const { full, ...c } = x.cardio; x = { ...x, cardio: c }; } }
     return x;
   });
-  if (obj(out.active)) { out.active = N(out.active, ['start']); if (Array.isArray(out.active.items)) out.active = { ...out.active, items: out.active.items.map(item) }; }
+  if (obj(out.active)) { out.active = N(out.active, ['start']); if (Array.isArray(out.active.items)) out.active = { ...out.active, items: out.active.items.map(item) }; if (out.active.src !== undefined) { const { src, ...a } = out.active; out.active = Array.isArray(src) ? { ...a, src: src.filter(obj).map(item) } : a; } }
   const MEAL = ['kcal', 'p', 'c', 'f', 'q', 'g', 'bk', 'bp', 'bc', 'bf'];
   if (obj(out.meals)) { const m = {}; for (const [k, L] of Object.entries<any>(out.meals)) m[k] = Array.isArray(L) ? L.map((x) => { x = ID(N(x, MEAL)); if (obj(x) && x.u != null && x.u !== 'g' && x.u !== 'ml') x = (({ u, ...y }) => y)(x); if (obj(x) && x.m != null && x.m !== 'q' && x.m !== 'g') x = (({ m: _, ...y }) => y)(x); return x; }) : L; out.meals = m; }
   if (obj(out.activities)) { const m = {}; for (const [k, L] of Object.entries<any>(out.activities)) m[k] = Array.isArray(L) ? L.map((x) => ID(N(x, ['kcal', 'min', 'km']))) : L; out.activities = m; }
@@ -955,8 +975,13 @@ export function sanitize(d) {
     for (const k of ['name', 'lang', 'theme', 'unit', 'goal', 'kcalSince', 'seasonStart']) if (st[k] != null && typeof st[k] !== 'string') delete st[k];
     if (st.plus !== undefined) { const p = st.plus; if (!obj(p) || typeof p.on !== 'boolean') delete st.plus; else st.plus = { on: p.on, plan: p.plan === 'month' ? 'month' : 'year', since: /^\d{4}-\d\d-\d\d$/.test(p.since) ? p.since : '', at: Number.isFinite(+p.at) ? +p.at : 0, ...(day(p.trial) && p.trial >= '2026-01-01' && dk(fromKey(p.trial)) === p.trial ? { trial: p.trial } : {}) }; }   // v0.10.311 ; trial : v0.10.315
     if (st.plusFree !== undefined && !(day(st.plusFree) && dk(fromKey(st.plusFree)) === st.plusFree)) delete st.plusFree;
+    // v0.10.318 : alléger au retour
+    if (st.easeBack !== undefined && st.easeBack !== false) delete st.easeBack;
+    if (st.backPick !== undefined && !(typeof st.backPick === 'string' && /^(full|less|light):\d{4}-\d\d-\d\d$/.test(st.backPick))) delete st.backPick;
     if (st.plusSeen !== undefined && !['soon', 'end'].includes(st.plusSeen)) delete st.plusSeen;
     if (st.plusPop !== undefined) { const p = st.plusPop, ok = (d) => day(d) && dk(fromKey(d)) === d; if (!obj(p)) delete st.plusPop; else st.plusPop = { ...(ok(p.hi) ? { hi: p.hi } : {}), ...(ok(p.end) ? { end: p.end } : {}), ...(ok(p.me) ? { me: p.me } : {}), ...(Array.isArray(p.up) ? { up: [...new Set(p.up.filter(ok))].sort().slice(-24) } : {}) }; }
+    { const F: any = obj(st.profile) ? st.profile.focus : undefined; if (F !== undefined && !(obj(F) && typeof F.id === 'string' && [F.t, F.keep].every((l) => l === undefined || (Array.isArray(l) && l.every((x) => typeof x === 'string'))))) { st.profile = { ...st.profile }; delete st.profile.focus; } }   // v0.10.318
+    if (st.plusGift !== undefined && !(day(st.plusGift) && dk(fromKey(st.plusGift)) === st.plusGift && st.plusGift <= addDays(dk(), 7))) delete st.plusGift;   // très loin dans le futur : l'horloge était fausse
     if (st.prevProg !== undefined && !(obj(st.prevProg) && Array.isArray(st.prevProg.ids) && st.prevProg.ids.every((x) => typeof x === 'string'))) delete st.prevProg;
     if (st.badgesWon !== undefined) { if (!Array.isArray(st.badgesWon)) delete st.badgesWon; else if (!st.badgesWon.every((b) => typeof b === 'string')) st.badgesWon = st.badgesWon.filter((b) => typeof b === 'string'); }
     // v0.10.184 : journaux des objectifs et pauses du rang : une liste d'objets, sinon l'accueil plantait (« .find is not a function »)
@@ -981,6 +1006,14 @@ export function sanitize(d) {
   if (out.sessions.some((x) => x.note !== undefined && typeof x.note !== 'string')) out.sessions = out.sessions.map((x) => (typeof x.note === 'string' || x.note === undefined ? x : (({ note, ...y }) => y)(x)));
   // v0.10.209 · recettes et courses : des listes d'objets, ingrédients [nom, nombres…]
   if (out.goals !== undefined) out.goals = (Array.isArray(out.goals) ? out.goals : []).filter((g) => obj(g) && typeof g.x === 'string' && num(g.r) > 0 && day(g.at) && !isNaN(+fromKey(g.at))).map((g) => ({ id: typeof g.id === 'string' && g.id ? g.id : uid(), x: g.x, w: Math.min(1000, Math.max(0, num(g.w))), r: Math.min(600, Math.max(1, Math.round(num(g.r)))), at: g.at, s0: num(g.s0), ...(day(g.done) ? { done: g.done } : {}) }));
+  // v0.10.318 · entraînements notés sans l'app : une date, des noms et des nombres ; le reste s'oublie
+  if (out.off !== undefined) {
+    const fin = (v, a, b) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(b, Math.max(a, v)) : undefined), seen = new Set<string>();
+    const vals = (o) => { const n: any = {}; if (obj(o)) { for (const k of ['w', 'pre']) if (fin(o[k], -500, 1000) != null) n[k] = fin(o[k], -500, 1000); for (const k of ['reps', 'min', 'max', 'fails']) if (fin(o[k], 0, 900) != null) n[k] = Math.round(fin(o[k], 0, 900)); if (o.limit) n.limit = true; } return n; };
+    const place = (p) => (obj(p) && obj(p.now) && (p.lib || (typeof p.t === 'string' && typeof p.i === 'string')) ? { ...(p.lib ? { lib: 1 } : { t: p.t.slice(0, 64), i: p.i.slice(0, 64) }), ...(obj(p.was) ? { was: vals(p.was) } : {}), now: vals(p.now) } : null);
+    out.off = (Array.isArray(out.off) ? out.off : []).filter((e) => obj(e) && day(e.d) && !isNaN(+fromKey(e.d)) && typeof e.id === 'string' && /^[\w-]{1,64}$/.test(e.id) && !seen.has(e.id) && seen.add(e.id)).slice(-200)
+      .map((e) => ({ id: e.id, d: e.d, at: fin(e.at, 0, 1e14) ?? 0, x: (Array.isArray(e.x) ? e.x : []).filter((x) => obj(x) && typeof x.name === 'string' && x.name && Array.isArray(x.p)).map((x) => ({ name: x.name.slice(0, 80), inc: fin(x.inc, 0.1, 100) ?? 2.5, ...(x.bw ? { bw: true } : {}), ...(x.rep ? { rep: true } : {}), ...(fin(x.at, 0, 1e14) != null ? { at: fin(x.at, 0, 1e14) } : {}), p: x.p.map(place).filter(Boolean) })).filter((x) => x.p.length) }));
+  }
   // v0.10.238 · crans des machines
   if (out.steps !== undefined) { const o = {}; if (obj(out.steps)) for (const [k, p] of Object.entries<any>(out.steps)) if (obj(p)) { const l = Array.isArray(p.l) ? [...new Set(p.l.map(num).filter((v) => v > 0 && v <= 1000))].sort((a: any, b: any) => a - b).slice(0, 60) : null, s = num(p.s); o[k] = l?.length ? { l } : s >= 0.25 && s <= 100 ? { s, ...(num(p.o) > 0 && num(p.o) <= 1000 ? { o: num(p.o) } : {}) } : {}; } out.steps = o; }
   // v0.10.237 · codes-barres retenus et repas types : des nombres bornés et des textes, rien d'autre
@@ -1002,7 +1035,7 @@ export function sanitize(d) {
   // v0.10.274 · zones ménagées et maladie (viennent aussi d'un fichier) : des dates lisibles, sinon oubliées
   if (out.care != null) {
     const c = out.care, ok = obj(c), sick = ok && obj(c.sick) && day(c.sick.s) ? c.sick : null;
-    out.care = ok ? { ...c, zones: (Array.isArray(c.zones) ? c.zones : []).filter((z) => obj(z) && typeof z.z === 'string' && day(z.s) && (z.e == null || day(z.e))), sick, after: Math.max(0, num(c.after)), at: day(c.at) ? c.at : undefined, ...(c.hid === undefined ? {} : { hid: obj(c.hid) ? Object.fromEntries(Object.entries<any>(c.hid).filter(([, l]) => Array.isArray(l)).map(([k, l]) => [k, l.filter((n) => typeof n === 'string')])) : undefined }) } : { zones: [], sick: null, after: 0 };
+    out.care = ok ? { ...c, neckOk: c.neckOk === true || undefined, zones: (Array.isArray(c.zones) ? c.zones : []).filter((z) => obj(z) && typeof z.z === 'string' && day(z.s) && (z.e == null || day(z.e))), sick, after: Math.max(0, num(c.after)), at: day(c.at) ? c.at : undefined, ...(c.hid === undefined ? {} : { hid: obj(c.hid) ? Object.fromEntries(Object.entries<any>(c.hid).filter(([, l]) => Array.isArray(l)).map(([k, l]) => [k, l.filter((n) => typeof n === 'string')])) : undefined }) } : { zones: [], sick: null, after: 0 };
   }
   // v0.10.128 · cycle : symptômes d'un jour toujours une liste
   if (obj(d.cycle) && obj(d.cycle.log) && Object.values(d.cycle.log).some((L: any) => !obj(L) || (L.sym !== undefined && !Array.isArray(L.sym)))) {
@@ -1296,6 +1329,7 @@ export function barOf(name) {
   const set = own(S.settings.bars, norm(name));
   if (set) return set;
   const n = fold(name);
+  if (plateOnly(name)) return 'none';   // v0.10.318 : un disque dans la main ou sur le front, pas de barre
   if (/\bez\b/.test(n)) return 'ez';
   if (/\bbarre\b/.test(n) && !['d', 'c'].includes(catalogOf(name)?.equip)) return 'bar';   // v0.10.249 : « Barre au front haltères » n'a pas de barre
   if (/landmine/.test(n)) return 'machine';   // v0.10.211 : un bout de barre au sol, pas 20 kg à soulever
@@ -1393,6 +1427,8 @@ export function alignLoads(d: any = S, only = '', all = false) {
   const on = (k, x, F) => { if (!x || typeof x !== 'object' || !stepsOf(k, P) || (only && k !== only)) return; for (const f of F) if (x[f] > 0) x[f] = fix(k, x[f]); };
   for (const t of d.templates || []) for (const x of t.exercises || []) on(norm(x.name), x, ['w', 'pre']);
   for (const k of Object.keys(d.library || {})) on(k, d.library[k], ['w', 'pre']);
+  for (const x of d.active?.src || []) on(norm(x.name), x, ['w', 'pre']);
+  for (const e of d.off || []) for (const x of e.x || []) for (const p of x.p || []) for (const o of [p.was, p.now]) on(norm(x.name), o, ['w', 'pre']);
   for (const it of d.active?.items || []) if (all || (!it.outcome && !it.setsDone)) on(norm(it.name), it, ['w', 'w0', 'base', 'back', 'pre']); else on(norm(it.name), it, ['back', 'pre', 'base']);
 }
 /** La séance en cours, dans l'unité des données qui vont remplacer celles du téléphone (import, synchro) : une séance en kg posée sur un programme en livres faisait passer 100 kg à 100 lb. */
@@ -1401,9 +1437,17 @@ export function activeFor(d: any) {
   const o = { settings: { unit: u(S) }, active: JSON.parse(JSON.stringify(a)) }; convertData(o, u(d)); alignLoads({ steps: d?.steps, active: o.active }, '', true); return o.active;
 }
 /** Les charges qui existent autour de w pour cet exercice (haltères réglés, crans de la machine), ou null si w existe ou si on ne sait pas. */
-export const nearLoad = (name, w) => (catalogOf(name)?.equip === 'd' ? nearDumbbells(w) : nearStep(name, w));
+export const nearLoad = (name, w) => (catalogOf(name)?.equip === 'd' ? nearDumbbells(w) : plateOnly(name) ? nearPlates(w) : nearStep(name, w));
+/** v0.10.318 · Un disque tenu à la main (pince, cou) : on ne met pas de barre, et la charge est un disque, ou deux tenus ensemble. */
+export const plateOnly = (name) => /\bdisque\b/.test(fold(name)) && catalogOf(name)?.equip === 'b';
+export function nearPlates(w) {
+  if (!(w > 0)) return null;
+  const P = platesList(), L = [...new Set(P.flatMap((a) => [a, ...P.map((b) => round2(a + b))]))].sort((a, b) => a - b);
+  if (L.some((v) => Math.abs(v - w) < 0.02)) return null;
+  const lo = L.filter((v) => v < w).pop() ?? null, hi = L.find((v) => v > w) ?? null; return { lo, hi, over: hi == null };
+}
 /** v0.10.251 · La paire du dessus remplace-t-elle une charge qui n'existe pas ? Moitié plus lourd au plus (ou +1 kg, +2,5 lb). Haltères seulement : sur une machine, le premier cran est le plus léger possible. */
-export const upOk = (name, w, hi) => hi > 0 && (catalogOf(name)?.equip !== 'd' || hi <= Math.max(w * 1.5, w + (U() === 'lb' ? 2.5 : 1)) + 1e-6);
+export const upOk = (name, w, hi) => hi > 0 && ((catalogOf(name)?.equip !== 'd' && !plateOnly(name)) || hi <= Math.max(w * 1.5, w + (U() === 'lb' ? 2.5 : 1)) + 1e-6);
 /** v0.10.313 · Conseillé trop léger pour ses haltères (2 kg, une seule paire de 5) : une liste dit « très léger », pas une charge qu'on n'a pas. La séance dit quoi prendre. */
 export const tooLight = (name, w) => { const n = w > 0 && catalogOf(name)?.equip === 'd' ? nearLoad(name, w) : null; return !!n && !n.over && !n.lo && !upOk(name, w, n.hi); };
 /** Une seule paire : l'écart vaut la paire. */
@@ -1442,7 +1486,8 @@ function lastUnit() {
 let LASTU: { from: string; to: string; a: Map<string, string>; b: Map<string, string> } | null = null;
 /** Ce qui porte une charge prévue : exercices du programme, charges retenues, séance en cours, crans des machines. */
 const loadsOf = () => new Map<string, any>([...(S.templates || []).flatMap((t) => (t.exercises || []).map((x, i): [string, any] => [`t${t.id}/${x.id ?? i}/${x.name}`, x])), ...Object.entries<any>(S.library || {}).filter(([, l]) => l && typeof l === 'object').map(([k, l]): [string, any] => [`l${k}`, l]),
-  ...(S.active?.items || []).map((it, i): [string, any] => [`a${S.active.id ?? ''}/${i}/${it.name}`, it]), ...Object.entries<any>(S.steps || {}).filter(([, p]) => p && typeof p === 'object').map(([k, p]): [string, any] => [`s${k}`, p])]);
+  ...(S.active?.items || []).map((it, i): [string, any] => [`a${S.active.id ?? ''}/${i}/${it.name}`, it]), ...Object.entries<any>(S.steps || {}).filter(([, p]) => p && typeof p === 'object').map(([k, p]): [string, any] => [`s${k}`, p]),
+  ...(S.active?.src || []).map((x, i): [string, any] => [`c${S.active.id ?? ''}/${i}/${x.name}`, x]), ...(S.off || []).flatMap((e) => e.x.flatMap((x, i) => x.p.flatMap((p, j) => (['was', 'now'] as const).filter((k) => p[k]).map((k): [string, any] => [`o${e.id}/${i}/${j}/${k}`, p[k]]))))]);
 const loadsNow = () => new Map([...loadsOf()].map(([k, o]): [string, string] => [k, JSON.stringify(Object.fromEntries(['w', 'inc', 'pre', 'w0', 'base', 'back', 's', 'o', 'l'].filter((f) => o[f] !== undefined).map((f) => [f, o[f]])))]));
 /** v0.9.70 · convertit les charges d'un jeu de données (état de l'app, copie du compte) dans l'unité voulue ;
     sert aussi à la synchro : deux appareils réglés différemment sont ramenés à la même unité avant d'être réunis. */
@@ -1457,6 +1502,8 @@ export function convertData(S, to) {
   // v0.10.108 : la charge d'avant à rattraper (pre) change d'unité avec le reste (sinon +18 kg par séance ou rattrapage figé)
   for (const t of S.templates || []) for (const x of t.exercises || []) { x.inc = inc(x.inc); x.w = plan(x.w, x.inc); if (x.pre != null) x.pre = plan(x.pre, x.inc); }
   for (const k of Object.keys(S.library || {})) { const l = S.library[k]; if (!l || typeof l !== 'object') continue; l.inc = inc(l.inc); l.w = plan(l.w, l.inc); if (l.pre != null) l.pre = plan(l.pre, l.inc); }
+  for (const x of S.active?.src || []) { x.inc = inc(x.inc); x.w = plan(x.w, x.inc); if (x.pre != null) x.pre = plan(x.pre, x.inc); }
+  for (const e of S.off || []) for (const x of e.x || []) { x.inc = inc(x.inc); for (const p of x.p || []) for (const o of [p.was, p.now]) if (o) for (const k of ['w', 'pre']) if (o[k] != null) o[k] = plan(o[k], x.inc); }   // v0.10.318
   for (const p of Object.values<any>(S.steps || {})) { const c = (v) => { const r = round2(v * f); return to === 'lb' || round2(r * LB) === round2(v) ? r : Math.round(v * f * 1000) / 1000; }; if (p?.s) p.s = c(p.s); if (p?.o) p.o = c(p.o); if (p?.l) p.l = p.l.map(c); }   // v0.10.238
   for (const s of S.sessions || []) for (const r of s.results || []) { r.w = hist(r.w); for (const l of r.log || []) l.w = hist(l.w); }
   if (S.active?.items) for (const it of S.active.items) { it.inc = inc(it.inc); it.w = plan(it.w, it.inc); if (it.w0 != null) it.w0 = plan(it.w0, it.inc); if (it.base != null) it.base = plan(it.base, it.inc); if (it.back != null) it.back = plan(it.back, it.inc); if (it.pre != null) it.pre = plan(it.pre, it.inc); if (it.up0) it.up0 = { ...it.up0, w: plan(it.up0.w, it.inc) }; for (const l of it.log || []) l.w = hist(l.w); }
@@ -1633,7 +1680,7 @@ export function nutritionAdvice(base = nutritionAdviceBase) {
   return adv?.adj && !plusOn() ? { lock: 1, tone: 'info', text: ownAdvice(adv.adj), action: 'plan-go', label: tr('Revoir mon objectif') } : adv;
 }
 /** Sans Forme+ : ce qui se passe et quoi faire, sans nouveau chiffre. Jamais « mange moins » à qui veut perdre : sans plancher affiché, ce serait risqué. */
-const sore = () => careZones().some((z) => ['lowback', 'hip', 'knee', 'ankle'].includes(z.z)), frail = () => profileOf().age >= 70 || !!mamaMode() || !!comeback() || afterLeft() > 0, noWalk = () => sore() || frail();   // dos, hanche, genou, cheville à ménager : pas « marche plus »
+const sore = () => careZones().some((z) => ['lowback', 'hip', 'knee', 'ankle'].includes(z.z)), frail = () => profileOf().age >= 70 || !!mamaMode() || !!cutOf() || afterLeft() > 0, noWalk = () => sore() || frail();   // dos, hanche, genou, cheville à ménager : pas « marche plus »
 const ownAdvice = (k: string) => (k === 'fast' && frail() ? tr('Ton poids monte plus vite que prévu. Garde tes repas et tes protéines, et allonge plutôt la durée de ton objectif.')
   : (k === 'loss' || k === 'up') && noWalk() ? tr(k === 'loss' ? 'Ton poids ne descend pas comme prévu, alors que tu tiens tes calories. Le calcul de départ est une estimation : allonge plutôt la durée de ton objectif.' : sore() ? 'Ton poids monte doucement ces dernières semaines. Tu pourras bouger un peu plus quand ta douleur sera passée.' : 'Ton poids monte doucement ces dernières semaines. Garde tes habitudes : on refait le point dans deux semaines.')
   : k === 'gain' ? tr('Ton poids ne monte pas comme prévu, alors que tu tiens tes calories. Le calcul de départ est une estimation, et tu dépenses sans doute un peu plus : une collation de plus par jour peut suffire.')

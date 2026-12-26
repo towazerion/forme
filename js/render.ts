@@ -1,3 +1,4 @@
+import { syncSign } from './plusui.ts';
 import { inSess, syncMini } from './pace.ts';
 import { newsNew } from './news.ts';
 import { AFTER, TITLES, VIEWS } from './consts.ts';
@@ -186,6 +187,7 @@ function syncMe() {
   f.setAttribute('aria-label', tr('Chercher dans Forme'));
   const bell = $('#notif-bell') && !$('#notif-bell').hidden;
   f.hidden = inSess() || !!UI.summary || !!UI.rank || !S.onboarded; f.classList.toggle('two', !!bell);
+  syncSign(inSess() || !!UI.summary || !!UI.rank);
   fitTitle();
   const l = esc(((S.settings.name || '').trim()[0] || '?').toUpperCase()), k = `${l}|${S.settings.av || ''}|${(S.settings.avPhoto || '').length}`;
   if (b.dataset.l !== k) { b.innerHTML = avatar('me', S.settings.name, true); b.dataset.l = k; }   // ma photo, Lumi ou mon initiale (profile.ts)

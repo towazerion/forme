@@ -92,7 +92,7 @@ export const FICHES: Fiche[] = [
     p: ['Une à deux semaines sans séance changent très peu de chose. Plus la pause est longue, plus la force baisse, surtout après 65 ans, mais elle revient plus vite qu\'elle n\'a été construite.',
       'Le piège, c\'est de reprendre ses anciennes charges dès le premier jour : tendons et muscles ont besoin de quelques séances.',
       'Commence plus léger, avec une série de moins, et remonte à chaque séance réussie. Après une maladie, une opération ou un accouchement : attends le feu vert médical.'],
-    app: 'Après 10 jours sans musculation, Forme allège la séance puis remonte tes charges toute seule.',
+    app: 'Après 10 jours sans musculation, Forme allège la séance puis remonte tes charges toute seule. Tu peux garder tes charges d\'avant, pour une séance ou pour toujours.',
     src: [['Halonen et coll., 2024', 'https://pubmed.ncbi.nlm.nih.gov/39364857/'], ['Bosquet et coll., 2013', 'https://pubmed.ncbi.nlm.nih.gov/23347054/']] },
   { id: 'douleur', ic: 'shield', cat: 'rest', t: 'Douleur : continuer ou arrêter ?', s: 'Le muscle qui brûle, oui. L\'articulation qui pique, non.',
     p: ['La brûlure dans le muscle en fin de série est normale et s\'arrête avec l\'effort.',

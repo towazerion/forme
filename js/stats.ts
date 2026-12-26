@@ -1,8 +1,10 @@
-import { plusDot, plusOn, plusTag } from './plus.ts';
+import { plusTag, plusDot } from './plusui.ts';
+import { plusOn } from './plus.ts';
 import { reviewDoors } from './review.ts';
 import { waterTxt } from './water.ts';
 import { actCounts } from './rank.ts';
 import { formeProg } from './day.ts';
+import { focusOf, focusPull } from './focus.ts';
 import { calm } from './duo.ts';
 import { buildProgram, profileOf, progTouched } from './plan.ts';
 import { ROUTINES } from './mobdata.ts';
@@ -10,7 +12,7 @@ import { LOC, getLang, nf, pl, tr } from './i18n.ts';
 import { WHO_MIN } from './consts.ts';
 import { bestHeartWeek } from './cardio.ts';
 import { cloudCache } from './cloud.ts';
-import { timed, $, MUSCLES, S, U, UI, actsOf, addDays, catalogOf, daysBetween, dk, esc, fmtDate, foodStatus, fromKey, fromKg, groupOf, kcalGoalOf, kcalOf, mealsOf, muscleBadge, muscleColor, protOf, round1, toKg, weekStart, z2, round2, BU, bwv, distT, lenV, LEN, DU, norm } from './core.ts';
+import { ALSO, timed, $, MUSCLES, S, U, UI, actsOf, addDays, catalogOf, daysBetween, dk, esc, fmtDate, foodStatus, fromKey, fromKg, groupOf, kcalGoalOf, kcalOf, mealsOf, muscleBadge, muscleColor, protOf, round1, toKg, weekStart, z2, round2, BU, bwv, distT, lenV, LEN, DU, norm } from './core.ts';
 import { MEASURES } from './progress.ts';
 import { repsOf, shortGroup, streak } from './session.ts';
 import { social } from './social.ts';
@@ -34,6 +36,7 @@ export const fmtTons = (kgs) => (U() === 'lb' ? `${nf(Math.round(fromKg(kgs)))} 
 export const MUSCLE_RANGE = {
   'Pectoraux': [10, 20], 'Dos': [10, 20], 'Quadriceps': [8, 18], 'Ischios': [6, 14], 'Fessiers': [6, 16],
   'Épaules': [8, 16], 'Biceps': [6, 16], 'Triceps': [6, 16], 'Arr. d\'épaule': [4, 12], 'Abdos': [4, 12], 'Mollets': [6, 14],
+  'Avant-bras': [4, 12], 'Cou': [4, 8],   // v0.10.318
 };
 /** v0.9.70 · les muscles qui aident un mouvement polyarticulaire comptent pour une demi-série
     (un développé travaille aussi les triceps, un tirage les biceps, un squat les fessiers). */
@@ -47,6 +50,7 @@ export function setCredit(name, sets) {
   if (!g || !sets) return [];
   const k = shortGroup(g), out: [string, number][] = [[k, sets]];
   for (const h of SECONDARY[catalogOf(name)?.pattern] || []) if (h !== k) out.push([h, sets / 2]);
+  const c = catalogOf(name)?.name; if (ALSO[c]) out.push([ALSO[c], sets]); else if (/^curl inversé/i.test(c || '')) out.push(['Biceps', sets / 2]);   // v0.10.318 : porter ou se suspendre fait travailler la poigne ; un curl inversé, le biceps aussi
   return out;
 }
 export function muscleSets(from, to = dk()) {
@@ -70,12 +74,15 @@ export function programGroups() {
 /* v0.9.42 · objectifs par muscle (mode avancé) : priorité (plus de séries), normal, entretien (le minimum),
    et ce que le programme prévoit par semaine, pour ajuster d'un geste. */
 export const PRIO = { up: ['Priorité', 'plus de séries pour le faire grossir'], norm: ['Normal', 'la fourchette conseillée'], keep: ['Entretien', 'le minimum pour garder ce que tu as'] };
+/** Le choix fait pour ce groupe : les priorités du programme (js/focus.ts), sinon l'ancien réglage du mode avancé, tant qu'il n'a pas été repris. */
+export const prioNow = (g: string) => (focusOf(S.settings.profile?.focus) ? focusPull(g) : (S.settings.advanced && S.settings.musclePrio?.[g]) || null);
 export function muscleRange(g) {
-  const [lo0, hi0] = MUSCLE_RANGE[g] || [6, 14], p = S.settings.advanced ? S.settings.musclePrio?.[g] : null;
+  if (g === 'Cou') return [2, 4];   // v0.10.318 : léger pour tout le monde, le même plafond que les priorités (focus.ts) ; jamais « ajoute une série »
+  const [lo0, hi0] = MUSCLE_RANGE[g] || [6, 14], p = prioNow(g);
   // v0.9.70 : un débutant progresse avec moins de séries (environ 60 %), un intermédiaire avec un peu moins qu'un confirmé
   const lvl = S.settings.profile?.level, f = lvl === 'new' ? [0.6, 0.7] : lvl === 'adv' ? [1, 1] : [0.8, 0.9];
   const lo = Math.max(2, Math.round(lo0 * f[0])), hi = Math.round(hi0 * f[1]);   // v0.9.47 : priorité ignorée (mais gardée) hors mode avancé
-  return p === 'up' ? [Math.round(lo * 1.3), Math.round(hi * 1.2)] : p === 'keep' ? [Math.max(2, Math.round(lo / 2)), lo] : [lo, hi];
+  return p === 'up' ? [Math.round(lo * 1.3), Math.round(hi * 1.2)] : p === 'keep' ? [Math.max(2, Math.round(lo / 2)), lo] : p === 'less' ? [Math.max(2, Math.round(lo / 2)), hi] : [lo, hi];   // less : les autres muscles, quand un but est choisi, gardent au moins l'entretien
 }
 /** Séries par semaine prévues par le programme : chaque séance de la rotation revient perWeek / (séances de la rotation) fois. */
 export function plannedSets() {
@@ -89,7 +96,7 @@ export function plannedSets() {
 /** Exercices du programme (rotation) qui travaillent ce muscle. */
 export const muscleExercises = (g) => S.templates.filter((t) => t.rotation && !t.cardio).flatMap((t) => t.exercises.filter((x) => groupOf(x.name) && shortGroup(groupOf(x.name)) === g).map((x) => ({ t, x })));
 export function openMuscle(g) {
-  const n = muscleWeekly(7)[g] || 0, P = plannedSets()[g] || 0, [lo, hi] = muscleRange(g), cur = S.settings.musclePrio?.[g] || 'norm';
+  const n = muscleWeekly(7)[g] || 0, P = plannedSets()[g] || 0, [lo, hi] = muscleRange(g), now = prioNow(g), cur = now === 'up' || now === 'keep' ? now : 'norm';
   const exs = muscleExercises(g);
   const adv = P < lo ? 'add' : P > hi ? 'cut' : null;
   UI.mvOpen = g;
@@ -128,7 +135,7 @@ export function lowMuscles(sets, groups) {
   // v0.10.309 : programme construit par Forme et suivi jusqu'au bout : rien n'est « un peu juste » (le bilan du lundi disait au même moment « Rien à changer »). Une séance manquée ou un programme à soi : on le dit toujours. Malade ou en pause (calm) : aucun compte à tenir
   // Des séries retirées à la main, ou un muscle mis en priorité, comptent comme un choix à soi
   const B = formeProg() && !progTouched() ? buildProgram(profileOf()) : null, less = !B || S.templates.some((t) => t.rotation && t.exercises?.some((x) => (B.find((b) => b.name === t.name)?.exercises.find((y) => norm(y.name) === norm(x.name))?.sets || 0) > x.sets));
-  const adv = !!S.settings.advanced, due = less ? null : plannedSets(); return groups.filter((g) => (sets[g] || 0) < Math.min(muscleRange(g)[0], due && !(adv && S.settings.musclePrio?.[g] === 'up') ? due[g] || 0 : Infinity));
+  const adv = !!S.settings.advanced, due = less ? null : plannedSets(), P = programGroups(); return groups.filter((g) => (!['Avant-bras', 'Cou'].includes(g) || P.includes(g)) && (sets[g] || 0) < Math.min(muscleRange(g)[0], due && !(adv && !focusOf(S.settings.profile?.focus) && S.settings.musclePrio?.[g] === 'up') ? due[g] || 0 : Infinity));
 }
 export const MV_SPANS: [number, string][] = [[7, '7 jours'], [28, '4 semaines'], [84, '12 semaines']];
 export function muscleVolumeCard() {
@@ -139,10 +146,10 @@ export function muscleVolumeCard() {
   const max = Math.max(22, ...groups.map((g) => Math.max(sets[g] || 0, muscleRange(g)[1] + 2, S.settings.advanced ? plannedSets()[g] || 0 : 0)));
   const adv = !!S.settings.advanced, plan = adv ? plannedSets() : {};
   const row = (g) => {
-    const n = sets[g] || 0, [lo, hi] = muscleRange(g), pr = S.settings.musclePrio?.[g];
+    const n = sets[g] || 0, [lo, hi] = muscleRange(g), pr = prioNow(g);
     const st = n === 0 ? 'none' : n < lo ? 'low' : n > hi ? 'high' : 'ok';
     const full = Object.keys(MUSCLES).find((m) => shortGroup(m) === g);
-    const inner = `${muscleBadge(full, 26)}<span class="mv-name">${esc(tr(g))}${adv && pr && pr !== 'norm' ? `<small class="mv-pr ${pr}">${tr(PRIO[pr][0])}</small>` : ''}</span>
+    const inner = `${muscleBadge(full, 26)}<span class="mv-name">${esc(tr(g))}${pr === 'up' || pr === 'keep' ? `<small class="mv-pr ${pr}">${tr(PRIO[pr][0])}</small>` : ''}</span>
       <span class="mv-bar"><i class="mv-zone" style="left:${(lo / max) * 100}%;width:${((hi - lo) / max) * 100}%"></i><i class="mv-fill" style="width:${(n / max) * 100}%"></i>${adv && plan[g] != null ? `<i class="mv-plan" style="left:${Math.min(100, (plan[g] / max) * 100)}%"></i>` : ''}</span>
       <b class="mv-n">${n}<span class="sr-only"> ${tr(pl(n) ? 'séries' : 'série')}, ${tr('conseillé : {a} à {b}', { a: lo, b: hi })}</span></b>`;
     return adv ? `<button class="mv-row as-btn ${st}" style="--mc:${muscleColor(full)}" data-action="mv-open" data-g="${esc(g)}">${inner}</button>` : `<div class="mv-row ${st}" style="--mc:${muscleColor(full)}">${inner}</div>`;

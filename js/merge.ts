@@ -17,7 +17,7 @@ type Side = 'local' | 'remote';
 /** Listes dont la clé n'est pas un id : une pesée ou une mesure par jour, des règles par date de début. */
 const PATH_KEYS: Record<string, string> = { weights: 'date', measures: 'date', 'cycle.periods': 's' };
 /** Listes à garder dans l'ordre des dates après la fusion (deux appareils ont pu ajouter chacun les leurs). */
-const SORT_BY: Record<string, string> = { sessions: 'date', weights: 'date', measures: 'date', 'cycle.periods': 's' };
+const SORT_BY: Record<string, string> = { sessions: 'date', weights: 'date', measures: 'date', off: 'd', 'cycle.periods': 's' };
 
 /** Sans base, ces listes ne se réunissent pas élément par élément (deux programmes différents ne font pas un programme). */
 const WHOLE_WITHOUT_BASE = ['templates'];
@@ -104,12 +104,16 @@ export function merge3(base, local, remote, prefer: Side = 'local', path = '') {
   // v0.10.315 : l'essai offert a commencé le jour le plus ancien des deux (un deuxième téléphone, ou une ancienne version qui l'a oublié, n'en redonne pas un)
   if (path === 'settings.plus' && isObj(local) && isObj(remote)) return plusOf(base, local, remote);
   if (path === 'settings.plusPop') return popOf(local, remote);
+  // v0.10.318 : la hausse offerte de la semaine, prise sur un téléphone, ne se redonne pas sur l'autre : le jour le plus récent
+  if (path === 'settings.plusGift' && typeof local === 'string' && typeof remote === 'string') return local > remote ? local : remote;
   if (base !== undefined && same(base, local)) return remote;
   // v0.10.237 : un produit scanné se prend en entier (les valeurs vont ensemble : 80 kcal pour 40 g, pas pour 30), le plus récent des deux
   // v0.10.238 : les crans d'une machine aussi (un écart de 5 et un départ de 2 pris de deux piles n'existent nulle part)
   if (path.startsWith('steps.') && isObj(local) && isObj(remote) && !same(base, remote)) return prefer === 'local' ? local : remote;
   // v0.10.278 : l'ancien programme et son nombre de séances vont ensemble
   if (path === 'settings.prevProg' && isObj(local) && isObj(remote) && !same(base, remote)) return prefer === 'local' ? local : remote;
+  // v0.10.318 : les priorités aussi (un but d'un appareil et les muscles de l'autre n'iraient pas ensemble)
+  if (path === 'settings.profile.focus' && isObj(local) && isObj(remote) && !same(base, remote)) return prefer === 'local' ? local : remote;
   // v0.10.311 : le menu de la semaine se prend en entier, le dernier changement (deux menus mélangés ne tombent plus juste) ; ce qui est déjà parti aux courses se garde des deux côtés
   if (path === 'menu' && isObj(local) && isObj(remote) && !same(base, remote)) {
     const [a, b]: any[] = ((remote as any).at || 0) > ((local as any).at || 0) ? [remote, local] : [local, remote]; if (!isObj(b.sh)) return a;
@@ -118,7 +122,8 @@ export function merge3(base, local, remote, prefer: Side = 'local', path = '') {
     for (const d of Object.keys(b.sh)) for (const c of Object.keys(b.sh[d] || {})) if (!sh[d]?.[c] && !(a.sh && same(old[d]?.[c], b.sh[d][c]))) sh[d] = { ...(sh[d] || {}), [c]: b.sh[d][c] };
     return Object.keys(sh).length ? { ...a, sh } : a;
   }
-  if (/^scans\.\d+$/.test(path) && isObj(local) && isObj(remote) && !same(base, remote)) return (remote.at || 0) > (local.at || 0) ? remote : local;
+  // v0.10.318 : une note « sans l'app » modifiée des deux côtés : la dernière, en entier (avant et après vont ensemble)
+  if ((path === 'off' || /^scans\.\d+$/.test(path)) && isObj(local) && isObj(remote) && !same(base, remote)) return (remote.at || 0) > (local.at || 0) ? remote : local;
   if (base !== undefined && same(base, remote)) return local;
   if (path === 'settings.remind' && isObj(local) && isObj(remote)) return mergeRemind(isObj(base) ? base : undefined, local, remote, prefer, path);
   if (isObj(local) && isObj(remote)) return mergeObj(isObj(base) ? base : undefined, local, remote, prefer, path);

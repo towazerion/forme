@@ -1,3 +1,4 @@
+import { plusTag, plusDot } from './plusui.ts';
 import { afterLeft, careLoad, careZones, recovLeft, sickOn, zonesTxt } from './care.ts';
 import { CARDIO, heartBar, heartMinutes } from './cardio.ts';
 import { cycleRedFlag } from './cycle.ts';
@@ -10,9 +11,9 @@ import { goalsOn } from './lifts.ts';
 import { mamaMode, mamaModeAt, mamaNoGoal, mamaOn } from './mama.ts';
 import { hourTxt } from './meet.ts';
 import { isMinor, profileOf } from './plan.ts';
-import { plusAsk, plusDot, plusOn, plusTag } from './plus.ts';
+import { plusAsk, plusOn } from './plus.ts';
 import { pauseOn, weekLog, weekPaused } from './rank.ts';
-import { comeback, deloadDue, deloadOn, e1rm, shortGroup } from './session.ts';
+import { comeback, cutOf, deloadDue, deloadOn, e1rm, shortGroup } from './session.ts';
 import { MUSCLE_RANGE, cardioKm, counted, lowMuscles, monthStart, muscleRange, periodStats, plannedSets, programGroups, setCredit, yearToShare } from './stats.ts';
 import { buzz, ic, showSheet, srSay } from './ui.ts';
 /* Forme · review.ts (v0.10.311) : « Bilan du mois » et « Bilan de l'année » (Forme+).
@@ -108,7 +109,7 @@ export function monthSay(M: MonthDeep) {
 }
 /** Exercices de la rotation qui ne montent plus, d'après la règle de l'app (session.ts). Rien quand c'est l'app ou la santé qui retient les charges. */
 function stuckNow(): string[] {
-  if (calm() || comeback() || deloadOn() || recovLeft()) return [];
+  if (calm() || cutOf() || deloadOn() || recovLeft()) return [];
   const Z = careZones();
   return [...new Set<string>(S.templates.filter((t) => t.rotation).flatMap((t) => (t.exercises || []).map((x) => x.name)))].filter((n) => (!Z.length || !careLoad(n, Z).l) && stagnation(n));
 }

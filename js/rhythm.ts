@@ -23,7 +23,7 @@ const moved = (): 'prog' | 'goal' | '' => {
   return total() !== (S.settings.perWeek || 3) ? 'goal' : '';
 };
 /** Séries, repos, notes, progression ou enchaînements réglés à la main : le programme refait repart de ceux conseillés. */
-const tuned = () => {
+export const progTuned = () => {
   const B = new Map<string, any>(buildProgram(profileOf()).flatMap((t) => t.exercises.map((x) => [`${t.name}|${norm(x.name)}`, x] as [string, any])));
   return S.templates.some((t) => t.rotation && !t.cardio && t.exercises.some((x: any) => { const b = B.get(`${t.name}|${norm(x.name)}`); return !!b && (x.sets !== b.sets || x.rest !== b.rest || (x.prog || 'auto') !== 'auto' || !!x.tech || !!x.ss || (!!x.note && noteOf(x) !== cueOf(x.name))); }));
 };
@@ -38,7 +38,7 @@ function paint() {
   $('#sheet-title').textContent = tr('Mon rythme');
   $('#sheet-body').innerHTML = `<div class="section-label" style="margin:2px 0 8px">${tr(R.mine || p.cardio === 'none' || !p.cardio ? 'Séances par semaine' : p.cardio === 'main' ? 'Séances par semaine (cardio et renforcement)' : 'Séances de muscu par semaine')}</div>${chips('days', R.mine ? [1, 2, 3, 4, 5, 6, 7] : [2, 3, 4, 5, 6], R.days)}
     ${R.mine ? '' : `<div class="section-label" style="margin:16px 0 8px">${tr('Temps par séance')}</div>${chips('minutes', [...new Set([...MIN, p.minutes])].sort((a, b) => a - b), R.minutes, ' min')}`}
-    <div class="rh-say">${build ? `<p>${ic('dumbbell')}<span>${tr(ch ? 'Ton programme deviendra : {x}.' : 'Ton programme : {x}.', { x: `<b>${[...new Set(L.map((t) => esc(tr(t.name))))].join(' · ')}</b>` })}</span></p>${ch ? `<p class="small muted">${progTouched() ? `${tr('Les exercices que tu as changés ou ajoutés seront remplacés.')} ` : tuned() ? `${tr('Séries, repos et notes reviennent à ceux que l\'app conseille.')} ` : ''}${tr(mamaKcal() != null ? 'Tes charges suivent, et tes calories s\'ajustent à ton activité.' : 'Tes charges suivent, tes calories ne changent pas.')}</p>` : ''}`
+    <div class="rh-say">${build ? `<p>${ic('dumbbell')}<span>${tr(ch ? 'Ton programme deviendra : {x}.' : 'Ton programme : {x}.', { x: `<b>${[...new Set(L.map((t) => esc(tr(t.name))))].join(' · ')}</b>` })}</span></p>${ch ? `<p class="small muted">${progTouched() ? `${tr('Les exercices que tu as changés ou ajoutés seront remplacés.')} ` : progTuned() ? `${tr('Séries, repos et notes reviennent à ceux que l\'app conseille.')} ` : ''}${tr(mamaKcal() != null ? 'Tes charges suivent, et tes calories s\'ajustent à ton activité.' : 'Tes charges suivent, tes calories ne changent pas.')}</p>` : ''}`
     : `<p class="small muted">${n ? tr(pl(n) ? 'Ton programme garde ses {n} séances : seul ton objectif de la semaine change.' : 'Ton programme garde sa séance : seul ton objectif de la semaine change.', { n }) : tr('Seul ton objectif de la semaine change.')}</p>`}</div>
     <button class="primary block big" data-action="rh-go" style="margin-top:14px" ${mv ? '' : 'disabled'}>${build ? tr('Adapter mon programme') : tr(pl(total()) ? 'Viser {n} séances par semaine' : 'Viser {n} séance par semaine', { n: total() })}</button>
     <button class="plain block" data-action="days-open" style="margin-top:6px">${tr('Choisir mes jours')}</button>`;

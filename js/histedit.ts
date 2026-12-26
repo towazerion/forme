@@ -121,7 +121,7 @@ export function edResults(items: EdItem[], before = S.sessions, tplId?: string) 
     const px = S.templates.find((t) => t.id === tplId)?.exercises?.find((y) => norm(y.name) === norm(x.name)), top = log[0].w, tech = px?.tech === 'topset' && log.length > 1 && top > 0 && log.slice(1).every((l) => l.w === backoffW({ ...px, w: top })) ? 'topset' : undefined;
     const r = logOutcome({ tech, sets: log.length, reps: aim, w: log[0].w, w0: b?.w ?? null, bw: x.bw, log });
     const prev = bestWeight(x.name, before), record = r.o !== 'fail' && !!r.w && prev != null && topW({ w: r.w, reps: aim, log }) > prev + 0.01;   // v0.10.309 : une ancienne charge revenue à 79,999 lb après un changement d'unité ne fait pas un record
-    out.push({ ...(b && b.outcome !== 'skip' ? b : { next: 'same' }), nx: undefined, name: x.name, sets: log.length, reps: aim, w: r.w || null, outcome: r.o, actual: r.o === 'done' ? null : r.actual, record, log });
+    out.push({ ...(b && b.outcome !== 'skip' ? b : { next: 'same' }), nx: undefined, name: x.name, sets: log.length, reps: aim, w: r.w || null, outcome: r.o, actual: r.o === 'done' ? null : r.actual, record, log, ...(b?.kp && r.o === 'fail' ? { kp: undefined, wait: b.nx } : {}) });
   }
   return out;
 }
@@ -172,7 +172,7 @@ export function reNext(old, s) {
   for (const o of old.results || []) {
     if (!o.outcome || o.outcome === 'skip') continue;
     // v0.10.285 : le même exercice deux fois dans la séance : chaque résultat se compare au sien, pas toujours au premier ; l'un des deux retiré, on ne devine pas
-    const nm = (x) => norm(x.name) === norm(o.name), was0 = old.results.filter(nm), now0 = s.results.filter(nm), r = was0.length < 2 ? now0[0] : now0.length === was0.length ? now0[was0.indexOf(o)] : undefined; if (r === o) continue;
+    const nm = (x) => norm(x.name) === norm(o.name), was0 = old.results.filter(nm), now0 = s.results.filter(nm), r = was0.length < 2 ? now0[0] : now0.length === was0.length ? now0[was0.indexOf(o)] : undefined; if (r === o) continue; if (r) delete r.cx;   // ce que le coach aurait décidé est à relire (plusui.ts)
     const moved = !r || r.outcome === 'skip' || r.w !== o.w || r.outcome !== o.outcome;   // la correction compte-t-elle pour la suite ?
     const later = S.sessions.some((x) => x !== s && x.date >= s.date && (x.date > s.date || x.end > s.end) && x.results?.some((y) => norm(y.name) === norm(o.name) && y.outcome !== 'skip'));
     if (later) continue;
@@ -187,7 +187,9 @@ export function reNext(old, s) {
     }
     // exercice retiré, cycle, séance allégée, fourchette relevée, exercice tenu enceinte : on ne devine pas, on prévient
     if (!r || r.outcome === 'skip' || !Array.isArray(o.nx) || o.pz || s.soft || s.deload || s.recov || s.back || o.next === 'range' || (pregInfo(s.date) && timed(o.name))) { kept ||= moved; continue; }
-    const next = (x) => { const p = nextPrescription({ ...x, day: s.date, coach: o.next, name: r.name, first: o.next === 'calib', hold: hold0 || careLoad(r.name).l > 0, gentle, w: r.w, reps: r.reps, fails: o.next === 'deload' ? 1 : Math.max(0, (x.fails || 0) - (o.outcome === 'fail' ? 1 : 0)), outcome: r.outcome, actual: r.actual, log: r.log, cz: careLoad(r.name).hit, prog: S.settings.advanced ? x.prog : undefined });
+    // « Raté » saisi par erreur au retour d'une pause, charges gardées : corrigé, la hausse qui attendait (session.ts, it.kp) revient. Pas si la charge corrigée est plus légère, ni si elle dépasse cette hausse : c'est elle qui compte
+    const wait = o.outcome === 'fail' && Array.isArray(o.wait) && o.wait[1] > 0 && (r.outcome === 'done' || r.outcome === 'easy') && (r.w || 0) >= (o.w || 0) - 0.01 && ((o.wait[0] || 0) > (r.w || 0) + 0.01 || (Math.abs((o.wait[0] || 0) - (r.w || 0)) < 0.01 && o.wait[1] > (r.actual ?? r.reps))) && !hold0 && !careLoad(r.name).l ? o.wait : null; if (wait) r.kp = 1;
+    const next = (x) => { if (wait) return { w: wait[0], reps: wait[1], fails: 0, kind: (wait[0] || 0) > (r.w || 0) + 0.01 ? 'weight' : 'reps' } as any; const p = nextPrescription({ ...x, day: s.date, coach: o.next, name: r.name, first: o.next === 'calib', hold: hold0 || careLoad(r.name).l > 0, gentle, w: r.w, reps: r.reps, fails: o.next === 'deload' ? 1 : Math.max(0, (x.fails || 0) - (o.outcome === 'fail' ? 1 : 0)), outcome: r.outcome, actual: r.actual, log: r.log, cz: careLoad(r.name).hit, prog: S.settings.advanced ? x.prog : undefined });
       if (p.w === x.w && p.reps === x.reps && (p.fails || 0) === (x.fails || 0) && p.kind === r.next) { r.nx = o.nx; held = true; return null; }   // rien ne change : la suite prévue reste écrite, une autre correction pourra encore compter
       return o.next === 'weight' && r.outcome !== 'fail' && r.w >= o.w && p.w < x.w ? null : p; };
     const same = (x) => (x.w ?? null) === (o.nx[0] ?? null) && x.reps === o.nx[1], mine = (S.templates.find((t) => t.id === s.tplId)?.exercises || []).filter((y) => norm(y.name) === norm(r.name)), ref = mine.find(same) || mine[0];
@@ -207,7 +209,7 @@ export function reNext(old, s) {
       const from = [asStrong(x, ...(o.nx as [number, number])), asStrong(x, o.w, o.actual ?? o.reps)]; if (!from.some((f) => f.w === x.w && f.reps === x.reps)) continue;
       const was = { w: x.w, reps: x.reps, fails: x.fails, limit: x.limit, pre: x.pre }; asNow(x, { ...r, min: ref?.min, max: ref?.max }, last); undo.push(() => Object.assign(x, was));
     }
-    if (done) undo.push(() => { r.nx = o.nx; r.next = o.next; if (o.rise) r.rise = 1; else delete r.rise; }); else if (moved && (ref?.pre || (ref && !same(ref)) || (!ref && lib && !same(lib)))) kept = true;
+    if (done) undo.push(() => { r.nx = o.nx; r.next = o.next; if (o.rise) r.rise = 1; else delete r.rise; if (wait) delete r.kp; }); else if (moved && (ref?.pre || (ref && !same(ref)) || (!ref && lib && !same(lib)))) kept = true;
   }
   const back = goalsBack();
   if (undo.length || back || held) save();
