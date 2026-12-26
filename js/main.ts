@@ -54,7 +54,7 @@ import { ACTIONS_COMEBACK, offerFull, setEase } from './comeback.ts';
 import { ACTIONS_OFF, offDate, offLeave, offPick, offSheet, offTyped } from './offapp.ts';
 import { ACTIONS_PROG } from './proglib.ts';
 import { ACTIONS_THEME } from './theme.ts';
-import { TRIAL_DAYS, ACTIONS_PLUS, plusAsk, plusHello, plusNudge, plusOn, plusSoon, trialStart } from './plus.ts';
+import { TRIAL_DAYS, ACTIONS_PLUS, roomFor, plusAsk, plusHello, plusNudge, plusOn, plusSoon, trialStart } from './plus.ts';
 import { ACTIONS_MENU } from './menu.ts';
 import { ACTIONS_SPEND } from './spend.ts';
 import { ACTIONS_REVIEW } from './review.ts';
@@ -1271,7 +1271,11 @@ export const ACTIONS = {
   // (sans go(), qui referme l'éditeur : on tombait sur la liste)
   'tpl-edit': (el) => { closeSheet(); if (UI.tab !== 'settings') UI.backTab = UI.tab; UI.progOpen = true; UI.openX = null; UI.rank = false; UI.tab = 'settings'; UI.editTpl = tplById(el.dataset.id) ? el.dataset.id : null; render(true, 'fwd'); },
   'tpl-turn': (el) => { const t = tplById(UI.editTpl); if (!t || !moveRotation(t, +el.dataset.d)) return; buzz(8); save(); render(); },
-  'cx-open': () => { UI.cx = null; openCustomEx(); },
+  // v0.10.327 : 3 fiches en gratuit (exceptions : plus.ts › roomPass)
+  'cx-open': () => {
+    const f = UI.pickFor, P = UI.picked, go = () => { UI.pickFor = f; UI.picked = P; UI.cx = null; openCustomEx(); };
+    if (roomFor('custom')) go(); else plusAsk('custom', go);
+  },
   'cx-set': (el) => { const v = $('#cx-name')?.value; if (typeof v === 'string') UI.cx.name = v; UI.cx[el.dataset.k] = el.dataset.v; buzz(6); openCustomEx(); },
   'cx-save': () => {
     if (!UI.cx) return; const was = UI.cx.edit, name = saveCustomEx(); if (!name) { toast(tr('Donne-lui un nom')); return; }

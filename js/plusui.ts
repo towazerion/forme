@@ -10,7 +10,7 @@ import { lfIdeas, lfNow, wmLive } from './menu.ts';
 import { inSess } from './pace.ts';
 import { periodAt } from './period.ts';
 import { COMPOUND, isMinor, profileOf } from './plan.ts';
-import { TRIAL_DAYS, coachDid, freeTry, openPlus, paid, plusOn, plusQuiet, trialLeft, waits } from './plus.ts';
+import { FREE_MAX, madeN, roomPass, TRIAL_DAYS, coachDid, freeTry, openPlus, paid, plusOn, plusQuiet, trialLeft, waits } from './plus.ts';
 import type { PlusKey } from './plus.ts';
 import { recOf } from './recipes.ts';
 import { render } from './render.ts';
@@ -37,6 +37,8 @@ const leftTxt = (n = trialLeft()) => tr(n <= 1 ? 'dernier jour' : 'encore {n} jo
     Dans un moment calme : ni cadenas ni teinte réservée, un simple mot (toucher ne surprend pas) ; pendant les jours offerts, rien. */
 export const plusTag = (cls = '') => { const s = plusState(); return s === 'paid' || (s === 'trial' && plusCalm()) ? '' : plusCalm() ? ` <span class="plus-tag calm ${cls}">Forme+</span>` : ` <span class="plus-tag ${s} ${cls}">${s === 'free' ? `${ic('lock')}Forme+` : tr('Offert')}</span>`; };
 /** La même chose dans une barre à choix étroite : un petit cadenas, ou un point pendant les jours offerts. */
+/** v0.10.327 · sur le bouton qui crée : « 2/3 » avant la limite, l'étiquette Forme+ une fois atteinte. */
+export const roomTag = (k: keyof typeof FREE_MAX, small = false) => { const n = madeN(k), m = FREE_MAX[k]; return plusState() !== 'free' || !n || roomPass(k) ? '' : n >= m ? (small ? plusDot() : plusTag()) : ` <small class="room-n" aria-label="${tr('{n} sur {m}', { n, m })}">${n}/${m}</small>`; };
 export const plusDot = () => { const s = plusState(); return s === 'paid' || (s === 'trial' && plusCalm()) ? '' : plusCalm() ? '<i class="plus-dot calm">Forme+</i>' : `<i class="plus-dot ${s}" role="img" aria-label="${s === 'free' ? 'Forme+' : tr('Offert')}">${s === 'free' ? ic('lock') : ''}</i>`; };
 /** Une fonction Forme+ là où le gratuit s'arrête : une ligne fermée, qui mène à l'offre. Rien quand ce n'est pas le moment. */
 export const plusLine = (k: PlusKey, txt: string, cls = '') => (plusOn() || plusCalm() ? '' : `<button class="plus-line ${cls}" data-action="plus-see" data-k="${k}"><span class="grow">${txt}</span>${plusTag()}${ic('chevR', 'chev')}</button>`);

@@ -7,6 +7,7 @@ import { cycleRedFlag, cycleWater, cycleLate } from './cycle.ts';
 import { mamaKcal, postInfo, pregGain, mamaNoGoal, mamaQuiet, mamaMode } from './mama.ts';
 import { advisedNutrition, cueOf, isMinor, kcalBounds, noDeficit, profileOf } from './plan.ts';
 import { plusOn } from './plus.ts';
+import { roomTag } from './plusui.ts';
 import { sickOn, careZones, afterLeft, neckNo, neckShut, NECK_NO } from './care.ts';
 import { LOC, getLang, nf, own, pl, tr } from './i18n.ts';
 import { roundTo, liveW, cutOf } from './session.ts';
@@ -28,7 +29,7 @@ import type { State, UiState } from './types.ts';
 
 export const KEY = 'forme.v3';
 /** Version de l'app, affichée en bas du Profil : majeure.mineure.correctif (à monter à chaque mise en ligne ; la construction en tire la VERSION du service worker). */
-export const APP_VERSION = '0.10.326';
+export const APP_VERSION = '0.10.327';
 export const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 
 /** Premier élément qui correspond (typé comme un champ : value, checked, dataset… sont disponibles). */
@@ -644,7 +645,7 @@ export function openExPicker(keep = false) {
     <input id="ex-q" enterkeyhint="search" aria-label="${tr('Rechercher un exercice')}" type="search" placeholder="${tr('Rechercher (presse, curl, dos…)')}" autocomplete="off" style="margin-top:10px">
     <div id="ex-filts">${exFiltersHTML()}</div>
     <div id="ex-list" class="food-list tall">${exListHTML()}</div>
-    <button class="block" data-action="cx-open" style="margin-top:10px">${tr('Exercice perso')}</button>
+    <button class="block" data-action="cx-open" style="margin-top:10px">${tr('Exercice perso')}${roomTag('custom')}</button>
     ${UI.pickFor == null && tplById(UI.editTpl) ? `<button class="primary block" id="ex-done" data-action="sheet-close" style="margin-top:6px">${pickedTxt()}</button>` : ``}`;
   showSheet(); fillDemos();
 }

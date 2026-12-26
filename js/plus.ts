@@ -39,7 +39,7 @@ import { buzz, closeSheet, toast } from './ui.ts';
      Avec un compte, il attend que le compte soit relu : l'autre téléphone l'a peut-être déjà montré. Rien n'est envoyé : les jours sont dans S.settings.plusPop.
    S.settings.plus = { on, plan: 'year' | 'month', since: jour du premier départ, at: heure du dernier changement (fusion entre appareils), trial: premier jour offert (le plus ancien gagne) }. */
 
-export type PlusKey = 'coach' | 'unblock' | 'focus' | 'session' | 'away' | 'cycle' | 'programs' | 'level' | 'circuits' | 'run' | 'tech' | 'kcal' | 'phrase' | 'left' | 'menu' | 'recipes' | 'spend' | 'curves' | 'muscles' | 'month' | 'year' | 'photos' | 'theme';
+export type PlusKey = 'coach' | 'unblock' | 'focus' | 'session' | 'away' | 'cycle' | 'programs' | 'level' | 'circuits' | 'run' | 'tech' | 'kcal' | 'phrase' | 'left' | 'menu' | 'recipes' | 'spend' | 'curves' | 'muscles' | 'month' | 'year' | 'photos' | 'theme' | 'custom' | 'goals' | 'myrec';
 export const PLUS_PRICE = { month: 7.99, year: 39.99 };
 export const TRIAL_DAYS = 30;
 /** Dans l'ordre de l'écran. s : en une ligne (listes) ; d : en une phrase (l'offre ouverte depuis cette fonction) ; a : l'action qui l'ouvre. */
@@ -47,6 +47,7 @@ export const PLUS: { k: PlusKey; g: 'coach' | 'train' | 'food' | 'look' | 'style
   { k: 'coach', g: 'coach', ic: 'up', t: 'Le coach monte tes charges', s: 'Quand, de combien, et pourquoi', d: 'Après chaque séance, il décide quand monter, de combien, et te dit pourquoi.', a: ['coach-open'] },
   { k: 'unblock', g: 'coach', ic: 'swap', t: 'Débloquer un exercice', s: 'Alléger, changer ou relancer', d: 'Un exercice n\'avance plus : le coach allège, change ou relance, en un appui.', a: ['goto', { tab: 'progress', p: 'strength' }] },
   { k: 'focus', g: 'coach', ic: 'target', t: 'Mes priorités', s: 'Carrure, bras, fessiers, avant-bras…', d: 'Choisis ce que tu veux développer : ton programme penche de ce côté, sans rallonger tes séances.', a: ['fo-open'] },
+  { k: 'goals', g: 'coach', ic: 'flag', t: 'Cinq objectifs de charge', s: 'Au lieu de 2 à la fois', d: 'Vise jusqu\'à 5 charges à la fois, avec ton avancée et une date estimée. 2 sont gratuits.', a: ['goto', { tab: 'progress', p: 'strength' }] },
   { k: 'session', g: 'train', ic: 'zap', t: 'Séance sur mesure', s: 'Selon ton temps et tes muscles du jour', d: 'Ton temps, tes muscles du jour, ton matériel : la séance est prête, avec tes charges.', a: ['sm-open'] },
   { k: 'away', g: 'train', ic: 'home', t: 'La même séance ailleurs', s: 'Adaptée à la maison ou à l\'hôtel', d: 'Ta séance du jour, adaptée à ce que tu as chez toi ou à l\'hôtel.', a: ['away-open'] },
   { k: 'cycle', g: 'train', ic: 'activity', t: 'Cycles de 8 et 12 semaines', s: 'Volume, force, puis une semaine légère', d: 'Volume, force, puis une semaine légère : ta force est comparée au début et à la fin.', a: ['period-open'] },
@@ -55,11 +56,13 @@ export const PLUS: { k: PlusKey; g: 'coach' | 'train' | 'food' | 'look' | 'style
   { k: 'circuits', g: 'train', ic: 'clock', t: 'Tous les circuits', s: '{c} au lieu de 8', d: 'Les {c} circuits guidés : intense, abdos, fessiers, haltères, kettlebell. 8 restent gratuits.', a: ['ci-list'] },
   { k: 'run', g: 'train', ic: 'steps', t: 'La course après 30 min', s: 'Endurance et fractionné', d: 'Endurance ou fractionné : l\'app monte les paliers quand tu es prêt. « De zéro à 30 min » reste gratuit.', a: ['prog-go'] },
   { k: 'tech', g: 'train', ic: 'sliders', t: 'Techniques avancées', s: 'Drop set, repos-pause, progression au choix', d: 'Drop set, repos-pause, et ta règle de progression pour chaque exercice. En mode avancé.', a: ['prog-go'] },
+  { k: 'custom', g: 'train', ic: 'plus', t: 'Exercices perso sans limite', s: 'Au lieu de 3', d: 'Crée tous les exercices qui te manquent, avec leur muscle et leur matériel. 3 sont gratuits, et ceux que tu as déjà restent.', a: ['ex-browse'] },
   { k: 'kcal', g: 'food', ic: 'scale', t: 'Calories ajustées', s: 'Après 2 à 3 semaines de pesées', d: 'Quand ton poids ne suit plus le plan, le coach te dit de combien changer tes calories. Tu valides.', a: ['goto', { tab: 'food' }] },
   { k: 'phrase', g: 'food', ic: 'chat', t: 'Un repas en une phrase', s: '« 2 œufs, 80 g de riz, une pomme »', d: 'Écris tout ton repas d\'un coup : il est compté en un appui.', a: ['meal-add'] },
   { k: 'left', g: 'food', ic: 'food', t: 'Que manger maintenant ?', s: 'Des idées avec ce qu\'il te reste', d: 'Des idées qui tombent juste dans les calories et les protéines qu\'il te reste.', a: ['lf-open'] },
   { k: 'menu', g: 'food', ic: 'calendar', t: 'Menu de la semaine', s: 'Selon ton objectif, avec les courses', d: 'Tes repas de la semaine selon ton objectif et ton régime, et la liste de courses.', a: ['wm-open'] },
   { k: 'recipes', g: 'food', ic: 'bulb', t: 'Toutes les recettes', s: '{r} pour ton régime, au lieu de {f}', d: 'Les {r} recettes de ton régime, avec les étapes et la liste de courses. {f} restent gratuites.', a: ['rc-open'] },
+  { k: 'myrec', g: 'food', ic: 'plus', t: 'Tes recettes sans limite', s: 'Au lieu de 5', d: 'Écris toutes tes recettes, avec les calories par portion. 5 sont gratuites, et celles que tu as déjà restent.', a: ['rc-open'] },
   { k: 'spend', g: 'food', ic: 'flame', t: 'Ta vraie dépense', s: 'Après 3 à 5 semaines de repas et de pesées', d: 'Ce que tu dépenses par jour, calculé avec tes repas et ta balance, pas avec une formule.', a: ['sp-open'] },
   { k: 'curves', g: 'look', ic: 'progress', t: 'Tes courbes depuis le début', s: 'Au lieu des 3 derniers mois', d: 'Ta force, exercice par exercice, depuis ta toute première séance.', a: ['goto', { tab: 'progress', p: 'strength' }] },
   { k: 'muscles', g: 'look', ic: 'target', t: 'Muscles à la loupe', s: 'Tes séries sur 4 et 12 semaines', d: 'Tes séries par muscle sur 4 et 12 semaines. En mode avancé, un objectif pour chacun.', a: ['goto', { tab: 'progress', p: 'muscles' }] },
@@ -82,6 +85,7 @@ export const PLUS_VS: [string, string, string, string][] = [
   ['steps', 'La course', 'Endurance et fractionné, palier par palier', 'de zéro à 30 min'],
   ['sliders', 'Techniques avancées', 'Drop set, repos-pause, et ta règle de progression par exercice', 'superset, série au max et top set'],
   ['progress', 'Tes progrès', 'Courbes depuis le début, muscles à la loupe, bilans, avant / après', 'tout l\'historique, tes records, 3 mois de courbes'],
+  ['plus', 'Ce que tu crées', 'Exercices et recettes sans limite, 5 objectifs de charge', '3 exercices, 5 recettes, 2 objectifs à la fois'],
   ['palette', 'Les couleurs', 'Sept thèmes, et le tien', 'les couleurs d\'origine, clair ou sombre'],
 ];
 /** Ce que Forme garde gratuit, dit en clair sur l'écran de l'offre. */
@@ -105,6 +109,12 @@ export const trialOn = (today = dk()) => !paid() && (!S.settings.plus?.trial || 
 /** v0.10.317 · la version gratuite, essayée pendant les jours offerts : tout se comporte comme après l'essai, et on revient d'un appui. Les jours continuent de compter. */
 export const freeTry = (today = dk()) => !paid() && freeFrom(today) && trialLeft(today) > 0;
 export const plusOn = (today = dk()) => paid() || trialOn(today);
+/** v0.10.327 · ce qu'on crée soi-même : combien en gratuit. Seule la création d'un de plus est arrêtée ; ce qui existe se voit, se modifie et sert toujours, et en supprimer un libère une place. */
+export const FREE_MAX = { custom: 3, goals: 2, myrec: 5 };
+export const madeN = (k: keyof typeof FREE_MAX) => (k === 'custom' ? Object.keys(S.customEx || {}).length : k === 'goals' ? (Array.isArray(S.goals) ? S.goals : []).filter((g: any) => g && typeof g.x === 'string' && g.r > 0 && !g.done).length : (Array.isArray(S.recipes) ? S.recipes : []).length);
+/** Jamais d'arrêt en séance, en notant une séance passée ou en recopiant son programme (on doit pouvoir écrire ce qu'on fait), ni quand on se soigne (l'exercice vient peut-être d'un kiné) : ni offre, ni étiquette. */
+export const roomPass = (k: keyof typeof FREE_MAX) => inSess() || plusHealth() || (k === 'custom' && ['session', 'hist', 'off', 'ob'].includes(UI.pickFor));
+export const roomFor = (k: keyof typeof FREE_MAX) => plusOn() || madeN(k) < FREE_MAX[k] || roomPass(k);
 /** Départ de l'essai, une fois pour toutes : fin de la présentation, première ouverture de la 0.10.315 pour qui est déjà là, compte retrouvé sur un nouveau téléphone. Rend vrai s'il vient de partir.
     Une date un peu dans le futur reste (c'est peut-être CE téléphone qui retarde, et la plus ancienne gagne partout) ; très loin dans le futur, l'horloge était fausse : on repart d'aujourd'hui. */
 export function trialStart(today = dk()) {

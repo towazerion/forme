@@ -2,6 +2,8 @@ import { tr } from './i18n.ts';
 import { $, S, U, UI, addDays, catalogOf, daysBetween, dk, esc, fmtDate, fromKg, incU, kg, norm, num, round1, round2, save, timed, toKg, uid, pct } from './core.ts';
 import { mamaHold, lost } from './mama.ts';
 import { exHistory, setsOfResult } from './progress.ts';
+import { plusAsk, roomFor } from './plus.ts';
+import { roomTag } from './plusui.ts';
 import { render } from './render.ts';
 import { celebrate, roundTo } from './session.ts';
 import { buzz, closeSheet, ic, showSheet, toast } from './ui.ts';
@@ -58,7 +60,7 @@ export function exGoalRow(name: string) {
   const g = goalsOn().find((x) => !x.done && norm(x.x) === norm(name)), assisted = /assist/i.test(name);
   if (assisted) return '';
   return g ? `<button class="ex-memo" data-action="lg-open" data-id="${esc(g.id)}">${ic('target')}<span class="grow">${tr('Objectif')}${tr(' :')} ${aimTxt(g)} · ${pct(goalState(g).pct)}</span>${ic('chevR', 'chev')}</button>`
-    : `<button class="ex-memo" data-action="lg-new" data-name="${esc(name)}">${ic('target')}<span class="grow"><span class="muted">${tr('Fixer un objectif')}</span></span>${ic('chevR', 'chev')}</button>`;
+    : `<button class="ex-memo" data-action="lg-new" data-name="${esc(name)}">${ic('target')}<span class="grow"><span class="muted">${tr('Fixer un objectif')}</span>${roomTag('goals')}</span>${ic('chevR', 'chev')}</button>`;
 }
 /** Proposition : environ 8 % au-dessus du meilleur récent, au palier de l'exercice, pour des reps du milieu de fourchette. */
 export function suggestGoal(name: string) {
@@ -115,7 +117,7 @@ export function checkGoals(party = true) {
   return n;
 }
 export const ACTIONS_LIFTS: Record<string, (el: any) => any> = {
-  'lg-new': (el) => openGoal('', el.dataset.name),
+  'lg-new': (el) => { const x = el.dataset.name, go = () => openGoal('', x); if (roomFor('goals')) go(); else plusAsk('goals', go); },   // v0.10.327 : 2 à la fois en gratuit
   'lg-open': (el) => openGoal(el.dataset.id),
   'lg-save': () => { const was = !!UI.lgE?.id, g = saveGoal(num($('#lg-w')?.value), num($('#lg-r')?.value)); if (!g) return; closeSheet(); buzz(20); if (checkGoals()) { render(); return; } render(); toast(tr(was ? 'Objectif modifié' : 'Objectif fixé : {x}', { x: aimTxt(g) })); },
   'lg-del': (el) => { const g = goalsOn().find((x) => x.id === el.dataset.id); if (!g) return; S.goals = goalsOn().filter((x) => x !== g); save(); closeSheet(); render(); toast(tr('Objectif supprimé'), () => { S.goals = [...goalsOn(), g]; save(); render(); }); },

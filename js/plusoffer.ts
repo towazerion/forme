@@ -37,7 +37,7 @@ const FOR: Record<string, string[]> = {
 };
 const goalNow = () => S.settings.goal || S.settings.profile?.goal || '';
 /** Ce qu'on ne met pas en avant quand les charges sont tenues (grossesse, zone à ménager, convalescence…) ; malade ou un signe d'alerte : aucune séance non plus ; enceinte ou après une naissance : ni calories ni dépense. */
-const notNowK = () => (!plusHealth() ? [] : ['coach', 'unblock', 'cycle', 'level', 'focus', 'circuits', 'run', 'tech', ...(sickOn() || mamaAlert() ? ['session', 'away', 'programs'] : []), ...(mamaMode() ? ['kcal', 'spend'] : [])]);
+const notNowK = () => (!plusHealth() ? [] : ['coach', 'unblock', 'cycle', 'level', 'focus', 'circuits', 'run', 'tech', 'goals', ...(sickOn() || mamaAlert() ? ['session', 'away', 'programs'] : []), ...(mamaMode() ? ['kcal', 'spend'] : [])]);
 export const plusBest = (n = 4) => { const L = plusList(), no = notNowK(); return [...new Set([...(FOR[goalNow()] || FOR.muscle), ...(no.length ? ['menu', 'recipes', 'curves', 'month'] : [])])].filter((k) => !no.includes(k)).map((k) => L.find((x) => x.k === k)).filter(Boolean).slice(0, n) as typeof PLUS; };
 /** De la musculation au programme, ou déjà faite : sinon (quelqu'un qui ne fait que courir), on ne lui parle pas de ses charges. */
 const lifts = () => S.templates.some((t) => t.rotation && t.exercises?.length) || S.sessions.some((s) => s.results?.length);
@@ -170,9 +170,9 @@ export function plusRows(): Row[] {
 export function moreRows(): Row[] {
   const L = plusList(), no = [...notNowK(), ...(fragile() ? ['kcal', 'spend'] : [])], top = plusRows().map((r) => r[0]), c = plusTxt('{c}'), r = plusTxt('{r}'), f = plusTxt('{f}');
   const R: [PlusKey, Row][] = [['coach', ['Qui monte tes charges', tr('Toi'), tr('Le coach')]], ['unblock', ['Exercice qui bloque', tr('Signalé'), true]], ['focus', ['Tes priorités', false, true]], ['level', ['Passer au niveau suivant', false, true]],
-    ['session', ['Séance sur mesure', false, true]], ['away', ['La même séance ailleurs', false, true]], ['programs', ['Programmes tout prêts', '3', plusTxt('{n}')]], ['cycle', ['Cycles de 8 et 12 semaines', false, true]], ['circuits', ['Circuits guidés', '8', c]],
+    ['session', ['Séance sur mesure', false, true]], ['away', ['La même séance ailleurs', false, true]], ['programs', ['Programmes tout prêts', '3', plusTxt('{n}')]], ['cycle', ['Cycles de 8 et 12 semaines', false, true]], ['custom', ['Exercices perso', '3', tr('Illimité')]], ['goals', ['Objectifs de charge', '2', '5']], ['circuits', ['Circuits guidés', '8', c]],
     ['run', ['Course après 30 min : endurance, fractionné', false, true]], ['tech', ['Drop set, repos-pause, progression au choix', false, true]],
-    ['kcal', ['Objectif de calories', tr('De départ'), tr('Ajusté')]], ['spend', ['Ta vraie dépense', false, true]], ['menu', ['Menu et courses', tr('1 jour'), tr('7 jours')]], ['recipes', ['Recettes', f, r]], ['phrase', ['Un repas en une phrase', false, true]], ['left', ['Que manger maintenant ?', tr('1 idée'), tr('Toutes')]],
+    ['kcal', ['Objectif de calories', tr('De départ'), tr('Ajusté')]], ['spend', ['Ta vraie dépense', false, true]], ['menu', ['Menu et courses', tr('1 jour'), tr('7 jours')]], ['recipes', ['Recettes', f, r]], ['myrec', ['Tes recettes', '5', tr('Illimité')]], ['phrase', ['Un repas en une phrase', false, true]], ['left', ['Que manger maintenant ?', tr('1 idée'), tr('Toutes')]],
     ['curves', ['Courbes de force', tr('3 mois'), tr('Tout')]], ['muscles', ['Séries par muscle', tr('7 jours'), tr('12 sem.')]], ['month', ['Bilan du mois en détail', false, true]], ['year', ['Bilan de l\'année en détail', false, true]], ['photos', ['Photos avant / après', tr('Côte à côte'), true]], ['theme', ['Thèmes de couleurs', false, true]]];
   return R.filter(([k, x]) => L.some((p) => p.k === k) && !no.includes(k) && !top.includes(x[0]) && !(k === 'recipes' && r === f)).map(([k, x]) => [x[0], x[1], x[2], L.find((p) => p.k === k)!.ic]);
 }

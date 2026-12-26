@@ -1,4 +1,4 @@
-import { plusTag, plusCount, plusGroup, foodDoors } from './plusui.ts';
+import { roomTag, plusTag, plusCount, plusGroup, foodDoors } from './plusui.ts';
 import { usualRow } from './mealtext.ts';
 import { pl, tr } from './i18n.ts';
 import { $, S, UI, dec, esc, fold, norm, num, round1, save, uid, U, dk, fday } from './core.ts';
@@ -7,7 +7,7 @@ import { AVOID, DIETS, SLOT_CODE, foodHits, slotNow, bigFoods } from './home.ts'
 import { pregInfo } from './mama.ts';
 import { easyOf, recTags, wmShopHTML } from './menu.ts';
 import { macroLine, openPortion } from './nutrition.ts';
-import { plusAsk, plusOn } from './plus.ts';
+import { plusAsk, plusOn, roomFor } from './plus.ts';
 import { RECIPES, contentOk, withContent } from './content.ts';
 import { buzz, ic, showSheet, srSay, toast } from './ui.ts';
 /* Forme · recipes.ts (v0.10.209) : recettes et liste de courses.
@@ -115,7 +115,7 @@ export function openRecipes() {
     <div class="ex-filt" id="rc-f" role="group" aria-label="${tr('Filtrer')}">${filt()}</div>
     ${d || av.length ? `<p class="small muted" style="margin:8px 2px 0">${tr('Selon ton plan : {x}', { x: [d, ...av].filter(Boolean).join(' · ') })}</p>` : ''}
     <div id="rc-list" class="food-list meals">${recListHTML()}</div>
-    <div class="grid2" style="margin-top:10px"><button class="tinted with-ic" data-action="rc-new">${ic('plus')}${tr('Ma recette')}</button><button class="tinted with-ic" data-action="shop-open">${ic('check')}${tr('Courses')}${n ? `\u00a0(${n})` : ''}</button></div>`;
+    <div class="grid2" style="margin-top:10px"><button class="tinted with-ic" data-action="rc-new">${ic('plus')}${tr('Ma recette')}${roomTag('myrec', true)}</button><button class="tinted with-ic" data-action="shop-open">${ic('check')}${tr('Courses')}${n ? `\u00a0(${n})` : ''}</button></div>`;
   showSheet();
 }
 const filt = () => FILT.map(([k, l]) => `<button class="chip ${(UI.rcF || '') === k ? 'on' : ''}" aria-pressed="${(UI.rcF || '') === k}" data-action="rc-f" data-v="${k}">${tr(l)}</button>`).join('');
@@ -155,7 +155,7 @@ export function openRecipe(id: string, n = 0) {
     ${!r.mine || (S.settings.avoid || []).length ? `<p class="small muted" style="margin:10px 0 0">${tr('Vérifie toujours l\'étiquette : un plat peut contenir des traces.')}</p>` : ''}
     ${lock ? `<button class="primary block big" data-action="rc-plus" data-id="${esc(id)}" style="margin-top:14px">${tr('Voir la recette')}${plusTag('on-btn')}</button>` : ''}
     <button class="${lock ? 'tinted block' : 'primary block big'}" data-action="rc-eat" data-id="${esc(id)}" style="margin-top:${lock ? 8 : 14}px">${tr('Ajouter à ma journée')}</button>
-    ${lock ? '' : `<div class="grid2 he-acts"><button class="tinted with-ic" data-action="rc-shop" data-id="${esc(id)}">${ic('check')}${tr('Aux courses')}</button><button class="tinted with-ic" data-action="rc-edit" data-id="${esc(id)}">${ic('sliders')}${tr(r.mine ? 'Modifier' : 'Adapter')}</button></div>`}
+    ${lock ? '' : `<div class="grid2 he-acts"><button class="tinted with-ic" data-action="rc-shop" data-id="${esc(id)}">${ic('check')}${tr('Aux courses')}</button><button class="tinted with-ic" data-action="rc-edit" data-id="${esc(id)}">${ic('sliders')}${tr(r.mine ? 'Modifier' : 'Adapter')}${r.mine ? '' : roomTag('myrec', true)}</button></div>`}
     <button class="plain block" data-action="rc-open">${tr('Toutes les recettes')}</button>`;
   showSheet();
 }
@@ -165,6 +165,11 @@ export function openRecEdit(id = '') {
   const r = id ? recOf(id) : null;
   UI.rcE = r ? { id: r.mine ? r.id : null, name: r.mine ? r.name : tr(r.name), n: r.n, ing: r.ing.map((x) => [...x]), steps: r.steps.map((s) => tr(s)).join('\n') } : { id: null, name: '', n: 2, ing: [], steps: '' };
   recEdit();
+}
+/** Une recette de plus à soi, écrite ou adaptée d'une des nôtres. v0.10.327 : 5 en gratuit ; le repas en cours reste (comme « Voir la recette »). */
+function makeRec(id = '') {
+  const T = UI.tray, slot = UI.mealSlot; if (roomFor('myrec')) return openRecEdit(id);
+  plusAsk('myrec', () => { if (T && !UI.tray) { UI.tray = T; UI.mealSlot = slot; } openRecEdit(id); });
 }
 function recEdit() {
   const e = UI.rcE; if (!e) return;
@@ -258,8 +263,8 @@ export const ACTIONS_REC: Record<string, (el: any) => any> = {
   'rc-eat': (el) => { const r = recOf(el.dataset.id); if (!r) return; const v = perPortion(r); openPortion({ name: r.mine ? r.name : tr(r.name), kcal: v.k, p: v.p, c: v.c, f: v.f, g: 0, ...(UI.rcQ?.id === r.id ? { q: UI.rcQ.q } : {}) }); },
   'rc-plus': (el) => { const id = el.dataset.id, T = UI.tray, slot = UI.mealSlot; plusAsk('recipes', () => { if (T && !UI.tray) { UI.tray = T; UI.mealSlot = slot; } openRecipe(id); }); },   // le jour et le moment du repas en cours restent
   'rc-shop': (el) => { const r = recOf(el.dataset.id); if (!r) return; if (!recOpen(r)) return ACTIONS_REC['rc-plus'](el); const n = shopAdd(r, UI.rcN?.id === r.id ? UI.rcN.n : r.n); buzz(12); toast(tr(pl(n) ? '{n} ingrédients ajoutés aux courses' : '{n} ingrédient ajouté aux courses', { n })); },
-  'rc-new': () => openRecEdit(),
-  'rc-edit': (el) => { const r = recOf(el.dataset.id); if (r && !recOpen(r)) return ACTIONS_REC['rc-plus'](el); openRecEdit(el.dataset.id); },   // essai fini, fiche encore ouverte
+  'rc-new': () => makeRec(),
+  'rc-edit': (el) => { const r = recOf(el.dataset.id); if (r && !recOpen(r)) return ACTIONS_REC['rc-plus'](el); if (r?.mine) openRecEdit(r.id); else makeRec(el.dataset.id); },   // essai fini, fiche encore ouverte
   'rc-en': (el) => { recRead(); UI.rcE.n = Math.min(20, Math.max(1, UI.rcE.n + +el.dataset.d)); UI.rcE.touched = 1; buzz(6); keep(); srSay(portTxt(UI.rcE.n)); },
   'rc-idel': (el) => { recRead(); UI.rcE.ing.splice(+el.dataset.i, 1); UI.rcE.touched = 1; buzz(6); keep(); },
   'rc-iadd': (el) => {

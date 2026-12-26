@@ -4820,3 +4820,5 @@ html.dark .skin i { background-color: #0b0b0e; } .skin.on i { box-shadow: 0 0 0 
 .skin-hue input::-moz-range-thumb { width: 28px; height: 28px; border: 0; border-radius: 50%; background: #fff; box-shadow: 0 2px 8px rgba(0, 0, 0, .35); }
 .skin-say { margin: 14px 0 0; text-align: center; text-wrap: balance; }
 .po-more .po-pill { white-space: nowrap; } @media (max-width: 22em) { .po-more .po-fold > .po-vs { padding: 0; } .po-more .po-pill { padding-inline: 7px; font-size: .75rem; } }
+.room-n { margin-left: 6px; font-size: .8125rem; font-weight: 600; color: var(--muted); }
+.po-more .po-vs td { white-space: normal; overflow-wrap: normal; }

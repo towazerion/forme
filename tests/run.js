@@ -13716,6 +13716,19 @@ test('thèmes (v0.10.326) : choisir demande Forme+, revenir est libre, le thème
   const low = [...T.SKINS.map((x) => [x.id, x.c[0]]), ...Array.from({ length: 36 }, (_, i) => [i * 10, T.mineCols(i * 10, 0)[0]])].filter(([, c]) => white(c) < 4.5).map(([k, c]) => `${k} ${white(c).toFixed(2)}`); expect(low, [], 'boutons :');
 }));
 
+test('limites (v0.10.327) : 3 exercices perso, 2 objectifs, 5 recettes en gratuit ; un de plus demande Forme+, le reste se modifie, supprimer libère ; jamais en séance, en notant le passé ni quand on se soigne', () => smKeepS(() => {
+  const cx = (n) => Object.fromEntries(Array.from({ length: n }, (_, i) => [`perso ${i}`, { name: `Perso ${i}`, g: 'Pectoraux', equip: 'm', pattern: 'iso' }])), lg = (n, done) => Array.from({ length: n }, (_, i) => ({ id: `g${i}`, x: 'Chest press', w: 90 + i, r: 5, at: today, s0: 50, ...(done ? { done: today } : {}) })), rc = (n) => Array.from({ length: n }, (_, i) => ({ id: `r${i}`, name: `R${i}`, n: 1, ing: [['Riz', 100, 130, 2, 28, 0]], steps: [] }));
+  const go = (plus, set, act, d = {}, more = () => {}) => { smGym({ plus }, {}); T.UI.pickFor = null; T.UI.plusFrom = ''; Object.assign(T.S, set); more(); const t = feuille311(() => (T.ACTIONS[act] || T.ACTIONS_REC[act])({ dataset: d })).t; T.UI.cx = T.UI.rcE = T.UI.lgE = null; return t === 'Forme+' ? 'offre' : t ? 'ouvert' : ''; };
+  expect([go(LOCK(), { customEx: cx(2) }, 'cx-open'), go(LOCK(), { customEx: cx(3) }, 'cx-open'), go(ON315(), { customEx: cx(9) }, 'cx-open'), go(LOCK(), { customEx: cx(9) }, 'cx-edit', { name: 'Perso 4' })], ['ouvert', 'offre', 'ouvert', 'ouvert'], 'exercices :');
+  for (const f of ['session', 'hist', 'off']) expect(go(LOCK(), { customEx: cx(9) }, 'cx-open', {}, () => { T.UI.pickFor = f; }), 'ouvert', `${f} :`); expect(go(LOCK(), { customEx: cx(9) }, 'cx-open', {}, () => MAL320['zone à ménager'](T.S)), 'ouvert', 'se soigner :');
+  expect([go(LOCK(), { goals: lg(1) }, 'lg-new', { name: 'Chest press' }), go(LOCK(), { goals: lg(2) }, 'lg-new', { name: 'Chest press' }), go(LOCK(), { goals: lg(6, true) }, 'lg-new', { name: 'Chest press' }), go(LOCK(), { goals: lg(4) }, 'lg-open', { id: 'g3' }), go(ON315(), { goals: lg(4) }, 'lg-new', { name: 'Chest press' })], ['ouvert', 'offre', 'ouvert', 'ouvert', 'ouvert'], 'objectifs :');
+  const app = T.RECIPES.map((x) => T.recOf(x.id)).find((x) => T.recOpen(x)).id; expect([go(LOCK(), { recipes: rc(4) }, 'rc-new'), go(LOCK(), { recipes: rc(5) }, 'rc-new'), go(LOCK(), { recipes: rc(5) }, 'rc-edit', { id: app }), go(LOCK(), { recipes: rc(8) }, 'rc-edit', { id: 'r7' }), go(ON315(), { recipes: rc(8) }, 'rc-new')], ['ouvert', 'offre', 'offre', 'ouvert', 'ouvert'], 'recettes :');
+  for (const [k, n, act, d] of [['goals', { goals: lg(3) }, 'lg-new', { name: 'Chest press' }], ['recipes', { recipes: rc(7) }, 'rc-new', {}]]) for (const why of ['enceinte', 'malade']) expect(go(LOCK(), n, act, d, () => MAL320[why](T.S)), 'ouvert', `${k}, ${why} :`);
+  expect(go(LOCK(), { goals: lg(3) }, 'lg-new', { name: 'Chest press' }, () => T.startSession(T.S.templates[0].id)), 'ouvert', 'objectif, en séance :'); T.S.active = null;
+  for (const [f, tag] of [[null, true], ['hist', false], ['session', false], ['off', false]]) { smGym({ plus: LOCK() }, {}); T.S.customEx = cx(5); T.UI.pickFor = f; expect(/Forme\+|5\/3/.test(T.roomTag('custom')), tag, `étiquette, ${f} :`); } T.UI.pickFor = null;
+  smGym({ plus: LOCK() }, {}); T.S.customEx = cx(2); expect([T.roomTag('custom').includes('2/3'), T.roomTag('goals')], [true, '']); T.S.customEx = cx(3); expect(/Forme\+/.test(T.roomTag('custom')), true); T.S.settings.plus = ON315(); expect(T.roomTag('custom'), '');
+}));
+
 (async () => {
   for (const [name, fn] of atests) {
     T.S = T.defaults(); T.S.onboarded = true; running = name;
