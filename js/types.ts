@@ -229,6 +229,7 @@ export interface Settings {
   goal?: string;
   remind?: any;          // rappel d'entraînement (agenda) ; picked : jours choisis par la personne (js/day.ts)
   plus?: { on: boolean; plan: 'year' | 'month'; since: string; at: number; trial?: string };   // v0.10.311 : Forme+ (js/plus.ts) ; v0.10.315 : trial = premier jour de l'essai offert
+  plusFree?: string;     // v0.10.317 : depuis ce jour, la personne regarde la version gratuite pendant ses jours offerts (à part de plus : ce choix ne doit jamais l'emporter sur un abonnement)
   plusSeen?: 'soon' | 'end';   // v0.10.315 : fin d'essai déjà annoncée sur l'accueil
   prevProg?: { ids: string[]; n: number };   // v0.10.278 : séances en rotation avant le dernier changement de programme
   goalAsk?: string;      // v0.10.276 : jour de la réponse à « Viser 2 par semaine ? »

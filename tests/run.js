@@ -12210,6 +12210,58 @@ test('essai (v0.10.316) : « Calories ajustées » et « Ta vraie dépense » se
   expect([kcal < T.TRIAL_DAYS - 3, spend < T.TRIAL_DAYS - 3], [true, true], `jour ${kcal} et jour ${spend} :`);
 });
 
+test('version gratuite à l\'essai (v0.10.317) : pendant les jours offerts, un appui ferme tout comme après l\'essai, un autre rend les jours, sans les allonger', () => smKeepS(() => {
+  smGym({ plus: over(3) }); const tap = (a) => feuille311(() => T.ACTIONS[a]({ dataset: {} })), sheet = () => feuille311(() => T.openPlus()).h, has = (h, a) => h.includes(`data-action="${a}"`), was = JSON.stringify(T.S.settings.plus);
+  expect([T.plusOn(), T.freeTry(), has(sheet(), 'plus-free'), has(sheet(), 'plus-back')], [true, false, true, false]);
+  tap('plus-back'); expect(T.plusOn(), true, 'rien à reprendre :'); tap('plus-free'); expect([T.plusOn(), T.trialOn(), T.freeTry(), T.paid(), T.trialLeft(), T.S.settings.plusFree, JSON.stringify(T.S.settings.plus)], [false, false, true, false, 27, today, was], 'l\'abonnement et sa date ne bougent pas :');
+  const h = sheet(); expect([has(h, 'plus-back'), has(h, 'plus-free'), has(h, 'plus-start')], [true, false, true], 'l\'offre, comme après l\'essai :'); expect(/version gratuite/.test(T.plusRowHTML()), true);
+  const rx = (d) => T.nextPrescription({ name: 'Développé couché barre', sets: 3, w: 50, reps: 8, min: 6, max: 10, fails: 0, inc: 2.5, outcome: 'done', log: [], ...(d ? { day: d } : {}) }).kind;
+  expect([T.recOpen(T.RECIPES.find((r) => !T.REC_FREE.has(r.id) && !T.easyOf(r.id))), rx(), rx(today)], [false, 'own', 'own'], 'recettes et charges :'); expect(rx(day(2)) !== 'own', true, 'une séance d\'avant, corrigée maintenant, reste comptée par le coach :');
+  T.S.settings.plus.trial = day(28); expect(T.trialCard(), '', 'aucune annonce de fin :'); T.S.settings.plus.trial = day(31); expect([T.trialCard(), T.freeTry(), T.plusOn(), has(sheet(), 'plus-back')], ['', false, false, false], 'essai fini, rien à reprendre :');
+  T.S.settings.plus.trial = day(3); tap('plus-back'); expect([T.plusOn(), T.freeTry(), T.trialLeft(), 'plusFree' in T.S.settings, JSON.stringify(T.S.settings.plus)], [true, false, 27, false, was]);
+  delete T.S.settings.plus; expect(has(sheet(), 'plus-free'), false, 'essai pas encore commencé, pas de bouton mort :'); T.S.settings.plusFree = today; expect(T.plusOn(), true, 'sans premier jour, on n\'enferme personne :');
+  T.S.settings.plus = over(3); T.S.settings.plusFree = T.addDays(today, 5); expect([T.plusOn(), T.freeTry(), T.plusOn(day(1))], [false, true, true], 'choisi avec une horloge en avance :');
+}));
+test('version gratuite à l\'essai (v0.10.317) : la séance du jour, comptée par le coach puis corrigée en version gratuite, garde sa hausse', () => smKeepS(() => {
+  const go = (free) => { const x = one315(over(3), { reps: 8 }); run315('done'); const s = T.S.sessions.at(-1), was = [x().w, x().reps]; if (free) T.S.settings.plusFree = today; const old = JSON.parse(JSON.stringify(s)), r = s.results[0]; r.log = r.log.map((l, i) => (i ? l : { ...l, reps: r.reps + 1 })); T.reNext(old, s); return [was, [x().w, x().reps], r.next]; };
+  const a = go(false), b = go(true); expect(b, a); expect(['weight', 'reps', 'range'].includes(b[2]), true);
+}));
+test('version gratuite à l\'essai (v0.10.317) : « Annuler » rend les jours ; la fonction demandée s\'ouvre au retour ; s\'abonner puis arrêter y met fin ; abonné, le bouton ne fait rien', () => smKeepS(() => {
+  smGym({ plus: over(3) }); const undo = annuler279(() => T.ACTIONS['plus-free']({ dataset: {} })); expect(T.plusOn(), false); undo(); expect([T.plusOn(), T.freeTry()], [true, false]);
+  smGym({ plus: over(3), plusFree: day(1) }); const f0 = globalThis.setTimeout, late = []; let n = 0; globalThis.setTimeout = (f) => late.push(f); try { feuille311(() => { T.plusAsk('menu', () => { n++; }); expect(n, 0); T.ACTIONS['plus-back']({ dataset: {} }); late.splice(0).forEach((f) => f()); }); } finally { globalThis.setTimeout = f0; } expect([n, T.plusOn()], [1, true]);
+  smGym({ plus: over(3), plusFree: day(2) }); n = 0; globalThis.setTimeout = (f) => late.push(f); try { feuille311(() => { T.plusAsk('menu', () => { n++; }); T.S.settings.plus.trial = day(31); T.ACTIONS['plus-back']({ dataset: {} }); late.splice(0).forEach((f) => f()); }); } finally { globalThis.setTimeout = f0; } expect([n, T.plusOn()], [0, false], 'essai fini feuille ouverte :'); T.S.settings.plus.trial = day(3);
+  T.S.settings.plusFree = today; feuille311(() => T.ACTIONS['plus-start']({ dataset: {} })); expect([T.paid(), T.S.settings.plusFree], [true, undefined]); feuille311(() => T.ACTIONS['plus-free']({ dataset: {} })); expect(T.S.settings.plusFree, undefined); T.S.settings.plusFree = today; expect([T.plusOn(), T.freeTry()], [true, false], 'un abonnement passe avant :');
+  feuille311(() => T.ACTIONS['plus-stop-ok']({ dataset: {} })); expect([T.paid(), T.trialOn(), T.S.settings.plusFree], [false, true, undefined]);
+}));
+test('version gratuite à l\'essai (v0.10.317) : avant 18 ans, la ligne du Profil reste pour revenir ; essai fini, elle disparaît comme avant', () => smKeepS(() => {
+  smGym({ plus: over(3), plusFree: today }, { age: 16 }); expect(/plus-open/.test(T.plusRowHTML()), true); T.S.settings.plus.trial = day(40); expect(T.plusRowHTML(), '');
+}));
+test('version gratuite à l\'essai (v0.10.317) : gardée à la réouverture, une valeur abîmée part ; entre deux appareils, celui qui a changé gagne ; un import n\'y touche pas', () => {
+  const P = (v) => T.sanitize({ ...JSON.parse(JSON.stringify(T.defaults())), settings: { ...T.defaults().settings, plus: over(3), plusFree: v } }).settings.plusFree; expect([P(today), P(true), P('2026-13-45'), P('hier')], [today, undefined, undefined, undefined]);
+  const p = (free, o = {}) => ({ settings: { plus: { ...over(3), ...o }, ...(free ? { plusFree: today } : {}) } }), m = (b, l, r, side) => { const x = T.keepPlus(b, l, r, T.merge3(b, l, r, side)).settings; return [x.plusFree, x.plus.on]; };
+  for (const side of ['local', 'remote']) expect([m(p(), p(1), p(), side), m(p(), p(), p(1), side), m(p(1), p(), p(1), side), m(p(1), p(1), p(), side), m(undefined, p(1), p(0, { on: true, at: 5 }), side)], [[today, false], [today, false], [undefined, false], [undefined, false], [today, true]], side);
+  T.S.settings.plus = over(3); T.S.sessions = [sess('a')]; const f = JSON.parse(JSON.stringify(T.S)); T.S.settings.plusFree = today; T.importState(f); expect(T.S.settings.plusFree, today, 'import :'); T.undoImport(); expect(T.S.settings.plusFree, today, 'annulé :'); T.importState(f); delete T.S.settings.plusFree; T.undoImport(); expect(T.S.settings.plusFree, undefined, 'repris entre-temps, puis annulé :'); f.settings.plusFree = today; T.importState(f); expect(T.S.settings.plusFree, undefined, 'celui du fichier :');
+});
+test('version gratuite à l\'essai (v0.10.317) : « Ta vraie dépense » ne parle plus des jours offerts pendant qu\'on regarde le gratuit', () => {
+  R311.put({ n: 9 }); T.S.settings.plus = over(28); const said = () => /jours offerts/.test(T.spendHTML().H); expect(said(), true); T.S.settings.plusFree = today; expect(said(), false);
+});
+atest('version gratuite à l\'essai (v0.10.317) : touchée avant de se connecter, elle n\'arrête jamais l\'abonnement du compte', async () => {
+  for (const back of [false, true]) {
+    cloudConf(); store.clear(); signedIn(); const acc = { ...T.defaults(), onboarded: true, sessions: [sess('a')] }; acc.settings.plus = { on: true, plan: 'year', since: day(20), at: Date.now() - 20 * 864e5, trial: day(50) };
+    const srv = backupServer({ data: JSON.parse(JSON.stringify(acc)), updated_at: '2026-12-13T09:00:00Z' }); T.S = T.defaults(); T.S.onboarded = true; T.trialStart(); T.ACTIONS['plus-free']({ dataset: {} }); if (back) T.ACTIONS['plus-back']({ dataset: {} });
+    await T.syncAfterSignIn(); T.S.settings.sound = false; T.save(); await T.backupNow(); expect([T.paid(), T.plusOn(), srv.row.data.settings.plus.on], [true, true, true], back ? 'puis reprise :' : 'touchée :');
+  }
+});
+atest('version gratuite à l\'essai (v0.10.317) : « Tout effacer » rouvre les jours offerts, avec ou sans compte ; un autre compte ne la reçoit pas', async () => {
+  const clear0 = T.PDB.clear, all0 = T.PDB.all, c0 = globalThis.confirm; T.PDB.clear = async () => {}; T.PDB.all = async () => []; globalThis.confirm = () => true;
+  try {
+    cloudConf(); store.clear(); signedIn(); const srv = backupServer(); fakeServer({ '/rest/v1/backups': () => [200, srv.row ? [srv.row] : []], '/rest/v1/rpc/put_backup': (b) => { srv.row = { data: JSON.parse(JSON.stringify(b.p_data)), vault: '', updated_at: '2026-12-13T10:00:01Z' }; return [200, srv.row.updated_at]; }, '/rest/v1/': () => [200, []], '/storage/v1/': () => [200, []] });
+    T.S = { ...T.defaults(), onboarded: true, owner: 'me', sessions: [sess('a')] }; Object.assign(T.S.settings, { plus: over(3), plusFree: today }); T.save(); await T.ACTIONS.reset(); expect([T.S.sessions.length, T.S.settings.plus.trial, T.S.settings.plusFree, srv.row.data.settings.plus.trial, srv.row.data.settings.plusFree], [0, day(3), undefined, day(3), undefined], 'avec compte :');
+    T.cloudForget(); T.S = { ...T.defaults(), onboarded: true, sessions: [sess('a')] }; Object.assign(T.S.settings, { plus: over(3), plusFree: today }); await T.ACTIONS.reset(); expect([T.S.sessions.length, T.S.settings.plus.trial, T.S.settings.plusFree], [0, day(3), undefined], 'sans compte :');
+    cloudConf(); store.clear(); signedIn(); backupServer(); T.S = T.defaults(); Object.assign(T.S, { onboarded: true, owner: 'autre' }); Object.assign(T.S.settings, { plus: over(3), plusFree: today }); await T.syncAfterSignIn(); expect([T.S.owner, T.S.settings.plusFree, T.plusOn()], ['me', undefined, true], 'autre compte :');
+  } finally { T.PDB.clear = clear0; T.PDB.all = all0; globalThis.confirm = c0; }
+});
+
 // v0.10.186 : un test asynchrone qui ne finit jamais (minuteur bloqué) faisait sortir Node en silence avec le code 0, sans résumé : la publication passait quand même
 let ended = false, running = '';
 process.on('exit', (code) => { if (!ended && code === 0) { console.log(`\n  ✗ tests interrompus : « ${running} » n'a jamais fini\n`); process.exitCode = 1; } });

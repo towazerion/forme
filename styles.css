@@ -4445,7 +4445,7 @@ button.card.plus-card { display: flex; align-items: center; gap: 12px; width: 10
 .plus-badge { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 12px; background: linear-gradient(145deg, var(--a1), var(--a2)); color: #15131b; font-size: 1.375rem; font-weight: 750; line-height: 1; padding-bottom: 2px; }
 .plus-top { display: flex; align-items: center; gap: 14px; margin: 0 0 6px; } .plus-top .lumi { flex: none; }
 .plus-top b { text-wrap: balance; display: block; font-size: 1.1875rem; font-weight: 750; line-height: 1.2; } .plus-top p { margin: 4px 0 0; font-size: 0.9375rem; line-height: 1.4; color: var(--muted); }
-.plus-also { margin: 14px 0 0; font-weight: 650; }
+.plus-also { margin: 14px 0 0; font-weight: 650; } .plus-back { margin: 14px 0 8px; }
 .plus-list, .plus-free ul { list-style: none; margin: 0; padding: 0; } .plus-row { display: flex; align-items: center; gap: 12px; padding: 7px 0; }
 .plus-row b { font-size: 0.9375rem; font-weight: 700; } .plus-row small { font-size: 0.8438rem; line-height: 1.4; color: var(--muted); }
 .plus-free { margin: 8px 0 0; } .plus-free summary { min-height: 42px; display: grid; place-items: center; } .plus-free li { display: flex; align-items: flex-start; gap: 10px; padding: 6px 0; font-size: 0.875rem; line-height: 1.4; } .plus-free li .ic { flex: none; width: 17px; height: 17px; margin: 1px 0 0; color: var(--green-ink); }

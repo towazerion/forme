@@ -6,7 +6,7 @@ import { nf, pl, tr } from './i18n.ts';
 import { goTo } from './main.ts';
 import { mamaKcal, mamaLately, mamaMode, mamaModeAt, mamaNoGoal, pregInfo } from './mama.ts';
 import { GOALS, advisedNutrition, bmr, isMinor, isObese, kcalFloor, noDeficit, profileOf } from './plan.ts';
-import { plusAsk, plusOn, plusTag, trialLeft } from './plus.ts';
+import { plusAsk, plusOn, plusTag, trialLeft, trialOn } from './plus.ts';
 import { chart } from './render.ts';
 import { buzz, closeSheet, ic, showSheet } from './ui.ts';
 
@@ -301,7 +301,7 @@ export function spendHTML() {
   else if (st.k === 'me') H = `${intro}${note('info', '', tr('Il manque ton âge et ta taille : ils servent à vérifier que le résultat tient debout.'))}<button class="primary block" data-action="pf-edit">${tr('Indiquer mon âge et ma taille')}</button>${how()}`;
   else if (st.k === 'odd') H = `${intro}${note('info', tr('Tes notes et ta balance ne vont pas ensemble.'), tr(st.r!.odd === 'low' ? 'D\'après elles, tu dépenserais à peine plus qu\'en restant au lit. Il manque sans doute des repas, des boissons ou de l\'huile dans tes notes.' : 'D\'après elles, tu dépenserais plus qu\'un sportif de haut niveau. Tes notes sont sans doute incomplètes, ou des portions comptées trop grandes.'), 'warn')}<p class="small muted sp-sub">${tr('Pas de chiffre plutôt qu\'un chiffre faux : note tout pendant une à deux semaines, il viendra.')}</p>${strip(b)}${todo()}${how()}`;
   else if (st.k === 'need') {
-    H = `${intro}${note('clock', st.need ? sNeed(st.need) : tr('Note tes repas et pèse-toi trois fois par semaine'), st.need ? `<small>${tr('Si tu notes tout d\'ici là, ton résultat arrive vers le {d}.', { d: day(st.need.at) })}${trialLeft() > 0 && trialLeft(st.need.at) === 0 ? ` ${tr('Ce sera après tes jours offerts : pour le voir, il faudra Forme+.')}` : ''}</small>` : '')}${late ? `<p class="small muted sp-sub">${late}</p>` : ''}${strip(b)}
+    H = `${intro}${note('clock', st.need ? sNeed(st.need) : tr('Note tes repas et pèse-toi trois fois par semaine'), st.need ? `<small>${tr('Si tu notes tout d\'ici là, ton résultat arrive vers le {d}.', { d: day(st.need.at) })}${trialOn() && trialLeft() > 0 && trialLeft(st.need.at) === 0 ? ` ${tr('Ce sera après tes jours offerts : pour le voir, il faudra Forme+.')}` : ''}</small>` : '')}${late ? `<p class="small muted sp-sub">${late}</p>` : ''}${strip(b)}
       <p class="small muted sp-sub">${tr('Un jour complet : tous tes repas notés, avec au moins le déjeuner et le dîner.')}</p>${todo()}${how()}`;
   } else if (!plusOn()) H = `${intro}<div class="sp-done">${ic('check')}<span><b>${tr('Ton résultat est prêt')}</b><small>${tr('Calculé du {a} au {b}', { a: day(st.r!.from), b: day(st.r!.end) })}</small></span></div>${spendMeans(st.r!, today).low ? note('heart', '', tr('Ton objectif est nettement sous ce que tu dépenses. Mange un peu plus : tu gardes ton muscle et ton énergie.'), 'warn') : ''}
       <button class="primary block" data-action="sp-see">${tr('Voir ma dépense')}${plusTag('on-btn')}</button>${strip(b, st.r)}${how()}`;

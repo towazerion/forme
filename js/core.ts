@@ -27,7 +27,7 @@ import type { State, UiState } from './types.ts';
 
 export const KEY = 'forme.v3';
 /** Version de l'app, affichée en bas du Profil : majeure.mineure.correctif (à monter à chaque mise en ligne ; la construction en tire la VERSION du service worker). */
-export const APP_VERSION = '0.10.316';
+export const APP_VERSION = '0.10.317';
 export const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 
 /** Premier élément qui correspond (typé comme un champ : value, checked, dataset… sont disponibles). */
@@ -954,6 +954,7 @@ export function sanitize(d) {
     // v0.10.166 : prénom, langue, thème, unité… qui ne sont pas du texte → valeur par défaut (un prénom abîmé bloquait tous les onglets)
     for (const k of ['name', 'lang', 'theme', 'unit', 'goal', 'kcalSince', 'seasonStart']) if (st[k] != null && typeof st[k] !== 'string') delete st[k];
     if (st.plus !== undefined) { const p = st.plus; if (!obj(p) || typeof p.on !== 'boolean') delete st.plus; else st.plus = { on: p.on, plan: p.plan === 'month' ? 'month' : 'year', since: /^\d{4}-\d\d-\d\d$/.test(p.since) ? p.since : '', at: Number.isFinite(+p.at) ? +p.at : 0, ...(day(p.trial) && p.trial >= '2026-01-01' && dk(fromKey(p.trial)) === p.trial ? { trial: p.trial } : {}) }; }   // v0.10.311 ; trial : v0.10.315
+    if (st.plusFree !== undefined && !(day(st.plusFree) && dk(fromKey(st.plusFree)) === st.plusFree)) delete st.plusFree;
     if (st.plusSeen !== undefined && !['soon', 'end'].includes(st.plusSeen)) delete st.plusSeen;
     if (st.prevProg !== undefined && !(obj(st.prevProg) && Array.isArray(st.prevProg.ids) && st.prevProg.ids.every((x) => typeof x === 'string'))) delete st.prevProg;
     if (st.badgesWon !== undefined) { if (!Array.isArray(st.badgesWon)) delete st.badgesWon; else if (!st.badgesWon.every((b) => typeof b === 'string')) st.badgesWon = st.badgesWon.filter((b) => typeof b === 'string'); }

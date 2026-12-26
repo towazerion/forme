@@ -74,7 +74,7 @@ export const SPOTS: Go[] = [
   ['trophy', 'Classement de la semaine', 'Amis', 'am-board', {}, 'ranking leaderboard place semaine amis'],
   ['swords', 'Duels et défis entre amis', 'Amis › Défis', 'am-tab', { k: 'challenges' }, 'duel challenge competition rejoindre lancer'],
   ['info', 'Quoi de neuf', 'Profil', 'news-open', {}, 'nouveaute version news mettre a jour mise a jour update'],
-  ['plus', 'Forme+', 'Profil', 'plus-open', {}, 'abonnement abonner payer prix tarif premium formule essai resilier arreter subscription subscribe price premium pro upgrade cancel'],
+  ['plus', 'Forme+', 'Profil', 'plus-open', {}, 'abonnement abonner payer prix tarif premium formule essai gratuit gratuite version resilier arreter subscription subscribe price premium pro upgrade cancel free trial'],
   ['zap', 'Séance sur mesure', 'Accueil › Autre séance', 'sm-open', {}, 'generer creer proposer muscles temps duree rapide courte personnalisee ia generate custom workout builder time today quick made for me'],
   ['bulb', 'Que manger maintenant ?', 'Nutrition', 'lf-open', {}, 'idee idees repas faim quoi manger ce soir midi reste calories proteines what to eat now meal ideas hungry dinner lunch left'],
   ['calendar', 'Menu de la semaine', 'Nutrition', 'wm-open', {}, 'planning repas dejeuner diner idees courses batch cooking preparer weekly menu meals prep groceries'],

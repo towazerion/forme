@@ -738,7 +738,7 @@ export function downLoad(it) {
 const RISES = ['weight', 'reps', 'range', 'max', 'limit'];   // « calib » (la toute 1re fois recale la charge proposée) : la mise en route, pour tous
 /** La suite d'un exercice : LE passage obligé (fin de séance, série ratée, séance corrigée). Avec Forme+, le coach. Sans : rien ne monte tout seul, une réussite garde ce qui vient d'être FAIT
     (la charge montée soi-même en séance, les reps en plus). La remontée vers les charges d'avant une coupure (x.pre) se calcule ensuite, dans finishSession : elle reste pour tous. */
-export function nextPrescription(it) { const p = coachNext(it), d = it.day || S.active?.date; return plusOn(d) || periodAt(d) ? p : ownNext(it, p); }   // d : le jour de la séance (finie après minuit le dernier jour de l'essai, ou corrigée plus tard, le coach la compte encore) ; un cycle commencé avec Forme+ va à son terme, exercices d'isolation compris
+export function nextPrescription(it) { const p = coachNext(it), d = it.day || S.active?.date; return plusOn(d) || periodAt(d) || RISES.includes(it.coach) ? p : ownNext(it, p); }   // coach : ce qu'il avait prévu pour une séance corrigée (sa hausse ne se perd pas le jour où l'on passe en gratuit) ; d : le jour de la séance (finie après minuit le dernier jour de l'essai, ou corrigée plus tard, le coach la compte encore) ; un cycle commencé avec Forme+ va à son terme, exercices d'isolation compris
 export function ownNext(it, p) {
   if ((it.outcome !== 'done' && it.outcome !== 'easy') || !RISES.includes(p.kind)) return p;
   const lo = it.min ?? it.reps, hi = Math.max(it.max ?? it.reps, it.reps), log = it.log || [];

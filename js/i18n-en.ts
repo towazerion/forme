@@ -1690,6 +1690,11 @@ export default {
   'Ton coach de salle': 'Your gym coach',
   '{n} semaines d\'affilée': '{n} weeks in a row',
   'exercices': 'exercises',
+  // Essayer la version gratuite (v0.10.317)
+  'Essayer la version gratuite': 'Try the free version',
+  'Reprendre mes jours offerts': 'Go back to my free days',
+  'Tu essaies la version gratuite': 'You\'re trying the free version',
+  'Version gratuite. Pour revenir : Profil › Forme+': 'Free version. To go back: Profile › Forme+',
   // Offre et conseils (v0.10.315, relecture)
   '{x}': '{x}',
   'Semaine complète. Si c\'était facile, fais une rep de plus cette semaine.': 'Full week. If it felt easy, do one more rep this week.',

@@ -187,7 +187,7 @@ export function reNext(old, s) {
     }
     // exercice retiré, cycle, séance allégée, fourchette relevée, exercice tenu enceinte : on ne devine pas, on prévient
     if (!r || r.outcome === 'skip' || !Array.isArray(o.nx) || o.pz || s.soft || s.deload || s.recov || s.back || o.next === 'range' || (pregInfo(s.date) && timed(o.name))) { kept ||= moved; continue; }
-    const next = (x) => { const p = nextPrescription({ ...x, day: s.date, name: r.name, first: o.next === 'calib', hold: hold0 || careLoad(r.name).l > 0, gentle, w: r.w, reps: r.reps, fails: o.next === 'deload' ? 1 : Math.max(0, (x.fails || 0) - (o.outcome === 'fail' ? 1 : 0)), outcome: r.outcome, actual: r.actual, log: r.log, cz: careLoad(r.name).hit, prog: S.settings.advanced ? x.prog : undefined });
+    const next = (x) => { const p = nextPrescription({ ...x, day: s.date, coach: o.next, name: r.name, first: o.next === 'calib', hold: hold0 || careLoad(r.name).l > 0, gentle, w: r.w, reps: r.reps, fails: o.next === 'deload' ? 1 : Math.max(0, (x.fails || 0) - (o.outcome === 'fail' ? 1 : 0)), outcome: r.outcome, actual: r.actual, log: r.log, cz: careLoad(r.name).hit, prog: S.settings.advanced ? x.prog : undefined });
       if (p.w === x.w && p.reps === x.reps && (p.fails || 0) === (x.fails || 0) && p.kind === r.next) { r.nx = o.nx; held = true; return null; }   // rien ne change : la suite prévue reste écrite, une autre correction pourra encore compter
       return o.next === 'weight' && r.outcome !== 'fail' && r.w >= o.w && p.w < x.w ? null : p; };
     const same = (x) => (x.w ?? null) === (o.nx[0] ?? null) && x.reps === o.nx[1], mine = (S.templates.find((t) => t.id === s.tplId)?.exercises || []).filter((y) => norm(y.name) === norm(r.name)), ref = mine.find(same) || mine[0];

@@ -77,8 +77,12 @@ export const PLUS_FREE = [
 export const paid = () => S.settings.plus?.on === true;
 /** Jours offerts qui restent (aujourd'hui compris). Une horloge remise à l'heure ne donne jamais plus que l'essai entier. */
 export const trialLeft = (today = dk()) => { const t = S.settings.plus?.trial; return t ? Math.min(TRIAL_DAYS, Math.max(0, TRIAL_DAYS - daysBetween(t, today))) : 0; };
+/** v0.10.317 · la personne a choisi de voir la version gratuite, à partir de ce jour : une séance d'avant, corrigée depuis, reste comptée par le coach. Aujourd'hui compte toujours, même si l'horloge avançait quand elle a choisi. */
+const freeFrom = (today: string) => { const f = S.settings.plusFree; return !!f && (today >= f || today === dk()); };
 /** L'essai est en cours, ou n'a pas encore commencé (rien de noté) : dans le doute, on n'enferme personne. */
-export const trialOn = (today = dk()) => !paid() && (!S.settings.plus?.trial || trialLeft(today) > 0);
+export const trialOn = (today = dk()) => !paid() && (!S.settings.plus?.trial || (trialLeft(today) > 0 && !freeFrom(today)));
+/** v0.10.317 · la version gratuite, essayée pendant les jours offerts : tout se comporte comme après l'essai, et on revient d'un appui. Les jours continuent de compter. */
+export const freeTry = (today = dk()) => !paid() && freeFrom(today) && trialLeft(today) > 0;
 export const plusOn = (today = dk()) => paid() || trialOn(today);
 /** Départ de l'essai, une fois pour toutes : fin de la présentation, première ouverture de la 0.10.315 pour qui est déjà là, compte retrouvé sur un nouveau téléphone. Rend vrai s'il vient de partir.
     Une date un peu dans le futur reste (c'est peut-être CE téléphone qui retarde, et la plus ancienne gagne partout) ; très loin dans le futur, l'horloge était fausse : on repart d'aujourd'hui. */
@@ -142,6 +146,7 @@ export function openPlus(k: PlusKey | '' = '', go: null | (() => any) = null) {
   const f = PLUS.find((x) => x.k === k);
   $('#sheet-title').textContent = 'Forme+';
   $('#sheet-body').innerHTML = `<div class="plus-top">${lumi('wink', 74)}<div><b>${tr(f ? f.t : 'Ton coach complet')}</b><p>${plusTxt(f ? f.d : 'Forme te guide. Forme+ décide pour toi : quand monter, quoi manger, quoi changer.')}</p></div></div>
+    ${freeTry() ? `<button class="tinted block plus-back" data-action="plus-back">${tr('Reprendre mes jours offerts')}</button>` : ''}
     ${f ? `<p class="plus-also">${tr('Et avec Forme+ :')}</p>` : ''}${vsList()}${freeFold()}${buy()}`;
   showSheet();
 }
@@ -150,6 +155,7 @@ function openPlusTrial() {
   const n = trialLeft() || TRIAL_DAYS;
   $('#sheet-title').textContent = 'Forme+';
   $('#sheet-body').innerHTML = `<div class="plus-top">${lumi('cheer', 74)}<div><b>${tr('Forme+ t\'est offert')}${tr(' :')} ${leftTxt(n)}</b><p>${tr('Sans carte. Ensuite, tu repasses tout seul en gratuit, et tout ce que tu as fait reste.')}</p></div></div>
+    ${trialLeft() ? `<button class="plain block plus-try" data-action="plus-free">${tr('Essayer la version gratuite')}</button>` : ''}
     ${toolList()}
     <details class="feel-more plus-free plus-then"><summary>${tr('Ce qui changera après l\'essai')}</summary>${vsList()}</details>${freeFold()}${isMinor(profileOf()) ? '' : buy(true)}`;
   showSheet();
@@ -179,13 +185,15 @@ const seenIt = () => { S.settings.plusSeen = trialLeft() ? 'soon' : 'end'; save(
 function setPlus(on: boolean, plan?: string) {
   const p: any = S.settings.plus || {};
   S.settings.plus = { ...(p.trial ? { trial: p.trial } : {}), on, plan: (plan || p.plan) === 'month' ? 'month' : 'year', since: on && !p.on ? dk() : p.since || dk(), at: Math.max(Date.now(), (+p.at || 0) + 1) };
-  save();
+  delete S.settings.plusFree; save();
 }
+/** Rangé à part de `plus`, sans toucher sa date : regarder la version gratuite ne doit jamais effacer un abonnement pris sur un autre appareil. S'abonner ou arrêter y met fin (setPlus) ; « Tout effacer » aussi. */
+function setFree(free: boolean) { if (free) S.settings.plusFree = dk(); else delete S.settings.plusFree; save(); }
 /** La ligne du Profil : une entrée, pas une publicité. Moins de 18 ans : elle n'y est plus après l'essai (l'écran reste accessible depuis une fonction ou la loupe). */
-export const plusRowHTML = () => (!plusOn() && isMinor(profileOf()) ? '' : `<button class="card plus-card ${plusOn() ? 'on' : ''}" data-action="plus-open"><span class="plus-badge">+</span><span class="grow"><b>Forme+</b><small>${paid() ? tr('Actif : ton coach complet') : trialOn() ? `${tr('Offert')}${tr(' :')} ${leftTxt(trialLeft() || TRIAL_DAYS)}` : tr('Le coach qui décide avec toi')}</small></span>${ic('chevR', 'chev')}</button>`);
+export const plusRowHTML = () => (!plusOn() && !freeTry() && isMinor(profileOf()) ? '' : `<button class="card plus-card ${plusOn() ? 'on' : ''}" data-action="plus-open"><span class="plus-badge">+</span><span class="grow"><b>Forme+</b><small>${paid() ? tr('Actif : ton coach complet') : trialOn() ? `${tr('Offert')}${tr(' :')} ${leftTxt(trialLeft() || TRIAL_DAYS)}` : freeTry() ? tr('Tu essaies la version gratuite') : tr('Le coach qui décide avec toi')}</small></span>${ic('chevR', 'chev')}</button>`);
 /** Accueil : l'essai se termine dans trois jours ou moins, puis il est fini. Chacune une fois, fermée d'un geste, jamais quand ce n'est pas le moment ; sans prix. */
 export function trialCard(today = dk()) {
-  const t = S.settings.plus?.trial, n = trialLeft(today), seen = S.settings.plusSeen; if (!t || paid() || !S.onboarded || plusQuiet() || foodLow(today)) return '';
+  const t = S.settings.plus?.trial, n = trialLeft(today), seen = S.settings.plusSeen; if (!t || paid() || freeFrom(today) || !S.onboarded || plusQuiet() || foodLow(today)) return '';
   const end = n === 0; if (end ? seen === 'end' || daysBetween(t, today) > TRIAL_DAYS + 30 : n > 3 || !!seen) return '';
   // avant 18 ans, Forme+ n'est jamais proposé d'office : seulement ce qui change dans ses séances
   if (isMinor(profileOf())) return !end ? '' : `<div class="card soft plus-end">${lumi('happy', 48)}<span class="grow"><b>${tr('Tes charges, c\'est toi qui les montes')}</b><small>${tr('Elles ne montent plus toutes seules. Tout ce que tu as fait reste.')}</small>
@@ -211,6 +219,9 @@ export const ACTIONS_PLUS: Record<string, (el: any) => any> = {
     if (go) setTimeout(go, 260);   // la feuille se ferme d'abord : la fonction demandée s'ouvre toute seule
     else setTimeout(() => openPlusMine(), 260);
   },
+  // pendant les jours offerts : voir la version gratuite, puis revenir (et ouvrir la fonction demandée, s'il y en avait une)
+  'plus-free': () => { if (!trialOn() || !trialLeft()) return; setFree(true); buzz(10); closeSheet(); if (!inSess()) render(); toast(tr('Version gratuite. Pour revenir : Profil › Forme+'), () => { setFree(false); if (!inSess()) render(); }); },
+  'plus-back': () => { if (!freeTry()) return; const go = after; after = null; setFree(false); buzz(10); closeSheet(); if (!inSess()) render(); toast(`${tr('Forme+ t\'est offert')}${tr(' :')} ${leftTxt()}`); if (go) setTimeout(go, 260); },
   'plus-stop': () => openPlusStop(),
   'plus-stop-ok': () => { if (!trialLeft()) S.settings.plusSeen = 'end'; setPlus(false); UI.plusPlan = S.settings.plus.plan; buzz(10); closeSheet(); if (!inSess()) render(); toast(tr(trialOn() ? 'Forme+ est arrêté. Il te reste tes jours offerts.' : 'Forme+ est arrêté. Tout ce que tu as fait reste.'), () => { setPlus(true); if (!inSess()) render(); }); },
 };
