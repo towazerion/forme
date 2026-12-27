@@ -2,22 +2,22 @@
 import{pose}from'../homme.js';
 import{V,Q,ss,L,LV,qx,qy,qz,rad,mir,REST,paume,plat,box,tube,tapis,chaise}from'../outils.js';
 import{EX as J}from'./jambes.js';
-const N=V.nor,SOL=.012,EP=[0,1.452,-.016],PI2=Math.PI*2,sin=Math.sin,cos=Math.cos;
-const dir=(a,b,v)=>V.sub(a.pt(b,v),a.pt(b,[0,0,0])),epaule=(s,a)=>a.pt(2,[s*.19,1.452,-.016]);
+export const N=V.nor,SOL=.012,EP=[0,1.452,-.016],PI2=Math.PI*2,sin=Math.sin,cos=Math.cos;
+export const dir=(a,b,v)=>V.sub(a.pt(b,v),a.pt(b,[0,0,0])),epaule=(s,a)=>a.pt(2,[s*.19,1.452,-.016]);
 const regul=t=>{if(t<=0)return 0;if(t>=1)return 1;let a=0,b=1;for(let i=0;i<30;i++){const x=(a+b)/2;x*x*x*(x*(6*x-15)+10)<t?a=x:b=x}return(a+b)/2};
 /** boucle continue : u avance de 0 à 1 à vitesse constante, départ = arrivée */
 const tour=(T,f)=>({time:[T,0,0,0],at:t=>f(regul(t))});
 /** aller puis retour, à vitesse constante, demi-tour en douceur : 0 → 1 → 0 (les cercles « dans les deux sens ») */
 const deux=u=>{const x=u<.5?u*2:2-u*2,r=.12,v=1/(1-r);return x<r?v*x*x/(2*r):x>1-r?1-v*(1-x)*(1-x)/(2*r):v*(x-r/2)};
 const cle=(t,...k)=>{if(t<=k[0][0])return k[0][1];for(let i=1;i<k.length;i++)if(t<=k[i][0]){const u=ss(k[i-1][0],k[i][0],t),a=k[i-1][1],b=k[i][1];return Array.isArray(a)?LV(a,b,u):L(a,b,u)}return k[k.length-1][1]};
-const fk=o=>pose({...o,hand:s=>({g:[s*.3,.8,0],ax:[0,0,1],pole:[0,0,-1]}),foot:s=>({p:[s*.1,.087,0]})}).pt;
-const cale=(o,b,v,T)=>({...o,pelvis:V.sub(T,fk({...o,pelvis:[0,0,0]})(b,v))});
-const pieds=(x=.115,yaw=9,z=-.02)=>s=>plat(s*x,z,yaw);
-const pend=s=>({g:[s*.268,.800,.050],ax:N([-s*.35,0,1]),pole:[s*.35,0,-1]});
-const debout=(o={})=>({pelvis:[0,.945,0],rot:qx(0),spine:[-1,1],head:0,hand:pend,foot:pieds(),...o});
-const taille=(s,a)=>paume(s,a.pt(0,[s*.158,1.03,.02]),dir(a,0,[-s*.3,-.4,.85]),dir(a,0,[-s,-.1,0]),[s,.1,-.6]);
-const murCote=(x,z=0)=>box([x,1.0,z],.02,1.0,.42,.01,'mur'),murFace=(z,h=1.0,w=.5)=>box([0,h,z],w,h,.02,.01,'mur');
-const TA=[1.4,.3,1.5,.4],tap=(z=0,l=.95,w=.34)=>()=>[tapis(z,l,w)],rien=()=>[];
+export const fk=o=>pose({...o,hand:s=>({g:[s*.3,.8,0],ax:[0,0,1],pole:[0,0,-1]}),foot:s=>({p:[s*.1,.087,0]})}).pt;
+export const cale=(o,b,v,T)=>({...o,pelvis:V.sub(T,fk({...o,pelvis:[0,0,0]})(b,v))});
+export const pieds=(x=.115,yaw=9,z=-.02)=>s=>plat(s*x,z,yaw);
+export const pend=s=>({g:[s*.268,.800,.050],ax:N([-s*.35,0,1]),pole:[s*.35,0,-1]});
+export const debout=(o={})=>({pelvis:[0,.945,0],rot:qx(0),spine:[-1,1],head:0,hand:pend,foot:pieds(),...o});
+export const taille=(s,a)=>paume(s,a.pt(0,[s*.158,1.03,.02]),dir(a,0,[-s*.3,-.4,.85]),dir(a,0,[-s,-.1,0]),[s,.1,-.6]);
+export const murCote=(x,z=0)=>box([x,1.0,z],.02,1.0,.42,.01,'mur'),murFace=(z,h=1.0,w=.5)=>box([0,h,z],w,h,.02,.01,'mur');
+export const TA=[1.4,.3,1.5,.4],tap=(z=0,l=.95,w=.34)=>()=>[tapis(z,l,w)],rien=()=>[];
 
 /* ---- debout ---- */
 const march={main:['quads'],sec:['glutes','calves'],cam:{yaw:.85,pitch:.08,dist:5.6,to:[0,.9,0],sh:[0,0]},...tour(1.7,u=>{const o=sin(PI2*u),k=s=>ss(0,1,Math.max(0,s*o));return debout({pelvis:[-o*.012,.940,0],spine:[0,1],twist:[0,o*5],

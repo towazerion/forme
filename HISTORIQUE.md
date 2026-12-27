@@ -2,6 +2,7 @@
 
 La plus récente en haut. Le fonctionnement de l'app est décrit dans le [README](README.md).
 
+- **Tous les étirements en 3D (v0.10.335)** : Les étirements et la mobilité sont maintenant montrés en 3D, animés, avec le muscle étiré en couleur et le bon côté du corps.
 - **Échauffement en 3D (v0.10.334)** : Échauffement : les 15 mouvements sont montrés en 3D, animés, avec le bon côté ; écran d'avant-séance et lecteur refaits, le mouvement en grand
 - **Séance : l'échauffement a son écran, la 3D suit la taille du téléphone (v0.10.333)** : un écran d'échauffement avant la séance (guidé, ou « Passer »), et plus de bouton en double dans la carte ; le mouvement 3D prend toute la hauteur libre, du petit téléphone à la tablette ; les − et + restent alignés.
 - **Séance : rien sur la 3D, une sortie claire (v0.10.332)** : le mannequin a sa place à lui, sans bouton par-dessus ; « Comment faire » passe à côté du nom, « S'échauffer » dans la carte ; une croix en haut à gauche pour quitter, mettre en petit ou valider ; le bouton de l'exercice suivant est refait.

@@ -18,21 +18,24 @@ const nameOf = (n: string) => catalogOf(n)?.name || n;
 /** false : on sait déjà qu'il n'y a pas de 3D (l'emplacement montre le dessin tout de suite, sans fondu). */
 export const has3d = (n: string) => D3.st !== 'no' && !NO3D.includes(nameOf(n)) && (D3.st !== 'on' || !!D3.ex[nameOf(n)]);
 export const musHex = (n: string, dark = document.documentElement.classList.contains('dark') === true) => (HUE[MUSCLES[MOB3D[mobId(n)] || groupOf(n)]?.c] || HUE.quads)[dark ? 1 : 0];
-/** v0.10.334 · Mouvements d'échauffement en 3D (corps/mouv/echauf.js) et le muscle qui donne leur couleur. Dans l'app, leur nom est « mob: » + identifiant ; « :d » = le côté droit. */
-export const MOB3D: Record<string, string> = { march: 'Quadriceps', armcirc: 'Épaules', dislocate: 'Épaules', wallslide: 'Épaules', shroll: 'Épaules', wristcirc: 'Avant-bras', hipcirc: 'Fessiers', legswing: 'Ischios', latswing: 'Fessiers', slowsq: 'Quadriceps', anklewall: 'Mollets', threadn: 'Dos (tirage horizontal)', scappush: 'Dos (tirage horizontal)', inchworm: 'Ischios', lungerot: 'Quadriceps' };
+/** v0.10.334 · Mouvements d'échauffement, et depuis la 0.10.335 étirements et mobilité, en 3D (corps/mouv/echauf.js, etire.js) et le muscle qui donne leur couleur. Dans l'app, leur nom est « mob: » + identifiant ; « :d » = le côté droit. */
+export const MOB3D: Record<string, string> = { march: 'Quadriceps', armcirc: 'Épaules', dislocate: 'Épaules', wallslide: 'Épaules', shroll: 'Épaules', wristcirc: 'Avant-bras', hipcirc: 'Fessiers', legswing: 'Ischios', latswing: 'Fessiers', slowsq: 'Quadriceps', anklewall: 'Mollets', threadn: 'Dos (tirage horizontal)', scappush: 'Dos (tirage horizontal)', inchworm: 'Ischios', lungerot: 'Quadriceps',
+  doorway: 'Pectoraux', crossarm: 'Arrière d\'épaule', triover: 'Triceps', sidebendst: 'Abdos', child: 'Dos (tirage vertical)', catcow: 'Dos (tirage horizontal)', seatedtwist: 'Abdos', fold: 'Ischios', hamst: 'Ischios', quadst: 'Quadriceps', hipflex: 'Quadriceps', adductk: 'Quadriceps', fig4: 'Fessiers', fig4lie: 'Fessiers', pigeon: 'Fessiers', calfst: 'Mollets', soleus: 'Mollets', neck: 'Cou', chin: 'Cou', wristflex: 'Avant-bras', wristext: 'Avant-bras', kneechest: 'Fessiers', sphinx: 'Abdos', hip9090: 'Fessiers', deepsq: 'Fessiers', bridgem: 'Fessiers', chairext: 'Pectoraux', breathe: 'Abdos', legswall: 'Ischios' };
+/** Plans serrés : le bas de l'image s'efface au lieu d'être coupé net. */
+const BUST = ['shroll', 'wristcirc', 'crossarm', 'triover', 'wristflex', 'wristext', 'neck', 'chin'], bust = (n: string) => (BUST.includes(mobId(n)) ? ' bust' : '');
 const mobId = (n: string) => (typeof n === 'string' && n.startsWith('mob:') ? n.split(':')[1] : '');
 const flat2d = (n: string, calm = false) => (mobId(n) ? moveSvg(MOVES[mobId(n)], calm) : demoSvg(n, calm));
-/** Un mouvement d'échauffement, animé ; les étirements gardent leur dessin. */
+/** Un mouvement d'échauffement ou un étirement, animé. */
 export const move3d = (id: string, right = false) => (MOB3D[id] ? slot3d(`mob:${id}${right && MOVES[id].two ? ':d' : ''}`) : moveSvg(MOVES[id]));
 /** Son image fixe, pour une liste. */
 export const moveThumb = (id: string) => (MOB3D[id] ? thumb3d(`mob:${id}`) : moveSvg(MOVES[id], true));
 /** L'emplacement d'une démo. free : on peut tourner autour (« Comment faire »). */
 export function slot3d(name: string, cls = '') {
   const two = flat2d(name); if (!two && !has3d(name)) return '';
-  return `<div class="d3 ${has3d(name) ? 'can' : 'flat'} ${cls}" data-d3="${esc(nameOf(name))}">${two}</div>`;
+  return `<div class="d3 ${has3d(name) ? 'can' : 'flat'} ${cls}${bust(name)}" data-d3="${esc(nameOf(name))}">${two}</div>`;
 }
 /** Petite image fixe pour une liste. */
-export const thumb3d = (name: string) => { const k = thumbKey(nameOf(name)), u = TH.get(k); return `<span class="d3-th" data-th="${esc(nameOf(name))}" aria-hidden="true">${u ? `<img src="${u}" alt="">` : ''}</span>`; };
+export const thumb3d = (name: string) => { const k = thumbKey(nameOf(name)), u = TH.get(k); return `<span class="d3-th${bust(nameOf(name))}" data-th="${esc(nameOf(name))}" aria-hidden="true">${u ? `<img src="${u}" alt="">` : ''}</span>`; };
 const isDark = () => document.documentElement.classList.contains('dark');
 const thumbKey = (n: string) => `${n}|${musHex(n)}`;
 const rgb = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
