@@ -1,6 +1,7 @@
 import { czKeep, sessionItem, settleItems } from './session.ts';
 import { cdHurts, cdPlan } from './cardio.ts';
 import { gearNow } from './away.ts';
+import { obj3 } from './objets.ts';
 import { redoDay } from './comeback.ts';
 import { tr } from './i18n.ts';
 import { $, CATALOG, autoPick, JOINT, S, SWAP_RESET, UI, addDays, bodySvg, capacityOf, catalogOf, daysBetween, dk, equipSet, esc, exerciseSetup, fits, fmtDate, fold, groupOf, lvOf, norm, save } from './core.ts';
@@ -225,9 +226,9 @@ export const afterLeft = (today = dk()) => { const c = S.care; return c?.after >
 /** Ligne de la carte « Prochaine séance » : maladie en cours, retour, zones ménagées. */
 /** v0.10.301 · Fièvre, courbatures : la carte du haut dit repos, sans séance dessous (« Pas de séance proposée » était écrit au-dessus d'un « Démarrer »). Les séances restent dans « Autre séance ». */
 export function bedHero(sub: string, notes = '', today = dk()) {
-  return `<div class="card hero bed-hero" id="hero"><span class="sub">${sub}</span><span class="hero-title">${tr('Repos')}</span>
+  return `<div class="card hero jour bed-hero" id="hero"><span class="sub">${sub}</span>${obj3('gourde', 'live')}<span class="hero-title">${tr('Repos')}</span>
     <p class="rest-intro">${bedTxt(today)}</p>${notes}
-    <div class="hero-go"><button class="tinted big with-ic" data-action="care-better">${ic('heart')}${tr('Je vais mieux')}</button><button class="hero-other" data-action="other-session">${ic('swap')}<span>${tr('Autre<br>séance').replace('<br>', ' <br>')}</span></button></div></div>`;
+    <div class="hero-go"><button class="tinted big with-ic" data-action="care-better">${ic('heart')}${tr('Je vais mieux')}</button></div></div>`;
 }
 const bedTxt = (today: string) => { const d = sickDays(today); return `<b>${d > 1 ? tr('Malade depuis {d} jours', { d }) : tr('Malade')}</b>${tr(' : ton corps a besoin de son énergie pour guérir. Le sport attendra.')}${sickLong(today) ? ` <span class="care-doc">${tr('Ça dure : pense à consulter un médecin.')}</span>` : ''}`; };
 let bedGo: (() => void) | null = null;

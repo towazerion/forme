@@ -198,7 +198,8 @@ export const ACTIONS_PROG: Record<string, (el: any) => any> = {
     const add = el.dataset.add === '1', r = takeProg(el.dataset.id, add);
     if (!r) return;
     closeSheet(); buzz(20);
-    if (!inSess()) { UI.tab = 'settings'; UI.editTpl = null; UI.progOpen = true; render(true, 'fwd'); setTimeout(() => $('#view .prog-card')?.scrollIntoView({ block: 'start', behavior: smooth() }), 120); }
+    if (!inSess() && UI.tab === 'train') { UI.trPart = 0; render(true); }   // v0.10.336 : le programme est déjà là
+    else if (!inSess()) { UI.tab = 'settings'; UI.editTpl = null; UI.progOpen = true; render(true, 'fwd'); setTimeout(() => $('#view .prog-card')?.scrollIntoView({ block: 'start', behavior: smooth() }), 120); }
     toast(add ? tr('{n} séances ajoutées dans « Autres séances »', { n: r.t.all.length }) : tr('Nouveau programme, {n} séances par semaine', { n: S.settings.perWeek }), () => { r.undo(); if (!inSess()) render(); });
   },
 };

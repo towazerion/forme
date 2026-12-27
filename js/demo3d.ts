@@ -35,7 +35,8 @@ export function slot3d(name: string, cls = '') {
   return `<div class="d3 ${has3d(name) ? 'can' : 'flat'} ${cls}${bust(name)}" data-d3="${esc(nameOf(name))}">${two}</div>`;
 }
 /** Petite image fixe pour une liste. */
-export const thumb3d = (name: string) => { const k = thumbKey(nameOf(name)), u = TH.get(k); return `<span class="d3-th${bust(nameOf(name))}" data-th="${esc(nameOf(name))}" aria-hidden="true">${u ? `<img src="${u}" alt="">` : ''}</span>`; };
+/** big : la tuile d'Entraînement › Exercices, deux fois plus fine. */
+export const thumb3d = (name: string, big = false) => { const k = thumbKey(nameOf(name)) + (big ? '|b' : ''), u = TH.get(k); return `<span class="d3-th${big ? ' big' : ''}${bust(nameOf(name))}" data-th="${esc(nameOf(name))}" aria-hidden="true">${u ? `<img src="${u}" alt="">` : ''}</span>`; };
 const isDark = () => document.documentElement.classList.contains('dark');
 const thumbKey = (n: string) => `${n}|${musHex(n)}`;
 const rgb = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
@@ -132,17 +133,17 @@ let thWait = 0;
 /** Une image par passage, dans le même canevas, remis comme avant : la feuille s'ouvre sans à-coup. */
 function thumbs() {
   if (thWait) return; const e = document.querySelector<HTMLElement>('.d3-th:empty'); if (!e || !cv || !H) return;
-  const n = e.dataset.th!, k = thumbKey(n);
+  const n = e.dataset.th!, big = e.classList.contains('big'), k = thumbKey(n) + (big ? '|b' : '');
   if (!D3.ex[n] || NO3D.includes(n)) flatThumb(e);
   else {
     let u = TH.get(k);
     if (!u) {
       const keep = { ...H.S }, was = D3.key.split('|')[0], w = cv.width, h = cv.height;
-      cv.width = cv.height = 168; pick(n); tint(n); H.S.t = 0.85; H.draw(); u = cv.toDataURL('image/webp', 0.9); TH.set(k, u!);
+      cv.width = cv.height = big ? 384 : 168; pick(n); tint(n); H.S.t = 0.85; H.draw(); u = cv.toDataURL('image/webp', 0.9); TH.set(k, u!);
       if (was && D3.ex[was]) { H.set(was); Object.assign(H.S, keep); } else D3.key = '';
       cv.width = w; cv.height = h; if (slot?.isConnected) paint();
     }
-    document.querySelectorAll<HTMLElement>('.d3-th:empty').forEach((x) => { if (x.dataset.th === n) x.innerHTML = `<img src="${u}" alt="">`; });
+    document.querySelectorAll<HTMLElement>('.d3-th:empty').forEach((x) => { if (x.dataset.th === n && x.classList.contains('big') === big) x.innerHTML = `<img src="${u}" alt="">`; });
   }
   if (document.querySelector('.d3-th:empty')) thWait = requestAnimationFrame(() => { thWait = 0; thumbs(); });
 }

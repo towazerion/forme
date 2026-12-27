@@ -569,14 +569,14 @@ export function ambientFor(scr, dark) {
   let cols, focus = 0.86, energy = 0.32, groups = [];
   if (scr === 'session' && S.active?.kind === 'cardio') {
     cols = AURA_SCREEN.cardio[dark ? 1 : 0]; focus = 0.66; energy = S.active.run && !S.active.run.pause && !S.active.ended ? 0.7 : 0.5;
-  } else if ((scr === 'home' && nextTemplate()?.cardio) || (scr === 'summary' && UI.summary?.kind === 'cardio')) {
+  } else if ((['home', 'train'].includes(scr) && nextTemplate()?.cardio) || (scr === 'summary' && UI.summary?.kind === 'cardio')) {
     cols = AURA_SCREEN.cardio[dark ? 1 : 0]; focus = 0.76; energy = 0.6;
   } else if (scr === 'session' && S.active) {
     const a = S.active, i = UI.open ?? a.items.findIndex((it) => !it.outcome);
     groups = [...new Set<any>(a.items.slice(Math.max(0, i)).concat(a.items).map((x) => groupOf(x.name)).filter(Boolean))];
     const now = a.items[i], h = now && HUE[MUSCLES[groupOf(now.name)]?.c]?.[dark ? 1 : 0];
     cols = auraOf(groups, dark); if (h) cols = [h, ...cols.slice(1)]; focus = 0.66; energy = 0.55;   // la couleur du muscle travaillé, à l'écran et sur le mannequin
-  } else if (scr === 'home') {
+  } else if (['home', 'train'].includes(scr)) {
     groups = tplGroups(nextTemplate());
     cols = auraOf(groups, dark); focus = 0.78; energy = 0.62;
   } else if (scr === 'summary' && UI.summary) {

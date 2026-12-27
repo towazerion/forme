@@ -5,7 +5,7 @@
    La séance part hors programme (tplId « x-… », comme « Faire cette séance » d'un ami) : elle nourrit l'historique, les records et les charges, jamais la rotation.
    On regarde et on règle sans abonnement ; « Démarrer » et « La garder » passent par plusAsk. Une séance gardée est une séance à soi, hors rotation : elle reste. */
 import { plusTag } from './plusui.ts';
-import { openOther } from './other.ts';
+import { openTrain } from './train.ts';
 import { withGear } from './away.ts';
 import { TARGETS, neckPair, tCredit, targetEx } from './focus.ts';
 import { NECK_NO, NECK_WARN, ZONES, care as careOf, careLoad, neckAsk, neckAsked, neckShut, careSwap, careZones, sickOn, zoneLoad, zonesTxt } from './care.ts';
@@ -19,6 +19,7 @@ import { plusAsk } from './plus.ts';
 import { comebackTxt, dayItems, easedDay, loadTxt, recState, recovery, shortGroup, startSession, sugFor } from './session.ts';
 import { muscleRange, muscleSets } from './stats.ts';
 import { buzz, closeSheet, ic, showSheet, srSay, toast } from './ui.ts';
+import { render } from './render.ts';
 
 export const SM_MIN = [15, 20, 30, 45, 60];
 type Slot = [string, string];
@@ -309,12 +310,12 @@ export const ACTIONS_MADE: Record<string, (el: any) => any> = {
     if (mamaStop()) return;   // avant l'offre : on ne la montre pas pour une séance qui ne peut pas partir
     plusAsk('session', () => smStart(M));
   },
-  'sm-see': () => { buzz(6); openOther(sm()?.keptId || ''); },
+  'sm-see': () => { buzz(6); openTrain(0, sm()?.keptId || ''); },
   'sm-keep': () => {
     const M = made, o = sm(); if (!M?.items.length || !o) return; const { mode, min } = o;
     plusAsk('session', () => {
       const t = smKeep(M, mode, min); save(); buzz(12); if (sm()) { sm().kept = sigOf(M); sm().keptId = t.id; if (!$('#sheet').hidden && $('#sheet-body').querySelector('.sm-list')) paint(); }
-      toast(tr('« {x} » est gardée', { x: t.name }), () => { const seen = !$('#sheet').hidden && !!$('#sheet-body').querySelector(`[data-tpl="${t.id}"]`); if (tplById(t.id)) { S.templates = S.templates.filter((x) => x.id !== t.id); save(); } if (seen) openOther(); if (sm()) { sm().kept = ''; if (!$('#sheet').hidden && $('#sheet-body').querySelector('.sm-list')) paint(); } });
+      toast(tr('« {x} » est gardée', { x: t.name }), () => { if (tplById(t.id)) { S.templates = S.templates.filter((x) => x.id !== t.id); save(); } if (UI.tab === 'train') { UI.trShow = ''; render(); } if (sm()) { sm().kept = ''; if (!$('#sheet').hidden && $('#sheet-body').querySelector('.sm-list')) paint(); } });
     });
   },
 };

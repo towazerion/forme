@@ -816,7 +816,7 @@ export const ACTIONS_SOCIAL = {
       toast(t.asMine ? tr('Nouveau programme : tes anciennes séances restent dans la liste') : tr('{n} séances ajoutées dans « Autres séances »', { n: t.all.length }), () => { undoAccept(t); if (!inSess()) render(); });
       return;
     }
-    if (!inSess()) { UI.tab = 'settings'; UI.editTpl = t.id; UI.openX = null; render(true, 'fwd'); }
+    if (!inSess()) { UI.tab = 'settings'; UI.edFrom = ''; UI.editTpl = t.id; UI.openX = null; render(true, 'fwd'); }
     toast(tr('Séance ajoutée dans « Autres séances »'), () => { undoAccept(t); if (!inSess()) render(); });
   },
   'prog-share': () => {

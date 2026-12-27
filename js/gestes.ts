@@ -36,6 +36,7 @@ export const atRowEnd = (n, dx: number) => !!n && (dx > 0 ? n.scrollLeft <= 0 : 
     au bout, l'onglet voisin. `part` = rang de la partie ouverte (-1 : pas de barre), `n` = nombre de parties. */
 export function swipeStop(dir: 1 | -1, part: number, n: number, tab: string): { part?: number; tab?: string } | null {
   if (part >= 0 && part + dir >= 0 && part + dir < n) return { part: part + dir };
+  if (tab === 'train') return dir < 0 ? { tab: 'home' } : null;   // v0.10.336 : au bout d'Entraînement, l'accueil d'un côté, rien de l'autre
   const t = TAB_ORDER[TAB_ORDER.indexOf(tab) + dir]; return t ? { tab: t } : null;
 }
 const parts = (): any[] => [...(document.querySelector('#view > .ptabs, #view > .am-seg')?.children || [])];
@@ -56,7 +57,7 @@ function follow(dx: number) {
   for (const e of els) { e.style.transition = 'none'; e.style.transform = `translate3d(${x.toFixed(1)}px, 0, 0)`; e.style.opacity = stop ? Math.max(0.6, 1 - Math.abs(x) / 300).toFixed(3) : ''; }
   // la pastille du bas part un peu vers l'onglet visé
   const tabs = $('#tabs'), i = TAB_ORDER.indexOf(UI.tab), ind = tabs?.querySelector?.('.tab-ind');
-  if (stop?.tab && stop.tab !== 'settings' && UI.tab !== 'settings' && ind) { ind.style.transition = 'none'; tabs.style.setProperty('--i', String(i - Math.sign(dx) * Math.min(0.4, Math.abs(dx) / w))); }
+  if (stop?.tab && stop.tab !== 'settings' && !['settings', 'train'].includes(UI.tab) && ind) { ind.style.transition = 'none'; tabs.style.setProperty('--i', String(i - Math.sign(dx) * Math.min(0.4, Math.abs(dx) / w))); }
 }
 function letGo(back: boolean) {
   const els = SW.els, tabs = $('#tabs'), ind = tabs?.querySelector?.('.tab-ind'); SW.els = []; if (ind) ind.style.transition = '';

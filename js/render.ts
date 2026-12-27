@@ -11,6 +11,7 @@ import { syncGate } from './friends.ts';
 import { ambient, ambientFor, fxOn, mountSpin, rootColors } from './fx.ts';
 import { skinBg, skinCols } from './skins.ts';
 import { place3d } from './demo3d.ts';
+import { placeObjets } from './objets.ts';
 import { restOn } from './restbig.ts';
 import { sheetSync } from './sessheet.ts';
 import { sessFrom, sessTo } from './sessmove.ts';
@@ -304,7 +305,8 @@ function renderN(scrollTop = false, anim = null) {
     $('#title').textContent = UI.tab === 'home' ? (S.settings.name ? tr('Salut {name}', { name: S.settings.name }) : tr('Salut')) : tr(TITLES[UI.tab]);
     // v0.10.299 : le retour est toujours au même endroit, au-dessus du titre, avec le même dessin (avant : trois places) ; l'éditeur porte le nom de la séance
     const T = UI.tab === 'settings' && UI.editTpl ? S.templates.find((t) => t.id === UI.editTpl) : null;
-    if (UI.tab === 'settings') $('#subtitle').innerHTML = T ? backLink('edit-tpl', 'Profil', ' data-id=""') : backLink('profile-back', 'Retour');
+    if (UI.tab === 'settings') $('#subtitle').innerHTML = T ? backLink('edit-tpl', UI.edFrom === 'train' ? 'Programme' : 'Profil', ' data-id=""') : backLink('profile-back', 'Retour');
+    else if (UI.tab === 'train') $('#subtitle').innerHTML = backLink('goto', 'Accueil', ' data-tab="home"');
     else if (UI.tab === 'friends' && UI.club) $('#subtitle').innerHTML = backLink('club-back', 'Clubs');
     if (T) $('#title').textContent = tr(T.name);
     if (leaving && pageValid(key)) { v.replaceChildren(...PAGES[key].nodes); reused = true; }
@@ -332,7 +334,7 @@ function renderN(scrollTop = false, anim = null) {
   if (!reused) countUp();
   ambient();
   mountSpin();
-  place3d(); sessTo(v, mv); sheetSync();   // v0.10.330 : le mannequin et la feuille ouverte suivent la séance
+  place3d(); placeObjets(); sessTo(v, mv); sheetSync();   // v0.10.330 : le mannequin et la feuille ouverte suivent la séance
   // en changeant d'onglet, on retrouve son défilement ; sinon (nouvel écran) on remonte en haut
   if (leaving && key && SCROLL[key] != null) window.scrollTo(0, SCROLL[key]);
   else if (scrollTop) window.scrollTo(0, 0);

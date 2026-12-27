@@ -11,5 +11,7 @@ export const VIEWS: Record<string, () => string> = {}, AFTER: Record<string, () 
 /** Onglets de la barre du bas, dans l'ordre, et titre de chaque écran. */
 // v0.9.31 : le Profil n'est plus un onglet, il s'ouvre en touchant l'avatar en haut à droite (il reste au bout du balayage)
 export const TABS = [['home', 'Accueil'], ['food', 'Nutrition'], ['progress', 'Progrès'], ['friends', 'Amis']];
-export const TITLES = { home: 'Salut', food: 'Nutrition', progress: 'Progrès', friends: 'Amis', settings: 'Profil' };
+export const TITLES = { home: 'Salut', food: 'Nutrition', progress: 'Progrès', friends: 'Amis', settings: 'Profil', train: 'Entraînement' };
 export const TAB_ORDER = [...TABS.map(([id]) => id), 'settings'];
+/** Place d'un écran, de gauche à droite : dit dans quel sens il glisse. Entraînement (v0.10.336) s'ouvre depuis l'accueil, juste après lui ; il n'a pas de bouton en bas. */
+export const tabRank = (id: string) => (id === 'train' ? 0.5 : TAB_ORDER.indexOf(id));

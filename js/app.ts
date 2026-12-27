@@ -48,7 +48,8 @@ import './lifts.ts';   // v0.10.214 : objectifs de charge
 import './foodlog.ts';   // v0.10.237 : ajouts à la suite, codes retenus, repas types, moyenne de la semaine
 import './demogear.ts';   // v0.10.243 : matériel et muscle dans les démos
 import './find.ts';   // v0.10.247 : chercher dans Stedy
-import './other.ts';   // v0.10.242 : la feuille « Autre séance »
+import './train.ts';   // v0.10.336 : Entraînement (programme, autre séance, exercices)
+import './objets.ts';   // v0.10.336 : objets 3D des séances
 import './comeback.ts';   // v0.10.318 : au retour d'une pause, alléger est un choix
 import './offapp.ts';   // v0.10.318 : « Séances sans l'app »
 import './plus.ts';   // v0.10.311 : Stedy+

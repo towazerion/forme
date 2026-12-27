@@ -2,7 +2,7 @@ import { ACTIONS_PLUSUI } from './plusui.ts';
 import { ACTIONS_MEET } from './meet.ts';
 import { movesWait, ACTIONS_MOVES } from './moves.ts';
 import { ACTIONS_FIND, paintFind } from './find.ts';
-import { ACTIONS_OTHER } from './other.ts';
+import { ACTIONS_TRAIN, trainFind } from './train.ts';
 import { ACTIONS_MADE, hidPut, hidSwap } from './made.ts';
 import { ACTIONS_RHYTHM } from './rhythm.ts';
 import { ACTIONS_AWAY, gearNow } from './away.ts';
@@ -17,7 +17,7 @@ import { merge3 } from './merge.ts';
 import { ACTIONS_STEPS, stepInput, stepsAsk } from './steps.ts';
 import { bestNow, repsNow, setTxt } from './live.ts';
 import { LANGS, getLang, loadEN, nf, own, pl, tr } from './i18n.ts';
-import { AFTER, TABS, TAB_ORDER, VIEWS } from './consts.ts';
+import { AFTER, TABS, TAB_ORDER, tabRank, VIEWS } from './consts.ts';
 import { ACTIONS_AMIS, addSessionPhoto, sumPhotoFeed, sumPhotoPick } from './amis.ts';
 import { CARDIO, CARDIO_LV, CARDIO_MODES, cardioPlan, cardioTemplate, cdGo, cdPause, cdRaw, cdSkip, cdStop, clampStage, finishCardio, setTrack, stageLabel, stageMinutes, stageTxt, startStage, timelineHTML, tplDuration, trackBlocks, trackOf, sameTrack, cardioSplit, cdResume, cdCut, runOn, runOpen, trackFor, cdName } from './cardio.ts';
 import { ACTIONS_CARDS_LAZY, cardChange, openCard } from './cardsLazy.ts';
@@ -408,12 +408,12 @@ export function renderTabs() {
       ${ic(id === 'friends' ? 'users' : id)}<span>${tr(label)}</span></button>`).join('');
     nav.dataset.ready = '1';
   }
-  const i = TABS.findIndex(([id]) => id === UI.tab);
+  const at = UI.tab === 'train' ? 'home' : UI.tab, i = TABS.findIndex(([id]) => id === at);   // Entraînement s'ouvre depuis l'accueil : son bouton reste allumé
   nav.style.setProperty('--i', Math.max(0, i));
   nav.classList.toggle('no-tab', i < 0);   // sur le Profil, aucun onglet n'est allumé
   nav.style.setProperty('--n', TABS.length);
   nav.querySelector('[data-tab="friends"]')?.classList.toggle('wait', UI.tab !== 'friends' && !inSess() && movesWait());   // v0.10.264
-  nav.querySelectorAll('button').forEach((b) => (b.dataset.tab === UI.tab ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current')));
+  nav.querySelectorAll('button').forEach((b) => (b.dataset.tab === at ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current')));
 }
 
 /** v0.10.266 · aller à une rubrique précise : l'onglet est redessiné, même s'il est déjà affiché. go() seul remet la page gardée en mémoire (rubrique repliée, mauvais sous-onglet). */
@@ -429,15 +429,24 @@ export function strayTap(action: string, i: string, last: string, ms: number, au
   if (was === 'outcome') return action === 'outcome' ? wi !== i && ms < 700 : ms < 400;
   return false;
 }
+/** v0.10.336 · L'éditeur d'une séance vit dans le Profil ; ouvert depuis Entraînement, il y ramène. */
+function edOpen(id: string | null) {
+  if (UI.tab !== 'settings') { UI.edFrom = UI.tab === 'train' ? 'train' : ''; UI.backTab = UI.tab; } else UI.edFrom = '';
+  UI.progOpen = true; UI.openX = null; UI.rank = false; UI.tab = 'settings'; UI.editTpl = id; render(true, 'fwd');
+}
+function edBack() {
+  UI.editTpl = null; if (UI.edFrom !== 'train') return render(true, 'back');
+  UI.edFrom = ''; delete PAGES['train']; UI.tab = 'train'; UI.trPart = 0; render(true, 'back');
+}
 export function goTo(tab) { delete PAGES[tab]; if (tab === UI.tab && !UI.editTpl && !UI.rank) { render(true); window.scrollTo({ top: 0 }); } else go(tab); }
 export function go(tab) {
   // toucher l'onglet où l'on est déjà : retour en haut de l'écran
   if (tab === UI.tab && !UI.editTpl && !UI.rank && tab === 'friends' && UI.club) { ACTIONS['club-back'](); return; }   // v0.10.293 : dans un club, l'onglet Amis en sort
   if (tab === UI.tab && !UI.editTpl && !UI.rank) { window.scrollTo({ top: 0, behavior: smooth() }); return; }
-  const dir = TAB_ORDER.indexOf(tab) >= TAB_ORDER.indexOf(UI.tab) ? 'fwd' : 'back';
+  const dir = tabRank(tab) >= tabRank(UI.tab) ? 'fwd' : 'back';
   if (tab === 'food' && UI.tab !== 'food') UI.foodDay = null;
   if (tab === 'settings' && UI.tab !== 'settings') UI.backTab = UI.tab;   // « Retour » ramène là d'où l'on vient
-  UI.tab = tab; UI.editTpl = null; UI.rank = false;
+  UI.tab = tab; UI.editTpl = null; UI.edFrom = ''; UI.rank = false;
   render(true, dir);
 }
 
@@ -1255,7 +1264,7 @@ export const ACTIONS = {
   'rep-adj': (el) => { const i = +el.dataset.i, it = S.active.items[i], v = Math.max(0, Math.min(Math.max(100, it.reps + 20), repsNow(it, i) + +el.dataset.d)); UI.rep = { id: S.active.id, i, k: it.setsDone, n: it.name, v }; buzz(6); render(); srSay(`${v} reps`); },
   'timer-stop': () => { const big = restOn(); stopTimer(); if (big) { UI.autoAt = Date.now(); render(); restTop(); } if (document.activeElement === document.body || (document.activeElement as HTMLElement)?.closest?.('#timerbar')) (document.querySelector('#view [data-action="hold-go"], #view [data-action="set-done"]') as HTMLElement | null)?.focus?.({ preventScroll: true }); },
 
-  'edit-tpl': (el) => { UI.editTpl = el.dataset.id || null; UI.openX = null; UI.cdWas = undefined; render(true, UI.editTpl ? 'fwd' : 'back'); },
+  'edit-tpl': (el) => { UI.openX = null; UI.cdWas = undefined; if (!el.dataset.id) return edBack(); UI.edFrom = ''; UI.editTpl = el.dataset.id; render(true, 'fwd'); },
   't-add': () => openChoices(tr('Nouvelle séance'), [...Object.entries<any>(MODELS).map(([n, list]) => ({ action: 't-model', data: { m: n }, html: `<b>${esc(tr(n))}</b>${PPL[n] ? `<span class="small muted">${tr(PPL[n])}</span>` : ''}<span class="mrow">${[...new Set<any>(list.map(groupOf))].map((g) => muscleBadge(g, 22)).join('')}</span>` })),
     { action: 't-cardio', html: `<b>${ic('heart', 'cd-ic-in')}${tr('Séance cardio')}</b><span class="small muted">${tr('Marche, course, vélo, elliptique, rameur ou corde, par paliers')}</span>` },
     { action: 't-model', data: { m: '' }, html: `<b>${tr('Séance vide')}</b><span class="small muted">${tr('Tu choisis tes exercices un par un')}</span>` }]),
@@ -1265,18 +1274,18 @@ export const ACTIONS = {
     const p = profileOf(), act = CARDIO[p.cardioAct] ? p.cardioAct : 'walk', lv = p.cardioLv ?? 0, key = act === 'run' && (lv < 2 || !runOpen('run')) ? 'run0' : act;
     const t: any = { ...cardioTemplate(sameTrack(key) || { track: key, stage: startStage(key, lv, p), ok: 0, bad: 0 }), own: true };   // créée à la main : refaire son programme ne l'efface pas
     addToRotation(t);
-    closeSheet(); save(); UI.editTpl = t.id; render(true, 'fwd'); toast(tr('Séance cardio créée : choisis ton activité'));
+    closeSheet(); save(); edOpen(t.id); toast(tr('Séance cardio créée : choisis ton activité'));
   },
   't-model': (el) => {
     const m = el.dataset.m, id = uid();
     const exercises = (MODELS[m] || []).map((n) => newExercise(n));
     addToRotation({ id, name: m || 'Nouvelle séance', rotation: true, own: true, exercises });
-    closeSheet(); save(); UI.editTpl = id; render(true, 'fwd'); toast(m ? tr('Séance {x} créée : ajuste-la si besoin', { x: tr(m) }) : tr('Séance créée'));
+    closeSheet(); save(); edOpen(id); toast(m ? tr('Séance {x} créée : ajuste-la si besoin', { x: tr(m) }) : tr('Séance créée'));
   },
   't-del': () => {
     const t = tplById(UI.editTpl); if (!t) return;   // v0.10.141 : séance retirée entre-temps (synchro)
     if (!confirm(tr('Supprimer la séance « {x} » ? L\'historique est conservé.', { x: tr(t.name) }))) return;
-    S.templates = S.templates.filter((x) => x !== t); UI.editTpl = null; save(); render(true, 'back');
+    S.templates = S.templates.filter((x) => x !== t); save(); edBack();
   },
   'ex-filt': (el) => {
     if (el.dataset.k === '0') { UI.exE = ''; UI.exG = ''; } else UI[el.dataset.k] = el.dataset.v || '';
@@ -1288,7 +1297,7 @@ export const ACTIONS = {
   'x-add': () => { UI.pickFor = null; UI.picked = []; openExPicker(); },
   // v0.10.278 : du bouton de l'accueil à la séance du jour, sans repasser par la liste
   // (sans go(), qui referme l'éditeur : on tombait sur la liste)
-  'tpl-edit': (el) => { closeSheet(); if (UI.tab !== 'settings') UI.backTab = UI.tab; UI.progOpen = true; UI.openX = null; UI.rank = false; UI.tab = 'settings'; UI.editTpl = tplById(el.dataset.id) ? el.dataset.id : null; render(true, 'fwd'); },
+  'tpl-edit': (el) => { closeSheet(); edOpen(tplById(el.dataset.id) ? el.dataset.id : null); },
   'tpl-turn': (el) => { const t = tplById(UI.editTpl); if (!t || !moveRotation(t, +el.dataset.d)) return; buzz(8); save(); render(); },
   // v0.10.327 : 3 fiches en gratuit (exceptions : plus.ts › roomPass)
   'cx-open': () => {
@@ -1440,7 +1449,7 @@ export const ACTIONS = {
   },
   'meal-del': (el) => delMeal(fday(), el.dataset.id),   // v0.9.90 : « Annuler » pendant 5 s
   'hero-toggle': () => { S.settings.heroOpen = !S.settings.heroOpen; save(); const h = $('#hero'); h?.classList.toggle('open', S.settings.heroOpen); { const b = h?.querySelector('.fold-body') as HTMLElement | null; if (b) b.inert = !S.settings.heroOpen; } h?.querySelector('.fold-head')?.setAttribute('aria-expanded', S.settings.heroOpen); buzz(10); },
-  'hero-open': () => { if (sickOn()?.k !== 'heavy' && !nextTemplate()) return ACTIONS['other-session'](); if (!S.settings.heroOpen && $('#hero.fold')) ACTIONS['hero-toggle'](); $('#hero')?.scrollIntoView({ behavior: smooth(), block: 'start' }); },
+  'hero-open': () => { if (sickOn()?.k !== 'heavy' && !nextTemplate()) return ACTIONS['train-go']({ dataset: { v: '0' } }); if (!S.settings.heroOpen && $('#hero.fold')) ACTIONS['hero-toggle'](); $('#hero')?.scrollIntoView({ behavior: smooth(), block: 'start' }); },
   'rank-open': () => { closeSheet(); UI.summary = null; UI.editTpl = null; UI.rank = true; render(true, 'fwd'); },   // v0.10.293 : l'onglet reste le même, « Retour » y ramène (avant : toujours l'accueil)
   'rank-close': () => { UI.rank = false; render(true, 'back'); },
   // qui voit le niveau de force (v0.9.55) : personne, les amis, tout le monde
@@ -1550,7 +1559,7 @@ export function backTarget() {
   if (inSess()) return () => ACTIONS.quit();   // en séance : on demande avant de quitter
   if (UI.summary) return () => ACTIONS['summary-close']();
   if (UI.rank) return () => ACTIONS['rank-close']();
-  if (UI.editTpl) return () => { UI.editTpl = null; render(true, 'back'); };
+  if (UI.editTpl) return edBack;
   // v0.10.293 : comme les boutons « Retour » de l'écran : du Profil à l'onglet d'avant, d'un club à la liste des clubs
   if (UI.tab === 'settings') return () => ACTIONS['profile-back']();
   if (UI.tab === 'friends' && UI.club) return () => ACTIONS['club-back']();
@@ -1638,7 +1647,7 @@ export function boot() {
   oldRankBadge();
   mamaBoot();   // v0.10.231 : supplément d'allaitement après un an (js/mama.ts)
   // défis, liens (social.ts) ; amis en ligne, compte (friends.ts) ; onglet Amis (amis.ts)
-  Object.assign(ACTIONS, ACTIONS_WARM, ACTIONS_FIND, ACTIONS_OTHER, ACTIONS_COMEBACK, ACTIONS_OFF, ACTIONS_RHYTHM, ACTIONS_PLUS, ACTIONS_THEME, ACTIONS_MADE, ACTIONS_MOVES, ACTIONS_MEET, ACTIONS_AWAY, ACTIONS_PACE, ACTIONS_REST, ACTIONS_3D, ACTIONS_SHEET, ACTIONS_STEPS, ACTIONS_CYCLE, ACTIONS_MAMA, ACTIONS_OBPLAN, ACTIONS_FLOW, ACTIONS_BACK, ACTIONS_MOB, ACTIONS_PROG, ACTIONS_HIST, ACTIONS_REC, ACTIONS_WATER, ACTIONS_TOOLS, ACTIONS_LEARN, ACTIONS_CIRC, ACTIONS_SKILL, ACTIONS_LIFTS, ACTIONS_OUT, ACTIONS_NEWS, ACTIONS_MT, ACTIONS_DAY, ACTIONS_FOODLOG, ACTIONS_MENU, ACTIONS_SPEND, ACTIONS_REVIEW, ACTIONS_COMPARE, ACTIONS_PLUSUI, ACTIONS_FOCUS, ACTIONS_MVPRIO, ACTIONS_NECK);
+  Object.assign(ACTIONS, ACTIONS_WARM, ACTIONS_FIND, ACTIONS_TRAIN, ACTIONS_COMEBACK, ACTIONS_OFF, ACTIONS_RHYTHM, ACTIONS_PLUS, ACTIONS_THEME, ACTIONS_MADE, ACTIONS_MOVES, ACTIONS_MEET, ACTIONS_AWAY, ACTIONS_PACE, ACTIONS_REST, ACTIONS_3D, ACTIONS_SHEET, ACTIONS_STEPS, ACTIONS_CYCLE, ACTIONS_MAMA, ACTIONS_OBPLAN, ACTIONS_FLOW, ACTIONS_BACK, ACTIONS_MOB, ACTIONS_PROG, ACTIONS_HIST, ACTIONS_REC, ACTIONS_WATER, ACTIONS_TOOLS, ACTIONS_LEARN, ACTIONS_CIRC, ACTIONS_SKILL, ACTIONS_LIFTS, ACTIONS_OUT, ACTIONS_NEWS, ACTIONS_MT, ACTIONS_DAY, ACTIONS_FOODLOG, ACTIONS_MENU, ACTIONS_SPEND, ACTIONS_REVIEW, ACTIONS_COMPARE, ACTIONS_PLUSUI, ACTIONS_FOCUS, ACTIONS_MVPRIO, ACTIONS_NECK);
   ACTIONS['scan-refresh'] = () => { const c = UI.portion?.code; if (c) lookupBarcode(c, true); };
   const CSV_MAX = 20e6, BACKUP_MAX = 100e6;   // historique CSV : 20 Mo ; sauvegarde (photos comprises, une par mois pendant des années) : 100 Mo
   const ONCE = new Set(['ob-end', 'ob-skip', 'set-done', 'celeb-close', 'finish', 'meal-copy', 'day-copy', 'meal-custom', 'act-add', 'x-pick', 'portion-ok', 'sheet-ok', 'amrap-ok', 'meal-add', 'mt-add', 'mt-one', 'finish-light', 'share-send', 'food', 'cd-skip', 'cd-pause', 'plus-start', 'plus-stop-ok', 'ob-next', 'ob-back', 'set-undo', 'meal-quick', 'set-add', 'sx-del', 'lf-add', 'wm-add', 'wm-tray', 'wm-shop', 'wm-new', 'off-save', 'back-keep', 'back-ease', 'plus-no', 'fo-go', 'fo-add']);   // v0.10.109 : finish-light aussi (double toucher)
@@ -1669,6 +1678,7 @@ export function boot() {
     if (ev.target.id === 'mx-w' || ev.target.id === 'mx-r') mxInput();
     if (ev.target.id === 'find-q') { UI.findQ = ev.target.value; paintFind(); return; }
     if (ev.target.id === 'hist-q') { UI.histQ = ev.target.value; UI.histN = 6; $('#hist-list').innerHTML = historyListHTML(); }
+    if (ev.target.id === 'tr-q') { trainFind(ev.target.value); return; }
     if (ev.target.id === 'ex-q') { $('#ex-list').innerHTML = exListHTML(ev.target.value); fillDemos(); }
     if (ev.target.id === 'portion-g') typePortionGrams(ev.target.value);
     if (ev.target.id === 'step-val') { const v = num(ev.target.value); if (v != null) SH.value = v; stepClear(); fitStep(); }   // − et + repartent de la valeur tapée
@@ -1887,7 +1897,7 @@ export function boot() {
   window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => !inSess() && AFTER[UI.tab]?.(), 150); });
   applyTheme();
   watchHeadings();
-  const again = againFrom(); if (again && S.onboarded && TAB_ORDER.includes(again.tab)) UI.tab = again.tab;
+  const again = againFrom(); if (again && S.onboarded && [...TAB_ORDER, 'train'].includes(again.tab)) UI.tab = again.tab;
   render(false, 'zoom');
   renderOnboard();
   $('#boot')?.remove();   // v0.10.290 : Lumi laisse la place

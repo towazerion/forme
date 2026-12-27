@@ -7283,7 +7283,7 @@ test('prochaines séances datées (v0.10.248) : mêmes règles que l\'accueil, r
 
 test('icônes (v0.10.248) : chaque icône nommée dans le code existe', () => {
   const bad = new Set(); for (const f of fs.readdirSync(path.join(root, 'js'))) { const s = fs.readFileSync(path.join(root, 'js', f), 'utf8'); for (const m of s.matchAll(/\bic\('([a-zA-Z0-9]+)'/g)) if (T.ic(m[1]).includes('undefined')) bad.add(`${m[1]} (${f})`); }
-  for (const [i] of T.SPOTS) if (T.ic(i).includes('undefined')) bad.add(`${i} (loupe)`); for (const x of T.NEWS) if (T.ic(x.ic).includes('undefined')) bad.add(`${x.ic} (nouveautés)`); for (const [, i] of T.OTHERS) if (T.ic(i).includes('undefined')) bad.add(`${i} (autre séance)`);
+  for (const [i] of T.SPOTS) if (T.ic(i).includes('undefined')) bad.add(`${i} (loupe)`); for (const x of T.NEWS) if (T.ic(x.ic).includes('undefined')) bad.add(`${x.ic} (nouveautés)`); for (const [, o] of T.OTHERS) if (!T.OBJETS[o]) bad.add(`${o} (objet)`); for (const i of [...Object.values(T.OBJETS), ...T.PAST.map((p) => p[1])]) if (T.ic(i).includes('undefined')) bad.add(`${i} (Entraînement)`);
   expect([...bad], []);
 });
 
@@ -8549,9 +8549,9 @@ test('« Modifier cette séance » (v0.10.278, relecture) : l\'éditeur de cette
   prog278(); T.UI.tab = 'home'; T.ACTIONS['tpl-edit']({ dataset: { id: 'tB' } }); expect([T.UI.tab, T.UI.editTpl, T.UI.backTab], ['settings', 'tB', 'home']); T.UI.editTpl = null; T.UI.tab = 'home'; T.UI.progOpen = false;
 });
 test('rien à tour de rôle (v0.10.278, relecture) : toutes mes séances se voient avant Express ; Express seule n\'est pas un programme', () => {
-  box278((box) => { prog278(); for (const t of T.S.templates) t.rotation = false; T.openOther(); const h = box['#sheet-body'].innerHTML; expect([/<details/.test(h), h.indexOf('Full body A') > 0 && h.indexOf('Full body A') < h.indexOf('Express')], [false, true]); expect(/Express[^/]*<span class="pill green"/.test(h), false, 'Express conseillée :'); });
+  box278((box) => { prog278(); for (const t of T.S.templates) t.rotation = false; const h = T.trainHTML(0); expect([/<details class="lr-more/.test(h), h.indexOf('Full body A') > 0 && h.indexOf('Full body A') < h.indexOf('Express')], [false, true]); expect(/Express[^/]*<span class="pill green"/.test(h), false, 'Express conseillée :'); });
   prog278(); T.S.templates = T.S.templates.filter((t) => t.emergency); expect(/Créer mon programme/.test(T.VIEWS.home()), true);
-  box278((box) => { prog278(); T.S.templates.unshift({ ...T.S.templates.pop() }); T.openOther(); const h = box['#sheet-body'].innerHTML; expect(h.indexOf('Full body C') < h.indexOf('Express'), true, 'Express après le programme :'); });
+  box278((box) => { prog278(); T.S.templates.unshift({ ...T.S.templates.pop() }); const h = T.trainHTML(0); expect(h.indexOf('Full body C') < h.indexOf('Express'), true, 'Express après le programme :'); });
 });
 test('liste d\'exercices (v0.10.278, relecture) : ce qu\'on ajoute reste à sa place dans « Récents » ; ajouté deux fois, un appui retire le deuxième', () => {
   prog278(); const L = ['Leg curl', 'Dips machine', 'Leg extension']; T.S.sessions = [{ id: 's1', tplId: 'x', name: 'x', date: day(1), results: L.map((name) => ({ name, w: 20, reps: 10, sets: 3, outcome: 'done' })) }]; T.UI.editTpl = 'tA'; T.UI.pickFor = null; T.UI.picked = []; T.UI.exG = ''; T.UI.exE = '';
@@ -8882,7 +8882,7 @@ test('fin de séance (v0.10.281) : une charge qui monte est une hausse ; une seu
   const many = { ...U, changes: Array.from({ length: 10 }, (_, i) => ({ name: `X${i}`, txt: 'inchangé' })), records: [] }; T.UI.sumAll = false; expect([(T.sumExHTML(many, null).match(/vs-row/g) || []).length, /Voir les 10 exercices/.test(T.sumExHTML(many, null))], [6, true]); T.UI.summary = ui;
 });
 test('« Quelle séance ? » (v0.10.281) : la conseillée est celle de l\'accueil, tant que ses muscles ne sont pas fatigués', () => {
-  prog278(); T.S.cycle = { on: false }; T.S.care = undefined; const nx = T.nextTemplate(), sheet = () => { let h = ''; box278((b) => { T.openOther(); h = b['#sheet-body'].innerHTML; }); return h; }, best = (h) => { const m = /data-tpl="([^"]+)"><b>(?:(?!<\/b>)[\s\S])*conseillée/.exec(h); return m ? T.tplById(m[1]).name : ''; };
+  prog278(); T.S.cycle = { on: false }; T.S.care = undefined; const nx = T.nextTemplate(), sheet = () => T.trainHTML(0), best = (h) => { const m = /data-row="([^"]+)"(?:(?!data-row)[\s\S])*conseillée/.exec(h) || /data-row="([^"]+)"(?:(?!data-row)[\s\S])*class="ok-t"/.exec(h); return m ? T.tplById(m[1]).name : ''; };   // 0.10.336 : la séance du jour dit « Aujourd'hui » ; une autre, « conseillée »
   T.S.sessions = []; expect(best(sheet()), nx.name); const mid = { id: 'm', date: day(2), tplId: 'zz', name: 'Autre', duration: 3000, end: Date.now() - 40 * 36e5, results: nx.exercises.map((x) => ({ name: x.name, sets: 3, reps: 10, w: 40, outcome: 'done' })) };
   T.S.sessions = [mid]; const f = T.tplFatigue(nx); expect([f.busy.length > 0, f.tired.length, T.nextTemplate().id === nx.id], [true, 0, true], 'en récupération, pas fatigués :'); const off = ['rest', 'done'].includes(T.dayPlan()?.k); expect([best(sheet()), /muscles? en récup/.test(sheet())], [off ? '' : nx.name, true]);
   T.S.sessions = [{ ...mid, date: day(1), end: Date.now() - 5 * 36e5 }]; T.S.settings.days = undefined; expect([T.tplFatigue(nx).tired.length > 0, best(sheet()) !== nx.name], [true, true], 'fatigués : une autre :');
@@ -9609,7 +9609,7 @@ test('enceinte (v0.10.288) : « tu dois pouvoir parler » et « quelques mots se
     T.S.sessions = [{ id: 'v', date: day(25), results: [], cardio: { track: 'bike-int', act: 'bike', stage: 4 } }]; expect(T.stageMinutes('bike', T.cdPlan(C).c.stage), 30, 'après trois semaines sans vélo, allégé aussi :'); T.S.sessions = [];
     T.S.cycle.preg.due = T.addDays(today, 40); expect([/préfère la marche/.test(T.outHint('run')), T.outHint('bike'), T.outHint('walk')], [true, '', ''], '3e trimestre :');
     T.S.cycle = { on: false }; T.S.care = { zones: [{ z: 'knee', s: day(1), e: null }], sick: null, after: 0 }; expect([/genou/.test(T.outHint('run')), T.outHint('bike')], [true, '']);
-    T.S.templates = [cd288({ track: 'run', stage: 3 })]; { const h = sheet288(() => T.openOther()); expect([/Marche rapide/.test(h), /Course : endurance/.test(h)], [true, false], '« Quelle séance ? » :'); }
+    T.S.templates = [cd288({ track: 'run', stage: 3 })]; { const h = T.trainHTML(0); expect([/Marche rapide/.test(h), /Course : endurance/.test(h)], [true, false], '« Quelle séance ? » :'); }
     expect(/tu ménages le genou/.test(sheet288(() => T.openOuting())), true, 'dit dans la liste des sorties :');
     // une séance avec des accélérations ne promet pas ce qu'elle ne montre pas : la légende se limite à ses intensités
     T.S.care = undefined; expect([/Intense/.test(T.effortLegend(T.trackBlocks('walk', 0))), /Intense/.test(T.effortLegend(T.trackBlocks('run-int', 0)))], [false, true]);
@@ -10050,7 +10050,7 @@ test('séance sur petit écran (v0.10.296) : « Série terminée » au-dessus du
   T.ACTIONS['set-undo']({ dataset: { i: '0' } }); expect([it.setsDone, T.T.on], [0, false], 'aucun repos avant la première série');
   const src = fs.readFileSync(path.join(root, 'js/session.ts'), 'utf8'), home = fs.readFileSync(path.join(root, 'js/home.ts'), 'utf8');
   expect(src.indexOf('${primary}') > 0 && src.indexOf('${primary}') < src.indexOf('s3-log"'), true, 'séries faites sous le bouton');
-  expect(home.indexOf('<div class="hero-go">') < home.indexOf('<div class="fold-body" ${open'), true, 'la liste s\'ouvre sous « Démarrer »');
+  expect([home.indexOf('class="fold-head"') < home.indexOf('<div class="fold-body" ${open'), home.indexOf('<div class="fold-body" ${open') < home.indexOf('<div class="hero-go">')], [true, true], 'la liste s\'ouvre sous le titre qui l\'ouvre (0.10.336)');
 });
 
 test('Progrès (v0.10.297) : une semaine de « Régularité » s\'ouvre, records d\'abord si rien n\'a bougé, historique qui se replie', () => {
@@ -10072,7 +10072,7 @@ test('loupe et retours (v0.10.298) : tes exercices d\'abord, un seul nom par éc
   // jamais une feuille qui enregistre dans la pile des retours : y revenir la validerait deux fois
   expect(T.OPENS.filter((a) => !T.ACTIONS[a] || /-(ok|save|go|del|add)$/.test(a)), [], 'feuilles gardées');
   // un écran, un nom : la porte et la feuille disent la même chose
-  const js = (f) => fs.readFileSync(path.join(root, 'js', f), 'utf8'); expect([/Séance oubliée'/.test(js('other.ts')), js('outing.ts').includes("sheet-title').textContent = tr('Marche, course, vélo')")], [false, true]);
+  const js = (f) => fs.readFileSync(path.join(root, 'js', f), 'utf8'); expect([/Séance oubliée'/.test(js('train.ts')), js('outing.ts').includes("sheet-title').textContent = tr('Marche, course, vélo')")], [false, true]);
 });
 
 test('feuilles (v0.10.299) : une croix partout, plus de « Fermer » au bout des listes', () => {
@@ -10160,9 +10160,37 @@ test('fièvre (v0.10.301) : la carte Repos vient aussi sans séance à tour de r
   prog278(); T.S.care = null;
 });
 
+test('accueil et Entraînement (v0.10.336) : la carte garde les pastilles et un seul bouton de départ, les trois portes, les trois ronds du jour et la semaine', () => {
+  prog278(); T.S.cycle = { on: false }; T.S.care = undefined; T.S.sessions = []; const h = T.VIEWS.home(), at = (x) => h.indexOf(x);
+  expect([/class="card hero jour/.test(h), /data-action="mrec|hero-muscles/.test(h), (h.match(/data-o3="[^"]+"/g) || []).length, (h.match(/class="tk /g) || []).length, (h.match(/class="dot /g) || []).length], [true, true, 4, 3, 7]);
+  expect([at('id="hero"') < at('class="card racc"'), at('class="card racc"') < at('class="tks"'), at('class="tks"') < at('class="week big"')], [true, true, true], 'ordre :');
+  expect([...h.matchAll(/data-action="(train-go|other-session)" data-v="(\d)"/g)].map((m) => m[1] + m[2]), ['train-go0', 'other-session1', 'train-go2'], 'portes :');
+  T.S.care = { zones: [], sick: { k: 'heavy', s: T.dk() }, after: 0 }; const f = T.VIEWS.home(); expect([/bed-hero/.test(f), /class="card racc"/.test(f), /data-action="start/.test(f)], [true, true, false], 'fièvre :'); T.S.care = null;
+});
+test('Entraînement (v0.10.336) : chaque séance s\'ouvre et se lance, les objets diffèrent, rien n\'est perdu de l\'ancienne feuille', () => {
+  prog278(); T.S.care = undefined; T.S.cycle = { on: false }; const h = T.trainHTML(0), ready = T.S.templates.filter((t) => t.cardio || t.exercises.length);
+  for (const t of ready) expect([h.includes(`data-action="start" data-tpl="${t.id}"`), h.includes(`data-action="tpl-edit" data-id="${t.id}"`)], [true, true], t.name);
+  for (const a of ['t-add', 'days-open', 'rhythm-open', 'find-set', 'pl-list', 'ob-replay']) expect(h.includes(`data-action="${a}"`), true, a);
+  const o = T.trainHTML(1); for (const a of ['sm-open', 'away-open', 'out-open', 'ci-list', 'sk-list', 'mob-list', 'free-start', 'tm-open', 'act-other', 'he-past', 'off-open']) expect([o.includes(`data-action="${a}"`), typeof T.ACTIONS[a]], [true, 'function'], a);
+  for (const t of T.S.templates) expect(!!T.OBJETS[T.objetOf(t)], true, t.name); expect(T.objetOf({ cardio: { track: 'bike' } }), 'velo');
+  T.S.templates = [{ id: 'q1', name: 'Q1', rotation: true, exercises: [T.E('Développé couché barre', 3, [8, 10, 12], 40, 5, 90)] }, { id: 'q2', name: 'Q2', rotation: true, exercises: [T.E('Squat barre', 3, [8, 10, 12], 40, 5, 90)] }]; expect(T.S.templates.map(T.objetOf), ['barre', 'disques'], 'deux séances à la barre :'); prog278();
+});
+test('Entraînement (v0.10.336, relecture) : l\'anneau « Séance » ouvre mes séances, le retour de l\'éditeur ne traîne pas, la séance fatiguée n\'a pas le bouton fort, sa note reste sur la carte', () => {
+  prog278(); T.S.care = undefined; T.S.cycle = { on: false }; T.S.active = null; const el = (d) => ({ dataset: d }), id = T.S.templates[0].id;
+  T.S.templates.forEach((t) => { t.rotation = false; }); sheet288(() => T.ACTIONS['hero-open']()); expect([T.UI.tab, T.UI.trPart], ['train', 0], 'anneau :');
+  sheet288(() => T.ACTIONS['tpl-edit'](el({ id }))); expect([T.UI.tab, T.UI.edFrom], ['settings', 'train']); sheet288(() => T.ACTIONS['edit-tpl'](el({ id: '' }))); expect([T.UI.tab, T.UI.trPart, T.UI.editTpl], ['train', 0, null], 'retour :');
+  sheet288(() => { T.ACTIONS['tpl-edit'](el({ id })); T.go('food'); T.go('settings'); T.ACTIONS['tpl-edit'](el({ id })); T.ACTIONS['edit-tpl'](el({ id: '' })); }); expect([T.UI.tab, T.UI.edFrom], ['settings', ''], 'depuis le Profil :'); T.UI.tab = 'home';
+  prog278(); T.S.settings.days = undefined; const nx = T.nextTemplate(); T.S.sessions = [{ id: 'm', date: day(1), tplId: 'zz', name: 'Autre', duration: 3000, end: Date.now() - 5 * 36e5, results: nx.exercises.map((x) => ({ name: x.name, sets: 3, reps: 10, w: 40, outcome: 'done' })) }];
+  const tired = T.tplFatigue(nx).tired.length > 0, row = T.trainHTML(0).split('data-row="').find((x) => x.startsWith(nx.id)), h = T.VIEWS.home(), off = ['rest', 'done'].includes(T.dayPlan()?.k); expect([tired, /tr-go main/.test(row)], [true, false]); if (!off) expect(h.indexOf('rec-note tired') > 0 && h.indexOf('rec-note tired') < h.indexOf('hero-go'), true, 'note :'); prog278();
+});
+test('Entraînement › Exercices (v0.10.336) : le programme d\'abord, un muscle, une recherche, douze au plus', () => {
+  prog278(); T.S.care = undefined; T.S.cycle = { on: false }; const mine = new Set(T.S.templates.flatMap((t) => t.exercises.map((x) => T.norm(x.name)))), L = T.exPick(); expect([L.length > 0 && L.length <= 12, L.every((n) => mine.has(T.norm(n)))], [true, true]);
+  expect([T.exPick('', 'Pectoraux').every((n) => T.groupOf(n) === 'Pectoraux'), T.exPick('', 'Pectoraux').length], [true, 12]); expect(T.exPick('squat', 'Pectoraux').some((n) => /squat/i.test(n)), true, 'la recherche passe outre le muscle :'); expect(T.exPick('zzzz'), []);
+  T.S.cycle = { on: true, asked: true, mode: 'preg', periods: [], log: {}, preg: { due: T.addDays(T.dk(), 100), ok: true } }; expect([T.neckShut(), T.exPick('cou').some((n) => T.groupOf(n) === 'Cou')], ['preg', false], 'enceinte : jamais le cou :'); T.S.cycle = { on: false };
+});
 test('rhume (v0.10.301) : jour de repos ou séance faite, « Autre séance » ne conseille rien ; fièvre : l\'anneau dit Repos ; jamais pesé, enceinte ou après une naissance : la pesée au bout du doigt', () => {
-  prog278(); T.S.care = { zones: [], sick: { k: 'light', s: T.dk() }, after: 0 }; const sheet = () => { let h = ''; box278((b) => { T.openOther(); h = b['#sheet-body'].innerHTML; }); return h; };
-  const libre = /start-soft[^]*conseillée/.test(sheet()), nx = T.nextTemplate();
+  prog278(); T.S.care = { zones: [], sick: { k: 'light', s: T.dk() }, after: 0 }; const sheet = () => T.trainHTML(0);
+  const libre = /conseillée[^]*start-soft/.test(sheet()), nx = T.nextTemplate();
   T.S.sessions.push({ id: 'auj', tplId: nx.id, name: nx.name, date: T.dk(), results: nx.exercises.map((x) => ({ name: x.name, w: x.w, sets: x.sets, reps: x.reps, outcome: 'done' })) });
   expect([libre, /conseillée/.test(sheet())], [true, false], 'séance libre puis faite :');
   prog278(); T.S.care = { zones: [], sick: { k: 'heavy', s: T.dk() }, after: 0 }; T.S.templates.forEach((t) => { t.rotation = false; });
@@ -10211,17 +10239,17 @@ test('« Pas au top » avant un cardio (v0.10.303) : quand une marche est propos
   expect([/Un palier plus facile/.test(h(3)), /Repos ou marche douce/.test(h(3))], [true, true], 'palier 4 :'); T.S.templates.shift(); T.UI.feel = null; prog278();
 });
 
-test('texte agrandi (v0.10.303) : « Autre séance » sur une ligne garde son espace, la date reste entière, le poids garde son unité', () => {
-  const css = css285(); prog278(); const h = T.VIEWS.home();
-  expect([/Autre <br>séance/.test(h), css.includes('.hero-other br { display: none; }'), css.includes('.row.between.nowrap .metric:has(> small) { white-space: nowrap; }'), /input\[type="date"\]\) \{ grid-template-columns: minmax\(0, 1fr\); \}/.test(css)], [true, true, true, true]);
+test('texte agrandi (v0.10.303) : la date reste entière, le poids garde son unité', () => {
+  const css = css285();
+  expect([css.includes('.row.between.nowrap .metric:has(> small) { white-space: nowrap; }'), /input\[type="date"\]\) \{ grid-template-columns: minmax\(0, 1fr\); \}/.test(css)], [true, true]);
 });
 
 test('enrhumé sans séance à tour de rôle (v0.10.303) : « Autre séance » lance les versions douces que l\'accueil promet', () => {
   prog278(); T.S.templates.forEach((t) => { t.rotation = false; }); T.S.templates.push({ id: 'cdy', name: 'Course à pied', rotation: false, exercises: [], cardio: { track: 'run0', stage: 0, ok: 0, bad: 0 } });
-  T.S.care = { zones: [], sick: { k: 'light', s: T.dk() }, after: 0 }; let h = '', k = ''; box278((b) => { T.openOther(); h = b['#sheet-body'].innerHTML; });
+  T.S.care = { zones: [], sick: { k: 'light', s: T.dk() }, after: 0 }; const h = T.trainHTML(0);
   const n = (r, x = h) => (x.match(r) || []).length, all = T.S.templates.filter((t) => t.cardio || t.exercises.length).length;
   expect([n(/data-action="start-soft"/g), n(/data-action="start"/g), n(/Marche tranquille/g), n(/>Version douce</g)], [all, 0, 1, all - 1]);
-  T.S.care = null; box278((b) => { T.openOther(); k = b['#sheet-body'].innerHTML; }); expect([n(/data-action="start-soft"/g, k), n(/data-action="start"/g, k)], [0, all], 'en forme :'); prog278();
+  T.S.care = null; const k = T.trainHTML(0); expect([n(/data-action="start-soft"/g, k), n(/data-action="start"/g, k)], [0, all], 'en forme :'); prog278();
 });
 test('retour de maladie (v0.10.303) : les séances restent allégées sans limite de date, le calme autour dure deux semaines, et sans parler de charges quand le programme n\'a que du cardio', () => {
   prog278(); const today = T.dk(), at = (n) => { T.S.care = { zones: [], sick: null, after: 2, at: T.addDays(today, -n) }; return [T.recovLeft(), T.afterLeft(), T.calm()]; };
@@ -11587,8 +11615,8 @@ test('séance sur mesure (v0.10.313) : gardée, un appui la montre dans « Autre
   smGym({ plus: { on: true } }); for (const n of ['Une', 'Deux', 'Trois']) T.S.templates.push({ id: `k${n}`, name: n, rotation: false, own: true, exercises: [T.E('Chest press', 3, [8, 10, 12], 40, 5, 90)] });
   const M = smOpen({ mode: 'up', min: 30 }); expect(/data-action="sm-keep"/.test(T.smHTML(M)), true); feuille311(() => { T.ACTIONS['sm-open'](); T.ACTIONS['sm-keep'](); });
   const t = T.S.templates[T.S.templates.length - 1], k = T.S.templates.find((x) => x.made) || t, N = T.smNow(), h0 = T.smHTML(N); expect([k.made, T.UI.sm.keptId, /data-action="sm-see"/.test(h0), /data-action="sm-keep"/.test(h0)], [true, k.id, true, false], 'gardée :');
-  const o = feuille311(() => T.ACTIONS['sm-see']()), row = o.h.slice(o.h.indexOf(`data-tpl="${k.id}"`)); expect([o.t, /<details class="lr-more" open/.test(o.h), row.slice(0, row.indexOf('</button>')).includes('gardée')], ['Autre séance', true, true], 'montrée :');
-  expect(/<details class="lr-more" open|gardée/.test(feuille311(() => T.ACTIONS['other-session']()).h), false, 'sans « Voir », comme avant :');
+  feuille311(() => T.ACTIONS['sm-see']()); const o = T.VIEWS.train(), row = o.slice(o.indexOf(`data-row="${k.id}"`)); expect([T.UI.tab, T.UI.trPart, /<details class="lr-more" open/.test(o), row.slice(0, row.indexOf('</button>')).includes('gardée')], ['train', 0, true, true], 'montrée :');
+  feuille311(() => T.ACTIONS['train-go']({ dataset: { v: '0' } })); const v = T.VIEWS.train(); expect([T.UI.trShow, (v.match(/.{0,50}(lr-more" open|>gardée<).{0,30}/g) || []).join('¦')], ['', ''], 'sans « Voir », comme avant :'); T.UI.tab = 'home';
 }));
 
 test('Stedy+ (v0.10.313) : actif, l\'écran ne dit plus « un appui l\'active » ; bilan du mois, un poids qui n\'a pas bougé se dit stable, pas « 75,9 → 75,9 kg »', () => {
@@ -12545,7 +12573,7 @@ test('réglage et choix (v0.10.318) : valeurs abîmées oubliées, sauvegardés,
   const P = (o) => T.sanitize({ ...JSON.parse(JSON.stringify(T.defaults())), settings: { ...T.defaults().settings, ...o } }).settings; expect([P({ easeBack: false }).easeBack, P({ easeBack: 'non' }).easeBack, P({ easeBack: true }).easeBack], [false, undefined, undefined]);
   expect([P({ backPick: 'full:2026-12-14' }).backPick, P({ backPick: 'less:2026-12-14' }).backPick, P({ backPick: 'full:x' }).backPick, P({ backPick: 3 }).backPick], ['full:2026-12-14', 'less:2026-12-14', undefined, undefined]);
   const K = (d) => { const o = T.defaults(); o.sessions = [{ ...S318(day(3), 'a', []), kept: d }]; return T.sanitize(o).sessions[0].kept; }; expect([K(12), K('x')], [12, undefined]);
-  expect([T.SPOTS.some((s) => s[3] === 'off-open'), T.findAll('garder mes charges')[0]?.hits[0]?.t, T.findAll('sans l\'app')[0]?.hits[0]?.t, T.OTHERS.some(([a]) => a === 'off-open'), T.OPENS.includes('off-open')], [true, 'Garder mes charges au retour', 'Séances sans l\'app', true, true]);
+  expect([T.SPOTS.some((s) => s[3] === 'off-open'), T.findAll('garder mes charges')[0]?.hits[0]?.t, T.findAll('sans l\'app')[0]?.hits[0]?.t, T.PAST.some(([a]) => a === 'off-open'), T.OPENS.includes('off-open')], [true, 'Garder mes charges au retour', 'Séances sans l\'app', true, true]);
   expect([/data-setting="easeBack"/.test(fs.readFileSync(path.join(root, 'js/settings.ts'), 'utf8')), /k === 'easeBack'\) \{ setEase\(val === '1'\)/.test(fs.readFileSync(path.join(root, 'js/main.ts'), 'utf8'))], [true, true]);
 });
 
@@ -12647,7 +12675,7 @@ test('la carte du retour (v0.10.318) : une seule, trois réponses, celle du jour
   act318('back-ease'); expect([on(), A()[0].w, A()[0].sets, T.S.settings.backPick], [['ease*', 'keep'], 40, 2, undefined]); act318('back-keep'); T.S.active = null; const s = done318('a'); expect([s.kept, s.back, s.results[0].w], [30, undefined, 50]); T.startSession('b'); expect(T.S.active.items.map((x) => [x.w >= 50, x.sets]), [[true, 3], [true, 3]], 'la séance d\'après, entière :');
   // réglage coupé : rien d'office, ni la charge ni la série ; dès 65 ans, la carte revient à deux semaines
   back318(30, { easeBack: false }); expect([on(), T.todayItems(T.S.templates[0])[0].sets], [['ease', 'keep*', 'sets'], 3]); act318('back-sets'); expect(T.todayItems(T.S.templates[0])[0].sets, 2); back318(15, { easeBack: false }); expect(card(), ''); T.S.settings.profile = { ...T.profileOf(), age: 72 }; expect([on(), /Mieux vaut alléger \(Rowing assis\s: 50\s→\s45\skg\)\./.test(card())], [['ease', 'keep*'], true]);
-  expect([T.OTHERS.find(([a]) => a === 'he-past').slice(2), T.OTHERS.find(([a]) => a === 'off-open').slice(2)], [['Séance passée', 'Compte dans ton historique et ta série'], ['Séances sans l\'app', 'Met tes charges à jour, sans compter comme une séance']]);
+  expect([T.PAST.find(([a]) => a === 'he-past').slice(2), T.PAST.find(([a]) => a === 'off-open').slice(2)], [['Séance passée', 'Compte dans ton historique et ta série'], ['Séances sans l\'app', 'Met tes charges à jour, sans compter comme une séance']]);
 });
 test('alléger au retour (v0.10.318) : une longue pause gardée, ou un temps sans l\'app, ne fait pas baisser un exercice au tour suivant', () => {
   // la presse : 8 jours avant une pause de 30 jours, puis 17 jours de séances sans elle
@@ -12768,7 +12796,7 @@ test('la carte du retour (v0.10.318) : un exemple vrai, le plus lourd du jour, e
   T.setLang('en'); try { expect(txt318(T.backNote(T.todayItems(T.S.templates[1]))).includes('Leg press: 100 → 80 kg'), true); expect(T.tr('Séance allégée. Tes autres exercices aussi, puis tout remonte vite.').startsWith('Your workout is now lighter.'), true); } finally { T.setLang('fr'); }
 });
 test('« Autre séance » (v0.10.318) : « Séance passée » et « Séances sans l\'app » disent ce qu\'elles font, avec chacune son icône', () => {
-  const g = (a) => T.OTHERS.find(([x]) => x === a); expect([g('he-past')[1] !== g('off-open')[1], T.OTHERS.filter(([, i]) => i === g('off-open')[1]).length], [true, 1]); const src = fs.readFileSync(path.join(root, 'js/other.ts'), 'utf8'); expect([/WIDE = \['he-past', 'off-open'\]/.test(src), /WIDE\.includes\(a\) \? `<button class="oth sm-tile"[^`]*<small>\$\{tr\(d\)\}/.test(src)], [true, true]);
+  const g = (a) => T.PAST.find(([x]) => x === a), h = T.trainHTML(1); expect([g('he-past')[1] !== g('off-open')[1], ...T.PAST.map(([, , t, d]) => h.includes(T.tr(t).replace(/'/g, '&#39;')) || h.includes(T.tr(t)) && h.includes(T.tr(d)))], [true, true, true]);
 });
 test('séances sans l\'app (v0.10.318) : livres, crans des machines et noms changés suivent aussi dans la note et la séance hors programme ouverte', () => {
   const go = () => { back318(3); T.startSession(null, { tpl: { id: 'zz', name: 'Refaite', exercises: [X318('r1', 'Rowing assis', { pre: 60 })] } }); };
@@ -13225,11 +13253,12 @@ test('gratuit ou Stedy+ (v0.10.318) : aucun cadenas sur l\'historique, les recor
 const boites318 = (fn) => { const doc = globalThis.document, box = {}, mk = (q) => (box[q] ||= new Proxy({ innerHTML: '', textContent: '' }, { get: (o, k) => (k in o ? o[k] : stub), set: (o, k, v) => { o[k] = v; return true; } })); globalThis.document = new Proxy(stub, { get: (t, k) => (k === 'querySelector' ? mk : k === 'getElementById' ? (q) => mk('#' + q) : stub) }); try { fn(); } finally { globalThis.document = doc; } return Object.values(box).map((b) => String(b.innerHTML || '')).join('\n'); };
 /** Tous les écrans : chaque onglet, puis chaque bouton qui ouvre quelque chose, jusqu'à quatre écrans de profondeur (six exemples par sorte), puis les endroits fermés un par un. */
 function ecrans318() {
-  const OUVRE = /(-open|-list|-view)$|^(open-ex|act-all|mv-all|bm-all|sp-see|meal-add|other-session)$/, NON = /^(plus|coach|notif|link|photo|pub|club|friend|fr|ch|cm|duo|prof|mod)-/, out = new Map(), todo = [], vu = new Set(), par = {};
+  const OUVRE = /(-open|-list|-view)$|^(open-ex|act-all|mv-all|bm-all|sp-see|meal-add)$/, NON = /^(plus|coach|notif|link|photo|pub|club|friend|fr|ch|cm|duo|prof|mod)-/, out = new Map(), todo = [], vu = new Set(), par = {};
   const lis = (nom, h, n) => { out.set(nom, h); for (const m of h.matchAll(/<button([^>]*)data-action="([\w-]+)"([^>]*)/g)) { const a = m[2], d = Object.fromEntries([...(m[1] + m[3]).matchAll(/data-([\w-]+)="([^"]*)"/g)].map((x) => [x[1], x[2].replace(/&#39;/g, "'").replace(/&amp;/g, '&')])), k = a + JSON.stringify(d); if (!OUVRE.test(a) || NON.test(a) || vu.has(k) || (par[a] || 0) >= 6 || n >= 4) continue; vu.add(k); par[a] = (par[a] || 0) + 1; todo.push([`${nom} > ${a}`, a, d, n + 1]); } };
   for (const v of ['home', 'food', 'settings', 'friends']) { T.UI.tab = v; lis(v, T.VIEWS[v](), 0); } T.UI.tab = 'progress'; for (const p of ['activity', 'strength', 'muscles', 'body']) { T.UI.pTab = p; lis(`progress ${p}`, T.VIEWS.progress(), 0); } T.UI.pTab = undefined;
   while (todo.length) { const [nom, a, d, n] = todo.shift(); lis(vu.has(nom) ? `${nom} ${JSON.stringify(d)}` : nom, boites318(() => T.ACTIONS[a]({ dataset: d, closest: () => null, querySelector: () => null })), n); vu.add(nom); }
-  const t = T.S.templates[0], P2 = [{ id: 'a', date: day(40), data: 'x' }, { id: 'b', date: day(9), data: 'x' }], go = (a, d = {}) => () => T.ACTIONS[a]({ dataset: d, closest: () => null, querySelector: () => null }), ouvre = { 'autre séance': () => T.openOther(), 'séance sur mesure': () => T.openMade(), 'la séance ailleurs': go('away-open'), 'une recette fermée': () => T.openRecipe(T.RECIPES.find((r) => !T.REC_FREE.has(r.id) && T.recOk(r)).id), 'un circuit fermé': go('ci-open', { id: (T.circuitList().find((c) => !T.CIRC_FREE.includes(c.id)) || {}).id }), 'un programme fermé': go('pl-open', { id: T.PROGS.find((p) => !T.progFree(p.id)).id }), circuits: go('ci-list'), programmes: go('pl-list'), recettes: go('rc-open'), courses: go('shop-open'), cycles: go('period-open'), 'bilan du mois': () => T.openMonthReview(day(20)), 'ajouter un repas': go('meal-add') };
+  const t = T.S.templates[0], P2 = [{ id: 'a', date: day(40), data: 'x' }, { id: 'b', date: day(9), data: 'x' }], go = (a, d = {}) => () => T.ACTIONS[a]({ dataset: d, closest: () => null, querySelector: () => null }), ouvre = { 'séance sur mesure': () => T.openMade(), 'la séance ailleurs': go('away-open'), 'une recette fermée': () => T.openRecipe(T.RECIPES.find((r) => !T.REC_FREE.has(r.id) && T.recOk(r)).id), 'un circuit fermé': go('ci-open', { id: (T.circuitList().find((c) => !T.CIRC_FREE.includes(c.id)) || {}).id }), 'un programme fermé': go('pl-open', { id: T.PROGS.find((p) => !T.progFree(p.id)).id }), circuits: go('ci-list'), programmes: go('pl-list'), recettes: go('rc-open'), courses: go('shop-open'), cycles: go('period-open'), 'bilan du mois': () => T.openMonthReview(day(20)), 'ajouter un repas': go('meal-add') };
+  for (const p of [0, 1, 2]) lis(p === 1 ? 'autre séance' : `entraînement ${p}`, T.trainHTML(p), 1);
   for (const [k, f] of Object.entries(ouvre)) out.set(k, boites318(f));
   out.set('bilan de la semaine', T.weekCoach(T.S.sessions.at(-1).results)); out.set('la loupe', ['cycle', 'recette', 'menu', 'circuit', 'force'].map((q) => T.findHTML(q)).join('')); out.set('un repas en une phrase', T.mealTextHTML('200 g de riz, 2 œufs, 1 kiwi')); T.UI.mt = null; out.set('avant et après', T.compareHTML(false, P2)); out.set('vraie dépense', T.spendRow() + T.spendRow('line')); T.UI.openX = t.exercises[0].id; out.set('réglages d\'un exercice', T.editTplView(t)); T.UI.openX = null; out.set('une courbe coupée', T.curveBox('C', true)); out.set('bilans', T.reviewDoors(2026) + T.reviewDoors(null));
   return out;

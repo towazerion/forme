@@ -26,6 +26,7 @@ import { pauseOn, perWeekOf, weekLog } from './rank.ts';
 import { skillHomeCard } from './skills.ts';
 import { backNote } from './comeback.ts';
 import { dayEase, catchUp, catchUpTxt, comeback, cutOf, deloadDue, deloadEnd, deloadOn, deloadWhy, groupsTxt, recState, recovery, streak, trainWeeks, todayGain, todayItems } from './session.ts';
+import { obj3, objetOf } from './objets.ts';
 import { bar, ic } from './ui.ts';
 
 /* Stedy · home.ts : Écran d'accueil et liste d'aliments à ajouter.
@@ -61,16 +62,21 @@ export const homeNews = (today = dk(), tc = trialCard(today)) => tc || weekCard(
 /** Emplacement d'objet en verre 3D (js/fx.ts) ; sans WebGL, le logo s'affiche à la place. */
 export const glassSlot = (key, cls = '', attrs = '') => `<div class="glass-obj ${cls}" data-glass="${key}" ${attrs}><img class="glass-fb" src="icons/icon.svg" alt=""></div>`;
 
+/** Les jours entraînés (séances et activités), et la semaine en sept ronds : sur l'accueil et dans Entraînement. */
+const daysDone = (today: string) => new Set<any>([...S.sessions.map((s) => s.date), ...weekLog(today).flatMap((w) => w.acts || [])]);
+export function weekDots(today = dk()) {
+  const done = daysDone(today), ws = weekStart(today), D = [...Array(7)].map((_, i) => addDays(ws, i)), L = D.filter((k) => done.has(k)).map((k) => fromKey(k).toLocaleDateString(LOC(), { weekday: 'long' }));
+  return `<div class="week big" role="img" aria-label="${esc(L.length ? tr('Séances faites : {d}', { d: L.join(', ') }) : tr('Pas encore de séance cette semaine'))}">${D.map((k) => `<div><div class="d">${fmtDate(k, { weekday: 'narrow' })}</div><div class="dot ${done.has(k) ? 'done' : k >= today && myDays()?.includes(fromKey(k).getDay()) ? 'plan' : ''} ${k === today ? 'today' : ''}">${done.has(k) ? ic('check') : ''}</div></div>`).join('')}</div>`;
+}
+/** Les trois portes d'Entraînement (train.ts), sous la séance du jour. */
+const doors = () => `<nav class="card racc" aria-label="${tr('Entraînement')}">${[['banc', 'Programme', 0], ['course', 'Autre séance', 1], ['halteres', 'Exercices', 2]].map(([o, t, v]) => `<button data-action="${v === 1 ? 'other-session' : 'train-go'}" data-v="${v}">${obj3(o as string)}<b>${tr(t as string)}</b></button>`).join('')}</nav>`;
+
 VIEWS.home = () => {
   const today = dk();
   const nx = nextTemplate();
-  const done = new Set<any>([...S.sessions.map((s) => s.date), ...weekLog(today).flatMap((w) => w.acts || [])]);
+  const done = daysDone(today);
   const ws = weekStart(today);
   const nWeek = weekLog(today).find((w) => w.ws === ws)?.n || 0, goalW = perWeekOf();   // v0.9.58 : comme la série (jours entraînés, activités comptées)
-  const week = [...Array(7)].map((_, i) => {
-    const k = addDays(ws, i);
-    return `<div><div class="d">${fmtDate(k, { weekday: 'narrow' })}</div><div class="dot ${done.has(k) ? 'done' : k >= today && myDays()?.includes(fromKey(k).getDay()) ? 'plan' : ''} ${k === today ? 'today' : ''}"></div></div>`;
-  }).join('');
   const bed = sickOn()?.k === 'heavy';   // v0.10.301 : fièvre = carte « Repos », et l'anneau dit la même chose ; enrhumé, le grand bouton est la version douce, la séance normale reste dans « Pas au top »
   const P = dayPlan(today), off = P?.k === 'rest' || bed;   // v0.10.236 : séance ou repos (js/day.ts)
   const W = weightStatus();
@@ -89,21 +95,23 @@ VIEWS.home = () => {
   // v0.10.281 : sans compte, une seule invitation sur l'accueil ; elle parle de la sauvegarde un jour sur deux (deux portes ouvraient la même fenêtre)
   const urgent = backupUrgent(), invite = urgent ? '' : onlineHomeInvite(), social = homeSocial(() => invite), covered = !!invite && social === invite && !S.owner && !S.lastBackup;
   const left = quiet ? null : weekLeft1(today);
-  const streakCard = `<div class="card today-card ${st.todayOn ? 'lit' : ''}">
+  // v0.10.336 : les trois choses du jour, seules ; la semaine et la série ont leur carte, plus bas ; la ligne des amis, la sienne
+  const ringsCard = `<div class="card today-card ${st.todayOn ? 'lit' : ''}">
     <div class="tks">
       ${task(sessionToday, restH ? 'steps' : off ? 'moon' : 'dumbbell', tr(restH || (off && !sessionToday) ? 'Repos' : 'Séance'), tr(sessionToday ? 'faite' : restH ? 'actif' : off ? (P?.why === 'week' && !bed ? 'semaine faite' : 'aujourd\'hui') : S.templates.length ? 'à faire' : 'à créer'), sessionToday ? '' : 'hero-open', 't-sess', off && !restH ? 100 : 0)}
       ${task(foodToday === 'ok', 'food', tr('Calories'), foodToday === 'ok' ? tr('atteintes') : `${kcalToday()} / ${kGoal}`, 'meal-add', 't-food', kPct)}
       ${task(weighed, 'scale', tr('Pesée'), weighed ? `${bwN(W.today.kg)} ${BU()}` : lastW ? (daysBetween(lastW, today) === 1 ? tr('hier') : tr('il y a {n} j', { n: daysBetween(lastW, today) })) : tr('à faire'), 'weigh', 't-weigh', 0)}
     </div>
+  </div>`;
+  const weekSect = `<div class="section-label">${tr('Cette semaine')}</div>
+  <div class="card streak-card ${st.todayOn ? 'lit' : ''}">${weekDots(today)}
     <div class="streak-hero ${st.n || st.todayOn ? 'on' : ''}">
       <span class="flame-b">${ic('flame')}</span>
       <span class="grow"><span class="streak-n">${st.n ? `${st.n}<small> ${tr(pl(st.n) ? 'semaines d\'affilée' : 'semaine d\'affilée')}</small>` : quiet ? tr('À ton rythme') : `${nWeek}/${goalW}<small> ${tr('cette semaine')}</small>`}</span>
         <span class="streak-sub">${st.todayOn ? tr('Semaine complète') : pauseOn() ? tr('Série en pause') : quiet ? (st.n ? tr('À ton rythme') : nWeek ? tr(pl(nWeek) ? '{n} séances cette semaine' : '{n} séance cette semaine', { n: nWeek }) : tr('aucun compte à tenir')) : left.t || (st.n ? tr('{a}/{b} cette semaine', { a: nWeek, b: goalW }) : left.n === goalW - nWeek ? '' : leftN(left.n))}</span></span>
       ${levelChip()}
     </div>
-    <div class="week-strip"><div class="week mini" role="img" aria-label="${esc((() => { const L = [...Array(7)].map((_, i) => addDays(ws, i)).filter((k) => done.has(k)).map((k) => fromKey(k).toLocaleDateString(LOC(), { weekday: 'long' })); return L.length ? tr('Séances faites : {d}', { d: L.join(', ') }) : tr('Pas encore de séance cette semaine'); })())}">${week}</div></div>
-    ${social}
-  </div>`;
+  </div>${social ? `<div class="card soc-card">${social}</div>` : ''}`;
 
   // 2. Prochaine séance : repliée (nom, durée, muscles, Démarrer), dépliable pour voir les exercices
   // séance cardio : le parcours, le palier et son ruban à la place des muscles
@@ -119,40 +127,40 @@ VIEWS.home = () => {
     // v0.10.266 : ce qui change les charges du jour s'explique toujours (une zone ménagée cachait « Reprise après 5 semaines » et « Semaine légère · Arrêter »)
     !cd && !bed && ease.now && !ease.recov && !periodAt(today) ? `<div class="rec-note">${ic('history')}<span class="grow">${tr('Semaine légère jusqu\'à {d} : une série de moins, charges à 90 %.', { d: fmtDate(deloadEnd(today), { weekday: 'long' }) })}</span><button class="plain mini" data-action="deload-stop">${tr('Arrêter')}</button></div>` : '',
     cb && !bed && !walk && !sessionToday && !off ? `<div class="rec-note">${ic('history')}<span>${cdBackTxt(cold ? { ...cb, stage: cd.stage } : cb)}</span></div>` : '',
-    !cd && !bed && !sessionToday && !recovLeft() ? backNote(todayX) : ''].filter(Boolean);
+    !cd && !bed && !sessionToday && !recovLeft() ? backNote(todayX) : '',
+    // v0.10.336 : muscles encore fatigués, charges rattrapées : cela touche les charges du jour, donc au-dessus de « Démarrer »
+    !cd && !bed && !mamaHold() && !(comeback() && !recovLeft() && !sessionToday) && !deloadOn(today) && catchUp([{ exercises: todayX }]) ? `<div class="rec-note catch-note">${ic('up')}<span>${catchUpTxt(catchUp([{ exercises: todayX }]))}</span></div>` : '',
+    !bed && busy.length && !off && !sessionToday ? `<div class="rec-note tired">${ic('history')}<span>${cd ? tr('Jambes encore fatiguées : garde une allure facile aujourd\'hui, ou choisis une autre séance.') : tr('{g} travaillés il y a peu : vas-y plus doucement, ou choisis une autre séance.', { g: groupsTxt(busy) })}</span></div>` : ''].filter(Boolean);
   const tips = !nx ? [] : [
     !bed && !cb && !cutOf() ? goalFitHTML(goalFit(today)) : '',   // v0.10.276
     !cd ? periodHero(today) : '',
-    !cd && !mamaHold() && !(comeback() && !recovLeft() && !sessionToday) && !deloadOn(today) && catchUp([{ exercises: todayX }]) ? `<div class="rec-note catch-note">${ic('up')}<span>${catchUpTxt(catchUp([{ exercises: todayX }]))}</span></div>` : '',
-    busy.length && !off && !sessionToday ? `<div class="rec-note tired">${ic('history')}<span>${cd ? tr('Jambes encore fatiguées : garde une allure facile aujourd\'hui, ou choisis une autre séance.') : tr('{g} travaillés il y a peu : vas-y plus doucement, ou choisis une autre séance.', { g: groupsTxt(busy) })}</span></div>` : '',
     !cd && !sessionToday && !off && P?.why !== 'pause' && deloadDue(today) ? `<div class="soft-offer">${ic('history')}<span class="grow">${deloadWhy(today).k === 'stall' ? tr('{n} exercices stagnent depuis 4 séances : une semaine plus légère relance souvent la progression.', { n: deloadWhy(today).n }) : tr('{n} semaines d\'entraînement sans semaine légère : en faire une aide le corps à récupérer et relance la progression.', { n: trainWeeks(today) })}</span><span class="so-btns"><button class="tinted" data-action="deload-start">${tr('Semaine légère')}</button><button class="plain mini" data-action="deload-later">${tr('Plus tard')}</button></span></div>` : ''].filter(Boolean);
   const coach = nx && !cd && !bed && !restH ? coachCard(nx, sessionToday || off) : '';   // la place du coach, en gratuit (plusui.ts)
   const gainToday = !cd && !sessionToday && !off && !must.length && !tips.length ? todayGain(nx) : ''; if (gainToday) tips.push(gainToday);   // v0.10.276 : ce qu'on va gagner aujourd'hui, si rien de plus utile n'occupe la place
   const tipN = UI.heroTips ? tips.length : Math.max(0, 1 - must.length), more = Math.max(0, tips.length - tipN);
-  const heroNotes = [...must, ...tips.slice(0, tipN)].join('') + (more ? `<button class="plain mini hero-tips" data-action="more" data-k="heroTips">${tr(pl(more) ? 'Voir {n} autres conseils' : 'Voir {n} autre conseil', { n: more })}</button>` : '');
+  const tipCard = !nx || S.active || restH || bed ? '' : tips.slice(0, tipN).join('') + (more ? `<button class="plain mini hero-tips" data-action="more" data-k="heroTips">${tr(pl(more) ? 'Voir {n} autres conseils' : 'Voir {n} autre conseil', { n: more })}</button>` : '');   // v0.10.336 : sous les portes d'Entraînement ; la carte ne garde que ce qui touche la santé et les charges du jour
   const hero = S.active ? `${mamaAlertHero(today)}${miniHero()}` : restH || (bed ? bedHero(tr(P?.k === 'done' ? 'Séance du jour faite' : 'Aujourd\'hui'), must.join(''), today) : nx ? `
-    <div class="card hero fold ${open ? 'open' : ''}" id="hero">
-      <div class="hero-obj glass-obj" data-glass="hero"></div>
+    <div class="card hero jour fold ${open ? 'open' : ''} ${must.length ? 'noted' : ''}" id="hero">
+      <span class="sub">${planSub(P)}</span>
+      ${obj3(off ? 'gourde' : walk ? 'course' : objetOf(nx), 'live')}
       <button class="fold-head" data-action="hero-toggle" aria-expanded="${open}">
-        <span class="grow"><span class="sub">${planSub(P)}</span>
-          <span class="hero-title ${heroName.length > 9 ? 'long' : ''}">${esc(tr(heroName))}</span>
-          <span class="hero-meta">${walk ? tr('Une marche à la place') : cd ? `${cdSub(heroName, cd)} · ${mins} min` : !todayX.length ? tr('Rien qui te convienne aujourd\'hui : prends une autre séance') : tr(pl(todayX.length) ? '{n} exercices · ~{min} min' : '{n} exercice · ~{min} min', { n: todayX.length, min: mins })}<span class="fold-chev">${ic('chevR')}</span></span></span>
+        <span class="hero-title ${heroName.length > 13 ? 'long' : ''}">${esc(tr(heroName))}</span>
+        <span class="hero-meta">${walk ? tr('Une marche à la place') : cd ? `${cdSub(heroName, cd)} · ${mins} min` : !todayX.length ? tr('Rien qui te convienne aujourd\'hui : prends une autre séance') : tr(pl(todayX.length) ? '{n} exercices · ~{min} min' : '{n} exercice · ~{min} min', { n: todayX.length, min: mins })}<span class="fold-chev">${ic('chevR')}</span></span>
       </button>
       ${walk ? '' : cd ? `<div class="hero-cardio"><span class="cd-ic">${ic(CARDIO[T.act].icon)}</span><span class="grow"><b>${esc(stageTxt(cd.track, cd.stage))}</b>${timelineHTML(trackBlocks(cd.track, cd.stage))}</span></div>`
         : !groups.length ? '' : `<button class="hero-muscles" data-action="goto" data-tab="progress" data-p="muscles" aria-label="${tr('Récupération de tes muscles')}">${groups.map((g) => `<span class="mrec ${recState(rec, g)}">${muscleBadge(g, 30)}</span>`).join('')}</button>`}
-      ${heroNotes}
-      ${off ? restMoves(P) : ''}
-      <div class="hero-go"><button class="${off || sessionToday || (!cd && !todayX.length) ? 'tinted' : 'primary'} big with-ic" data-action="${cold ? 'start-soft' : 'start'}" data-tpl="${nx.id}">${ic(walk ? 'steps' : 'play')}${tr(walk ? 'Marcher' : cold ? 'Version douce' : 'Démarrer')}</button>
-        <button class="hero-other" data-action="other-session">${ic('swap')}<span>${tr('Autre<br>séance').replace('<br>', ' <br>')}</span></button></div>
-      ${!sessionToday && !off ? `<button class="plain hero-feel" data-action="feel-open" data-tpl="${nx.id}">${ic('heart')}${tr('Pas au top, ou pas le temps ?')}</button>` : !sickOn() ? `<button class="plain hero-feel" data-action="sick-open" data-tpl="${nx.id}">${ic('heart')}${tr('Maladie ou blessure ?')}</button>` : ''}
       <div class="fold-body" ${open ? '' : 'inert'}><div>
         ${walk ? `<p class="small muted">${tr('20 minutes suffisent, ton palier t\'attend.')}</p>` : cd ? `<div class="cd-rows">${stageRows(cd.track, cd.stage)}</div>`
           : `<div class="plan-list">${todayX.map((x) => `<button class="plan-row as-row" data-action="ex-sheet" data-name="${esc(x.name)}">${muscleBadge(groupOf(x.name))}<span>${esc(tr(x.name))}${x.orig ? `<small class="pl-orig">${tr('à la place de {x}', { x: esc(tr(x.orig)) })}</small>` : ''}</span><b>${x.sets}×${x.reps}${x.w ? ` · ${kg(x.w)} ${U()}` : ''}</b></button>`).join('')}</div><button class="plain block plan-edit" data-action="tpl-edit" data-id="${esc(nx.id)}">${ic('sliders')}${tr('Modifier cette séance')}</button>`}
       </div></div>
-    </div>` : S.templates.some((t) => tplReady(t) && !t.emergency) ? `<div class="card hero" id="hero"><div class="sub">${tr('À toi de choisir')}</div><div class="hero-title">${tr('Quelle séance ?')}</div>
+      ${must.join('')}
+      ${off ? restMoves(P) : ''}
+      <div class="hero-go"><button class="${off || sessionToday || (!cd && !todayX.length) ? 'tinted' : 'primary'} big with-ic" data-action="${cold ? 'start-soft' : 'start'}" data-tpl="${nx.id}">${ic(walk ? 'steps' : 'play')}${tr(walk ? 'Marcher' : cold ? 'Version douce' : 'Démarrer')}</button></div>
+      ${!sessionToday && !off ? `<button class="plain hero-feel" data-action="feel-open" data-tpl="${nx.id}">${ic('heart')}${tr('Pas au top, ou pas le temps ?')}</button>` : !sickOn() ? `<button class="plain hero-feel" data-action="sick-open" data-tpl="${nx.id}">${ic('heart')}${tr('Maladie ou blessure ?')}</button>` : ''}
+    </div>` : S.templates.some((t) => tplReady(t) && !t.emergency) ? `<div class="card hero jour" id="hero"><div class="sub">${tr('À toi de choisir')}</div>${obj3('disques', 'live')}<div class="hero-title">${tr('Quelle séance ?')}</div>
       <p class="small muted" style="margin:8px 0 14px">${tr('Aucune de tes séances n\'est à tour de rôle : choisis celle que tu veux, ou règle ça dans « Mon programme ».')}</p>${must.join('')}
-      <button class="primary block big with-ic" data-action="other-session">${ic('play')}${tr('Choisir ma séance')}</button><button class="plain block" data-action="prog-go">${tr('Mon programme')}</button></div>`
-    : `<div class="card empty-card">${glassSlot('empty', 'empty-obj')}<p class="empty" style="margin-top:6px">${tr('Aucune séance dans ton programme.')}</p><button class="primary block big" style="margin-top:10px" data-action="ob-replay">${tr('Créer mon programme')}</button><button class="plain block" data-action="other-session">${tr('Faire autre chose')}</button></div>`);
+      <button class="primary block big with-ic" data-action="other-session" data-v="0">${ic('play')}${tr('Choisir ma séance')}</button></div>`
+    : `<div class="card hero jour" id="hero"><div class="sub">${tr('Bienvenue')}</div>${obj3('barre', 'live')}<div class="hero-title">${tr('Ton programme')}</div><p class="hero-meta">${tr('Quelques questions, puis il est prêt.')}</p><button class="primary block big" data-action="ob-replay">${tr('Créer mon programme')}</button><button class="plain block" data-action="other-session">${tr('Faire autre chose')}</button></div>`);
 
   // 3. Poids : une ligne, la barre, l'écart ; un geste ouvre Progrès › Corps
   const gained = W.now != null && W.start ? W.now - W.start.kg : 0;
@@ -178,8 +186,9 @@ ${foot}
     : cycleOn() && !mamaOn() ? (cycleLead() ? cycleCard(mamaNoGoal(today) ? '' : weightFoot) + (mamaNoGoal(today) ? postWeightCard() : '') : mamaNoGoal(today) ? postWeightCard(cycleStrip()) : weightCard(cycleStrip()))
     : mamaNoGoal(today) ? `${cycleCard()}${postWeightCard()}` : `${cycleCard()}${weightCard()}`;
   const tc = storeCard() || urgent ? '' : trialCard(today);   // jamais à côté de la carte de sauvegarde
-  return `${storeCard() || (urgent ? backupCard() : '')}${hero}${tc ? '' : coach}${skillHomeCard()}${streakCard}${homeNews(today, tc)}
+  return `${storeCard() || (urgent ? backupCard() : '')}${hero}${restH ? '' : doors()}${tipCard ? `<div class="card tip-card">${tipCard}</div>` : ''}${tc ? '' : coach}${skillHomeCard()}${ringsCard}${homeNews(today, tc)}
   ${duo}
+  ${weekSect}
   ${backupDue() && !urgent && !covered && !NOSTORE && !tc ? backupCard() : ''}`;
 };
 /** v0.10.289 · rien ne tient plus sur ce téléphone (mémoire pleine, ou refusée par le navigateur) : dit en haut de l'accueil tant que ça dure.

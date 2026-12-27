@@ -149,7 +149,7 @@ VIEWS.settings = () => {
     ${UI.progOpen ? stageFold() : ''}
     ${UI.progOpen ? `<div class="prog-tools">${tool('days-open', 'calendar', 'Mes jours et rappels', S.templates.some((t) => t.rotation))}${tool('pl-list', 'dumbbell', 'Programmes tout prêts')}${tool('prog-share', 'share', 'Partager mon programme', shareableProgram().length >= 2)}</div><button class="plain block prog-redo" data-action="ob-replay">${tr('Refaire mon programme')}</button>` : ''}
   </div>
-  ${S.settings.advanced ? `<div class="card list period-card"><button class="plan-head prog-head" data-action="period-open"><span class="prog-ic pz-ic">${ic('activity')}</span><span class="grow"><b>${tr('Cycle de progression')}</b><small>${periodAt() ? `${tr('Semaine {w} sur {n}', { w: periodAt().wi + 1, n: periodAt().len })} · ${tr('bloc {b}', { b: tr(PZ_PHASES[periodAt().ph].n) })}` : periodDone() ? tr('Terminé : vois ton bilan') : S.settings.period ? tr('Démarre le {d}', { d: fmtDate(S.settings.period.start, { weekday: 'long', day: 'numeric', month: 'long' }) }) : tr('8 ou 12 semaines par blocs, pour les confirmés')}</small></span>${ic('chevR', 'chev')}</button></div>` : ''}
+  ${S.settings.advanced ? `<div class="card list period-card"><button class="plan-head prog-head" data-action="period-open"><span class="prog-ic pz-ic">${ic('activity')}</span><span class="grow"><b>${tr('Cycle de progression')}</b><small>${periodLine()}</small></span>${ic('chevR', 'chev')}</button></div>` : ''}
   ${planCard}
   <div class="card list set-groups">
     ${group('equip', 'home', 'Mon matériel', equipSum(pf), equip)}
@@ -318,9 +318,11 @@ export function editTplView(t) {
 
 /** v0.9.58 · vers le niveau d'entraînement suivant : les critères, cochés au fur et à mesure. */
 /** « Salle », « Maison · haltères, banc » : le lieu et ce qu'on a, en une ligne. */
-const equipSum = (pf) => { const pl = placeOf(pf), h = haveOf(pf); return [tr(PLACES[pl].name), ...haveChips(pl).filter(([k]) => h[k]).map(([, n]) => tr(n).toLowerCase())].join(' · '); };
+/** Où en est le cycle de progression, en une ligne. */
+export const periodLine = () => periodAt() ? `${tr('Semaine {w} sur {n}', { w: periodAt().wi + 1, n: periodAt().len })} · ${tr('bloc {b}', { b: tr(PZ_PHASES[periodAt().ph].n) })}` : periodDone() ? tr('Terminé : vois ton bilan') : S.settings.period ? tr('Démarre le {d}', { d: fmtDate(S.settings.period.start, { weekday: 'long', day: 'numeric', month: 'long' }) }) : tr('8 ou 12 semaines par blocs, pour les confirmés');
+export const equipSum = (pf) => { const pl = placeOf(pf), h = haveOf(pf); return [tr(PLACES[pl].name), ...haveChips(pl).filter(([k]) => h[k]).map(([, n]) => tr(n).toLowerCase())].join(' · '); };
 /** Une ligne, dépliée d'un geste : la liste de ce qui n'est pas encore fait n'accueille personne. */
-function stageFold() { const u = levelUpState(); if (!u) return ''; return `<details class="stage-fold"><summary>${ic('up')}<span class="grow">${tr('Vers {x}', { x: esc(tr(LEVELS[u.to].name)) })}</span><small>${tr('{a} sur {b}', { a: u.crit.filter((c) => c.ok).length, b: u.crit.length })}</small>${ic('chevR', 'chev')}</summary>${stageHTML()}</details>`; }
+export function stageFold() { const u = levelUpState(); if (!u) return ''; return `<details class="stage-fold"><summary>${ic('up')}<span class="grow">${tr('Vers {x}', { x: esc(tr(LEVELS[u.to].name)) })}</span><small>${tr('{a} sur {b}', { a: u.crit.filter((c) => c.ok).length, b: u.crit.length })}</small>${ic('chevR', 'chev')}</summary>${stageHTML()}</details>`; }
 function stageHTML() {
   const u = levelUpState();
   if (!u) return '';
