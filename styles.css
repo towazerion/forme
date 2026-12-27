@@ -5050,3 +5050,15 @@ button.card.tile { display: grid; justify-items: center; align-content: start; g
 .tr-two > button { font-size: 0.9375rem; }
 .jour > .rec-note, .jour > .soft-offer, .jour > .note, .jour > .hero-cardio, .jour > [class*="note"] { text-align: left; } .jour > .hero-muscles ~ .rec-note, .jour > .hero-muscles ~ .soft-offer, .jour > .hero-muscles ~ .note { margin-top: 12px; }
 .jour-top .fold-chev { background: linear-gradient(var(--fill), var(--fill)), var(--bg); } html.dark .jour-top :is(.hero-title, .hero-meta, .sub) { text-shadow: 0 0 3px rgba(12, 12, 16, .7), 0 0 8px rgba(12, 12, 16, .5); }
+/* v0.10.338 · accueil : chaque carte suit la séance du jour (l'essentiel en grand à gauche, le repère à droite) */
+.jour .hero-muscles { justify-content: flex-start; justify-self: start; }
+.racc .o3 { width: 84px; height: 62px; margin-bottom: 2px; } .racc button { min-height: 104px; transition: transform .25s var(--spring), background .2s; } .racc button:active { transform: scale(.96); }
+.td-top, .wc-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; } .td-top { align-items: center; margin: 0 2px 12px; } .td-top b { font-size: 1.1875rem; font-weight: 730; letter-spacing: -.025em; } .td-top .sub { display: inline-flex; align-items: center; gap: 4px; margin: 0; } .td-top .sub.ok { color: var(--green-ink); font-weight: 680; } .td-top .sub .ic { width: 16px; height: 16px; margin: 0; }
+.today-card .tk .tk-ring { width: 58px; height: 58px; } .today-card .tk .tk-ring .ic { width: 23px; height: 23px; }
+.wc-top .metric { font-size: 2.125rem; line-height: 1.05; } .wc-top .sub { margin: 3px 0 0; } .wc-aim { text-align: right; } .wc-aim .sub { margin: 1px 0 2px; } .wc-aim .metric { font-size: 1.25rem; }
+.wc-line { position: relative; height: 52px; margin: 4px 5px 10px 0; } .wc-line svg { display: block; width: 100%; height: 100%; overflow: visible; } .wc-line .l { fill: none; stroke: var(--green); stroke-width: 2.5; stroke-linecap: round; } .wc-line .a { fill: var(--green); opacity: .1; } .wc-line i { position: absolute; right: -5px; width: 10px; height: 10px; margin-top: -5px; border-radius: 50%; background: var(--green); box-shadow: 0 0 0 3px var(--bg); }
+.streak-card .streak-hero { margin: 0 0 16px; padding: 0; border-top: 0; align-items: center; gap: 12px; } .streak-card .flame-b { width: 50px; height: 50px; border-radius: 16px; } .streak-card .flame-b .ic { width: 26px; height: 26px; }
+.streak-card .streak-n { font-size: 1.75rem; line-height: 1; } .streak-card .streak-n small { display: block; margin-top: 3px; font-size: 0.9375rem; line-height: 1.2; } .streak-card .streak-sub { margin-top: 2px; font-size: 0.8438rem; }
+.streak-card .rank-chip { flex-direction: column; gap: 1px; min-width: 72px; padding: 6px 10px 8px; border-radius: 18px; } .streak-card .rank-chip b { font-size: 0.8125rem; }
+.tr-mus { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; } button.tr-main { min-height: 84px; }
+.ptabs + .section-label { margin-top: 14px; } #tr-grid > .section-label { margin-top: 4px; }

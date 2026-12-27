@@ -68,6 +68,13 @@ export function weekDots(today = dk()) {
   const done = daysDone(today), ws = weekStart(today), D = [...Array(7)].map((_, i) => addDays(ws, i)), L = D.filter((k) => done.has(k)).map((k) => fromKey(k).toLocaleDateString(LOC(), { weekday: 'long' }));
   return `<div class="week big" role="img" aria-label="${esc(L.length ? tr('Séances faites : {d}', { d: L.join(', ') }) : tr('Pas encore de séance cette semaine'))}">${D.map((k) => `<div><div class="d">${fmtDate(k, { weekday: 'narrow' })}</div><div class="dot ${done.has(k) ? 'done' : k >= today && myDays()?.includes(fromKey(k).getDay()) ? 'plan' : ''} ${k === today ? 'today' : ''}">${done.has(k) ? ic('check') : ''}</div></div>`).join('')}</div>`;
 }
+/** v0.10.338 · Les huit dernières semaines de pesées, en une courbe derrière les chiffres. Moins de trois pesées : rien, la barre reste. */
+export function weightLine(today = dk()) {
+  const from = addDays(today, -56), L = S.weights.filter((w) => w.date >= from && w.date <= today && w.kg > 0).sort((a, b) => (a.date < b.date ? -1 : 1)); if (L.length < 3) return '';
+  const lo = Math.min(...L.map((w) => w.kg)), hi = Math.max(...L.map((w) => w.kg)), span = Math.max(1, hi - lo), mid = (hi + lo) / 2, t0 = L[0]!.date, days = Math.max(1, daysBetween(t0, L.at(-1)!.date));   // au moins 1 kg de haut : 200 g de plus ne font pas une montagne
+  const P = L.map((w) => [Math.round((daysBetween(t0, w.date) / days) * 1000) / 10, Math.round((24 - ((w.kg - mid) / span) * 32) * 10) / 10] as const), d = P.map(([x, y], i) => { if (!i) return `M${x} ${y}`; const [a, b] = P[i - 1]!, m = (a + x) / 2; return `C${m} ${b} ${m} ${y} ${x} ${y}`; }).join('');
+  return `<div class="wc-line" aria-hidden="true"><svg viewBox="0 0 100 48" preserveAspectRatio="none"><path class="a" d="${d}V48H0Z"/><path class="l" d="${d}" vector-effect="non-scaling-stroke"/></svg><i style="top:${Math.round((P.at(-1)![1] / 48) * 1000) / 10}%"></i></div>`;
+}
 /** Les trois portes d'Entraînement (train.ts), sous la séance du jour. */
 const doors = () => `<nav class="card racc" aria-label="${tr('Entraînement')}">${[['banc', 'Programme', 0], ['course', 'Autre séance', 1], ['halteres', 'Exercices', 2]].map(([o, t, v]) => `<button data-action="${v === 1 ? 'other-session' : 'train-go'}" data-v="${v}">${obj3(o as string)}<b>${tr(t as string)}</b></button>`).join('')}</nav>`;
 
@@ -96,21 +103,24 @@ VIEWS.home = () => {
   const urgent = backupUrgent(), invite = urgent ? '' : onlineHomeInvite(), social = homeSocial(() => invite), covered = !!invite && social === invite && !S.owner && !S.lastBackup;
   const left = quiet ? null : weekLeft1(today);
   // v0.10.336 : les trois choses du jour, seules ; la semaine et la série ont leur carte, plus bas ; la ligne des amis, la sienne
+  const okN = +(sessionToday || off || !!restH) + +(foodToday === 'ok') + +weighed;   // v0.10.338 : « 2 sur 3 », dit d'un coup d'œil si la journée est bonne ; un jour de repos compte comme tenu
   const ringsCard = `<div class="card today-card ${st.todayOn ? 'lit' : ''}">
+    <div class="td-top"><b>${tr('Aujourd\'hui')}</b>${quiet ? '' : `<span class="sub ${okN === 3 ? 'ok' : ''}">${okN === 3 ? `${ic('check')}${tr('Tout est bon')}` : tr('{a} sur {b}', { a: okN, b: 3 })}</span>`}</div>
     <div class="tks">
       ${task(sessionToday, restH ? 'steps' : off ? 'moon' : 'dumbbell', tr(restH || (off && !sessionToday) ? 'Repos' : 'Séance'), tr(sessionToday ? 'faite' : restH ? 'actif' : off ? (P?.why === 'week' && !bed ? 'semaine faite' : 'aujourd\'hui') : S.templates.length ? 'à faire' : 'à créer'), sessionToday ? '' : 'hero-open', 't-sess', off && !restH ? 100 : 0)}
       ${task(foodToday === 'ok', 'food', tr('Calories'), foodToday === 'ok' ? tr('atteintes') : `${kcalToday()} / ${kGoal}`, 'meal-add', 't-food', kPct)}
       ${task(weighed, 'scale', tr('Pesée'), weighed ? `${bwN(W.today.kg)} ${BU()}` : lastW ? (daysBetween(lastW, today) === 1 ? tr('hier') : tr('il y a {n} j', { n: daysBetween(lastW, today) })) : tr('à faire'), 'weigh', 't-weigh', 0)}
     </div>
   </div>`;
-  const weekSect = `<div class="section-label">${tr('Cette semaine')}</div>
-  <div class="card streak-card ${st.todayOn ? 'lit' : ''}">${weekDots(today)}
+  // v0.10.338 : la série d'abord, en grand, le niveau à droite, puis les sept jours : la même disposition que la séance du jour
+  const weekSect = `<div class="card streak-card ${st.todayOn ? 'lit' : ''}">
     <div class="streak-hero ${st.n || st.todayOn ? 'on' : ''}">
       <span class="flame-b">${ic('flame')}</span>
       <span class="grow"><span class="streak-n">${st.n ? `${st.n}<small> ${tr(pl(st.n) ? 'semaines d\'affilée' : 'semaine d\'affilée')}</small>` : quiet ? tr('À ton rythme') : `${nWeek}/${goalW}<small> ${tr('cette semaine')}</small>`}</span>
         <span class="streak-sub">${st.todayOn ? tr('Semaine complète') : pauseOn() ? tr('Série en pause') : quiet ? (st.n ? tr('À ton rythme') : nWeek ? tr(pl(nWeek) ? '{n} séances cette semaine' : '{n} séance cette semaine', { n: nWeek }) : tr('aucun compte à tenir')) : left.t || (st.n ? tr('{a}/{b} cette semaine', { a: nWeek, b: goalW }) : left.n === goalW - nWeek ? '' : leftN(left.n))}</span></span>
       ${levelChip()}
     </div>
+    ${weekDots(today)}
   </div>${social ? `<div class="card soc-card">${social}</div>` : ''}`;
 
   // 2. Prochaine séance : repliée (nom, durée, muscles, Démarrer), dépliable pour voir les exercices
@@ -171,9 +181,9 @@ VIEWS.home = () => {
       ${W.final ? `<span class="wc-goal"><span class="sub">${tr('Objectif')}</span><span class="metric dim">${bwN(W.final.kg)}<small>${BU()}</small></span></span>` : ic('chevR', 'chev')}</button>
 ${foot}
   </div>` : `<div class="card weight-card"><button class="wc-main" data-action="goto" data-tab="progress" data-p="body">
-    <div class="row between nowrap"><div><div class="sub">${tr(S.weights.length > 1 && avg7(today) != null ? 'Poids · moyenne 7 jours' : 'Poids')}</div><div class="metric">${W.now != null ? bwN(W.now) : '–'}<small>${BU()}</small></div></div>
-      <div style="text-align:right"><div class="sub">${tr('Objectif')}</div><div class="metric dim">${W.final ? bwN(W.final.kg) : '–'}<small>${BU()}</small></div></div></div>
-    <div style="margin:12px 0 6px">${bar(gained, toGo)}</div>
+    <div class="wc-top"><div><div class="metric">${W.now != null ? bwN(W.now) : '–'}<small>${BU()}</small></div><div class="sub">${tr(S.weights.length > 1 && avg7(today) != null ? 'Poids · moyenne 7 jours' : 'Poids')}</div></div>
+      ${W.final ? `<div class="wc-aim"><div class="sub">${tr('Objectif')}</div><div class="metric dim">${bwN(W.final.kg)}<small>${BU()}</small></div></div>` : ''}</div>
+    ${weightLine(today) || `<div style="margin:12px 0 6px">${bar(gained, toGo)}</div>`}
     <div class="row between small muted"><span>${toGo ? tr('{a} sur {b}', { a: `${round1(gained) > 0 ? '+' : ''}${bwN(gained)} ${BU()}`, b: `${toGo > 0 ? '+' : ''}${bwN(toGo)}` }) : W.now == null ? '' : tr('{a} depuis le départ', { a: `${round1(gained) > 0 ? '+' : ''}${bwN(gained)} ${BU()}` })}</span>
       <span style="color:${{ good: 'var(--green-ink)', warn: 'var(--orange-ink)' }[weightTxt(W).tone] || 'inherit'}">${weightTxt(W).text}</span></div></button>
     ${(() => { const a: any = nutritionAdvice(); return !a || a.ask || a.lock ? '' : a.goal === 'reached' ? `<span class="note good home-goal" role="button" tabindex="0" data-action="goto" data-tab="food">${ic('trophy')}<span class="grow">${tr('Bravo ! Et maintenant ?')}</span>${ic("chevR")}</span>` : `<span class="note info home-goal" role="button" tabindex="0" data-action="goto" data-tab="food">${ic('bulb')}<span class="grow">${tr('Un conseil nutrition t\'attend')}</span>${ic('chevR')}</span>`; })()}

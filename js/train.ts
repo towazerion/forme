@@ -1,7 +1,7 @@
 /* Stedy · train.ts (v0.10.336) : l'écran « Entraînement », ouvert par les trois portes de l'accueil : Programme, Autre séance, Exercices.
    Avant : une feuille « Autre séance » (v0.10.242) où tout s'empilait, le programme au fond du Profil et les exercices au bout de Progrès. Ces deux chemins-là marchent toujours.
    Ce n'est pas un onglet du bas : « Accueil » reste allumé, « Retour » y ramène. */
-import { $, CATALOG, S, U, UI, catalogOf, dk, equipSet, esc, exerciseSetup, fits, groupOf, kg, nextTemplate, norm } from './core.ts';
+import { $, CATALOG, S, U, UI, catalogOf, dk, equipSet, esc, exerciseSetup, fits, groupOf, kg, muscleBadge, nextTemplate, norm } from './core.ts';
 import { cdName, cdSoft, cdToday, stageLabel, tplDuration, tplReady } from './cardio.ts';
 import { neckShut, sickOn } from './care.ts';
 import { VIEWS } from './consts.ts';
@@ -50,8 +50,9 @@ type Plan = ReturnType<typeof trainPlan>;
 function row({ t, f }: Plan['list'][0], T: Plan, show: string) {
   const walk = T.soft && t.cardio && !cdSoft(t.cardio), cd = t.cardio ? (T.soft && cdSoft(t.cardio)) || cdToday(t.cardio) : null, name = esc(tr(cdName(t))).replace(/(\d) min\b/, '$1\u00a0min'), today = t.id === T.nx && !T.off;
   const mins = cd ? tplDuration({ cardio: cd }) : Math.round(tplDuration({ ...t, exercises: todayItems(t, T.soft || t.id === T.cold?.id) }) / 5) * 5, pill = (l: string, c = '') => ` <span class="pill ${c}">${tr(l)}</span>`;
+  const mus = t.cardio ? [] : [...new Set<string>(t.exercises.map((x) => groupOf(x.name)).filter(Boolean))].slice(0, 7);   // v0.10.338 : les mêmes pastilles que sur l'accueil
   const what = walk ? tr('20 minutes suffisent, ton palier t\'attend.') : `${today ? `<span class="ok-t">${tr('Aujourd\'hui')}</span>${cd ? ` · ${stageLabel(cd)}` : ''}` : cd ? stageLabel(cd) : tr(pl(t.exercises.length) ? '{n} exercices' : '{n} exercice', { n: t.exercises.length })} · ${mins}\u00a0min${t.emergency ? ` · ${tr('pour les jours pressés')}` : ''}`;
-  return `<div class="tr-row" data-row="${esc(t.id)}"><button class="tr-main" data-action="tpl-edit" data-id="${esc(t.id)}">${obj3(objetOf(t))}<span class="grow"><b>${name}${t.id === show ? pill('gardée', 'green') : T.soft ? pill(walk ? 'Marche tranquille' : 'Version douce') : t.id === T.best?.id && T.best.id !== T.nx && T.list.length > 1 ? pill('conseillée', 'green') : ''}</b><small>${what}</small>${f.tired.length ? `<small class="rec-warn">${t.cardio ? tr('jambes fatiguées') : tr('{x} en récup', { x: groupsTxt(f.tired) })}</small>` : f.busy.length ? `<small>${tr(pl(nb(f.busy)) ? '{n} muscles en récup' : '{n} muscle en récup', { n: nb(f.busy) })}</small>` : ''}</span></button>
+  return `<div class="tr-row" data-row="${esc(t.id)}"><button class="tr-main" data-action="tpl-edit" data-id="${esc(t.id)}">${obj3(objetOf(t))}<span class="grow"><b>${name}${t.id === show ? pill('gardée', 'green') : T.soft ? pill(walk ? 'Marche tranquille' : 'Version douce') : t.id === T.best?.id && T.best.id !== T.nx && T.list.length > 1 ? pill('conseillée', 'green') : ''}</b><small>${what}</small>${mus.length ? `<span class="tr-mus" aria-hidden="true">${mus.map((g) => muscleBadge(g, 20)).join('')}</span>` : ''}${f.tired.length ? `<small class="rec-warn">${t.cardio ? tr('jambes fatiguées') : tr('{x} en récup', { x: groupsTxt(f.tired) })}</small>` : f.busy.length ? `<small>${tr(pl(nb(f.busy)) ? '{n} muscles en récup' : '{n} muscle en récup', { n: nb(f.busy) })}</small>` : ''}</span></button>
     <button class="tr-go ${today && t.id === T.best?.id ? 'main' : ''}" data-action="${T.soft ? 'start-soft' : 'start'}" data-tpl="${esc(t.id)}" aria-label="${esc(tr('Démarrer {x}', { x: tr(cdName(t)) }))}">${ic('play')}</button></div>`;
 }
 /** Enrhumé : la version douce d'abord, ou une marche. */
@@ -90,6 +91,8 @@ export const OTHERS: [string, string, string, string][] = [
   ['tm-open', 'chrono', 'Minuteur', 'Tabata, EMOM, AMRAP'],
   ['act-other', 'ballon', 'Noter un sport', 'natation, foot, tennis…'],
 ];
+/** v0.10.338 · rangées par envie : on trouve sans tout lire. */
+const SHELF: [string, string[]][] = [['Muscu', ['away-open', 'free-start']], ['Bouger', ['out-open', 'ci-list', 'sk-list', 'mob-list']], ['Et aussi', ['tm-open', 'act-other']]];
 /** Deux portes proches : ce que c'est se lit sur la ligne. */
 export const PAST: [string, string, string, string][] = [
   ['he-past', 'history', 'Séance passée', 'Compte dans ton historique et ta série'],
@@ -97,8 +100,8 @@ export const PAST: [string, string, string, string][] = [
 ];
 function otherHTML() {
   const T = OTHERS.filter(([a]) => a !== 'away-open' || S.templates.some((t) => tplReady(t) && !t.cardio && !t.emergency));   // il faut une séance à adapter
-  return `<div class="tiles"><button class="card tile wide" data-action="sm-open">${obj3('halteres')}<b>${tr('Séance sur mesure')}${plusTag()}</b><small>${tr('Déjà prête : ton temps, tes muscles')}</small></button>
-    ${T.map(([a, o, t, d], i) => `<button class="card tile ${T.length % 2 && i === T.length - 1 ? 'wide' : ''}" data-action="${a}">${obj3(o)}<b>${tr(t)}${a === 'away-open' ? plusTag() : ''}</b><small>${tr(d)}</small></button>`).join('')}</div>
+  const tile = ([a, o, t, d]: (typeof T)[0], wide: boolean) => `<button class="card tile ${wide ? 'wide' : ''}" data-action="${a}">${obj3(o)}<b>${tr(t)}${a === 'away-open' ? plusTag() : ''}</b><small>${tr(d)}</small></button>`;
+  return `${SHELF.map(([h, K], k) => { const L = K.map((a) => T.find(([x]) => x === a)).filter((x) => !!x); return `<div class="section-label">${tr(h)}</div><div class="tiles">${k ? '' : `<button class="card tile wide" data-action="sm-open">${obj3('halteres')}<b>${tr('Séance sur mesure')}${plusTag()}</b><small>${tr('Déjà prête : ton temps, tes muscles')}</small></button>`}${L.map((x, i) => tile(x, L.length % 2 > 0 && i === L.length - 1)).join('')}</div>`; }).join('')}
   <div class="section-label">${tr('Déjà fait ?')}</div><div class="card tr-set">${PAST.map(([a, i, t, d]) => line(a, i, t, tr(d))).join('')}</div>`;
 }
 
@@ -117,8 +120,8 @@ export function exPick(q = '', g = ''): string[] {
   return L.map((x, i) => [x, i] as const).sort((a, b) => b[0][2] - a[0][2] || a[1] - b[1]).map(([x]) => x[0]).slice(0, MAX);
 }
 function gridHTML() {
-  const L = exPick(UI.trQ, UI.trG); if (!L.length && !UI.trQ && !UI.trG) L.push(...Object.values<any[]>(CATALOG as any).map((l) => l[0][0]).slice(0, MAX));
-  return `${L.length ? `<div class="tiles">${L.map((n) => { const s = exerciseSetup(n), g = groupOf(n); return `<button class="card tile ex" data-action="ex-sheet" data-name="${esc(n)}">${thumb3d(n, true)}<b>${esc(tr(n))}</b><small>${g ? tr(shortGroup(g)) : ''}${s.w ? ` · ${kg(s.w)}\u00a0${U()}` : ''}</small></button>`; }).join('')}</div>` : `<p class="empty">${tr('Aucun exercice trouvé.')}</p>`}`;
+  const L = exPick(UI.trQ, UI.trG), mine = L.length > 0; if (!L.length && !UI.trQ && !UI.trG) L.push(...Object.values<any[]>(CATALOG as any).map((l) => l[0][0]).slice(0, MAX));
+  return `${L.length && !UI.trQ && !UI.trG ? `<div class="section-label">${tr(mine ? 'Tes exercices' : 'Pour commencer')}</div>` : ''}${L.length ? `<div class="tiles">${L.map((n) => { const s = exerciseSetup(n), g = groupOf(n); return `<button class="card tile ex" data-action="ex-sheet" data-name="${esc(n)}">${thumb3d(n, true)}<b>${esc(tr(n))}</b><small>${g ? tr(shortGroup(g)) : ''}${s.w ? ` · ${kg(s.w)}\u00a0${U()}` : ''}</small></button>`; }).join('')}</div>` : `<p class="empty">${tr('Aucun exercice trouvé.')}</p>`}`;
 }
 const exosHTML = () => `<label class="tr-find">${ic('search')}<input type="search" id="tr-q" enterkeyhint="search" autocomplete="off" maxlength="60" placeholder="${tr('Presse, curl, dos…')}" aria-label="${tr('Rechercher un exercice')}" value="${esc(UI.trQ || '')}"></label>
   <div class="ex-filt tr-chips" role="group" aria-label="${tr('Muscle principal')}">${GROUPS.map(([k]) => { const v = k === 'Tous' ? '' : k, on = (UI.trG || '') === v; return `<button class="chip ${on ? 'on' : ''}" aria-pressed="${on}" data-action="train-g" data-v="${v}">${tr(k)}</button>`; }).join('')}</div>

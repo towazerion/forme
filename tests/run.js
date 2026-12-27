@@ -13847,6 +13847,12 @@ test('séance (relecture v0.10.330) : pendant le repos, « Ça fait mal ? » et 
   T.stopTimer(); T.S.active = null; const st = T.strayTap; expect(['timer-stop', 'rest-small', 'felt-ok', 'rir-quick', 'sess-sets'].map((a) => [st(a, '0', 'set-done|0|||', 200), st(a, '0', 'set-done|0|||', 900)]), Array(5).fill([true, false]));
   expect(['hold-go', 'outcome', 'w-adj', 'set-done'].map((a) => [st(a, '0', 'timer-stop|||', 200, 200), st(a, '0', 'timer-stop|||', 900, 900)]), Array(4).fill([true, false]));
 });
+test('accueil (v0.10.338) : la courbe du poids dès trois pesées récentes, sans nombre cassé ; « 3 sur 3 » devient « Tout est bon »', () => {
+  prog278(); const d = (n) => T.addDays(T.dk(), n), w = (...L) => { T.S.weights = L.map(([n, kg]) => ({ date: d(n), kg })); return T.weightLine(); };
+  expect([w([-9, 70], [-2, 71]), w([-90, 70], [-80, 71], [-2, 72])], ['', ''], 'trop peu :');
+  for (const h of [w([-2, 70], [-9, 70], [-20, 70]), w([0, 71], [0, 71], [0, 71]), w([-50, 60], [-20, 90], [0, 75])]) { if (!/<path class="l" d="M0 /.test(h) || /NaN|Infinity|undefined/.test(h)) throw new Error(h); const y = +h.match(/top:([\d.]+)%/)[1]; if (y < 0 || y > 100) throw new Error('hors cadre ' + y); }
+  prog278(); T.S.weights = []; if (!/0 sur 3/.test(T.VIEWS.home())) throw new Error('0 sur 3'); T.S.weights = [{ date: T.dk(), kg: 70 }]; if (!/1 sur 3/.test(T.VIEWS.home())) throw new Error('1 sur 3');
+});
 
 (async () => {
   for (const [name, fn] of atests) {

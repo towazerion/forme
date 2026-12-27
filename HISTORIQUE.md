@@ -2,6 +2,7 @@
 
 La plus récente en haut. Le fonctionnement de l'app est décrit dans le [README](README.md).
 
+- **Accueil : des cartes plus claires (v0.10.338)** : Aujourd'hui sur 3, la courbe de ton poids, ta série en grand, les muscles de chaque séance et les autres séances rangées par envie
 - **Accueil : la 3D en grand (v0.10.337)** : Le titre et les infos de la séance passent en haut de la carte, par-dessus un objet 3D bien plus grand
 - **Accueil et Entraînement (v0.10.336)** : Accueil refait autour de la séance du jour, avec son objet en 3D ; nouvel écran Entraînement : programme, autre séance et exercices
 - **Tous les étirements en 3D (v0.10.335)** : Les étirements et la mobilité sont maintenant montrés en 3D, animés, avec le muscle étiré en couleur et le bon côté du corps.
