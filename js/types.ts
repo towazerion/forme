@@ -70,6 +70,7 @@ export interface UiState {
   chLifts?: any;
   cyDraft?: any;
   editTpl?: any;
+  sub?: string;   // v0.10.341 : page ouverte derrière l'onglet (consts.ts › SUBS)
   edFrom?: string;   // v0.10.336 : « train » : l'éditeur de séance a été ouvert depuis Entraînement, « Retour » y ramène
   trPart?: number; trShow?: string; trQ?: string; trG?: string;   // Entraînement : partie ouverte, séance à montrer, recherche et muscle choisis
   cdWas?: Record<string, Record<string, any>>;   // v0.10.288 : paliers quittés en changeant l'activité d'une séance (pour les retrouver)

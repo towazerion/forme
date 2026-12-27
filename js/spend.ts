@@ -9,7 +9,7 @@ import { mamaKcal, mamaLately, mamaMode, mamaModeAt, mamaNoGoal, pregInfo } from
 import { GOALS, advisedNutrition, bmr, isMinor, isObese, kcalFloor, noDeficit, profileOf } from './plan.ts';
 import { plusAsk, plusOn, trialLeft, trialOn } from './plus.ts';
 import { chart, render } from './render.ts';
-import { buzz, closeSheet, ic, showSheet } from './ui.ts';
+import { buzz, closeSheet, ic, rowLine, showSheet } from './ui.ts';
 
 /* Stedy · spend.ts (v0.10.311) : « Ta vraie dépense » (Stedy+, clé 'spend').
    Ce que la personne dépense par jour, déduit de ses repas notés et de sa balance, sans formule :
@@ -349,6 +349,7 @@ function rowTxt() {
 }
 export function spendRow(cls = 'card') {
   const t = (S.weights || []).length ? rowTxt() : ''; if (!t) return '';
+  if (cls === 'tr') return rowLine('sp-open', 'flame', 'Ta vraie dépense', esc(t), '', giftTag());   // v0.10.341 : dans une liste de lignes
   return cls === 'card' ? `<button class="card cy-link sp-row" data-action="sp-open">${ic('flame', 'big-ic')}<span class="grow"><b>${tr('Ta vraie dépense')}${giftTag()}</b><small>${esc(t)}</small></span>${ic('chevR', 'chev')}</button>`
     : `<button class="prof-line plan-prof" data-action="sp-open"><span class="grow"><b>${tr('Ta vraie dépense')}${giftTag()}</b><small>${esc(t)}</small></span>${ic('chevR', 'chev')}</button>`;
 }

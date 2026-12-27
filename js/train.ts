@@ -23,7 +23,7 @@ import { pauseOn } from './rank.ts';
 import { groupsTxt, recovery, shortGroup, todayItems, tplFatigue } from './session.ts';
 import { equipSum, periodLine, stageFold } from './settings.ts';
 import { shareableProgram } from './social.ts';
-import { buzz, closeSheet, ic } from './ui.ts';
+import { buzz, closeSheet, ic, rowLine } from './ui.ts';
 
 const nb = (gs: string[]) => new Set(gs.map(shortGroup)).size;
 const PARTS = ['Programme', 'Autre séance', 'Exercices'];
@@ -59,7 +59,7 @@ function row({ t, f }: Plan['list'][0], T: Plan, show: string) {
 const coldCard = ({ cold, cs }: Plan) => { if (!cold) return ''; const w = !!cold.cardio && !cs;
   return `<div class="card tr-cold"><b>${ic(w ? 'steps' : 'heart')}${tr(w ? 'Marche tranquille' : 'Version douce')} <span class="pill green">${tr('conseillée')}</span></b><p>${esc(tr(cdName(cold)))} · ${tr(!cold.cardio ? 'Une série de moins, charges gardées.' : cs ? 'Un palier plus facile' : '20 minutes suffisent, ton palier t\'attend.')}</p>
     <div class="tr-two"><button class="tinted" data-action="start-soft" data-tpl="${esc(cold.id)}">${tr(w ? 'Marcher' : 'Version douce')}</button>${w ? '' : `<button class="tinted" data-action="out-open">${tr('Marcher')}</button>`}</div></div>`; };
-const line = (a: string, i: string, t: string, s: string, d = '') => `<button class="tr-line" data-action="${a}"${d}>${ic(i)}<span class="grow"><b>${tr(t)}</b>${s ? `<small>${s}</small>` : ''}</span>${ic('chevR', 'chev')}</button>`;
+const line = rowLine;
 function progHTML() {
   const T = trainPlan(), show = UI.trShow || '', st = S.settings, today = dk(), turn = S.templates.some((t) => t.rotation), quiet = mamaQuiet(today) || !!mamaAlert(today) || pauseOn();
   const todo = S.templates.filter((t) => !tplReady(t));   // une séance encore vide se remplit d'ici aussi

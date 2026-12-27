@@ -17,7 +17,7 @@ import { merge3 } from './merge.ts';
 import { ACTIONS_STEPS, stepInput, stepsAsk } from './steps.ts';
 import { bestNow, repsNow, setTxt } from './live.ts';
 import { LANGS, getLang, loadEN, nf, own, pl, tr } from './i18n.ts';
-import { AFTER, TABS, TAB_ORDER, tabRank, VIEWS } from './consts.ts';
+import { AFTER, SUBS, TABS, TAB_ORDER, tabRank, VIEWS } from './consts.ts';
 import { ACTIONS_AMIS, addSessionPhoto, sumPhotoFeed, sumPhotoPick } from './amis.ts';
 import { CARDIO, CARDIO_LV, CARDIO_MODES, cardioPlan, cardioTemplate, cdGo, cdPause, cdRaw, cdSkip, cdStop, clampStage, finishCardio, setTrack, stageLabel, stageMinutes, stageTxt, startStage, timelineHTML, tplDuration, trackBlocks, trackOf, sameTrack, cardioSplit, cdResume, cdCut, runOn, runOpen, trackFor, cdName } from './cardio.ts';
 import { ACTIONS_CARDS_LAZY, cardChange, openCard } from './cardsLazy.ts';
@@ -71,7 +71,7 @@ import { ACTIONS_PROFILE, onAvFile, watchAvatars } from './profile.ts';
 import { weekSheet, PDB, PTABS, historyListHTML, PHOTOS, compressPhoto, isPhoto, loadPhotos, openExPeek, openExSheet, openMeasures, openSession, saveMeasures, setPhotos, switchRecap } from './progress.ts';
 import { ACTIONS_PUBLIC } from './public.ts';
 import { pauseOn, pauseSet } from './rank.ts';
-import { canRerender, countUp, fitTitle, landOn, render, repaintColors, switchPart, PAGES } from './render.ts';
+import { canRerender, countUp, fitTitle, landOn, render, repaintColors, switchPart, subNow, PAGES, SCROLL } from './render.ts';
 import { stepW, loadTxt, TECH_PLUS, CELEB, begun, chainOf, closeCeleb, finishSession, levelAfter, logOutcome, openMemo, openSetEdit, roundTo, sessionEnough, sessionItem, setEditHTML, setWeight, startFree, startSession, streak, streakAfter, takeSuggested, uniOf, upLoad, downLoad, freeVariant, partOf, startNow, settleItems, liveW, sugFor, deloadOn, dropNow, dropLine, addedNew, czKeep, failSays } from './session.ts';
 import { bugInfo, downloadReminders, xSummary, undoable } from './settings.ts';
 import { shareSend, shareSession } from './share.ts';
@@ -438,15 +438,23 @@ function edBack() {
   UI.editTpl = null; if (UI.edFrom !== 'train') return render(true, 'back');
   UI.edFrom = ''; delete PAGES['train']; UI.tab = 'train'; UI.trPart = 0; render(true, 'back');
 }
-export function goTo(tab) { delete PAGES[tab]; if (tab === UI.tab && !UI.editTpl && !UI.rank) { render(true); window.scrollTo({ top: 0 }); } else go(tab); }
+/** Ouvre une page derrière son onglet (consts.ts › SUBS), d'où que l'on vienne. */
+export function subOpen(k: string) {
+  const s = SUBS[k]; if (!s || inSess()) return; if (!$('#sheet').hidden) closeSheet();
+  if (s[0] === 'settings' && UI.tab !== 'settings') UI.backTab = UI.tab;
+  UI.editTpl = null; UI.edFrom = ''; UI.rank = false; UI.tab = s[0]; UI.sub = k; delete PAGES[`${s[0]}/${k}`]; delete (SCROLL as any)[`${s[0]}/${k}`]; render(true, 'fwd');
+}
+export function subBack() { UI.sub = ''; render(true, 'back'); }
+export function goTo(tab) { delete PAGES[tab]; if (tab === UI.tab && UI.sub) UI.sub = ''; if (tab === UI.tab && !UI.editTpl && !UI.rank) { render(true); window.scrollTo({ top: 0 }); } else go(tab); }
 export function go(tab) {
   // toucher l'onglet où l'on est déjà : retour en haut de l'écran
   if (tab === UI.tab && !UI.editTpl && !UI.rank && tab === 'friends' && UI.club) { ACTIONS['club-back'](); return; }   // v0.10.293 : dans un club, l'onglet Amis en sort
+  if (tab === UI.tab && !UI.editTpl && !UI.rank && UI.sub) return subBack();
   if (tab === UI.tab && !UI.editTpl && !UI.rank) { window.scrollTo({ top: 0, behavior: smooth() }); return; }
   const dir = tabRank(tab) >= tabRank(UI.tab) ? 'fwd' : 'back';
   if (tab === 'food' && UI.tab !== 'food') UI.foodDay = null;
   if (tab === 'settings' && UI.tab !== 'settings') UI.backTab = UI.tab;   // « Retour » ramène là d'où l'on vient
-  UI.tab = tab; UI.editTpl = null; UI.edFrom = ''; UI.rank = false;
+  UI.tab = tab; UI.editTpl = null; UI.edFrom = ''; UI.rank = false; UI.sub = '';
   render(true, dir);
 }
 
@@ -947,6 +955,7 @@ export const ACTIONS = {
   'measure-del': () => { const k = UI.mDay || dk(), gone = S.measures.find((m) => m.date === k); S.measures = S.measures.filter((m) => m.date !== k); save(); closeSheet(); render(); toast(tr('Mesure supprimée'), () => { if (gone && !S.measures.some((m) => m.date === k)) S.measures = [...S.measures, gone].sort((a, b) => a.date.localeCompare(b.date)); save(); render(); }); },
   'measure-key': (el) => { UI.mKey = el.dataset.k; render(); },
   ptab: (el) => { buzz(6); switchPart(PTABS.some(([k]) => k === UI.pTab) ? UI.pTab : 'activity', el.dataset.t, () => { UI.pTab = el.dataset.t; }); },
+  'stat-pick': (el) => { if (el.dataset.name === UI.statEx) return; UI.statEx = el.dataset.name; buzz(6); render(); },
   'my-ex': (el) => { UI.myEx = el.dataset.k; buzz(6); render(); },
   // bilan : semaine ou mois (v0.9.58) ; v0.9.78 : changé sur place, sans redessiner la page
   recap: (el) => { if (UI.recap === el.dataset.k || (!UI.recap && el.dataset.k === 'week')) return; UI.recap = el.dataset.k; buzz(6); if (!switchRecap(el, el.dataset.k)) render(); },
@@ -981,13 +990,15 @@ export const ACTIONS = {
   'force-update': (el) => forceUpdate(el),
   'view-retry': () => location.reload(),   // v0.10.79 : écran en erreur (render.ts safeView)
   'set-open': (el) => { UI.setOpen = UI.setOpen === el.dataset.k ? null : el.dataset.k; buzz(6); unfold(`[data-action="set-open"][data-k="${el.dataset.k}"]`, () => render()); },
+  'sub-open': (el) => { buzz(6); subOpen(el.dataset.s); },
+  'sub-back': () => subBack(),
   'profile-back': () => go(UI.backTab && UI.backTab !== 'settings' ? UI.backTab : 'home'),
   more: (el) => { UI[el.dataset.k] = !UI[el.dataset.k]; unfold(`[data-action="more"][data-k="${el.dataset.k}"]`, () => render()); },
   'hist-more': (el) => {
-    const n = UI.histN || 6, on = document.activeElement === el; UI.histN = n + 20; unfold('[data-action="hist-more"]', () => render());
+    const n = UI.histN || 12, on = document.activeElement === el; UI.histN = n + 20; unfold('[data-action="hist-more"]', () => render());
     if (on) document.querySelectorAll<HTMLElement>('.hist-card .hist-row')[n]?.focus({ preventScroll: true });   // v0.10.312 : au clavier et au lecteur d'écran, on reprend à la première nouvelle séance (le focus restait dessous)
   },
-  'hist-less': () => { UI.histN = 6; render(); const c = document.querySelector('.hist-card'); c?.getAnimations?.().forEach((a) => a.finish()); c?.scrollIntoView({ behavior: smooth(), block: 'start' }); },   // la carte glissait encore vers sa place : on visait l'ancienne
+  'hist-less': () => { UI.histN = 12; render(); const c = document.querySelector('.hist-card'); c?.getAnimations?.().forEach((a) => a.finish()); c?.scrollIntoView({ behavior: smooth(), block: 'start' }); },   // la carte glissait encore vers sa place : on visait l'ancienne
   'ag-week': (el) => { buzz(6); weekSheet(el.dataset.d); },
   'session-open': (el) => openSession(el.dataset.id),
   'session-share': (el) => shareSession(el.dataset.id),
@@ -1560,6 +1571,7 @@ export function backTarget() {
   if (UI.summary) return () => ACTIONS['summary-close']();
   if (UI.rank) return () => ACTIONS['rank-close']();
   if (UI.editTpl) return edBack;
+  if (subNow()) return subBack;
   // v0.10.293 : comme les boutons « Retour » de l'écran : du Profil à l'onglet d'avant, d'un club à la liste des clubs
   if (UI.tab === 'settings') return () => ACTIONS['profile-back']();
   if (UI.tab === 'friends' && UI.club) return () => ACTIONS['club-back']();
@@ -1677,7 +1689,7 @@ export function boot() {
     if (ev.target.id === 'steps-o' || ev.target.id === 'steps-l') stepInput(ev.target);
     if (ev.target.id === 'mx-w' || ev.target.id === 'mx-r') mxInput();
     if (ev.target.id === 'find-q') { UI.findQ = ev.target.value; paintFind(); return; }
-    if (ev.target.id === 'hist-q') { UI.histQ = ev.target.value; UI.histN = 6; $('#hist-list').innerHTML = historyListHTML(); }
+    if (ev.target.id === 'hist-q') { UI.histQ = ev.target.value; UI.histN = 12; $('#hist-list').innerHTML = historyListHTML(); }
     if (ev.target.id === 'tr-q') { trainFind(ev.target.value); return; }
     if (ev.target.id === 'ex-q') { $('#ex-list').innerHTML = exListHTML(ev.target.value); fillDemos(); }
     if (ev.target.id === 'portion-g') typePortionGrams(ev.target.value);

@@ -57,6 +57,8 @@ export function cancelRestBeeps() {
   for (const o of BG.notes) { try { o.stop(); } catch (e) { /* déjà joué */ } }
   BG.notes = [];
 }
+/** Une ligne qui mène quelque part : icône, titre, ce qu'on y trouve, chevron. Dans une carte .tr-set. */
+export const rowLine = (a: string, i: string, t: string, s = '', d = '', end = '') => `<button class="tr-line" data-action="${a}"${d}>${ic(i)}<span class="grow"><b>${tr(t)}</b>${s ? `<small>${s}</small>` : ''}</span>${end}${ic('chevR', 'chev')}</button>`;
 export const buzz = (p) => { try { navigator.vibrate?.(p); } catch (e) { /* ignoré */ } };
 
 export const T = { on: false, end: 0, total: 0, label: '', lastSec: null, who: '' };

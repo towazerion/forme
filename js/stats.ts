@@ -161,7 +161,6 @@ export function muscleVolumeCard() {
     ${S.sessions.length >= 3 && !calm() && low.length && low.length < groups.length ? `<div class="hint with-ic mv-low">${ic('info', 'blue')}<span>${tr(span > 7 ? 'Un peu juste en moyenne : {x}.' : 'Un peu juste cette semaine : {x}.', { x: esc(low.slice(0, 3).map((g) => tr(g)).join(', ')) })}</span></div>` : ''}
     <div class="mv-rows">${groups.map(row).join('')}</div>
     <p class="small muted" style="margin:10px 0 0">${span > 7 ? `${tr('Moyenne par semaine.')} ` : ''}${tr('La zone claire est la fourchette conseillée pour progresser.')}${S.settings.advanced ? ' ' + tr('Le trait : ce que ton programme prévoit par semaine. Touche un muscle pour régler son objectif.') : ''}</p>
-    <button class="plain block learn-link" data-action="learn" data-id="volume">${tr('Combien de séries par semaine ?')}</button>
   </div>`;
 }
 
@@ -220,7 +219,7 @@ export function activityGrid(weeks = 18) {
     for (let d = 0; d < 7; d++) {
       const k = addDays(start, w * 7 + d);
       const n = byDay[k] || 0, ac = !n && k <= today ? actOf(k) : null;
-      const cls = `${k > today ? 'fut' : n ? (n > 1 ? 'l2' : 'l1') : ac ? 'l1' : ''}${k === today ? ' today' : ''}`;
+      const cls = `${k > today ? 'fut' : n ? 'l2' : ac ? 'l1' : ''}${k === today ? ' today' : ''}`;
       const tip = `${fmtDate(k, { weekday: 'long', day: 'numeric', month: 'long' })}${n ? ` · ${tr(n > 1 ? '{n} séances' : '{n} séance', { n })}` : ac ? ` · ${esc(tr(ac.name))}` : ''}`;
       days.push(`<i class="${cls}" title="${tip}"></i>`);
     }

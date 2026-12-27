@@ -313,7 +313,7 @@ test('badges : premier pas et grosse séance', () => {
 test('calendrier d\'activité : 18 semaines de 7 jours', () => {
   T.S.sessions = [mkS(today, [])];
   const html = T.activityGrid(18);
-  expect([(html.match(/class="ag-col"/g) || []).length, (html.match(/<i /g) || []).length, (html.match(/l1/g) || []).length, (html.match(/data-action="ag-week"/g) || []).length], [18, 126, 1, 18]);
+  expect([(html.match(/class="ag-col"/g) || []).length, (html.match(/<i /g) || []).length, (html.match(/l2/g) || []).length, (html.match(/data-action="ag-week"/g) || []).length], [18, 126, 1, 18]);
 });
 
 
@@ -535,7 +535,7 @@ test('Progrès sans séance : un mot d\'accueil, pas un mur de zéros', () => {
   if (!html.includes('empty-hero') || html.includes('Cette semaine') || html.includes('Badges')) throw new Error('écran vide inattendu');
   T.S.sessions = [mkS(today, [])];
   const full = T.activityTab();
-  if (full.includes('empty-hero') || !full.includes('Cette semaine, depuis lundi') || !full.includes('Historique')) throw new Error('écran rempli inattendu');
+  if (full.includes('empty-hero') || !full.includes('data-s="recap"') || !full.includes('data-s="history"') || !T.recapCard().includes('Cette semaine, depuis lundi') || !T.historyCard().includes('hist-list')) throw new Error('écran rempli inattendu');
 });
 test('Nutrition : une ligne par repas, sans croix de suppression ; une seule carte de suivi', () => {
   T.S.meals = { [today]: [{ id: 'm1', name: 'Riz <b>', kcal: 260, p: 5, slot: 'Déjeuner' }] };
@@ -912,8 +912,7 @@ test('v0.9.32 / v0.9.55 : Programme replié, niveau de force en haut de Muscles 
   expect(shut.includes('small-rank'), true, 'petite ligne du niveau dans le Profil');
   T.UI.progOpen = true; const open = T.VIEWS.settings(); T.UI.progOpen = false;
   expect(open.includes('data-action="edit-tpl"') && open.includes('t-add'), true, 'séances et « + Nouvelle séance » une fois déplié');
-  expect(T.levelCard().includes('rank-open'), true, 'carte du niveau dans Progrès');
-  expect(T.strengthTab().startsWith(T.levelCard()), true, 'le niveau est en haut de Force');
+  expect([T.levelLine().includes('rank-open'), T.strengthTab().includes(T.levelLine())], [true, true], 'le niveau est une ligne de Force');
   expect(T.activityTab().includes('p-rank-card'), false, 'plus de rang dans Activité');
 });
 
@@ -3749,7 +3748,7 @@ test('écran qui plante : message et sortie au lieu d\'une page vide, erreur rem
   console.error = ce;
   expect([/role="alert"/.test(out), /data-action="export"/.test(out), /data-action="view-retry"/.test(out)], [true, true, true]);
   const r = fs.readFileSync(path.join(root, 'js/render.ts'), 'utf8');
-  expect([/safeView\(sessionView\)/, /safeView\(summaryView\)/, /safeView\(levelView\)/, /safeView\(\(\) => VIEWS\[UI\.tab\]\(\)\)/].map((x) => x.test(r)), [true, true, true, true]);
+  expect([/safeView\(sessionView\)/, /safeView\(summaryView\)/, /safeView\(levelView\)/, /safeView\(sub \? sub\[2\] : \(\) => VIEWS\[UI\.tab\]\(\)\)/].map((x) => x.test(r)), [true, true, true, true]);
 });
 test('partager son programme : séances de la rotation (sans cardio), une seule fois chacune, ajoutées hors rotation (v0.10.91)', () => {
   const mk = (id, name, rot, extra = {}) => ({ id, name, rotation: rot, exercises: [{ id: id + 'x', name: 'Squat', sets: 3, min: 6, max: 8, reps: 7, rest: 120, w: 100 }], ...extra });
@@ -7578,13 +7577,13 @@ test('Progrès (v0.10.261) : quatre parties, une seule liste d\'exercices, rien 
   T.S.sessions = [mkS(T.addDays(today, -9), [{ name: 'Presse à cuisses', w: 60, reps: 10, sets: 3, outcome: 'done' }, { name: 'Pompes', w: null, reps: 14, sets: 3, outcome: 'done' }]), mkS(T.addDays(today, -2), [{ name: 'Presse à cuisses', w: 80, reps: 10, sets: 3, outcome: 'done' }])];
   T.S.templates = [{ id: 'a', name: 'A', rotation: true, exercises: [{ name: 'Presse à cuisses', w: 82.5, sets: 3, reps: '10' }] }];
   T.UI.myEx = 'prog'; let h = T.strengthTab();
-  expect([h.includes('60 → 80'), T.myExCard().includes('Pompes'), h.includes('mx-open') && h.includes('ex-browse')], [true, false, true], 'ce que j\'ai gagné');
+  expect([h.includes('60 → 80'), T.myExCard().includes('Pompes'), h.includes('mx-open') && h.includes('train-go')], [true, false, true], 'ce que j\'ai gagné');
   T.UI.myEx = 'best'; h = T.strengthTab();
   expect([/80 kg/.test(h.replace(/\u00a0/g, ' ')), h.includes('Pompes') && h.includes('14 répétitions')], [true, true], 'records, poids du corps compris');
   T.UI.myEx = null;
   expect([T.musclesTab().includes('Récupération'), T.strengthTab().includes('Récupération')], [true, false], 'la récupération est dans Muscles');
   expect([T.activityTab().includes('mob-list'), T.activityTab().includes('sk-list')], [false, false], 'rien de vide dans Activité');
-  T.S.mob = { [today]: [{ id: 'm', r: 'x', min: 5 }] }; expect(T.activityTab().includes('mob-list'), true, 'la mobilité faite y est'); T.S.mob = {};
+  T.S.mob = { [today]: [{ id: 'm', r: 'x', min: 5 }] }; expect(T.musclesTab().includes('mob-list'), true, 'la mobilité faite y est'); T.S.mob = {};
 });
 
 test('accueil et Profil plus simples (v0.10.262) : un seul conseil à la fois, Mon plan complet, réglages en deux', () => {
@@ -8951,9 +8950,9 @@ atest('photo de fin de séance (relecture v0.10.281) : changée, la nouvelle rem
 test('Progrès (v0.10.284) : ce qui stagne en trois lignes, la récupération par délai, l\'exercice nommé pour le niveau', () => {
   prog278(); const N = ['Presse à cuisses', 'Chest press', 'Tirage vertical', 'Leg curl', 'Curl poulie', 'Rowing assis']; T.S.templates = [{ id: 'a', name: 'A', rotation: true, exercises: N.map((n) => ({ name: n, w: 40, sets: 3, reps: 10, min: 8, max: 12 })) }];
   T.S.sessions = Array.from({ length: 6 }, (_, i) => ({ id: `s${i}`, tplId: 'a', name: 'A', date: day(20 - i * 3), duration: 3000, end: Date.now() - (20 - i * 3) * 864e5, results: N.map((n) => ({ name: n, w: 40, reps: 10, sets: 3, outcome: i % 2 ? 'fail' : 'done', actual: i % 2 ? 9 : null })) })); T.UI.allStuck = false;
-  const card = () => (/À surveiller[\s\S]*?<\/div>/.exec(T.strengthTab()) || [''])[0], rows = (h) => (h.match(/data-action="ex-sheet"/g) || []).length; const n = rows(card()); expect([n, /6 exercices sans progrès/.test(card()), /Voir les 6/.test(card())], [3, true, true]); T.UI.allStuck = true; expect(rows(card()), 6); T.UI.allStuck = false;
+  const card = () => (/À surveiller[\s\S]*?watch-p/.exec(T.strengthTab()) || [''])[0], rows = (h) => (h.match(/data-action="ex-sheet"/g) || []).length; const n = rows(card()); expect([n, /6 exercices sans progrès/.test(card()), /Voir les 6/.test(card())], [3, true, true]); T.UI.allStuck = true; expect(rows(card()), 6); T.UI.allStuck = false;
   T.S.sessions.push({ id: 'z', tplId: 'a', name: 'A', date: today, duration: 3000, end: Date.now(), results: N.map((x) => ({ name: x, w: 40, reps: 10, sets: 3, outcome: 'done' })) }); const h = T.recoveryCard(), t = [...h.matchAll(/prêts? dans (~[^<]*)/g)].map((m) => m[1]); expect([t.length > 0, new Set(t).size === t.length], [true, true], `un délai, une ligne (${t}) :`);
-  T.S.sessions = [{ id: 'y', name: 'A', date: day(1), duration: 3000, end: 1, results: [['Presse à cuisses', 160], ['Chest press', 70], ['Tirage vertical', 70], ['Développé épaules machine', 50], ['Soulevé de terre roumain haltères', 8]].map(([name, w]) => ({ name, w, reps: 10, sets: 3, outcome: 'done' })) }]; T.S.weights = [{ date: day(1), kg: 75 }]; expect([/Soulevé de terre roumain haltères\s: /.test(T.levelCard()), /Hanches et dos\s: /.test(T.levelCard())], [true, false], T.levelCard().replace(/<[^>]+>/g, ' '));
+  T.S.sessions = [{ id: 'y', name: 'A', date: day(1), duration: 3000, end: 1, results: [['Presse à cuisses', 160], ['Chest press', 70], ['Tirage vertical', 70], ['Développé épaules machine', 50], ['Soulevé de terre roumain haltères', 8]].map(([name, w]) => ({ name, w, reps: 10, sets: 3, outcome: 'done' })) }]; T.S.weights = [{ date: day(1), kg: 75 }]; expect([/Soulevé de terre roumain haltères\s: /.test(T.levelLine()), /Hanches et dos\s: /.test(T.levelLine())], [true, false], T.levelLine().replace(/<[^>]+>/g, ' '));
 });
 
 // v0.10.282 · un réglage, un seul endroit
@@ -10061,7 +10060,19 @@ test('Progrès (v0.10.297) : une semaine de « Régularité » s\'ouvre, records
   h = T.weekHTML(ws); expect(/data-d="[^"]*" disabled/.test(h), true, 'pas de semaine à venir');
   T.UI.myEx = null; T.S.templates.find((t) => t.rotation).exercises[0].name; h = T.myExCard([{ name: 'Presse à cuisses', from: 60, to: 60 }]); expect(/data-k="best" aria-pressed="true"/.test(h), true, 'rien n\'a changé : les records');
   h = T.myExCard([{ name: 'Presse à cuisses', from: 60, to: 70 }]); expect(/data-k="prog" aria-pressed="true"/.test(h), true); T.UI.myEx = 'prog'; h = T.myExCard([{ name: 'Presse à cuisses', from: 60, to: 60 }]); expect(/data-k="prog" aria-pressed="true"/.test(h), true, 'le choix de la personne reste'); T.UI.myEx = null;
-  T.S.sessions = Array.from({ length: 12 }, (_, i) => ({ ...mkS(T.addDays(ws, -40 + i * 2), r(60)), id: 'h' + i })); T.UI.histQ = ''; T.UI.histN = 6; expect(/hist-less/.test(T.historyListHTML()), false); T.UI.histN = 26; expect(/hist-less/.test(T.historyListHTML()), true); T.UI.histN = 6;
+  T.S.sessions = Array.from({ length: 14 }, (_, i) => ({ ...mkS(T.addDays(ws, -40 + i * 2), r(60)), id: 'h' + i })); T.UI.histQ = ''; T.UI.histN = 12; expect(/hist-less/.test(T.historyListHTML()), false); T.UI.histN = 26; expect(/hist-less/.test(T.historyListHTML()), true); T.UI.histN = 6;
+});
+
+test('pages derrière un onglet (v0.10.341) : chacune s\'affiche, Retour ramène à l\'onglet, changer d\'onglet la ferme', () => {
+  const tab = T.UI.tab, KS = Object.keys(T.SUBS); expect(KS.length >= 5, true);
+  T.S.sessions = [mkS(T.addDays(today, -2), [{ name: 'Presse à cuisses', w: 80, reps: 10, sets: 3, outcome: 'done' }])];
+  try {
+    for (const k of KS) { T.UI.tab = T.SUBS[k][0]; T.UI.sub = k; expect([T.SUBS[k][2]().length > 20, T.subNow()?.[1], T.pageKey()], [true, T.SUBS[k][1], `${T.SUBS[k][0]}/${k}`], k); }
+    expect(/if \(subNow\(\)\) return subBack;/.test(fs.readFileSync(path.join(root, 'js/main.ts'), 'utf8')), true, 'Retour :');
+    T.UI.tab = 'food'; expect(T.subNow(), null, 'jamais sur un autre onglet :'); expect(T.swipeStop(1, 0, 4, 'progress'), { part: 1 });
+    const known = fs.readFileSync(path.join(root, 'js/find.ts'), 'utf8') + ['progress', 'histedit', 'settings', 'compare', 'home'].map((f) => fs.readFileSync(path.join(root, `js/${f}.ts`), 'utf8')).join('');
+    expect([...known.matchAll(/data-s="(\w+)"/g)].map((m) => m[1]).filter((k) => !T.SUBS[k]), [], 'une ligne vers une page qui n\'existe pas :');
+  } finally { T.UI.sub = ''; T.UI.tab = tab; }
 });
 
 test('loupe et retours (v0.10.298) : tes exercices d\'abord, un seul nom par écran, une feuille ouverte d\'une autre y ramène', () => {
@@ -13243,7 +13254,7 @@ test('gratuit ou Stedy+ (v0.10.318) : Profil : trois cartes, de vrais comptes ; 
 }));
 test('gratuit ou Stedy+ (v0.10.318) : aucun cadenas sur l\'historique, les records, le rang, les amis, la santé ; et rien de gratuit ne s\'est fermé', () => smKeepS(() => {
   const N = 'Développé couché barre'; one315(LOCK()); T.S.cycle = { on: false }; T.S.care = undefined; T.S.sessions = Array.from({ length: 30 }, (_, i) => mkSet(day((30 - i) * 7), N, 40 + i));
-  for (const [k, h] of [['amis', T.VIEWS.friends()], ['historique', T.historyListHTML()], ['mes exercices et records', T.myExCard()], ['niveau', T.levelCard()], ['une séance', feuille311(() => T.openSession(T.S.sessions[0].id)).h]]) expect(/plus-tag|plus-line|plus-dot|crv-past|fp-group/.test(h), false, k);
+  for (const [k, h] of [['amis', T.VIEWS.friends()], ['historique', T.historyListHTML()], ['mes exercices et records', T.myExCard()], ['niveau', T.levelLine()], ['une séance', feuille311(() => T.openSession(T.S.sessions[0].id)).h]]) expect(/plus-tag|plus-line|plus-dot|crv-past|fp-group/.test(h), false, k);
   // ce qui était gratuit part sans offre
   let asked = []; const see = (fn) => { const o = feuille311(fn); if (/^Stedy\+/.test(o.t)) asked.push(o.t); }; for (const P of T.PROGS.filter((p) => T.progFree(p.id))) see(() => T.ACTIONS['pl-open']({ dataset: { id: P.id } })); for (const id of T.CIRC_FREE) see(() => T.ACTIONS['ci-open']({ dataset: { id } })); expect([asked, T.CIRC_FREE.length, T.PROGS.filter((p) => T.progFree(p.id)).length], [[], 8, 3]);
 }));

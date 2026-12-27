@@ -5052,3 +5052,14 @@ button.card.tile { display: grid; justify-items: center; align-content: start; g
 .today-card .tk .tk-ring:not(.x)::before { -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 5px), #000 calc(100% - 4.5px)); mask: radial-gradient(farthest-side, transparent calc(100% - 5px), #000 calc(100% - 4.5px)); } .today-card .tk.ok .tk-ring:not(.x)::before { -webkit-mask: none; mask: none; }
 .streak-card .week .dot { margin-top: 0; }
 .tr-mus { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; } button.tr-main { min-height: 84px; } .ptabs + .section-label { margin-top: 14px; }
+/* v0.10.341 · Progrès : une carte par question, le reste en lignes ; pages derrière l'onglet (Historique, Bilans, Mes pesées…) */
+button.card.strip { display: block; width: 100%; padding: 14px 18px 15px; text-align: left; color: var(--text); } .strip-h { display: flex; align-items: center; justify-content: space-between; gap: 10px; } .strip-h > b { font-size: 1.0625rem; font-weight: 680; letter-spacing: -.015em; } .strip-h .muted { display: inline-flex; align-items: center; gap: 4px; font-weight: 600; } .strip-h .ic { width: 15px; height: 15px; margin: 0; }
+.strip-n { display: flex; gap: 8px 12px; margin-top: 10px; } .strip-n > span { flex: 1 1 auto; display: grid; gap: 1px; min-width: 0; } .strip-n b { font-size: min(1.25rem, 5.4vw); font-weight: 700; letter-spacing: -.02em; line-height: 1.15; } .strip-n small { font-size: 0.8125rem; font-weight: 560; color: var(--muted); }
+.tr-h button.with-ic { gap: 4px; } .tr-h button .ic { width: 15px; height: 15px; margin: 0; } .hist-card.last { padding-block: 4px; } .hist-add { margin-top: 12px; }
+.st-ex { margin: 12px -18px; padding-inline: 18px; flex-wrap: nowrap; padding-block: 0; } .st-ex + .card .stats.two { margin-top: 0 !important; } .st-ex::-webkit-scrollbar { display: none; } .st-ex .chip { flex: none; }
+button.st-more { margin-top: 8px; gap: 4px; } .st-more .ic { width: 15px; height: 15px; margin: 0; }
+.watch-h { padding: 12px 0 8px; } .watch-h p { margin: 2px 0 0; } .tr-set > p.watch-p { margin: 0; padding: 12px 0; } .tr-line > .emblem { flex: none; width: 38px; height: 38px; margin-left: -8px; }
+.wc-top + .bar { height: 5px; margin-top: 10px; } p.wc-d { margin-top: 6px; }
+/* une page a déjà son titre : la carte ne le répète pas, son bouton ou son choix prend la largeur */
+.sub-page > .card > .row:first-child > h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } .sub-page > .card > .row:first-child > :not(h2) { flex: 1; } .sub-page .recap-seg button { flex: 1; min-height: 38px; }
+.tr-set > :first-child { border-top: 0; } #view > .tr-find { margin-bottom: 12px; }

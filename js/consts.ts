@@ -8,6 +8,9 @@ export const WHO_MIN = 150;
 /** Écran de chaque onglet (VIEWS.home…) et ce qu'il faut faire juste après son affichage (AFTER). Remplis par chaque module. */
 export const VIEWS: Record<string, () => string> = {}, AFTER: Record<string, () => void> = {};
 
+/** v0.10.341 · Une page derrière un onglet (Historique, Mes pesées…) : [onglet, titre, contenu]. Elle s'ouvre par une ligne, « Retour » ramène à l'onglet. UI.sub dit laquelle est ouverte. Une page : une ligne ici. */
+export const SUBS: Record<string, [string, string, () => string]> = {};
+
 /** Onglets de la barre du bas, dans l'ordre, et titre de chaque écran. */
 // v0.9.31 : le Profil n'est plus un onglet, il s'ouvre en touchant l'avatar en haut à droite (il reste au bout du balayage)
 export const TABS = [['home', 'Accueil'], ['food', 'Nutrition'], ['progress', 'Progrès'], ['friends', 'Amis']];

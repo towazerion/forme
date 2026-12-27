@@ -10,8 +10,8 @@ import { exGoalRow, liftGoalsCard } from './lifts.ts';
 import { exLoads } from './tools.ts';
 import { histMatch } from './histedit.ts';
 import { mobWeekTxt } from './mobility.ts';
-import { own, pl, tr, nf } from './i18n.ts';
-import { AFTER, VIEWS } from './consts.ts';
+import { LOC, own, pl, tr, nf } from './i18n.ts';
+import { AFTER, SUBS, VIEWS } from './consts.ts';
 import { CARDIO, cardioCard, paceTxt, stageTxt, trackOf, withKm } from './cardio.ts';
 import { cloudPut, cloudState, cloudUser } from './cloud.ts';
 import { sessOf, MUSCLES, bodySvg, catalogOf, muscleColor, timed, $, addDays, avg7, BU, bwN, daysBetween, dec, distT, distV, dk, DU, esc, fmtDate, fmtMin, foodStatus, fromKey, groupOf, kg, LB, LEN, lenK, lenV, muscleBadge, norm, num, progressList, round1, S, save, stagnation, targetAt, U, UI, weekStart, weightStatus, weightTxt, bwv, actsOf, glue, ld, clockT, topW, ALSO } from './core.ts';
@@ -20,7 +20,7 @@ import { demoSvg } from './demo.ts';
 import { has3d, sess3d, sides3d, slot3d } from './demo3d.ts';
 import { howtoHTML } from './howto.ts';
 import { glassSlot } from './home.ts';
-import { levelCard } from './level.ts';
+import { levelLine } from './level.ts';
 import { mamaGainNote, pregInfo, mamaNoGoal, mamaQuiet } from './mama.ts';
 import { cueOf } from './plan.ts';
 import { pauseCap, pauseOn, perWeekOf, weekLog, actCounts } from './rank.ts';
@@ -28,9 +28,9 @@ import { chart, render } from './render.ts';
 import { shortGroup, bestE1rm, bestWeight, e1rm, loadTxt, memoOf, recoveryCard, repsOf, sideGap, cutOf } from './session.ts';
 import { offExRow } from './offapp.ts';
 import { focusLine } from './focusview.ts';
-import { activityGrid, fmtTons, monthCard, muscleVolumeCard, sessionRecords, sessionSets, sessionVolume, weekStreak } from './stats.ts';
+import { activityGrid, fmtTons, monthCard, muscleVolumeCard, sessionRecords, sessionSets, sessionVolume, weekStreak, monthStart, periodStats, yearToShare } from './stats.ts';
 import { spendRow } from './spend.ts';
-import { bar, buzz, closeSheet, ic, showSheet, toast } from './ui.ts';
+import { bar, buzz, closeSheet, ic, rowLine, showSheet, toast } from './ui.ts';
 
 /* Stedy · progress.ts : Progrès et photos.
    Module ES : il importe ce qu'il utilise des autres fichiers de js/ (point d'entrée : js/app.ts). */
@@ -53,27 +53,34 @@ export function activityTab() {
     <p class="small muted">${tr('Régularité, bilan de la semaine et du mois, historique : tout se remplit dès ta première séance.')}</p>
     <button class="primary block with-ic" data-action="goto" data-tab="home">${ic('play')}${tr('Voir ma séance du jour')}</button>
     <button class="plain block" data-action="he-past">${tr('Ajouter une séance passée')}</button></div>${cardioCard()}`;
-  // le calendrier d'abord : c'est la vue la plus parlante (régularité d'un coup d'œil)
+  // le calendrier d'abord : c'est la vue la plus parlante (régularité d'un coup d'œil). v0.10.341 : le mois en trois chiffres et les trois dernières séances ; bilans et historique ont leur page
   const paused = pauseOn();
   return `<div class="card">
     <div class="row between" style="margin-bottom:12px"><h2>${tr('Régularité')}</h2>${ws ? `<span class="pill green with-ic">${ic('flame')}${tr('{n} sem. d\'affilée', { n: ws })}</span>` : ''}</div>
     ${activityGrid()}
-    <div class="ag-legend small muted"><span><i></i>${tr('repos')}</span><span><i class="l1"></i>${tr('séance')}</span><span><i class="l2"></i>${tr('2 séances')}</span></div>
+    <div class="ag-legend small muted"><span><i class="l2"></i>${tr('séance')}</span><span><i class="l1"></i>${tr('autre activité')}</span></div>
     ${paused ? `<div class="ag-pause small muted"><span class="grow">${tr('Série en pause jusqu\'à ta prochaine séance, au plus tard le {d}.', { d: fmtDate(pauseCap(), { day: 'numeric', month: 'long' }) })}</span><button class="plain" data-action="rank-pause">${tr('Reprendre')}</button></div>` : ''}
   </div>
-  ${recapCard()}
+  ${monthStrip()}
+  <div class="section-label tr-h"><span>${tr('Dernières séances')}</span><button class="plain mini with-ic" data-action="sub-open" data-s="history">${tr('Tout voir')}${ic('chevR')}</button></div>
+  <div class="card hist-card last">${histAll().slice(0, 3).map(histRow).join('')}</div>
   ${cardioCard()}
-  ${Object.keys(S.mob || {}).length ? `<button class="card mob-card row nowrap" data-action="mob-list"><span class="cd-ic">${ic('waves')}</span><span class="grow"><b>${tr('Mobilité et étirements')}</b><small>${mobWeekTxt()}</small></span>${ic('chevR', 'chev')}</button>` : ''}
   ${skillCard()}
-  ${historyCard()}`;
+  <div class="tr-two"><button class="tinted with-ic" data-action="he-past">${ic('plus')}${tr('Séance passée')}</button>${yearToShare() ? `<button class="tinted" data-action="by-open" data-y="${yearToShare()}">${tr('Bilan de {y}', { y: String(yearToShare()) })}</button>` : ''}</div>`;
+}
+/** v0.10.341 · Le mois en trois chiffres ; toucher ouvre les bilans (semaine, mois, année). */
+export function monthStrip() {
+  const today = dk(), a = periodStats(monthStart(today), today), m = fromKey(today).toLocaleDateString(LOC(), { month: 'long' }), v = a.vol ? fmtTons(a.vol) : '';
+  const t = (b: string, l: string) => `<span><b>${b}</b><small>${l}</small></span>`;
+  return `<button class="card strip" data-action="sub-open" data-s="recap"><span class="strip-h"><b>${m[0].toUpperCase() + m.slice(1)}</b><span class="small muted">${tr('Bilans')}${ic('chevR')}</span></span>
+    <span class="strip-n">${t(String(a.n), tr(pl(a.n) ? 'séances' : 'séance'))}${t(a.min ? fmtMin(a.min * 60) : '0 min', tr('d\'entraînement'))}${v ? t(v, tr('soulevés')) : t(String(a.sets), tr(pl(a.sets) ? 'séries' : 'série'))}</span></button>`;
 }
 
+/** Page « Historique » : la recherche et toutes les séances. */
 export function historyCard() {
-  return `<div class="card hist-card">
-    <div class="row between" style="margin-bottom:6px"><h2>${tr('Historique')}</h2><button class="plain with-ic hist-add" data-action="he-past">${ic('plus')}${tr('Séance passée')}</button></div>
-    ${S.sessions.length >= 10 || UI.histQ ? `<input id="hist-q" type="search" enterkeyhint="search" autocomplete="off" aria-label="${tr('Rechercher dans l\'historique')}" placeholder="${tr('Séance, exercice, mois')}" value="${esc(UI.histQ || '')}">` : ''}
-    <div id="hist-list">${historyListHTML()}</div>
-  </div>`;
+  return `${S.sessions.length >= 10 || UI.histQ ? `<label class="tr-find">${ic('search')}<input id="hist-q" type="search" enterkeyhint="search" autocomplete="off" aria-label="${tr('Rechercher dans l\'historique')}" placeholder="${tr('Séance, exercice, mois')}" value="${esc(UI.histQ || '')}"></label>` : ''}
+  <div class="card hist-card"><div id="hist-list">${historyListHTML()}</div></div>
+  <button class="tinted block with-ic hist-add" data-action="he-past">${ic('plus')}${tr('Séance passée')}</button>`;
 }
 /** Changement d'année dans une liste datée : un intertitre discret (rien tant qu'on reste dans l'année en cours). */
 export const yearMark = (d: string, prev?: string) => (d.slice(0, 4) !== (prev || dk()).slice(0, 4) ? `<p class="hist-year">${d.slice(0, 4)}</p>` : '');
@@ -89,6 +96,8 @@ function histRow(s) {
     ${rec ? `<span class="pill gold with-ic">${ic('trophy')}${rec}</span>` : ''}${s.cardio?.up ? `<span class="pill green with-ic">${ic('up')}${tr('palier')}</span>` : ''}${ic('chevR', 'chev')}</button>`;
 }
 const histActs = () => Object.keys(S.activities || {}).flatMap((d) => actsOf(d).filter(actCounts).map((a) => ({ ...a, date: d, act: true })));
+/** Séances et activités qui comptent, de la plus récente à la plus ancienne. */
+const histAll = (): any[] => [...[...S.sessions].reverse(), ...histActs()].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
 /** v0.10.297 · Une semaine de « Régularité » : ce qui a été fait, et la semaine d'avant ou d'après d'un geste. */
 export function weekHTML(ws: string) {
   const we = addDays(ws, 6), now = weekStart(dk()), all: any[] = [...S.sessions, ...histActs()].filter((s) => s.date >= ws && s.date <= we).sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
@@ -106,11 +115,10 @@ export function weekSheet(ws: string) {
 /** v0.10.208 · la liste seule : la recherche la redessine sans toucher au champ. */
 export function historyListHTML() {
   // v0.10.245 : les activités qui comptent comme séance (sortie, foot, natation…) ont leur ligne
-  const acts = histActs();
-  const q = UI.histQ || '', all: any[] = [...[...S.sessions].reverse(), ...acts].filter((s) => histMatch(s, q)).sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0)), shown = all.slice(0, UI.histN || 6);
+  const q = UI.histQ || '', all = histAll().filter((s) => histMatch(s, q)), shown = all.slice(0, UI.histN || 12);
   return `${shown.length ? shown.map((s, i) => { return yearMark(s.date, shown[i - 1]?.date) + histRow(s);
     }).join('') : `<p class="empty">${tr(q ? 'Aucune séance trouvée.' : 'Aucune séance pour l\'instant.')}</p>`}
-    ${all.length > shown.length ? `<button class="plain block" data-action="hist-more">${tr('Voir plus ({n})', { n: all.length - shown.length })}</button>` : ''}${shown.length > 6 ? `<button class="plain block" data-action="hist-less">${tr('Voir moins')}</button>` : ''}`;
+    ${all.length > shown.length ? `<button class="plain block" data-action="hist-more">${tr('Voir plus ({n})', { n: all.length - shown.length })}</button>` : ''}${shown.length > 12 ? `<button class="plain block" data-action="hist-less">${tr('Voir moins')}</button>` : ''}`;
 }
 
 export function strengthTab() {
@@ -120,41 +128,41 @@ export function strengthTab() {
   const stuck = [...new Set<any>(S.templates.filter((t) => t.rotation).flatMap((t) => t.exercises.map((x) => x.name)))].filter((n) => !cutOf() && stagnation(n));
   // v0.10.240 : les courbes de charge juste après le niveau (c'est ce qu'on vient chercher ici)
   // v0.10.261 : la courbe, ce qui stagne, puis une seule liste d'exercices (avant : « Depuis le début » et « Records », la même liste deux fois)
-  return `${levelCard()}
-  ${names.length ? `<div class="card">
-    <h2 style="margin-bottom:6px">${tr('Charges')}</h2>
-    <select id="stat-ex" aria-label="${tr('Exercice')}">${names.map((n) => `<option value="${esc(n)}" ${n === UI.statEx ? 'selected' : ''}>${esc(tr(n))}</option>`).join('')}</select>
+  // v0.10.341 : on choisit l'exercice d'une touche, sa courbe dessous ; le niveau, les calculs et les fiches sont des lignes, en bas
+  const line1 = (n) => { const w = [...S.sessions].reverse().flatMap((s) => s.results).find((r) => norm(r.name) === norm(n) && r.w > 0 && r.outcome && r.outcome !== 'skip'); return w ? tr('{w} depuis 4 séances', { w: loadTxt(topW(w), !!catalogOf(n)?.bw) }) : tr('sans progrès depuis 4 séances'); };
+  return `${names.length ? `<div class="ex-filt st-ex" role="group" aria-label="${tr('Exercice')}">${names.map((n) => `<button class="chip ${n === UI.statEx ? 'on' : ''}" aria-pressed="${n === UI.statEx}" data-action="stat-pick" data-name="${esc(n)}">${esc(tr(n))}</button>`).join('')}</div>
+  <div class="card">
       ${strengthTiles(UI.statEx)}
       ${S.sessions.filter((s) => s.results.some((r) => r.name === UI.statEx && r.w > 0 && r.outcome !== 'skip')).length < 2 ? `<p class="small muted center" style="margin:14px 0 2px">${tr('La courbe commence à ta 2e séance avec cet exercice.')}</p>` : `${curveBox('<canvas class="chart" id="ch-ex"></canvas>', freeCut(statPts()).cut)}
       <div class="legend">${timed(UI.statEx) ? '' : `<span><i style="background:var(--brand)"></i>${tr('force max estimée')}</span>`}<span><i class="dash"></i>${tr('charge utilisée')}</span></div>${curveLine(statPts())}`}
-      <button class="tinted block with-ic" data-action="ex-sheet" data-name="${esc(UI.statEx)}" style="margin-top:12px">${ic('trophy')}${tr('Records par reps et historique')}</button>
+      <button class="plain block with-ic st-more" data-action="ex-sheet" data-name="${esc(UI.statEx)}">${tr('Records par reps et historique')}${ic('chevR')}</button>
   </div>` : S.sessions.length ? '' : firstCard('Tes charges s\'afficheront ici', 'La courbe de chaque exercice et tes records : tout se remplit dès ta première séance.')}
+  ${stuck.length ? `<div class="card tr-set watch"><div class="watch-h"><h2>${tr('À surveiller')}</h2><p class="small muted">${tr(pl(stuck.length) ? '{n} exercices sans progrès depuis 4 séances' : '{n} exercice sans progrès depuis 4 séances', { n: stuck.length })}</p></div>
+    ${(UI.allStuck || stuck.length < 5 ? stuck : stuck.slice(0, 3)).map((n) => `<button class="tr-line" data-action="ex-sheet" data-name="${esc(n)}">${muscleBadge(groupOf(n), 28)}<span class="grow"><b>${esc(tr(n))}</b><small>${line1(n)}</small></span>${ic('chevR', 'chev')}</button>`).join('')}
+    ${stuck.length > 4 ? `<button class="plain block mini" data-action="more" data-k="allStuck" aria-expanded="${!!UI.allStuck}">${UI.allStuck ? tr('Voir moins') : tr('Voir les {n} exercices', { n: stuck.length })}</button>` : ''}
+    <p class="small muted watch-p">${tr(plusOn() ? 'À ta prochaine séance, l\'app te proposera d\'alléger ou de changer d\'exercice. Vérifie aussi ton sommeil et tes calories.' : 'Vérifie déjà ton sommeil et tes calories. Tu peux aussi remplacer l\'exercice pendant ta séance.')}${plusLine('unblock', tr('Voir quoi changer'))}</p></div>` : ''}
   ${liftGoalsCard()}
   ${myExCard(prog)}
-  ${stuck.length ? `<div class="card"><h2>${tr('À surveiller')}</h2><p class="small muted" style="margin:2px 0 4px">${tr(pl(stuck.length) ? '{n} exercices sans progrès depuis 4 séances' : '{n} exercice sans progrès depuis 4 séances', { n: stuck.length })}</p>
-    ${(UI.allStuck || stuck.length < 5 ? stuck : stuck.slice(0, 3)).map((n) => `<button class="list-item as-row" data-action="ex-sheet" data-name="${esc(n)}">${muscleBadge(groupOf(n), 28)}<span class="grow">${esc(tr(n))}</span>${ic('chevR', 'chev')}</button>`).join('')}
-    ${stuck.length > 4 ? `<button class="plain block mini" data-action="more" data-k="allStuck" aria-expanded="${!!UI.allStuck}">${UI.allStuck ? tr('Voir moins') : tr('Voir les {n} exercices', { n: stuck.length })}</button>` : ''}
-    <p class="small muted" style="margin-top:10px">${tr(plusOn() ? 'À ta prochaine séance, l\'app te proposera d\'alléger ou de changer d\'exercice. Vérifie aussi ton sommeil et tes calories.' : 'Vérifie déjà ton sommeil et tes calories. Tu peux aussi remplacer l\'exercice pendant ta séance.')}</p>${plusLine('unblock', tr('Voir quoi changer'))}</div>` : ''}
-  <div class="two-doors"><button class="tinted with-ic" data-action="mx-open">${ic('scale')}${tr('Calculer mon max')}</button><button class="tinted with-ic" data-action="ex-browse">${ic('dumbbell')}${tr('Tous les exercices')}</button></div>`;
+  <div class="card tr-set">${levelLine()}${rowLine('mx-open', 'scale', 'Calculer mon max', tr('d\'après une série'))}${rowLine('train-go', 'dumbbell', 'Tous les exercices', tr('démonstrations et conseils'), ' data-v="2"')}</div>`;
 }
 /** v0.10.261 · « Mes exercices » : une liste, deux lectures (ce que j'ai gagné, mes records). Au poids du corps : le plus de répétitions ou de secondes. */
 export function myExCard(prog = progressList()) {
   const recs = [...new Set<any>(S.sessions.flatMap((s) => s.results.filter((r) => r.outcome !== 'skip').map((r) => r.name)))].map((n) => { const w = bestWeight(n); return { name: n, w, reps: w > 0 ? 0 : bestReps(n) }; })
     .filter((r) => r.w > 0 || r.reps > 0).sort((a, b) => (b.w || 0) - (a.w || 0) || b.reps - a.reps);
   if (!recs.length) return '';
-  const best = !prog.length || (UI.myEx ? UI.myEx === 'best' : !prog.some((p) => p.to > p.from || p.r1 > p.r0)), list = best ? recs : prog, shown = UI.allEx ? list : list.slice(0, 5);
+  const best = !prog.length || (UI.myEx ? UI.myEx === 'best' : !prog.some((p) => p.to > p.from || p.r1 > p.r0)), list = best ? recs : prog, shown = UI.allEx ? list : list.slice(0, 4);
   const once = (n) => S.sessions.filter((s) => s.results.some((r) => norm(r.name) === norm(n) && r.w > 0 && r.outcome && r.outcome !== 'skip')).length === 1;   // « 35 → 35 kg » après une seule séance
   const row = (n, end) => `<button class="list-item as-row" data-action="ex-sheet" data-name="${esc(n)}">${muscleBadge(groupOf(n), 28)}<span class="grow my-ex-n">${esc(tr(n))}</span>${end}${ic('chevR', 'chev')}</button>`;
   return `<div class="card">
     <div class="row between" style="margin-bottom:6px"><h2>${tr('Mes exercices')}</h2>${prog.length ? `<div class="seg mini portion-mode my-ex" role="group" aria-label="${tr('Mes exercices')}">${[['prog', 'Progrès'], ['best', 'Records']].map(([k, l]) => `<button class="${(k === 'best') === best ? 'on' : ''}" data-action="my-ex" data-k="${k}" aria-pressed="${(k === 'best') === best}">${tr(l)}</button>`).join('')}</div>` : ''}</div>
     ${best ? shown.map((r) => row(r.name, `<b class="my-ex-v">${r.w > 0 ? loadTxt(r.w, !!catalogOf(r.name)?.bw) : timed(r.name) ? `${r.reps} s` : tr(pl(r.reps) ? '{n} répétitions' : '{n} répétition', { n: r.reps })}</b>`)).join('')
       : shown.map((p) => row(p.name, p.r1 ? `<span class="my-ex-v"><b>${p.r0} → ${p.r1} ${timed(p.name) ? 's' : tr('reps')}</b><small>${catalogOf(p.name)?.bw ? '+' : ''}${ld(p.to)} ${U()}</small></span>` : `<span class="my-ex-v"><b>${p.to === p.from ? '' : `${catalogOf(p.name)?.bw ? '+' : ''}${ld(p.from)} → `}${catalogOf(p.name)?.bw ? '+' : ''}${ld(p.to)} ${U()}</b>${p.to > p.from && !catalogOf(p.name)?.bw ? `<small>+${Math.round(((p.to - p.from) / p.from) * 100)}${tr(' %')}</small>` : once(p.name) ? `<small>${tr('1re fois')}</small>` : ''}</span>`)).join('')}
-    ${list.length > 5 ? `<button class="plain block" data-action="more" data-k="allEx" aria-expanded="${!!UI.allEx}">${UI.allEx ? tr('Voir moins') : tr('Voir les {n} exercices', { n: list.length })}</button>` : ''}</div>`;
+    ${list.length > 4 ? `<button class="plain block" data-action="more" data-k="allEx" aria-expanded="${!!UI.allEx}">${UI.allEx ? tr('Voir moins') : tr('Voir les {n} exercices', { n: list.length })}</button>` : ''}</div>`;
 }
 /** v0.10.261 · Muscles : ce qui est reposé, puis le nombre de séries par muscle. */
 export const musclesTab = () => (!S.sessions.length ? firstCard('Tes muscles s\'afficheront ici', 'Ce qui est reposé, et combien de séries chaque muscle a reçues : tout se remplit dès ta première séance.') : `${recoveryCard()}
   ${muscleVolumeCard()}
-  ${S.templates.some((t) => t.rotation && !t.cardio) ? `<div class="card list fo-card">${focusLine()}</div>` : ''}`);
+  <div class="card tr-set">${S.templates.some((t) => t.rotation && !t.cardio) ? focusLine() : ''}${rowLine('mob-list', 'waves', 'Mobilité et étirements', Object.keys(S.mob || {}).length ? mobWeekTxt() : tr('routines de 4 à 9 min'))}${rowLine('learn', 'bulb', 'Combien de séries par semaine ?', '', ' data-id="volume"')}</div>`);
 /** Avant la première séance : une carte d'accueil plutôt que dix lignes à zéro. */
 const firstCard = (t: string, d: string) => `<div class="card empty-hero">${glassSlot('empty', 'empty-obj')}<h2>${tr(t)}</h2><p class="small muted">${tr(d)}</p>
     <button class="primary block with-ic" data-action="goto" data-tab="home">${ic('play')}${tr('Voir ma séance du jour')}</button></div>`;
@@ -165,37 +173,35 @@ export function bodyTab() {
   const gained = W.now != null && W.start ? W.now - W.start.kg : 0, toGo = W.final && W.start ? W.final.kg - W.start.kg : 0;
   const noKg = W.now == null;
   const free = mamaNoGoal();   // v0.10.246 : enceinte ou tout juste maman, rien à viser
+  // v0.10.341 : la même lecture que sur l'accueil (où j'en suis à gauche, l'objectif à droite), la courbe, se peser ; le reste est une ligne chacun, avec sa page
+  const delta = `${round1(gained) > 0 ? '+' : ''}${bwN(gained)} ${BU()}`, M = [...(S.measures || [])].map((m) => m.date).sort().at(-1), day = (d) => fmtDate(d, { day: 'numeric', month: 'long' });
   return `<div class="card">
-    <div class="row between nowrap"><div><div class="sub">${tr(S.weights.length > 1 && avg7(dk()) != null ? 'Poids · moyenne 7 jours' : 'Poids')}</div>${noKg ? `<b class="wc-none">${tr('Pas encore de pesée')}</b>` : `<div class="metric">${bwN(W.now)}<small>${BU()}</small></div>`}</div>
-      ${free ? '' : `<div style="text-align:right"><div class="sub">${tr('Objectif')}</div><div class="metric dim">${W.final ? bwN(W.final.kg) : '–'}<small>${BU()}</small></div></div>`}</div>
-    ${free ? (pregInfo() ? '' : `<p class="small muted" style="margin-top:8px">${tr('Rien à viser pour l\'instant : la récupération d\'abord.')}</p>`) : noKg ? '' : `<div style="margin:12px 0 6px">${bar(gained, toGo)}</div>
-    <div class="row between small muted"><span>${toGo ? tr('{a} sur {b}', { a: `${round1(gained) > 0 ? '+' : ''}${bwN(gained)} ${BU()}`, b: `${toGo > 0 ? '+' : ''}${bwN(toGo)}` }) : W.now == null ? '' : tr('{a} depuis le départ', { a: `${round1(gained) > 0 ? '+' : ''}${bwN(gained)} ${BU()}` })}</span>
-      <span style="color:${{ good: 'var(--green-ink)', warn: 'var(--orange-ink)' }[weightTxt(W).tone] || 'inherit'}">${weightTxt(W).text}</span></div>`}
-    <button class="tinted block with-ic" style="margin-top:12px" data-action="weigh">${ic('scale')}${tr(W.today ? 'Corriger la pesée du jour' : 'Me peser')}</button>
-    ${noKg ? `<p class="small muted wc-why">${tr('La courbe commence à ta première pesée. Le matin, à jeun, c\'est le plus fiable.')}</p>` : `<canvas class="chart" id="ch-weight" style="margin-top:16px"></canvas>
+    <div class="wc-top"><span>${noKg ? `<b class="wc-none">${tr('Pas encore de pesée')}</b>` : `<span class="metric">${bwN(W.now)}<small>${BU()}</small></span>`}<span class="sub">${tr(S.weights.length > 1 && avg7(dk()) != null ? 'Poids · moyenne 7 jours' : 'Poids')}</span></span>
+      ${free ? '' : `<span class="wc-aim">${noKg ? '' : `<b style="color:${{ good: 'var(--green-ink)', warn: 'var(--orange-ink)' }[weightTxt(W).tone] || 'inherit'}">${weightTxt(W).text || (toGo ? '' : tr('{a} depuis le départ', { a: delta }))}</b>`}${W.final ? `<span class="sub">${tr('Objectif')} ${bwN(W.final.kg)} ${BU()}</span>` : ''}</span>`}</div>
+    ${free ? (pregInfo() ? '' : `<p class="small muted" style="margin-top:8px">${tr('Rien à viser pour l\'instant : la récupération d\'abord.')}</p>`) : noKg || !toGo ? '' : `${bar(gained, toGo)}<p class="small muted wc-d">${tr('{a} sur {b}', { a: delta, b: `${toGo > 0 ? '+' : ''}${bwN(toGo)}` })}</p>`}
+    ${noKg ? `<p class="small muted wc-why">${tr('La courbe commence à ta première pesée. Le matin, à jeun, c\'est le plus fiable.')}</p>` : `<canvas class="chart" id="ch-weight" style="margin-top:10px"></canvas>
     <div class="legend"><span><i style="background:var(--blue)"></i>${tr('ton poids (moy. 7 j)')}</span>${free ? '' : `<span><i class="dash"></i>${tr('objectif')}</span>`}</div>`}
+    <button class="tinted block with-ic" style="margin-top:12px" data-action="weigh">${ic('scale')}${tr(W.today ? 'Corriger la pesée du jour' : 'Me peser')}</button>
     ${mamaGainNote()}
     ${cycleWater() ? `<p class="note info cy-water">${ic('drop')}<span>${tr('Jours de rétention d\'eau (avant et au début des règles) : le poids peut monter sans que ce soit du gras.')}</span></p>` : ''}
   </div>
-  ${spendRow()}
-  ${cycleTracks() ? `<button class="card cy-link" data-action="cycle-open">${ic('drop', 'big-ic')}<span class="grow"><b>${tr('Mon cycle')}</b><small>${(() => { const U = cycleUsual(), C = cycleDay(); return C && !C.hormonal ? `${tr(PHASES[C.phase].name)} · ${tr('jour {n}', { n: C.day })} · ${tr('cycle de {n} j', { n: U.len })}${U.n ? '' : ` (${tr('réglage')})`}` : tr('{n} règles notées', { n: U.known }); })()}</small></span>${ic('chevR', 'chev')}</button>` : ''}
-  ${weighListHTML()}
-  ${typeof measuresCard === 'function' ? measuresCard() : ''}
-  ${photosCard()}`;
+  <div class="card tr-set">${S.weights.length > 1 ? rowLine('sub-open', 'history', 'Mes pesées', tr('{n} pesées', { n: nf(S.weights.length) }), ' data-s="weighs"') : ''}${rowLine('sub-open', 'ruler', 'Mensurations', M ? tr('dernières le {d}', { d: day(M) }) : tr('bras, poitrine, taille, cuisse'), ' data-s="measures"')}${rowLine('sub-open', 'camera', 'Photos', PHOTOS.length ? tr(pl(PHOTOS.length) ? '{n} photos' : '{n} photo', { n: PHOTOS.length }) : tr('avant / après'), ' data-s="photos"')}${spendRow('tr')}
+  ${cycleTracks() ? rowLine('cycle-open', 'drop', 'Mon cycle', (() => { const U = cycleUsual(), C = cycleDay(); return C && !C.hormonal ? `${tr(PHASES[C.phase].name)} · ${tr('jour {n}', { n: C.day })} · ${tr('cycle de {n} j', { n: U.len })}${U.n ? '' : ` (${tr('réglage')})`}` : tr('{n} règles notées', { n: U.known }); })()) : ''}</div>`;
 }
+Object.assign(SUBS, { history: ['progress', 'Historique', historyCard], recap: ['progress', 'Bilans', () => `<div class="sub-page">${recapCard()}</div>`], weighs: ['progress', 'Mes pesées', () => weighListHTML() || `<p class="empty">${tr('Pas encore de pesée')}</p>`], measures: ['progress', 'Mensurations', () => `<div class="sub-page">${measuresCard()}</div>`], photos: ['progress', 'Photos', () => `<div class="sub-page">${photosCard()}</div>`] });
 
 /** v0.9.91 · « Mes pesées » : carte à part, même présentation que l'Historique des séances ; toucher une ligne pour corriger ou supprimer. */
 export function weighListHTML() {
   const L = [...S.weights].sort((a, b) => b.date.localeCompare(a.date));
-  if (L.length < 2) return '';
-  const shown = L.slice(0, UI.weighAll ? L.length : 5);   // v0.10.168 : « Voir tout » montre tout (avant : 60)
+  if (!L.length) return '';
+  const shown = L.slice(0, UI.weighAll ? L.length : 12);   // v0.10.168 : « Voir tout » montre tout (avant : 60)
   return `<div class="card weigh-card">
-    <div class="row between" style="margin-bottom:6px"><h2>${tr('Mes pesées')}</h2><span class="small muted">${tr('touche pour corriger')}</span></div>
+    <p class="small muted" style="margin:2px 0 6px">${tr('Touche une pesée pour la corriger.')}</p>
     ${shown.map((w) => { const prev = L[L.indexOf(w) + 1], dd = prev ? round1(bwv(w.kg) - bwv(prev.kg)) : null;   // v0.10.234 : écart des deux poids affichés (−3 lb, pas −3,1)
       return `${yearMark(w.date, L[L.indexOf(w) - 1]?.date)}<button class="hist-row" data-action="weigh-edit" data-d="${w.date}">
         <span class="hist-day"><b>${fromKey(w.date).getDate()}</b><small>${fmtDate(w.date, { month: 'short' }).replace('.', '')}</small></span>
         <span class="grow"><b>${bwN(w.kg)} ${BU()}</b><br><span class="small muted">${fmtDate(w.date, { weekday: 'long' })}${dd ? ` · ${dd > 0 ? '+' : '−'}${kg(Math.abs(dd))} ${BU()}` : dd === 0 ? ` · ${tr('stable')}` : ''}</span></span>${ic('chevR', 'chev')}</button>`; }).join('')}
-    ${L.length > 5 ? `<button class="plain block" data-action="more" data-k="weighAll" aria-expanded="${!!UI.weighAll}">${UI.weighAll ? tr('Voir moins') : tr('Voir tout ({n})', { n: L.length })}</button>` : ''}
+    ${L.length > 12 ? `<button class="plain block" data-action="more" data-k="weighAll" aria-expanded="${!!UI.weighAll}">${UI.weighAll ? tr('Voir moins') : tr('Voir tout ({n})', { n: L.length })}</button>` : ''}
   </div>`;
 }
 

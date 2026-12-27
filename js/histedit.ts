@@ -1,5 +1,5 @@
 import { againHid } from './made.ts';
-import { goTo } from './main.ts';
+import { subOpen } from './main.ts';
 import { cycleGentle } from './cycle.ts';
 import { careLoad } from './care.ts';
 import { withKm } from './cardio.ts';
@@ -279,7 +279,7 @@ export const ACTIONS_HIST: Record<string, (el: any) => any> = {
   'he-xadd': () => { edRead(); UI.pickFor = 'hist'; openExPicker(); },
   'he-save': () => { const was = !!ed()?.id, s = edSave(); if (!s) return; UI.hE = null; closeSheet(); buzz(20); render(); toast(tr(was ? 'Séance corrigée' : 'Séance ajoutée à ton historique')); },
   'he-cancel': () => { const id = ed()?.id; UI.hE = null; if (id) openSession(id); else closeSheet(); },
-  'hist-go': () => { closeSheet(); UI.pTab = 'activity'; goTo('progress'); setTimeout(() => document.querySelector('.hist-card')?.scrollIntoView({ block: 'start' }), 160); },
+  'hist-go': () => { closeSheet(); UI.pTab = 'activity'; subOpen('history'); },
   'note-open': (el) => openNote(el.dataset.id),
   'note-save': () => {
     const s = S.sessions.find((x) => x.id === UI.noteFor), t = String($('#s-note')?.value || '').trim().slice(0, NOTE_MAX); if (!s) return;

@@ -3,7 +3,7 @@ import { isDayKey } from './cycle.ts';
 import { $, S, UI, addDays, avg7, bwT, daysBetween, dk, esc, fmtDate, save } from './core.ts';
 import { lumi } from './home.ts';
 import { tr } from './i18n.ts';
-import { goTo } from './main.ts';
+import { subOpen } from './main.ts';
 import { mamaModeAt, mamaNoGoal } from './mama.ts';
 import { isMinor, profileOf } from './plan.ts';
 import { plusAsk, plusOn } from './plus.ts';
@@ -82,5 +82,5 @@ export const ACTIONS_COMPARE: Record<string, (el: any) => any> = {
     buzz(6); repaintPair(`[data-action="pc-pick"][data-id="${el.dataset.id}"]`); },
   'pc-kg': () => { S.settings.pcHide = S.settings.pcHide !== true; save(); buzz(6); repaintPair('[data-action="pc-kg"]'); },
   // la photo se range dans Progrès › Corps : on y va, puis l'appareil photo ou la galerie s'ouvre
-  'pc-add': () => { closeSheet(); UI.pTab = 'body'; goTo('progress'); $('#photo-file')?.click?.(); },
+  'pc-add': () => { closeSheet(); UI.pTab = 'body'; subOpen('photos'); $('#photo-file')?.click?.(); },
 };

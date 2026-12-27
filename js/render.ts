@@ -1,7 +1,7 @@
 import { syncSign } from './plusui.ts';
 import { inSess, syncMini } from './pace.ts';
 import { newsNew } from './news.ts';
-import { AFTER, TITLES, VIEWS } from './consts.ts';
+import { SUBS, AFTER, TITLES, VIEWS } from './consts.ts';
 import { avatar } from './amis.ts';
 import { $, DATA_V, S, smooth, UI, dk, esc, fmtDate, fmtDur, kg, duringRender } from './core.ts';
 import { LOC, enLoaded, getLang, loadEN, nf, setLang, tr } from './i18n.ts';
@@ -142,7 +142,9 @@ export function switchPart(from: string, to: string, set: () => void) {
   const y = PART_Y[`${UI.tab}:${to}`]; if (y > 0) window.scrollTo(0, y);
 }
 export let LAST = { key: null, v: -1, day: '' };
-export const pageKey = () => (!inSess() && !UI.summary && !UI.rank ? UI.tab + (UI.editTpl ? `:${UI.editTpl}` : '') : null);
+export const pageKey = () => (!inSess() && !UI.summary && !UI.rank ? UI.tab + (UI.editTpl ? `:${UI.editTpl}` : subNow() ? `/${UI.sub}` : '') : null);
+/** La page ouverte derrière l'onglet affiché, s'il y en a une. */
+export function subNow() { const s = UI.sub && !UI.editTpl ? SUBS[UI.sub] : null; return s && s[0] === UI.tab ? s : null; }
 export const pageValid = (k) => { const c = k && PAGES[k]; return !!c && c.v === DATA_V && c.day === dk() && c.nodes.length > 0; };
 
 /** v0.9.89 · redessiner sans rien casser : pas de séance, de feuille ouverte ni de champ en cours de saisie.
@@ -192,7 +194,8 @@ function syncMe() {
   let f = $('#find-btn'); if (!f) { $('#topbar').insertAdjacentHTML('beforeend', `<button id="find-btn" class="notif-bell find-btn" data-action="find-open" hidden>${ic('search')}</button>`); f = $('#find-btn'); }
   f.setAttribute('aria-label', tr('Chercher dans Stedy'));
   const bell = $('#notif-bell') && !$('#notif-bell').hidden;
-  f.hidden = inSess() || !!UI.summary || !!UI.rank || !S.onboarded; f.classList.toggle('two', !!bell);
+  f.hidden = inSess() || !!UI.summary || !!UI.rank || !S.onboarded || !!subNow();   // v0.10.341 : dans une page (Mensurations…), la place va au titre
+  f.classList.toggle('two', !!bell);
   fitTitle();
   const l = esc(((S.settings.name || '').trim()[0] || '?').toUpperCase()), k = `${l}|${S.settings.av || ''}|${(S.settings.avPhoto || '').length}`;
   if (b.dataset.l !== k) { b.innerHTML = avatar('me', S.settings.name, true); b.dataset.l = k; }   // ma photo, Lumi ou mon initiale (profile.ts)
@@ -308,9 +311,10 @@ function renderN(scrollTop = false, anim = null) {
     if (UI.tab === 'settings') $('#subtitle').innerHTML = T ? backLink('edit-tpl', UI.edFrom === 'train' ? 'Programme' : 'Profil', ' data-id=""') : backLink('profile-back', 'Retour');
     else if (UI.tab === 'train') $('#subtitle').innerHTML = backLink('goto', 'Accueil', ' data-tab="home"');
     else if (UI.tab === 'friends' && UI.club) $('#subtitle').innerHTML = backLink('club-back', 'Clubs');
+    const sub = subNow(); if (sub) { $('#subtitle').innerHTML = backLink('sub-back', TITLES[UI.tab]); $('#title').textContent = tr(sub[1]); }
     if (T) $('#title').textContent = tr(T.name);
     if (leaving && pageValid(key)) { v.replaceChildren(...PAGES[key].nodes); reused = true; }
-    else v.innerHTML = safeView(() => VIEWS[UI.tab]());
+    else v.innerHTML = safeView(sub ? sub[2] : () => VIEWS[UI.tab]());
   }
   // v0.10.287 : l'éditeur s'annonce par le nom de la séance
   const ed = !inSession && !UI.rank && UI.tab === 'settings' && UI.editTpl ? S.templates.find((t) => t.id === UI.editTpl) : null;

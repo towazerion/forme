@@ -2,6 +2,7 @@
 
 La plus récente en haut. Le fonctionnement de l'app est décrit dans le [README](README.md).
 
+- **Progrès plus court et plus clair (v0.10.341)** : Activité : ta régularité (séance ou autre activité), le mois en trois chiffres, tes trois dernières séances. Force : on choisit l'exercice d'une touche. Corps : la courbe, puis une ligne par sujet. Historique, bilans, pesées, mensurations et photos ont chacun leur page, avec « Retour ».
 - **Titres sans trait (v0.10.340)** : Le petit trait sous le titre de chaque écran disparaît
 - **Accueil : plus simple et plus court (v0.10.339)** : Les anneaux du jour, le poids et la série tiennent sur moins de place ; la carte de la séance reprend sa disposition
 - **Accueil : des cartes plus claires (v0.10.338)** : Aujourd'hui sur 3, la courbe de ton poids, ta série en grand, les muscles de chaque séance et les autres séances rangées par envie

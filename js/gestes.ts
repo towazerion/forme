@@ -5,7 +5,7 @@ import { TAB_ORDER } from './consts.ts';
 import { $, S, UI } from './core.ts';
 import { go } from './main.ts';
 import { inSess } from './pace.ts';
-import { releasePress } from './render.ts';
+import { releasePress, subNow } from './render.ts';
 import { buzz, closeSheetByHand } from './ui.ts';
 import type { Ev } from './types.ts';
 
@@ -36,6 +36,7 @@ export const atRowEnd = (n, dx: number) => !!n && (dx > 0 ? n.scrollLeft <= 0 : 
     au bout, l'onglet voisin. `part` = rang de la partie ouverte (-1 : pas de barre), `n` = nombre de parties. */
 export function swipeStop(dir: 1 | -1, part: number, n: number, tab: string): { part?: number; tab?: string } | null {
   if (part >= 0 && part + dir >= 0 && part + dir < n) return { part: part + dir };
+  if (part < 0 && subNow()) return dir < 0 ? { tab } : null;   // v0.10.341 : dans une page (Historique…), le doigt vers la droite revient à l'onglet
   if (tab === 'train') return dir < 0 ? { tab: 'home' } : null;   // v0.10.336 : au bout d'Entraînement, l'accueil d'un côté, rien de l'autre
   const t = TAB_ORDER[TAB_ORDER.indexOf(tab) + dir]; return t ? { tab: t } : null;
 }

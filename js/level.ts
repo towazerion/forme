@@ -252,16 +252,11 @@ export function levelChip() {
     : `<button class="rank-chip lv-none" data-action="rank-open" aria-label="${tr('Mon niveau de force')}">${emblem(0, 30, 'off')}<b>${tr('Niveau')}</b></button>`;
 }
 /** Carte de l'onglet Progrès › Force. */
-export function levelCard() {
-  const L = levelState(), cur = L.t;
-  // le prochain pas utile : la famille la plus en retard (celle qui retient le niveau global)
-  const lag = lagOf(L);
-  const warn = levelWarn(L);
+export function levelLine() {
+  const L = levelState(), cur = L.t, lag = lagOf(L), warn = levelWarn(L);
   const sub = cur < 0 ? (L.needWeight ? tr('Note ton poids pour le calculer') : L.best >= 0 ? tr('Meilleur : {x}. Il revient avec tes prochaines séances', { x: tr(LV_NAMES[L.best]) }) : tr('Il apparaît après tes premières séances'))
     : warn ? `<span class="lv-warn">${warn}</span>` : lag ? lagTxt(lag, cur) : tr('Tout en haut');
-  return `<button class="card p-rank-card" data-action="rank-open">${emblem(Math.max(0, cur), 60, cur < 0 ? 'off' : '')}
-    <span class="grow"><span class="sub">${tr('Niveau de force')}</span><b>${levelName(cur)}</b>${cur >= 0 && cur < LV_MAX ? `<span class="bar"><i style="width:${Math.round(L.pct * 100)}%"></i></span>` : ''}
-      <span class="small muted">${sub}</span></span>${ic('chevR', 'chev')}</button>`;
+  return `<button class="tr-line lv-line" data-action="rank-open">${emblem(Math.max(0, cur), 38, cur < 0 ? 'off' : '')}<span class="grow"><b>${tr('Niveau de force')}${cur >= 0 ? ` · ${levelName(cur)}` : ''}</b><small>${sub}</small></span>${ic('chevR', 'chev')}</button>`;
 }
 /** La famille à travailler ensuite : la plus en retard ; v0.10.245 : de préférence avec une charge qu'on a (haltères de 10 kg : pas « 17,5 kg pour Argent »). */
 const lagOf = (L) => { const A = L.fams.filter((f) => !f.top).sort((a, b) => a.t - b.t || a.pct - b.pct), max = dbGear()?.max; return (max && A.find((f: any) => !(f.nw > max && catalogOf(f.ex)?.equip === 'd'))) || A[0]; };
