@@ -12,16 +12,16 @@ import { recOpen } from './recipes.ts';
 import { ROUTINES } from './mobdata.ts';
 import { SKILLS } from './skills.ts';
 import { FAQ } from './settings.ts';
-import { goTo } from './main.ts';
-import { buzz, closeSheet, ic, showSheet } from './ui.ts';
+import { subOpen } from './main.ts';
+import { buzz, ic, showSheet } from './ui.ts';
 /* Stedy · find.ts (v0.10.247) : « Chercher dans Stedy ». Une loupe en haut de chaque onglet : écrans et réglages, exercices, recettes, fiches, circuits, questions.
    Tout se passe sur le téléphone, rien n'est envoyé ni retenu.
    [icône, titre, où ça se trouve, data-action, attributs, autres mots (français et anglais, jamais affichés)] */
 type Go = [string, string, string, string, Record<string, string>, string];
 export const SPOTS: Go[] = [
-  ['dumbbell', 'Mon programme', 'Profil', 'prog-go', {}, 'seance modifier changer ajouter exercices split program edit workout ordre reordonner monter descendre rotation dupliquer order reorder ancien'],
-  ['target', 'Mes priorités', 'Profil › Mon programme', 'fo-open', {}, 'muscle priorite cibler cible specialiser specialisation carrure en v large epaules dos bras avant bras cou nuque trapezes fessiers jambes mollets abdos posture polyvalent esthetique fonctionnel objectif target priority priorities focus wider v taper arms forearms neck glutes legs calves aesthetic functional'],
-  ['dumbbell', 'Programmes tout prêts', 'Profil › Mon programme', 'pl-list', {}, 'modele full body ppl push pull legs upper lower 5x5 stronglifts force template ready made'],
+  ['dumbbell', 'Mon programme', 'Entraînement › Programme', 'prog-go', {}, 'seance modifier changer ajouter exercices split program edit workout ordre reordonner monter descendre rotation dupliquer order reorder ancien'],
+  ['target', 'Mes priorités', 'Entraînement › Programme', 'fo-open', {}, 'muscle priorite cibler cible specialiser specialisation carrure en v large epaules dos bras avant bras cou nuque trapezes fessiers jambes mollets abdos posture polyvalent esthetique fonctionnel objectif target priority priorities focus wider v taper arms forearms neck glutes legs calves aesthetic functional'],
+  ['dumbbell', 'Programmes tout prêts', 'Entraînement › Programme', 'pl-list', {}, 'modele full body ppl push pull legs upper lower 5x5 stronglifts force template ready made'],
   ['swap', 'Superset, drop set, techniques', 'Profil › Réglages › Pendant la séance', 'find-set', { k: 'session' }, 'superset superserie bi set biset dropset degressive rest pause top set amrap mode avance advanced enchainer circuit supersets'],
   ['history', 'Semaine légère', 'Accueil', 'deload-ask', {}, 'decharge deload repos fatigue legere light week'],
   ['swap', 'Autre séance', 'Entraînement', 'other-session', {}, 'choisir changer different workout'],
@@ -32,25 +32,25 @@ export const SPOTS: Go[] = [
   ['history', 'Ajouter une séance passée', 'Progrès › Historique', 'he-past', {}, 'oubliee oublie rattraper past forgotten log'],
   ['history', 'Séances sans l\'app', 'Entraînement › Autre séance', 'off-open', {}, 'entraine sans telephone oublie carnet vacances noter charges progres mettre a jour ajuster trained without phone offline notebook update loads'],
   ['history', 'Corriger ou supprimer une séance', 'Progrès › Historique', 'hist-go', {}, 'modifier effacer erreur anciennes seances historique passee passees edit delete history past fix'],
-  ['clock', 'Mon rythme', 'Profil › Mon programme', 'rhythm-open', {}, 'duree frequence temps par seance nombre de seances par semaine minutes rythme plus court plus long length duration frequency how long how many workouts per week pace schedule'],
+  ['clock', 'Mon rythme', 'Entraînement › Programme', 'rhythm-open', {}, 'duree frequence temps par seance nombre de seances par semaine minutes rythme plus court plus long length duration frequency how long how many workouts per week pace schedule'],
   ['calendar', 'Mes jours et rappels', 'Entraînement › Programme', 'days-open', {}, 'a venir prochaines seances semaine upcoming next planning repos semaine lundi schedule days rest jours agenda calendrier'],
   ['sun', 'Je pars quelques jours', 'Mes jours et rappels', 'days-open', {}, 'vacances pause serie absence holiday vacation away streak'],
   ['sliders', 'Garder mes charges au retour', 'Profil › Réglages › Pendant la séance', 'find-set', { k: 'session' }, 'alleger apres une pause reprise coupure retour baisse charge pourcentage 90 garder mes charges desactiver comeback break lighter lower loads keep'],
   ['heart', 'Maladie ou blessure', 'Accueil', 'sick-open', {}, 'malade grippe covid fievre rhume douleur blessure genou epaule dos menager sick injury operation chirurgie arthrose tendinite sciatique lumbago hernie entorse surgery arthritis tendonitis sciatica'],
   ['shield', 'Ménager une zone', 'Maladie ou blessure', 'care-open', {}, 'douleur genou epaule dos coude poignet cheville hanche tendinite sciatique lumbago arthrose reeducation injury knee shoulder back ankle hip tendonitis'],
-  ['sliders', 'Mes disques, ma barre et mes haltères', 'Profil › Mon matériel', 'gear-open', {}, 'plaques poids materiel plates bar dumbbells equipment gear'],
+  ['sliders', 'Mes disques, ma barre et mes haltères', 'Entraînement › Mon matériel', 'gear-open', {}, 'plaques poids materiel plates bar dumbbells equipment gear'],
   ['settings', 'Langue, thème et unités', 'Profil › Réglages › Affichage et unités', 'find-set', { k: 'general' }, 'general anglais english francais sombre clair kg lb pounds livres miles km language theme dark units batterie fond anime eau'],
   ['palette', 'Couleurs de l\'app', 'Profil › Réglages › Affichage et unités', 'skin-open', {}, 'theme themes couleur personnaliser personnalise apparence style fond skin colors colours custom look'],
-  ['home', 'Mon matériel et mon lieu', 'Profil', 'find-set', { k: 'equip' }, 'salle maison poids du corps elastiques halteres banc changer lieu gym home equipment place'],
-  ['food', 'Régime et allergies', 'Profil', 'find-set', { k: 'diet' }, 'vegetarien vegan sans porc gluten lactose fruits a coque allergie intolerance halal diet allergy vegetarian'],
+  ['home', 'Mon matériel et mon lieu', 'Entraînement › Programme', 'find-set', { k: 'equip' }, 'salle maison poids du corps elastiques halteres banc changer lieu gym home equipment place'],
+  ['food', 'Régime et allergies', 'Profil › Objectif', 'find-set', { k: 'diet' }, 'vegetarien vegan sans porc gluten lactose fruits a coque allergie intolerance halal diet allergy vegetarian'],
   ['eye', 'Ce que voient les autres', 'Profil › Réglages', 'find-set', { k: 'others' }, 'partager partage prive public visible visibilite fil moments photo privacy share hide'],
   ['bell', 'Sons, voix et notification', 'Profil › Réglages › Pendant la séance', 'find-set', { k: 'session' }, 'bip vibration annonce temps de repos chrono minuterie mode avance advanced sound voice notifications beep rest timer'],
   ['bell', 'Rappels dans mon agenda', 'Mes jours et rappels', 'days-open', { rm: '1' }, 'rappel notification agenda alarme heure reminder calendar'],
   ['database', 'Sauvegarde, export et import', 'Profil › Réglages', 'find-set', { k: 'data' }, 'connecter connexion deconnecter login mot passe google exporter importer sauvegarder sauver enregistrer perdre compte donnees csv strong hevy supprimer effacer telephone log login sign password backup export import account delete tableur excel'],
   ['drop', 'Cycle, grossesse et ménopause', 'Profil › Réglages', 'find-set', { k: 'cycle' }, 'regles enceinte accouchement post partum allaitement allaiter cesarienne perinee fuites urinaires diastasis bebe maman naissance fausse crampes spm endometriose bouffees chaleur osteoporose contraception pilule period pregnancy pregnant postpartum baby menopause breastfeeding c section pelvic leaks leaking miscarriage cramps endometriosis hot flashes osteoporosis birth control'],
-  ['info', 'Aide et contact', 'Profil › Réglages', 'find-set', { k: 'help' }, 'question bug probleme ecrire faq support help contact'],
-  ['target', 'Mon objectif et mes calories', 'Profil', 'plan-go', {}, 'maigrir mincir grossir regime age taille sexe niveau objectif poids perdre perte prendre muscle seche proteines goal calories protein weight lose gain plan materiel regime vegetarien vegan allergie'],
-  ['sliders', 'Régler mon objectif à la main', 'Profil › Mon objectif', 'plan-go', { h: '1' }, 'date poids vise calories proteines manuel manual goal'],
+  ['info', 'Aide et contact', 'Profil', 'find-set', { k: 'help' }, 'question bug probleme ecrire faq support help contact'],
+  ['target', 'Mon objectif et mes calories', 'Profil › Objectif', 'plan-go', {}, 'maigrir mincir grossir regime age taille sexe niveau objectif poids perdre perte prendre muscle seche proteines goal calories protein weight lose gain plan materiel regime vegetarien vegan allergie'],
+  ['sliders', 'Régler mon objectif à la main', 'Profil › Objectif', 'plan-go', { h: '1' }, 'date poids vise calories proteines manuel manual goal'],
   ['bulb', 'Les mots de la salle', 'Comprendre', 'learn', { id: 'mots' }, 'vocabulaire lexique glossaire definition rep serie repetition vocabulary glossary terms jargon'],
   ['food', 'Ajouter un repas', 'Nutrition', 'meal-add', {}, 'manger aliment calories noter food meal log'],
   ['camera', 'Scanner un produit', 'Nutrition › Ajouter un repas', 'meal-add', {}, 'code barres barcode scan'],
@@ -68,8 +68,8 @@ export const SPOTS: Go[] = [
   ['target', 'Objectifs de charge', 'Fiche d\'un exercice', 'ex-browse', {}, 'but viser goal'],
   ['trophy', 'Niveau de force', 'Accueil', 'rank-open', {}, 'rang bronze argent or platine diamant elite level rank'],
   ['scale', 'Calculer mon max', 'Progrès › Force', 'mx-open', {}, '1rm rm calculer calculateur calculator charge maximale'],
-  ['activity', 'Cycle de progression', 'Profil › Mon programme', 'period-open', {}, 'bloc periodisation progression block periodization'],
-  ['sliders', 'Mon âge et ma taille', 'Profil › Mon objectif', 'pf-edit', {}, 'niveau age height level'],
+  ['activity', 'Cycle de progression', 'Entraînement › Programme', 'period-open', {}, 'bloc periodisation progression block periodization'],
+  ['sliders', 'Mon âge et ma taille', 'Profil › Objectif', 'pf-edit', {}, 'niveau age height level'],
   ['dumbbell', 'Tous les exercices', 'Progrès › Force', 'ex-browse', {}, 'catalogue liste mouvement demo exercises'],
   ['user', 'Équilibre', 'Circuits guidés', 'ci-open', { id: 'balance' }, 'senior chute tomber retraite stabilite marcher canne balance fall falls elderly older steady'],
   ['zap', 'Circuits guidés', 'Entraînement › Autre séance', 'ci-list', {}, 'hiit abdos maison cardio circuit abs'],
@@ -149,11 +149,11 @@ export function openFind() {
   if (!contentOk) loadContent().then(() => paintFind(), () => {});
 }
 export function paintFind() { const b = $('#find-list'); if (b) b.innerHTML = findHTML(); }
-/** Ouvre un groupe des Réglages et l'amène à l'écran. */
+/** Ouvre une page de réglages (settings.ts › SETS), d'où que l'on vienne. */
 export function openGroup(k: string, after?: () => void) {
-  if (k === 'others' && !cloudUser()) k = 'account';   // sans compte, ce groupe n'existe pas
-  closeSheet(); UI.editTpl = null; UI.setOpen = k === 'data' && !document.querySelector('[data-action="set-open"][data-k="data"]') ? 'account' : k; goTo('settings');
-  setTimeout(() => { const x = document.querySelector(`[data-action="set-open"][data-k="${UI.setOpen}"]`); x?.scrollIntoView?.({ block: 'start' }); after?.(); }, 420);
+  if (k === 'others' && !cloudUser()) k = 'account';   // sans compte, cette page n'existe pas
+  if (k === 'data' && cloudOn()) k = 'account';
+  subOpen(`set-${k}`); if (after) setTimeout(after, 420);
 }
 export const ACTIONS_FIND: Record<string, (el: any) => any> = {
   'find-open': () => { buzz(6); openFind(); },

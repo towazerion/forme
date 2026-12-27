@@ -243,7 +243,7 @@ export const ACTIONS_MVPRIO: Record<string, (el: any) => any> = {
     if (g === 'Cou' && v !== 'norm') neckAsk(see, () => openMuscle(g)); else see();
   },
 };
-/** La ligne « Priorités » : Profil › Mon programme et Progrès › Muscles. */
+/** La ligne « Priorités » : Entraînement › Programme et Progrès › Muscles. */
 export const focusLine = (cls = '') => `<button class="prof-line plan-prof rh-line ${cls}" data-action="fo-open">${ic('target')}<span class="grow"><b>${tr('Mes priorités')}</b><small>${esc(focusName(profileOf().focus))}</small></span>${ic('chevR', 'chev')}</button>`;
 /** Présentation, sous les séances : une ligne discrète. Rien pour un programme recopié ou tout en cardio. */
 export const focusOb = (d: any) => (d.own || !obTemplates(d).some((t) => !t.cardio) ? '' : `<button class="plain mini ob-why" data-action="fo-open" data-ob="1">${obProfile(d).focus ? tr('Priorités : {x}', { x: esc(focusName(obProfile(d).focus)) }) : tr('Un muscle à mettre en avant ?')}${ic('chevR', 'chev')}</button>`);

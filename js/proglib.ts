@@ -1,8 +1,9 @@
+import { openTrain } from './train.ts';
 import { plusTag, plusCount, plusGroup } from './plusui.ts';
 import { restT } from './cardio.ts';
 import { inSess } from './pace.ts';
 import { pl, tr } from './i18n.ts';
-import { $, JOINT, S, UI, capacityOf, catalogOf, equipSet, equipTxt, esc, fits, groupOf, lvOf, muscleBadge, norm, placeOf, save, setPerWeek, smooth, glue } from './core.ts';
+import { $, JOINT, S, UI, capacityOf, catalogOf, equipSet, equipTxt, esc, fits, groupOf, lvOf, muscleBadge, norm, placeOf, save, setPerWeek, glue } from './core.ts';
 import { LEVELS, altFor, profileOf, tplMinutes } from './plan.ts';
 import { plusAsk, plusOn } from './plus.ts';
 import { render } from './render.ts';
@@ -189,7 +190,7 @@ export function swapProg() {
   return () => { const [p, w, l, R] = JSON.parse(was); S.settings.prevProg = p; S.settings.perWeek = w; if (l) S.settings.perWeekLog = l; else delete S.settings.perWeekLog; const M = new Map<string, boolean>(R); for (const t of S.templates) if (M.has(t.id)) t.rotation = M.get(t.id); save(); };
 }
 export const ACTIONS_PROG: Record<string, (el: any) => any> = {
-  'prog-back': () => { const undo = swapProg(); if (!undo) return; UI.progOff = false; buzz(16); render(); toast(tr('Ton ancien programme est de retour'), () => { undo(); if (!inSess()) render(); }); },
+  'prog-back': () => { const undo = swapProg(); if (!undo) return; buzz(16); render(); toast(tr('Ton ancien programme est de retour'), () => { undo(); if (!inSess()) render(); }); },
   'pl-list': () => openProgs(),
   'pl-place': (el) => { UI.plPlace = el.dataset.v; buzz(6); openProgs(); },
   'pl-open': (el) => openProg(el.dataset.id),
@@ -199,7 +200,7 @@ export const ACTIONS_PROG: Record<string, (el: any) => any> = {
     if (!r) return;
     closeSheet(); buzz(20);
     if (!inSess() && UI.tab === 'train') { UI.trPart = 0; render(true); }   // v0.10.336 : le programme est déjà là
-    else if (!inSess()) { UI.tab = 'settings'; UI.editTpl = null; UI.progOpen = true; render(true, 'fwd'); setTimeout(() => $('#view .prog-card')?.scrollIntoView({ block: 'start', behavior: smooth() }), 120); }
+    else if (!inSess()) openTrain(0);
     toast(add ? tr('{n} séances ajoutées dans « Autres séances »', { n: r.t.all.length }) : tr('Nouveau programme, {n} séances par semaine', { n: S.settings.perWeek }), () => { r.undo(); if (!inSess()) render(); });
   },
 };

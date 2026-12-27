@@ -2,7 +2,7 @@ import { ACTIONS_PLUSUI } from './plusui.ts';
 import { ACTIONS_MEET } from './meet.ts';
 import { movesWait, ACTIONS_MOVES } from './moves.ts';
 import { ACTIONS_FIND, paintFind } from './find.ts';
-import { ACTIONS_TRAIN, trainFind } from './train.ts';
+import { ACTIONS_TRAIN, openTrain, trainFind } from './train.ts';
 import { ACTIONS_MADE, hidPut, hidSwap } from './made.ts';
 import { ACTIONS_RHYTHM } from './rhythm.ts';
 import { ACTIONS_AWAY, gearNow } from './away.ts';
@@ -17,7 +17,7 @@ import { merge3 } from './merge.ts';
 import { ACTIONS_STEPS, stepInput, stepsAsk } from './steps.ts';
 import { bestNow, repsNow, setTxt } from './live.ts';
 import { LANGS, getLang, loadEN, nf, own, pl, tr } from './i18n.ts';
-import { AFTER, SUBS, TABS, TAB_ORDER, tabRank, VIEWS } from './consts.ts';
+import { AFTER, SUBS, TABS, TAB_ORDER, tabRank } from './consts.ts';
 import { ACTIONS_AMIS, addSessionPhoto, sumPhotoFeed, sumPhotoPick } from './amis.ts';
 import { CARDIO, CARDIO_LV, CARDIO_MODES, cardioPlan, cardioTemplate, cdGo, cdPause, cdRaw, cdSkip, cdStop, clampStage, finishCardio, setTrack, stageLabel, stageMinutes, stageTxt, startStage, timelineHTML, tplDuration, trackBlocks, trackOf, sameTrack, cardioSplit, cdResume, cdCut, runOn, runOpen, trackFor, cdName } from './cardio.ts';
 import { ACTIONS_CARDS_LAZY, cardChange, openCard } from './cardsLazy.ts';
@@ -181,7 +181,7 @@ export function obStepHTML(step, d) {
     const plan = cardioPlan(pf), gentle = capacityOf(pf).gentle;
     return `<div class="ob-form">
       <div class="ob-list compact">${Object.entries<any>(CARDIO_MODES).map(([k, m]) => obChoice('cardio', k, mode, `<span class="grow"><b>${tr(m.name)}</b><small>${tr(m.sub)}</small></span>`)).join('')}</div>
-      ${mode === 'none' ? `<p class="ob-note">${tr('Tu pourras en ajouter plus tard : Profil › Mon programme › Nouvelle séance › Cardio.')}</p>` : `
+      ${mode === 'none' ? `<p class="ob-note">${tr('Tu pourras en ajouter plus tard : Entraînement › Programme › Nouvelle séance › Cardio.')}</p>` : `
       <div class="ob-lab">${tr('Ton activité')}</div>
       <div class="ob-acts">${Object.entries<any>(CARDIO).map(([k, a]) => `<button class="ob-act ${act === k ? 'on' : ''}" data-action="ob-set" data-k="cardioAct" data-v="${k}">${ic(a.icon)}<b>${esc(tr(a.name))}</b><small>${esc(tr(a.sub))}</small></button>`).join('')}</div>
       <div class="ob-lab">${tr('Ta forme en cardio')}</div>
@@ -321,7 +321,7 @@ export function shortcutFromUrl() {
 }
 /** v0.9.93 · après la modification d'un aliment ouvert depuis un moment de la journée, la feuille de ce moment revient. */
 function slotReturn() { const b = UI.slotBack; UI.slotBack = null; if (b != null && UI.tab === 'food') setTimeout(() => openSlot(b), 280); }
-/** v0.10.236 · à la maison avec des haltères : jusqu'où vont-ils ? Facultatif ; se règle aussi dans Profil › Mon matériel. */
+/** v0.10.236 · à la maison avec des haltères : jusqu'où vont-ils ? Facultatif ; se règle aussi dans Entraînement › Mon matériel. */
 function obDumbbells(d) {
   if (placeOf(d) !== 'home' || d.equip !== 'home') return '';
   const G = dbGear(), cur = d.dbAsked ? d.db : G?.max ?? null, one = d.dbOne ?? onePair();
@@ -348,7 +348,7 @@ export function weighDoubt(d, kg) {
 function planRepaint() {
   setTimeout(() => {
     const old = document.querySelector('.plan-card'), hand = old?.querySelector(':scope > .plan-hand'); if (!old || !hand || UI.tab !== 'settings') return;
-    const box = document.createElement('div'); box.innerHTML = VIEWS.settings(); const nw = box.querySelector('.plan-card'), nh = nw?.querySelector(':scope > .plan-hand'); if (!nw || !nh) return;
+    const box = document.createElement('div'); box.innerHTML = SUBS['set-hand'][2](); const nw = box.querySelector('.plan-card'), nh = nw?.querySelector(':scope > .plan-hand'); if (!nw || !nh) return;
     while (old.firstChild && old.firstChild !== hand) old.firstChild.remove();
     while (nw.firstChild && nw.firstChild !== nh) old.insertBefore(nw.firstChild, hand);
   }, 350);
@@ -429,22 +429,21 @@ export function strayTap(action: string, i: string, last: string, ms: number, au
   if (was === 'outcome') return action === 'outcome' ? wi !== i && ms < 700 : ms < 400;
   return false;
 }
-/** v0.10.336 · L'éditeur d'une séance vit dans le Profil ; ouvert depuis Entraînement, il y ramène. */
-function edOpen(id: string | null) {
-  if (UI.tab !== 'settings') { UI.edFrom = UI.tab === 'train' ? 'train' : ''; UI.backTab = UI.tab; } else UI.edFrom = '';
-  UI.progOpen = true; UI.openX = null; UI.rank = false; UI.tab = 'settings'; UI.editTpl = id; render(true, 'fwd');
+/** v0.10.336 · L'éditeur d'une séance. v0.10.342 : il vit dans Entraînement ; « Retour » ramène d'où l'on vient. */
+export function edOpen(id: string | null) {
+  if (!UI.editTpl) UI.edFrom = UI.tab === 'train' ? '' : UI.tab;
+  UI.openX = null; UI.rank = false; UI.sub = ''; UI.tab = 'train'; UI.editTpl = id; render(true, 'fwd');
 }
 function edBack() {
-  UI.editTpl = null; if (UI.edFrom !== 'train') return render(true, 'back');
-  UI.edFrom = ''; delete PAGES['train']; UI.tab = 'train'; UI.trPart = 0; render(true, 'back');
+  const to = UI.edFrom || 'train'; UI.editTpl = null; UI.edFrom = ''; delete PAGES[to]; UI.tab = to; if (to === 'train') UI.trPart = 0; render(true, 'back');
 }
 /** Ouvre une page derrière son onglet (consts.ts › SUBS), d'où que l'on vienne. */
 export function subOpen(k: string) {
   const s = SUBS[k]; if (!s || inSess()) return; if (!$('#sheet').hidden) closeSheet();
-  if (s[0] === 'settings' && UI.tab !== 'settings') UI.backTab = UI.tab;
+  if (!subNow()) UI.subFrom = UI.tab === s[0] ? '' : UI.tab;   // ouverte d'ailleurs (loupe, Entraînement…) : « Retour » y ramène
   UI.editTpl = null; UI.edFrom = ''; UI.rank = false; UI.tab = s[0]; UI.sub = k; delete PAGES[`${s[0]}/${k}`]; delete (SCROLL as any)[`${s[0]}/${k}`]; render(true, 'fwd');
 }
-export function subBack() { UI.sub = ''; render(true, 'back'); }
+export function subBack() { UI.sub = ''; if (UI.subFrom) { UI.tab = UI.subFrom; delete PAGES[UI.tab]; UI.subFrom = ''; } render(true, 'back'); }
 export function goTo(tab) { delete PAGES[tab]; if (tab === UI.tab && UI.sub) UI.sub = ''; if (tab === UI.tab && !UI.editTpl && !UI.rank) { render(true); window.scrollTo({ top: 0 }); } else go(tab); }
 export function go(tab) {
   // toucher l'onglet où l'on est déjà : retour en haut de l'écran
@@ -576,7 +575,7 @@ function restNext() {
 }
 export const ACTIONS = {
   goto: (el) => { if (el.closest?.('#sheet')) closeSheet(); if (el.dataset.p) { UI.pTab = el.dataset.p; goTo(el.dataset.tab); } else go(el.dataset.tab); },
-  'badges-go': () => { closeSheet(); UI.badgesAll = true; UI.editTpl = null; goTo('settings'); setTimeout(() => (document.querySelector('.badges')?.closest('.card') || document.querySelector('[data-k="badgesAll"]'))?.scrollIntoView({ behavior: smooth(), block: 'start' }), 160); },
+  'badges-go': () => { closeSheet(); UI.badgesAll = true; UI.sTab = 'me'; UI.editTpl = null; goTo('settings'); setTimeout(() => (document.querySelector('.badges')?.closest('.card') || document.querySelector('[data-k="badgesAll"]'))?.scrollIntoView({ behavior: smooth(), block: 'start' }), 160); },
   // v0.10.266 : âge et taille, sans refaire tout le parcours (« Indique ta taille dans les réglages » n'avait pas de réglage)
   'pf-edit': () => {
     const p = profileOf(), t = p.height ? Math.round(p.height / 2.54) : null, num0 = (id, v, lab, min, max, ph = '') => `<input id="${id}" type="number" inputmode="numeric" min="${min}" max="${max}" placeholder="${ph}" aria-label="${lab}" value="${v ?? ''}">`;
@@ -595,15 +594,10 @@ export const ACTIONS = {
     save(); buzz(10); closeSheet(); render(); toast(tr('Enregistré'));
   },
   start: (el) => { closeSheet(); startSession(el.dataset.tpl); },
-  'prog-go': () => {   // v0.9.73 : le programme en un geste depuis l'accueil (il vit dans Profil)
-    closeSheet(); UI.progOpen = true; UI.editTpl = null;
-    goTo('settings');
-    setTimeout(() => document.querySelector('.prog-card')?.scrollIntoView({ behavior: smooth(), block: 'start' }), 120);
-  },
+  'prog-go': () => openTrain(0),   // v0.10.342 : le programme vit dans Entraînement
   'plan-go': (el) => {   // v0.10.262 : « Mon plan » ouvert, d'où qu'on vienne (h : la partie « Régler à la main »)
-    closeSheet(); UI.planOpen = true; UI.planHand = !!el.dataset.h; UI.editTpl = null;
-    goTo('settings');
-    setTimeout(() => document.querySelector(el.dataset.h ? '.plan-hand' : '.plan-card')?.scrollIntoView({ behavior: smooth(), block: 'start' }), 120);
+    closeSheet(); if (el.dataset.h) return subOpen('set-hand');
+    UI.sTab = 'goal'; UI.editTpl = null; delete (SCROLL as any).settings; goTo('settings');
   },
   'act-other': () => { UI.foodDay = null; openActivity(null, true); },
   'act-past': () => openActivity(null, true, addDays(dk(), -1), true),   // v0.10.288 : un sport d'un jour passé
@@ -956,6 +950,7 @@ export const ACTIONS = {
   'measure-key': (el) => { UI.mKey = el.dataset.k; render(); },
   ptab: (el) => { buzz(6); switchPart(PTABS.some(([k]) => k === UI.pTab) ? UI.pTab : 'activity', el.dataset.t, () => { UI.pTab = el.dataset.t; }); },
   'stat-pick': (el) => { if (el.dataset.name === UI.statEx) return; UI.statEx = el.dataset.name; buzz(6); render(); },
+  'me-part': (el) => { const v = el.dataset.t; buzz(6); switchPart(UI.sTab || 'me', v, () => { UI.sTab = v; }); },
   'my-ex': (el) => { UI.myEx = el.dataset.k; buzz(6); render(); },
   // bilan : semaine ou mois (v0.9.58) ; v0.9.78 : changé sur place, sans redessiner la page
   recap: (el) => { if (UI.recap === el.dataset.k || (!UI.recap && el.dataset.k === 'week')) return; UI.recap = el.dataset.k; buzz(6); if (!switchRecap(el, el.dataset.k)) render(); },
@@ -989,7 +984,6 @@ export const ACTIONS = {
   },
   'force-update': (el) => forceUpdate(el),
   'view-retry': () => location.reload(),   // v0.10.79 : écran en erreur (render.ts safeView)
-  'set-open': (el) => { UI.setOpen = UI.setOpen === el.dataset.k ? null : el.dataset.k; buzz(6); unfold(`[data-action="set-open"][data-k="${el.dataset.k}"]`, () => render()); },
   'sub-open': (el) => { buzz(6); subOpen(el.dataset.s); },
   'sub-back': () => subBack(),
   'profile-back': () => go(UI.backTab && UI.backTab !== 'settings' ? UI.backTab : 'home'),
@@ -1275,7 +1269,7 @@ export const ACTIONS = {
   'rep-adj': (el) => { const i = +el.dataset.i, it = S.active.items[i], v = Math.max(0, Math.min(Math.max(100, it.reps + 20), repsNow(it, i) + +el.dataset.d)); UI.rep = { id: S.active.id, i, k: it.setsDone, n: it.name, v }; buzz(6); render(); srSay(`${v} reps`); },
   'timer-stop': () => { const big = restOn(); stopTimer(); if (big) { UI.autoAt = Date.now(); render(); restTop(); } if (document.activeElement === document.body || (document.activeElement as HTMLElement)?.closest?.('#timerbar')) (document.querySelector('#view [data-action="hold-go"], #view [data-action="set-done"]') as HTMLElement | null)?.focus?.({ preventScroll: true }); },
 
-  'edit-tpl': (el) => { UI.openX = null; UI.cdWas = undefined; if (!el.dataset.id) return edBack(); UI.edFrom = ''; UI.editTpl = el.dataset.id; render(true, 'fwd'); },
+  'edit-tpl': (el) => { UI.openX = null; UI.cdWas = undefined; if (!el.dataset.id) return edBack(); edOpen(el.dataset.id); },
   't-add': () => openChoices(tr('Nouvelle séance'), [...Object.entries<any>(MODELS).map(([n, list]) => ({ action: 't-model', data: { m: n }, html: `<b>${esc(tr(n))}</b>${PPL[n] ? `<span class="small muted">${tr(PPL[n])}</span>` : ''}<span class="mrow">${[...new Set<any>(list.map(groupOf))].map((g) => muscleBadge(g, 22)).join('')}</span>` })),
     { action: 't-cardio', html: `<b>${ic('heart', 'cd-ic-in')}${tr('Séance cardio')}</b><span class="small muted">${tr('Marche, course, vélo, elliptique, rameur ou corde, par paliers')}</span>` },
     { action: 't-model', data: { m: '' }, html: `<b>${tr('Séance vide')}</b><span class="small muted">${tr('Tu choisis tes exercices un par un')}</span>` }]),

@@ -505,7 +505,6 @@ export default {
   'Ski, glisse': 'Skiing, board sports',
   'Travaux, jardinage, déménagement': 'Home projects, yard work, moving',
   // Profil et réglages (v0.10.18)
-  'Cycle menstruel': 'Menstrual cycle',
   'Compte et données': 'Account and data',
   'Données': 'Data',
   'Aide et contact': 'Help and contact',
@@ -557,7 +556,7 @@ export default {
   'Je viens de Strong ou Hevy': 'I\'m coming from Strong or Hevy',
   'Exporte ton historique en CSV depuis l\'autre appli, puis dans Profil › Réglages › Données (ou Compte et données) : « Importer depuis Strong ou Hevy ». Tout se passe sur ton téléphone, rien n\'est envoyé.': 'Export your history as CSV from the other app, then in Profile › Settings › Data (or Account and data): “Import from Strong or Hevy”. Everything happens on your phone; nothing is sent.',
   'Partager mon programme avec un ami': 'Share my program with a friend',
-  'Dans Profil › Mon programme : « Partager mon programme », ou « Partager » en ouvrant une de tes séances. Le lien contient les exercices, séries, reps et repos, jamais tes charges ni ton historique. Ton ami choisit d\'en faire son programme ou de juste ajouter les séances.': 'In Profile › My program: “Share my program”, or “Share” after opening one of your workouts. The link contains the exercises, sets, reps and rest, never your loads or your history. Your friend chooses to make it their program or just add the workouts.',
+  'Dans Entraînement › Programme : « Partager mon programme », ou « Partager » en ouvrant une de tes séances. Le lien contient les exercices, séries, reps et repos, jamais tes charges ni ton historique. Ton ami choisit d\'en faire son programme ou de juste ajouter les séances.': 'In Training › Program: “Share my program”, or “Share” after opening one of your workouts. The link contains the exercises, sets, reps and rest, never your loads or your history. Your friend chooses to make it their program or just add the workouts.',
   'Passer Stedy en anglais': 'Switch Stedy to French',
   // Partager son programme (v0.10.91)
   'Programme reçu': 'Program received',
@@ -616,7 +615,6 @@ export default {
   'Assis': 'Sitting',
   'Debout': 'Standing',
   'Physique': 'Physical',
-  'Foot, course, vélo… : note-les le jour même dans Nutrition › Sport, ils s\'ajoutent aux calories de ce jour-là.': 'Soccer, running, cycling…: log them the same day in Nutrition › Activity and they\'ll add to that day\'s calories.',
   'Intermédiaire': 'Intermediate',
   'Confirmé': 'Advanced',
   '{n} ans': '{n} years old',
@@ -1680,6 +1678,14 @@ export default {
   'Ton coach de salle': 'Your gym coach',
   '{n} semaines d\'affilée': '{n} weeks in a row',
   'exercices': 'exercises',
+  // Profil (0.10.342)
+  'Je veux': 'I want to',
+  'Cycle et grossesse': 'Cycle and pregnancy',
+  // Profil (0.10.342)
+  '{n} fiches courtes et sourcées': '{n} short guides with sources',
+  'Pourquoi ces chiffres ?': 'Why these numbers?',
+  'Ma journée, hors sport': 'My day, outside sport',
+  'Tes sports s\'ajoutent le jour même : Nutrition › Sport.': 'Your sports are added the same day: Nutrition › Sport.',
   // Progrès (0.10.341)
   'Historique des séances': 'Workout history',
   // Progrès (0.10.341)
@@ -1828,7 +1834,6 @@ export default {
   'Tu as fait une séance de cardio. Ton parcours en cours et les sorties restent gratuits, et tout ce que tu as fait reste.': 'You did one cardio workout. Your current plan and outings stay free, and everything you’ve done stays.',
   'Le coach monte les charges de musculation, dès ta première séance. Ton parcours de cardio avance tout seul, et reste gratuit.': 'The coach raises your lifting loads, starting with your first workout. Your cardio plan moves forward on its own, and stays free.',
   // Coach, profil, programme (v0.10.322)
-  'Adapté à ton objectif, tes charges sont gardées': 'Matched to your goal, your loads are kept',
   'Quoi manger, et ton menu': 'What to eat, and your menu',
   // Premier résultat offert (v0.10.321)
   'Cadeau': 'Gift',
@@ -3160,7 +3165,7 @@ export default {
   'Tes charges de départ viennent de ton niveau : seuls les exercices, séries, reps et repos sont repris. La séance va dans « Autres séances », ton programme ne change pas.': 'Your starting loads come from your level: only the exercises, sets, reps and rest are copied. The workout goes to “Other workouts”, your program doesn\'t change.',
   'Séance ajoutée dans « Autres séances »': 'Workout added to “Other workouts”',
   'Le lien contient les séances de ton programme et leurs exercices (séries, reps, repos), jamais tes charges ni ton historique.': 'The link contains the workouts in your program and their exercises (sets, reps, rest), never your loads or your history.',
-  'Aucun exercice pour ce muscle dans ton programme : ajoutes-en un dans Profil › Mon programme.': 'No exercise for this muscle in your program: add one in Profile › My program.',
+  'Aucun exercice pour ce muscle dans ton programme : ajoutes-en un dans Entraînement › Programme.': 'No exercise for this muscle in your program: add one in Training › Program.',
   // relecture 0.10.288
   'Enceinte, pas de sauts : une marche à la place. Ton palier t\'attend.': 'Pregnant, so no jumping: a walk instead. Your step will wait.',
   'Douleur au bassin notée : une marche à la place, le temps que ça passe.': 'Pelvic pain logged: a walk instead, until it settles.',
@@ -3221,7 +3226,7 @@ export default {
   // 0.10.282 relecture
   'Tes rappels étaient réglés sur {d}. En faire tes jours de séance ?': 'Your reminders were set to {d}. Make them your workout days?',
   // 0.10.282 suite
-  'Stedy estime ce que tu dépenses : ton corps au repos, ta journée et tes séances. Puis elle ajoute un peu pour prendre du muscle, ou retire un peu pour perdre du gras. Le détail est dans Profil › Mon objectif.': 'Stedy estimates what you burn: your body at rest, your day and your workouts. Then it adds a little to build muscle, or takes a little off to lose fat. The details are in Profile › My goal.',
+  'Stedy estime ce que tu dépenses : ton corps au repos, ta journée et tes séances. Puis elle ajoute un peu pour prendre du muscle, ou retire un peu pour perdre du gras. Le détail est dans Profil › Objectif.': 'Stedy estimates what you burn: your body at rest, your day and your workouts. Then it adds a little to build muscle, or takes a little off to lose fat. The details are in Profile › Goal.',
   'Profil › Réglages › Mes jours et rappels ajoute tes séances à ton agenda, aux jours et à l\'heure que tu choisis. Et une semaine incomplète par mois ne casse pas ta série.': 'Profile › Settings › My days and reminders adds your workouts to your calendar, on the days and at the time you pick. And one incomplete week a month does not break your streak.',
   // 0.10.282
   'Mon rythme': 'My schedule',
@@ -3239,7 +3244,6 @@ export default {
   '{n} séance par semaine': '{n} workout a week',
   'Pour régler toi-même tes dates et tes chiffres.': 'To set your dates and numbers yourself.',
   'pour les jours pressés': 'for busy days',
-  'à faire quand tu veux': 'do them whenever you like',
   'À tour de rôle': 'In rotation',
   'Aucune de tes séances n\'est à tour de rôle : choisis celle que tu veux, ou règle ça dans « Mon programme ».': 'None of your workouts is in rotation: pick the one you want, or change that in “My program”.',
   'pousser : pectoraux, épaules, triceps': 'chest, shoulders, triceps',
@@ -3247,7 +3251,7 @@ export default {
   'jambes et fessiers': 'legs and glutes',
   'Rappels dans mon agenda': 'Reminders in my calendar',
   'Mon objectif et mes calories': 'My goal and calories',
-  'Profil › Mon objectif': 'Profile › My goal',
+  'Profil › Objectif': 'Profile › Goal',
   'M\'aider à choisir': 'Help me choose',
   'Mes jours et rappels': 'My days and reminders',
   'aucune copie de tes données': 'no backup of your data',
@@ -3264,7 +3268,7 @@ export default {
   'Indique ta taille pour suivre ta prise de poids.': 'Enter your height to follow your weight gain.',
   'Indique ton terme pour suivre ta prise de poids.': 'Enter your due date to follow your weight gain.',
   'Pèse-toi pour suivre ta prise de poids. Pas d\'objectif pendant la grossesse.': 'Weigh yourself to follow your weight gain. No target during pregnancy.',
-  'Grossesse : la ligne d\'objectif ne s\'applique pas. Indique ta taille (Profil › Mon objectif) et ton poids d\'avant (Profil › Réglages › Cycle) pour voir ta prise de poids.': 'Pregnancy: the goal line doesn\'t apply. Enter your height (Profile › My goal) and your weight before (Profile › Settings › Cycle) to see your weight gain.',
+  'Grossesse : la ligne d\'objectif ne s\'applique pas. Indique ta taille (Profil › Objectif) et ton poids d\'avant (Profil › Réglages › Cycle) pour voir ta prise de poids.': 'Pregnancy: the goal line doesn\'t apply. Enter your height (Profile › Goal) and your weight before (Profile › Settings › Cycle) to see your weight gain.',
   'Tu es sous la courbe, mais tu n\'as atteint tes {k} kcal que {n} jours sur les {m} notés. Avant d\'augmenter, vise la régularité.': 'You\'re below the curve, but you only hit your {k} kcal on {n} of the {m} days you logged. Before going up, aim for consistency.',
   'Tu es sous la courbe, mais tu n\'as atteint tes {k} kcal que {n} jour sur les {m} notés. Avant d\'augmenter, vise la régularité.': 'You\'re below the curve, but you only hit your {k} kcal on {n} of the {m} days you logged. Before going up, aim for consistency.',
   'Le poids ne descend pas comme prévu, mais tu n\'as tenu tes {k} kcal que {n} jours sur les {m} notés. Avant de baisser, vise la régularité.': 'Your weight isn\'t dropping as planned, but you only stuck to your {k} kcal on {n} of the {m} days you logged. Before going lower, aim for consistency.',
@@ -3426,7 +3430,6 @@ export default {
   'Tes séances à toi restent dans la liste : {x}.': 'Your own workouts stay in the list: {x}.',
   'Ta séance à toi reste dans la liste : {x}.': 'Your own workout stays in the list: {x}.',
   'Autres séances · {n}': 'Other workouts · {n}',
-  'Autre séance · {n}': 'Other workout · {n}',
   'Reprendre l\'ancien programme': 'Go back to my old program',
   'Ton ancien programme est de retour': 'Your old program is back',
   'Ordre :': 'Order:',
@@ -3619,8 +3622,8 @@ export default {
   'Enregistré': 'Saved',
   'Sollicite un peu {z} : une gêne jusqu\'à 3 sur 10 qui ne s\'aggrave pas, ça va. Au-delà, touche <b>Ça fait mal ?</b>, plus bas.': 'Loads {z} a little: discomfort up to 3 out of 10 that doesn\'t get worse is fine. Beyond that, tap <b>Does it hurt?</b> below.',
   'Ta séance se fait partout : ceci adapte la musculation.': 'Your workout can be done anywhere: this adapts strength training.',
-  'Tu pourras en ajouter plus tard : Profil › Mon programme › Nouvelle séance › Cardio.': 'You can add some later: Profile › My program › New workout › Cardio.',
-  'La charge est facultative : sans elle, Stedy t\'en propose une à la première séance. Ordre, repos et techniques se règlent ensuite dans Profil › Mon programme.': 'Weight is optional: without it, Stedy suggests one in the first workout. Order, rest and techniques can then be set in Profile › My program.',
+  'Tu pourras en ajouter plus tard : Entraînement › Programme › Nouvelle séance › Cardio.': 'You can add some later: Training › Program › New workout › Cardio.',
+  'La charge est facultative : sans elle, Stedy t\'en propose une à la première séance. Ordre, repos et techniques se règlent ensuite dans Entraînement › Programme.': 'Weight is optional: without it, Stedy suggests one in the first workout. Order, rest and techniques can then be set in Training › Program.',
   'Mémoire pleine : exporte une sauvegarde dans Profil › Réglages › Compte et données': 'Storage full: export a backup in Profile › Settings › Account and data',
   'Pour choisir ton niveau toi-même : Profil › Refaire mon programme.': 'To pick your level yourself: Profile › Redo my program.',
   'Autre séance': 'Other workout',
@@ -3648,7 +3651,7 @@ export default {
   'Semaine légère arrêtée : charges habituelles': 'Deload week stopped: back to your usual loads',
   '{n} séances à vous tous, dès le {d}': '{n} workouts between you, from {d}',
   '{x} : « {c} »': '{x}: “{c}”',
-  'Pendant la séance, « Machine prise ? » ou « Remplacer », sous l\'exercice, propose un exercice qui travaille les mêmes muscles. Pour tout le programme, change ton matériel dans Profil › Mon matériel.': 'During the workout, “Machine taken?” or “Replace”, below the exercise, suggests one that works the same muscles. For the whole program, change your equipment in Profile › My equipment.',
+  'Pendant la séance, « Machine prise ? » ou « Remplacer », sous l\'exercice, propose un exercice qui travaille les mêmes muscles. Pour tout le programme, change ton matériel dans Entraînement › Mon matériel.': 'During the workout, “Machine taken?” or “Replace”, below the exercise, suggests one that works the same muscles. For the whole program, change your equipment in Training › My equipment.',
   // v0.10.266
   '{x} pensent à toi': '{x} are thinking of you',
   '{x} t\'encouragent': '{x} are cheering you on',
@@ -3744,7 +3747,7 @@ export default {
   'tes séances, jamais tes charges': 'your workouts, never your loads',
   'rien : tes séances restent pour toi': 'nothing: your workouts stay with you',
   'Jamais montrés à personne : tes charges, ton poids, tes repas et ton cycle.': 'Never shown to anyone: your loads, weight, meals and cycle.',
-  'Profil › Mon matériel': 'Profile › My equipment',
+  'Entraînement › Mon matériel': 'Training › My equipment',
   'Mon matériel et mon lieu': 'My equipment and where I train',
   // v0.10.263 autre séance
   'Marche, course, vélo': 'Walk, run, bike',
@@ -3907,11 +3910,9 @@ export default {
   'Match parfait': 'Perfect match',
   'Le lien contient un résumé : nombre de séances, régularité, nombre de records et, si tu le montres, ton niveau de force. Jamais tes charges, ton poids, tes repas ni tes photos.': 'The link holds a summary: number of workouts, consistency, number of records and, if you show it, your strength level. Never your loads, weight, meals or photos.',
   // v0.10.262 profil bis
-  'Comprendre et aide': 'Learn and help',
   // v0.10.262 profil
   'Affichage et unités': 'Display and units',
   'Pendant la séance': 'During your workout',
-  'Programme et objectif': 'Program and goal',
   'Régler à la main': 'Set it by hand',
   'Profil › Réglages › Affichage et unités › Langue. Tes propres noms de séances et tes notes restent comme tu les as écrits.': 'Profile › Settings › Display and units › Language. Your own workout names and notes stay as you wrote them.',
   'Eau masquée : Profil › Réglages › Affichage et unités pour la revoir': 'Water hidden: Profile › Settings › Display and units to bring it back',
@@ -4190,7 +4191,7 @@ export default {
   'Une synthèse de 30 essais est plus nuancée. Le soja fait aussi bien que le lait ; avec d\'autres protéines végétales, ou quand on remplace une grande partie des protéines animales par des végétales, la masse musculaire est un peu plus basse en moyenne. Mais presque aucun de ces essais sur l\'alimentation ne comprenait de musculation. Pour la force, pas de différence nette.': 'A review pooling 30 trials is more nuanced. Soy does as well as milk; with other plant proteins, or when much of the animal protein is swapped for plant protein, muscle mass ends up slightly lower on average. But almost none of these diet trials included strength training. For strength, there is no clear difference.',
   'Varie : soja (tofu, tempeh, edamame), lentilles, pois chiches et haricots, avec du riz, du pain ou des pâtes, plus des œufs et des laitages si tu en manges. Le fer des plantes passe moins bien : ajoute un aliment riche en vitamine C au repas, et garde le thé et le café pour plus tard.': 'Mix it up: soy (tofu, tempeh, edamame), lentils, chickpeas and beans, with rice, bread or pasta, plus eggs and dairy if you eat them. Iron from plants is harder to absorb: add a food rich in vitamin C to the meal, and save tea and coffee for later.',
   'Les plantes n\'apportent pas assez de vitamine B12. Régime végan : un complément est indispensable, sauf si tu manges assez d\'aliments enrichis, ce qui est rare. Avec des œufs et des laitages, tu peux aussi en manquer : Santé.fr conseille là aussi un complément ou des aliments enrichis. Grossesse, allaitement, moins de 18 ans ou fatigue qui dure : parles-en à ton médecin.': 'Plants do not provide enough vitamin B12. On a vegan diet, a supplement is essential, unless you eat enough fortified foods, which is rare. If you eat eggs and dairy, you can still run low: the French health service Santé.fr advises a supplement or fortified foods here too. Pregnant, breastfeeding, under 18 or tired for weeks: talk to your doctor.',
-  'Choisis « Végétarien » ou « Végan » dans Profil › Régime et allergies : les idées de repas, de collations et de recettes suivent ton choix.': 'Choose “Vegetarian” or “Vegan” in Profile › Diet and allergies: meal, snack and recipe ideas follow your choice.',
+  'Choisis « Végétarien » ou « Végan » dans Profil › Objectif › Régime et allergies : les idées de repas, de collations et de recettes suivent ton choix.': 'Choose “Vegetarian” or “Vegan” in Profile › Goal › Diet and allergies: meal, snack and recipe ideas follow your choice.',
   'Whey, vitamine D, BCAA : utiles ?': 'Whey, vitamin D, BCAAs: worth it?',
   'La whey dépanne, la vitamine D comble un manque, les BCAA n\'apportent presque rien.': 'Whey is handy, vitamin D covers a shortage, BCAAs add almost nothing.',
   'La whey est une poudre de protéines tirée du lait. Elle aide à atteindre ton total de la journée, autour de 1,6 g par kilo de poids, mais tes repas peuvent y suffire. Allergie au lait : pas de whey.': 'Whey is a protein powder made from milk. It helps you reach your daily total, around 1.6 g per kilo of body weight (0.7 g per pound), but your meals can be enough. Milk allergy: no whey.',
@@ -4271,7 +4272,6 @@ export default {
   'Routines et circuits': 'Routines and circuits',
   'Dans l\'app': 'In the app',
   'recette': 'recipe',
-  'Profil › Mon programme': 'Profile › My program',
   'Progrès › Historique': 'Progress › History',
   'Langue, thème et unités': 'Language, theme and units',
   'Profil › Réglages': 'Profile › Settings',
@@ -4773,7 +4773,6 @@ export default {
   'moins': 'less',
   'Entre {a} et {b} {u}.': 'Between {a} and {b} {u}.',
   'Oui, enregistrer': 'Yes, save it',
-  '{w} vers le {d}': '{w} around {d}',
   'Grossesse : ce que tu dépenses, plus le supplément de ton trimestre. Pas de perte de poids ni de poids visé : ton objectif reprendra ensuite.': 'Pregnancy: what you burn, plus the extra for your trimester. No weight loss or goal weight: your goal will resume later.',
   'Allaitement : ce que tu dépenses, plus l\'énergie du lait. Une perte de poids lente sera possible après 8 semaines et le feu vert postnatal.': 'Breastfeeding: what you burn, plus the energy for milk. Slow weight loss can start after 8 weeks, once you\'re cleared at your postpartum checkup.',
   'Après l\'accouchement : tu manges de quoi garder ton poids. La perte de poids attend 8 semaines et le feu vert postnatal.': 'After giving birth: you eat at maintenance. Weight loss can start after 8 weeks, once you\'re cleared at your postpartum checkup.',
@@ -5606,7 +5605,6 @@ export default {
   'Repères généraux, pas un avis médical.': 'General guidance, not medical advice.',
   'À lire ensuite': 'Read next',
   'Toutes les fiches': 'All topics',
-  'Séries, repos, protéines, sommeil : {n} fiches courtes et sourcées': 'Sets, rest, protein, sleep: {n} short, sourced reads',
   'OMS, activité physique (2020)': 'WHO, physical activity (2020)',
   'EFSA, caféine (2015)': 'EFSA, caffeine (2015)',
   // Fiches « Comprendre » (v0.10.212)

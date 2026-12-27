@@ -1,7 +1,7 @@
 /* Stedy · train.ts (v0.10.336) : l'écran « Entraînement », ouvert par les trois portes de l'accueil : Programme, Autre séance, Exercices.
    Avant : une feuille « Autre séance » (v0.10.242) où tout s'empilait, le programme au fond du Profil et les exercices au bout de Progrès. Ces deux chemins-là marchent toujours.
    Ce n'est pas un onglet du bas : « Accueil » reste allumé, « Retour » y ramène. */
-import { $, CATALOG, S, U, UI, catalogOf, dk, equipSet, esc, exerciseSetup, fits, groupOf, kg, muscleBadge, nextTemplate, norm } from './core.ts';
+import { $, CATALOG, S, U, UI, catalogOf, dk, equipSet, esc, exerciseSetup, fits, groupOf, kg, muscleBadge, nextTemplate, norm, tplById } from './core.ts';
 import { cdName, cdSoft, cdToday, stageLabel, tplDuration, tplReady } from './cardio.ts';
 import { neckShut, sickOn } from './care.ts';
 import { VIEWS } from './consts.ts';
@@ -21,7 +21,7 @@ import { plusTag, roomTag } from './plusui.ts';
 import { oldProg } from './proglib.ts';
 import { pauseOn } from './rank.ts';
 import { groupsTxt, recovery, shortGroup, todayItems, tplFatigue } from './session.ts';
-import { equipSum, periodLine, stageFold } from './settings.ts';
+import { editTplView, equipSum, periodLine, stageFold } from './settings.ts';
 import { shareableProgram } from './social.ts';
 import { buzz, closeSheet, ic, rowLine } from './ui.ts';
 
@@ -133,13 +133,14 @@ export function trainFind(q?: string) { if (q != null) UI.trQ = q; const b = $('
 /* ---------- L'écran ---------- */
 export const trainHTML = (part: number) => [progHTML, otherHTML, exosHTML][part]!();
 VIEWS.train = () => {
+  if (UI.editTpl) return editTplView(tplById(UI.editTpl));
   const p = UI.trPart ?? 0;
   return `<div class="ptabs" role="tablist" style="--i:${p}">${PARTS.map((l, i) => `<button role="tab" aria-selected="${i === p}" class="${i === p ? 'on' : ''}" data-action="train-part" data-v="${i}">${tr(l)}</button>`).join('')}</div>
   ${trainHTML(p)}`;
 };
 export function openTrain(part = 0, show = '') {
   if (inSess()) return;
-  closeSheet(); UI.trPart = part; UI.trShow = show; UI.trQ = ''; UI.trG = ''; UI.rank = false; delete (SCROLL as any).train; goTo('train');
+  closeSheet(); UI.editTpl = null; UI.trPart = part; UI.trShow = show; UI.trQ = ''; UI.trG = ''; UI.rank = false; delete (SCROLL as any).train; goTo('train');
   if (show) setTimeout(() => document.querySelector(`.tr-row[data-row="${CSS.escape(show)}"]`)?.scrollIntoView({ block: 'center' }), 60);
 }
 export const ACTIONS_TRAIN: Record<string, (el?: any) => any> = {

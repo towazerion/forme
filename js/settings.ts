@@ -1,17 +1,15 @@
 import { plusDot, plusName, plusState, plusTag, plusLine, plusRowHTML } from './plusui.ts';
 import { plusOn } from './plus.ts';
 import { spendRow, spendVs } from './spend.ts';
-import { focusLine } from './focusview.ts';
-import { formeProg, daysSum, myDays } from './day.ts';
-import { oldProg } from './proglib.ts';
+import { daysSum, myDays } from './day.ts';
 import { render } from './render.ts';
 import { newsNew } from './news.ts';
 import { FICHES_N } from './content.ts';
-import { VIEWS } from './consts.ts';
+import { SUBS, VIEWS } from './consts.ts';
 import { avatar } from './amis.ts';
-import { restT, CARDIO, editCardioView, stageLabel, tplDuration, trackOf } from './cardio.ts';
+import { restT, CARDIO, editCardioView } from './cardio.ts';
 import { cloudOn, cloudState, cloudUser } from './cloud.ts';
-import { APP_VERSION, BU, bwv, beforeAt, bwN, bwT, dk, equipPickHTML, esc, fmtDate, groupOf, heightT, kg, muscleBadge, S, tplById, U, UI, z2, PLACES, placeOf, haveOf, haveChips, save, glue } from './core.ts';
+import { APP_VERSION, BU, bwv, beforeAt, bwN, dk, equipPickHTML, esc, fmtDate, groupOf, heightT, kg, muscleBadge, S, U, UI, z2, PLACES, placeOf, haveOf, haveChips, save, glue } from './core.ts';
 import { csvPick } from './importcsv.ts';
 import { AVOID, DIETS } from './home.ts';
 import { cycleSettingsHTML, cycleSummary, cycleOn } from './cycle.ts';
@@ -24,77 +22,53 @@ import { mamaRestHero, mamaAlert, mamaKcal, postInfo, pregInfo, mamaNoGoal } fro
 import { DAILY, GOALS, LEVELS, advisedNutrition, kcalWhy, levelUpState, profileOf, recompChoiceHTML, noteOf } from './plan.ts';
 import { heroHTML, monthYear, myPublicCard } from './profile.ts';
 import { TECHS, TECH_PLUS, streak, uniOf } from './session.ts';
-import { appUrl, shareableProgram } from './social.ts';
+import { appUrl } from './social.ts';
 import { BADGES, badgeDone, badgesCard } from './stats.ts';
 import { hasSecret } from './sync.ts';
 import { skinName } from './theme.ts';
-import { ic, themeTxt, toast } from './ui.ts';
+import { ic, rowLine, themeTxt, toast } from './ui.ts';
 
 /* Stedy · settings.ts : Réglages.
    Module ES : il importe ce qu'il utilise des autres fichiers de js/ (point d'entrée : js/app.ts). */
 
 /* ---------- Réglages (seul endroit où l'on modifie) ---------- */
-VIEWS.settings = () => {
-  const st = S.settings;
-  if (UI.editTpl) return editTplView(tplById(UI.editTpl));
-  const sk = streak();
-  const plan = [...st.plan].sort((x, y) => x.date.localeCompare(y.date));
-  // réglages rangés par thème, repliés : on n'ouvre que celui dont on a besoin
-  const group = (k, icon, title, summary, body) => { const open = UI.setOpen === k; return `<div class="set-g ${open ? 'open' : ''}">
-    <button class="set-h" data-action="set-open" data-k="${k}" aria-expanded="${open}">${ic(icon)}<span class="grow"><b>${tr(title)}</b><small>${summary}</small></span>${ic('chevR', 'chev')}</button>
-    ${open ? `<div class="set-b">${body}</div>` : ''}</div>`; };
-  const pf = profileOf(), G = GOALS[pf.goal] || GOALS.muscle;
-  // réglages fins de l'objectif (à la main) : dates et poids du plan, calories et protéines
-  const goal = `<p class="small muted" style="margin:0 0 10px">${tr('Pour régler toi-même tes dates et tes chiffres.')}</p>
-    ${(mamaNoGoal() ? [] : st.plan).map((p, i) => `<div class="grid2" style="margin-bottom:8px">
-      <label class="field"><span>${tr(i === 0 ? 'Départ' : i === st.plan.length - 1 ? 'Objectif' : 'Étape')}</span><input type="date" data-plan="${i}" data-pf="date" value="${p.date}"></label>
-      <label class="field"><span>${BU()}</span><input type="number" inputmode="decimal" step="0.1" data-plan="${i}" data-pf="kg" value="${bwv(p.kg)}"></label></div>`).join('')}
-    <div class="grid2" style="margin-top:6px">
-      ${mamaKcal() != null ? '' : `<label class="field"><span>${tr('Calories / jour')}</span><input type="number" inputmode="numeric" step="50" data-setting="kcal" value="${st.kcal}"></label>`}
-      <label class="field"><span>${tr('Protéines (g)')}</span><input type="number" inputmode="numeric" step="5" data-setting="protein" value="${st.protein}"></label>
-    </div>`;
-  // Mon plan : l'objectif, les chiffres du jour, le calcul conseillé, l'activité de la journée
+/** Le calcul du jour, partagé par « Objectif » et « Régler à la main ». */
+function planNow() {
+  const st = S.settings, pf = profileOf(), G = GOALS[pf.goal] || GOALS.muscle, plan = [...st.plan].sort((x, y) => x.date.localeCompare(y.date));
   // v0.10.231 : grossesse et allaitement ont leurs propres calories (js/mama.ts) : ni « perdre du gras », ni poids visé, ni calcul à appliquer
   const mk = mamaKcal(), preg = mk != null && !!pregInfo(), adv = mk != null ? null : advisedNutrition(pf), end = preg || mamaNoGoal() ? null : plan[plan.length - 1], kcalShown = mk ?? st.kcal;
   const tuned = st.kcalBy != null && st.kcalBy === st.kcal, off = adv && !tuned && Math.abs(adv.kcal - st.kcal) >= 100;
   // objectif saisi à la main au-delà de la butée (plan.ts › kcalBounds) : permis, mais signalé en rouge
   const unsafe = adv && adv.dir !== 0 && (st.kcal < adv.lo || (adv.hi != null && st.kcal > adv.hi));
-  // v0.9.31 : « Mon plan » est replié sur une ligne (objectif et chiffres) ; on l'ouvre pour tout régler
-  const planHead = `<button class="plan-head" data-action="more" data-k="planOpen" aria-expanded="${!!UI.planOpen}">${ic(preg ? 'heart' : G.icon)}
-    <span class="grow"><i class="plan-eye">${tr('Mon objectif')}</i><b>${esc(tr(preg ? 'Grossesse' : G.name))}</b><small>${unsafe ? ic('lock') : ''}${nf(kcalShown)} kcal · ${st.protein} g${end ? ` · ${tr('{w} vers le {d}', { w: bwT(end.kg), d: fmtDate(end.date, { day: 'numeric', month: 'short' }) })}` : ''}</small>${off ? `<small class="plan-off">${tr('Calcul conseillé : {k} kcal', { k: nf(adv.kcal) })}</small>` : ''}</span>${ic('chevR', UI.planOpen ? 'chev open' : 'chev')}</button>`;
-  const vs = UI.planOpen && adv ? spendVs() : '';   // v0.10.311 : la dépense mesurée contredit la formule
-  const planCard = !UI.planOpen ? `<div class="card plan-card shut">${planHead}</div>` : `<div class="card plan-card">${planHead}
-    ${preg ? '' : `<div class="chips goal-chips">${Object.entries<any>(GOALS).map(([k, g]) => `<button class="chip ${pf.goal === k ? 'on' : ''}" data-action="goal-set" data-g="${k}">${ic(g.icon)}${tr(g.name)}</button>`).join('')}</div>`}
-    ${mk != null ? `<div style="height:${preg ? 0 : 12}px"></div>` : `<p class="small muted" style="margin:8px 0 12px">${esc(tr(adv?.recomp ? 'Tu montes tes charges petit à petit, avec beaucoup de protéines, et tu manges ce que tu dépenses : le muscle se construit.' : G.desc))}</p>`}
-    <div class="plan-tiles">
+  return { st, pf, G, mk, preg, adv, end, kcalShown, tuned, off, unsafe };
+}
+const planTiles = ({ st, preg, adv, end, kcalShown, unsafe }: ReturnType<typeof planNow>) => `<div class="plan-tiles">
       <div class="ob-kcal ${unsafe ? 'max' : ''}"><b>${unsafe ? ic('lock') : ''}${nf(kcalShown)}</b><small>${tr('kcal / jour')}</small></div>
       <div><b>${st.protein} g</b><small>${tr('protéines')}</small></div>
       <div><b>${end ? `${bwN(end.kg)}<i>${BU()}</i>` : '–'}</b><small>${end ? tr('vers le {d}', { d: fmtDate(end.date, { day: 'numeric', month: 'short' }) }) : tr(preg ? 'poids visé' : 'objectif')}</small></div>
     </div>
-    ${unsafe ? `<p class="ob-limit max">${ic('info')}<span><b>${tr('Au-delà de la limite de Stedy.')}</b> ${adv.minor ? tr('Avant 18 ans, Stedy reste dans la zone conseillée : ton corps grandit encore.') + ' ' : ''}${st.kcal < adv.lo ? tr('Sous {k} kcal par jour, tu perdrais surtout du muscle et de l\'énergie.', { k: nf(adv.lo) }) : tr('Au-delà de {k} kcal par jour, c\'est surtout du gras.', { k: nf(adv.hi) })} ${tr('Pour un objectif aussi poussé, parles-en à un professionnel de santé.')}</span></p>` : ''}
-    ${mk != null ? `<div class="note info plan-why">${preg ? tr('Grossesse : ce que tu dépenses, plus le supplément de ton trimestre. Pas de perte de poids ni de poids visé : ton objectif reprendra ensuite.') : postInfo()?.breast ? (postInfo().stage === 'done' || (postInfo().wk >= 8 && postInfo().ok)) ? tr(G.dir < 0 ? 'Allaitement : ce que tu dépenses, plus l\'énergie du lait, moins un peu pour une perte de poids lente.' : 'Allaitement : ce que tu dépenses, plus l\'énergie du lait.') : tr('Allaitement : ce que tu dépenses, plus l\'énergie du lait. Une perte de poids lente sera possible après 8 semaines et le feu vert postnatal.') : tr((postInfo() as any)?.loss ? 'Pour l\'instant, tu manges de quoi garder ton poids : la récupération d\'abord.' : 'Après l\'accouchement : tu manges de quoi garder ton poids. La perte de poids attend 8 semaines et le feu vert postnatal.')}</div>` : ''}
-    ${recompChoiceHTML(adv, 'plan-bulk')}
-    ${adv ? `<div class="note ${off ? 'warn' : 'info'} plan-why">${off ? `<b>${tr('Calcul conseillé : {k} kcal', { k: nf(adv.kcal) })}</b> ${tr('({d} par rapport à ton objectif actuel).', { d: `${adv.kcal > st.kcal ? '+' : '−'}${nf(Math.abs(adv.kcal - st.kcal))}` })} ` : ''}${tuned ? `<b>${tr('Ajusté d\'après ta balance.')}</b> ${tr('Le calcul de départ donnait {k} kcal.', { k: nf(adv.kcal) })} ` : ''}${esc(kcalWhy(off || tuned ? adv : { ...adv, kcal: st.kcal }, G))}</div>${vs ? `<p class="note info plan-why plan-vs">${vs}</p>` : ''}
-      ${off ? `<button class="tinted block" style="margin-top:8px" data-action="kcal-advised">${tr('Appliquer {k} kcal · {p} g', { k: nf(adv.kcal), p: adv.protein })}</button>` : ''}` : ''}
-    <div class="plan-lab">${tr('Ta journée, hors sport')}</div>
-    <div class="seg mini portion-mode daily-seg" role="group" aria-label="${tr('Activité de la journée')}">${Object.entries<any>(DAILY).map(([k, d]) => `<button class="${(pf.daily || 'sit') === k ? 'on' : ''}" data-action="daily-set" data-v="${k}">${tr(d.short)}</button>`).join('')}</div>
-    <p class="small muted" style="margin-top:6px">${tr('Foot, course, vélo… : note-les le jour même dans Nutrition › Sport, ils s\'ajoutent aux calories de ce jour-là.')}</p>
-    <button class="prof-line plan-prof" data-action="ob-replay"><span class="grow"><b>${tr('Refaire mon programme')}</b><small>${tr('Adapté à ton objectif, tes charges sont gardées')}</small></span>${ic('chevR', 'chev')}</button>
-    <button class="prof-line plan-prof" data-action="pf-edit"><span class="grow"><b>${tr('Mon âge et ma taille')}</b><small>${[pf.age ? tr('{n} ans', { n: pf.age }) : '', pf.height ? heightT(pf.height) : '', esc(tr(LEVELS[pf.level]?.name || 'Débutant'))].filter(Boolean).join(' · ')}</small>
-      ${pf.cardio && pf.cardio !== 'none' ? `<small>${tr(pf.cardio === 'main' ? 'Surtout du cardio' : 'Cardio en complément')}${tr(' :')} ${esc(tr((CARDIO[pf.cardioAct] || CARDIO.walk).name).toLowerCase())}</small>` : ''}</span>${ic('chevR', 'chev')}</button>
-    ${mk != null ? '' : spendRow('line')}
-    <div class="set-g plan-hand ${UI.planHand ? 'open' : ''}"><button class="set-h" data-action="more" data-k="planHand" aria-expanded="${!!UI.planHand}">${ic('sliders')}<span class="grow"><b>${tr('Régler à la main')}</b><small>${[...(mamaNoGoal() ? [] : [tr('dates, poids visé')]), ...(mk != null ? [] : [tr('calories')]), tr('protéines')].join(', ')}</small></span>${ic('chevR', 'chev')}</button>
-      ${UI.planHand ? `<div class="set-b">${goal}</div>` : ''}</div>
-  </div>`;
-  // v0.10.263 : « Mon plan » faisait 1,8 écran ; le matériel et le régime ont leur ligne
-  const diet = `<div class="plan-lab">${tr('Ce que tu manges')}</div>
-    <div class="chips diet-chips" role="group" aria-label="${tr('Régime alimentaire')}">${Object.entries<any>(DIETS).map(([k, d]) => `<button class="chip ${(st.diet || 'all') === k ? 'on' : ''}" data-action="diet-set" data-v="${k}">${tr(d.name)}</button>`).join('')}</div>
-    <div class="plan-lab">${tr('Allergies et intolérances')}</div>
-    <div class="chips avoid-chips" role="group" aria-label="${tr('Allergies et intolérances')}">${Object.entries<any>(AVOID).map(([k, l]) => `<button class="chip ${(st.avoid || []).includes(k) ? 'on' : ''}" data-action="avoid-set" data-v="${k}" aria-pressed="${(st.avoid || []).includes(k)}">${tr(l)}</button>`).join('')}</div>
-    <p class="small muted" style="margin-top:6px">${(st.avoid || []).length ? `${tr('Vérifie toujours l\'étiquette : un plat peut contenir des traces.')} ` : ''}${tr(st.diet === 'vegan' ? 'Les idées de repas et de collations suivent ce choix. Végan : un complément de vitamine B12 est indispensable, parles-en à ton médecin ou ton pharmacien.' : 'Les idées de repas et de collations suivent ce choix. La recherche trouve toujours tout.')}</p>`;
-  const equip = `${equipPickHTML(pf, 'plan-place', 'plan-have', true)}
-    <button class="switch-row as-btn" data-action="gear-open"><span><b>${tr('Mes disques, ma barre et mes haltères')}</b><small>${tr('pour ne proposer que des charges qui existent chez toi')}</small></span>${ic('chevR', 'go-ic')}</button>`;
-  const general = `<div class="switch-row theme-row lang-row"><span><b>${tr('Langue')}</b><small>${getLang() === 'en' ? tr('Sauf tes propres noms et notes.') : 'English (beta)'}</small></span>
+    ${unsafe ? `<p class="ob-limit max">${ic('info')}<span><b>${tr('Au-delà de la limite de Stedy.')}</b> ${adv.minor ? tr('Avant 18 ans, Stedy reste dans la zone conseillée : ton corps grandit encore.') + ' ' : ''}${st.kcal < adv.lo ? tr('Sous {k} kcal par jour, tu perdrais surtout du muscle et de l\'énergie.', { k: nf(adv.lo) }) : tr('Au-delà de {k} kcal par jour, c\'est surtout du gras.', { k: nf(adv.hi) })} ${tr('Pour un objectif aussi poussé, parles-en à un professionnel de santé.')}</span></p>` : ''}`;
+const PARTS_ME: [string, string][] = [['me', 'Moi'], ['goal', 'Objectif'], ['set', 'Réglages']];
+/** Une ligne qui ouvre une page de réglages (SETS). */
+const setLine = (k: string) => { const x = SETS[k]; return rowLine('sub-open', x[0], x[1], x[2](), ` data-s="set-${k}"`); };
+/** v0.10.342 · Les pages du Profil : [icône, titre, où on en est, contenu]. Chacune s'ouvre par sa ligne, avec « Retour ». Le matériel est du côté d'Entraînement. */
+export const SETS: Record<string, [string, string, () => string, () => string]> = {
+  general: ['settings', 'Affichage et unités', () => `${getLang() === 'en' ? 'English' : 'Français'} · ${S.settings.unit || 'kg'} · ${S.settings.distUnit || 'km'}`, () => generalHTML()],
+  session: ['dumbbell', 'Pendant la séance', () => tr('sons, voix, notification, mode avancé'), () => duringHTML()],
+  cycle: ['drop', 'Cycle et grossesse', () => esc(cycleSummary()), () => cycleSettingsHTML()],
+  others: ['eye', 'Ce que voient les autres', () => (shareOn() ? tr('tes séances, jamais tes charges') : tr('rien : tes séances restent pour toi')), () => othersHTML()],
+  account: ['users', 'Compte et données', () => accountSummary(), () => accountHTML(`<div class="set-sub">${tr('Copie de tes données')}</div>${dataHTML(true)}`) + (cloudUser() ? '' : `<div class="set-sub" style="margin-top:16px">${tr('Tes données')}</div>${dataHTML(true)}`)],   // v0.9.73 : sans compte aussi, exporter et importer
+  data: ['database', 'Données', () => dataSummary(), () => dataHTML()],
+  help: ['info', 'Aide et contact', () => tr('Questions fréquentes · nous écrire'), () => helpHTML()],
+  diet: ['food', 'Régime et allergies', () => { const st = S.settings; return [(st.diet || 'all') === 'all' ? ((st.avoid || []).length ? '' : tr('je mange de tout')) : tr(DIETS[st.diet]?.name || ''), ...(st.avoid || []).map((k) => tr(AVOID[k] || ''))].filter(Boolean).join(' · '); }, () => dietHTML()],
+  hand: ['sliders', 'Régler à la main', () => [...(mamaNoGoal() ? [] : [tr('dates, poids visé')]), ...(mamaKcal() != null ? [] : [tr('calories')]), tr('protéines')].join(', '), () => handHTML()],
+  equip: ['home', 'Mon matériel', () => equipSum(profileOf()), () => equipHTML()],
+};
+for (const [k, x] of Object.entries(SETS)) SUBS[`set-${k}`] = [k === 'equip' ? 'train' : 'settings', x[1], () => (k === 'hand' ? x[3]() : `<div class="card set-page">${x[3]()}</div>`)];
+
+function generalHTML() {
+  const st = S.settings;
+  return `<div class="switch-row theme-row lang-row"><span><b>${tr('Langue')}</b><small>${getLang() === 'en' ? tr('Sauf tes propres noms et notes.') : 'English (beta)'}</small></span>
       <div class="seg mini portion-mode" role="group" aria-label="${tr('Langue')}">${LANGS.map(([v, l]) => `<button class="${getLang() === v ? 'on' : ''}" data-action="lang-set" data-l="${v}" lang="${v}">${l}</button>`).join('')}</div></div>
     <div class="switch-row theme-row"><span><b>${tr('Thème')}</b><small>${themeTxt(st.theme)}</small></span>
       <div class="seg mini portion-mode" role="group" aria-label="${tr('Thème')}">${[['auto', 'Auto'], ['light', 'Clair'], ['dark', 'Sombre']].map(([v, l]) => `<button class="${(st.theme || 'auto') === v ? 'on' : ''}" data-action="theme" data-t="${v}">${tr(l)}</button>`).join('')}</div></div>
@@ -104,27 +78,50 @@ VIEWS.settings = () => {
     <div class="switch-row unit-row"><span><b>${tr('Unité des distances')}</b><small>${tr('marche, course, vélo, mensurations')}</small></span><div class="seg unit-seg" role="group" aria-label="${tr('Unité des distances')}">${['km', 'mi'].map((u) => `<button class="${(st.distUnit || 'km') === u ? 'on' : ''}" data-action="dist-set" data-u="${u}">${u}</button>`).join('')}</div></div>
     <label class="switch-row"><span><b>${tr('Suivre l\'eau')}</b><small>${tr('Une ligne dans Nutrition, un appui par verre')}</small></span><input type="checkbox" class="switch" data-setting="waterOff" ${st.waterOff ? '' : 'checked'}></label>
     <label class="switch-row"><span><b>${tr('Fond animé')}</b><small>${tr(!st.fxSet && st.fx !== false && !fxOn() ? 'Coupé d\'office : ce téléphone est un peu juste pour l\'aurore et la 3D. Tu peux le rallumer.' : 'Aurore et objet en 3D ; coupe-le pour économiser la batterie')}</small></span><input type="checkbox" class="switch" data-setting="fx" ${fxOn() ? 'checked' : ''}></label>`;
-  // v0.10.262 : « Général » mélangeait 13 réglages ; ce qui sert pendant la séance est à part
-  const during = `    <label class="switch-row"><span><b>${tr('Sons')}</b><small>${tr('Bip de fin de repos et de record')}</small></span><input type="checkbox" class="switch" data-setting="sound" ${st.sound ? 'checked' : ''}></label>
+}
+function duringHTML() {
+  const st = S.settings;
+  return `<label class="switch-row"><span><b>${tr('Sons')}</b><small>${tr('Bip de fin de repos et de record')}</small></span><input type="checkbox" class="switch" data-setting="sound" ${st.sound ? 'checked' : ''}></label>
     <label class="switch-row"><span><b>${tr('Voix pendant la muscu')}</b><small>${tr(U() === 'lb' ? 'À la fin du repos : « Série 3, 8 répétitions, 130 livres » ; avec les sons' : 'À la fin du repos : « Série 3, 8 répétitions, 60 kilos » ; avec les sons')}</small></span><input type="checkbox" class="switch" data-setting="gymVoice" ${st.gymVoice ? 'checked' : ''}></label>
     <label class="switch-row"><span><b>${tr('Voix pendant le cardio')}</b><small>${tr('Annonce chaque bloc (« Course lente, 2 minutes ») ; avec les sons')}</small></span><input type="checkbox" class="switch" data-setting="voice" ${st.voice !== false ? 'checked' : ''}></label>
     <label class="switch-row"><span><b>${tr('Notification')}</b><small>${tr('Fin de repos et changement de bloc cardio quand l\'app est en arrière-plan')}</small></span><input type="checkbox" class="switch" data-setting="notif" ${st.notif ? 'checked' : ''}></label>
     <label class="switch-row"><span><b>${tr('Alléger après une pause')}</b><small>${tr('Après 10 jours sans séance, tes charges baissent un peu, puis remontent. Coupé : elles ne bougent pas.')}</small></span><input type="checkbox" class="switch" data-setting="easeBack" ${st.easeBack === false ? '' : 'checked'}></label>
     <label class="switch-row"><span><b>${tr('Mode avancé')}</b><small>${tr('Reps en réserve, supersets et séries lourdes, ordre et nombre de séries, cycles de progression')}</small></span><input type="checkbox" class="switch" data-setting="advanced" ${st.advanced ? 'checked' : ''}></label>`;
-  const data = dataHTML();
+}
+function dietHTML() {
+  const st = S.settings;
+  return `<div class="plan-lab">${tr('Ce que tu manges')}</div>
+    <div class="chips diet-chips" role="group" aria-label="${tr('Régime alimentaire')}">${Object.entries<any>(DIETS).map(([k, d]) => `<button class="chip ${(st.diet || 'all') === k ? 'on' : ''}" data-action="diet-set" data-v="${k}">${tr(d.name)}</button>`).join('')}</div>
+    <div class="plan-lab">${tr('Allergies et intolérances')}</div>
+    <div class="chips avoid-chips" role="group" aria-label="${tr('Allergies et intolérances')}">${Object.entries<any>(AVOID).map(([k, l]) => `<button class="chip ${(st.avoid || []).includes(k) ? 'on' : ''}" data-action="avoid-set" data-v="${k}" aria-pressed="${(st.avoid || []).includes(k)}">${tr(l)}</button>`).join('')}</div>
+    <p class="small muted" style="margin-top:6px">${(st.avoid || []).length ? `${tr('Vérifie toujours l\'étiquette : un plat peut contenir des traces.')} ` : ''}${tr(st.diet === 'vegan' ? 'Les idées de repas et de collations suivent ce choix. Végan : un complément de vitamine B12 est indispensable, parles-en à ton médecin ou ton pharmacien.' : 'Les idées de repas et de collations suivent ce choix. La recherche trouve toujours tout.')}</p>`;
+}
+function equipHTML() {
+  const pf = profileOf();
+  return `${equipPickHTML(pf, 'plan-place', 'plan-have', true)}
+    <button class="switch-row as-btn" data-action="gear-open"><span><b>${tr('Mes disques, ma barre et mes haltères')}</b><small>${tr('pour ne proposer que des charges qui existent chez toi')}</small></span>${ic('chevR', 'go-ic')}</button>`;
+}
+/** Réglages fins de l'objectif : les chiffres du jour restent au-dessus et suivent (main.ts › planRepaint). */
+function handHTML() {
+  const P = planNow(), { st } = P;
+  const goal = `<p class="small muted" style="margin:0 0 10px">${tr('Pour régler toi-même tes dates et tes chiffres.')}</p>
+    ${(mamaNoGoal() ? [] : st.plan).map((p, i) => `<div class="grid2" style="margin-bottom:8px">
+      <label class="field"><span>${tr(i === 0 ? 'Départ' : i === st.plan.length - 1 ? 'Objectif' : 'Étape')}</span><input type="date" data-plan="${i}" data-pf="date" value="${p.date}"></label>
+      <label class="field"><span>${BU()}</span><input type="number" inputmode="decimal" step="0.1" data-plan="${i}" data-pf="kg" value="${bwv(p.kg)}"></label></div>`).join('')}
+    <div class="grid2" style="margin-top:6px">
+      ${mamaKcal() != null ? '' : `<label class="field"><span>${tr('Calories / jour')}</span><input type="number" inputmode="numeric" step="50" data-setting="kcal" value="${st.kcal}"></label>`}
+      <label class="field"><span>${tr('Protéines (g)')}</span><input type="number" inputmode="numeric" step="5" data-setting="protein" value="${st.protein}"></label>
+    </div>`;
+  return `<div class="card plan-card">${planTiles(P)}<div class="plan-hand">${goal}</div></div>`;
+}
+
+/* ---------- Le Profil : Moi, Objectif, Réglages (v0.10.342) ----------
+   Une longue page de dix cartes devient trois parties courtes. Le programme et le matériel vivent dans Entraînement. */
+function meTab() {
+  const st = S.settings, sk = streak(), pf = profileOf(), me = myPublicCard(), nSess = S.sessions.length, bDone = BADGES.filter(badgeDone).length;
+  const inRot = S.templates.filter((t) => t.rotation), mainT = inRot.length ? inRot : S.templates.filter((t) => !t.emergency), member = plusState() === 'paid';   // v0.10.322 : abonné, la carte Stedy+ sert moins : tout en bas
   // v0.10.236 : le point vert de l'avatar mène à quelque chose : la nouveauté est en haut tant qu'on ne l'a pas ouverte
-  const newsBtn = `<button class="plain block with-ic news-btn ${newsNew() ? 'fresh' : ''}" data-action="news-open">${ic('bulb')}${tr('Quoi de neuf')}${newsNew() ? `<span class="pill green">${tr('nouveau')}</span>` : ''}</button>`;
-  const cyFirst = pf.sex === 'f' || cycleOn(), cyRow = pf.sex === 'm' && !cycleOn() && UI.setOpen !== 'cycle' ? '' : group('cycle', 'drop', 'Cycle menstruel', esc(cycleSummary()), cycleSettingsHTML());   // v0.10.264 : en dernier pour qui ne s'en sert pas
-  const me = myPublicCard();
-  const nSess = S.sessions.length, bDone = BADGES.filter(badgeDone).length;
-  const inRot = S.templates.filter((t) => t.rotation), mainT = inRot.length ? inRot : S.templates.filter((t) => !t.emergency), quick = S.templates.filter((t) => t.emergency && !t.rotation), offT = inRot.length ? S.templates.filter((t) => !t.rotation && !t.emergency) : [];   // v0.10.278 : mon programme d'abord, le reste replié
-  const member = plusState() === 'paid';   // v0.10.322 : abonné, la carte Stedy+ sert moins : tout en bas
-  const tool = (a: string, i: string, t: string, on = true) => (on ? `<button class="tinted" data-action="${a}">${ic(i)}<span>${tr(t)}</span></button>` : '');
-  const tplRow = (t) => `<button class="ex-row" data-action="edit-tpl" data-id="${t.id}"><span class="grow"><b>${t.emergency ? ic('zap', 'zap') : ''}${esc(tr(t.name))}</b><br>
-      <span class="small muted">${t.cardio ? `cardio · ${stageLabel(t.cardio)} · ${tplDuration(t)} min` : t.exercises.length ? tr(pl(t.exercises.length) ? '{n} exercices' : '{n} exercice', { n: t.exercises.length }) : tr('à construire')}${t.emergency ? ` · ${tr('pour les jours pressés')}` : ''}</span>
-      ${t.cardio ? `<span class="mrow"><span class="cd-ic sm">${ic(CARDIO[trackOf(t.cardio.track).act].icon)}</span></span>` : `<span class="mrow">${[...new Set<any>(t.exercises.map((x) => groupOf(x.name)).filter(Boolean))].map((g) => muscleBadge(g, 22)).join('')}</span>`}</span>${ic('chevR', 'chev')}</button>`;
-  return `
-  ${newsNew() ? newsBtn : ''}
+  return `${newsNew() ? `<button class="plain block with-ic news-btn fresh" data-action="news-open">${ic('bulb')}${tr('Quoi de neuf')}<span class="pill green">${tr('nouveau')}</span></button>` : ''}
   <div class="card me-card ${plusOn() ? 'fp-ring' : ''}">
     ${cloudUser() ? `<button class="me-ib l" data-action="prof-preview" aria-label="${tr('Aperçu')}" title="${tr('Aperçu')}">${ic('eye')}</button>` : ''}<button class="me-ib" data-action="profile-card" aria-label="${tr('Partager')}" title="${tr('Partager')}">${ic('share')}</button>
     ${heroHTML({ ...me, tag: plusName(), name: st.name || tr('Toi'), me: true, goal: st.showGoal ? pf.goal : '', per_week: st.showGoal ? st.perWeek : 0,
@@ -139,41 +136,39 @@ VIEWS.settings = () => {
   </div>
   ${UI.badgesAll ? badgesCard() : ''}
   ${member ? '' : plusRowHTML()}
-  <div class="section-label">${tr('Programme et objectif')}</div>
-  <div class="card list prog-card ${UI.progOpen ? '' : 'shut'}">
-    <button class="plan-head prog-head" data-action="more" data-k="progOpen" aria-expanded="${!!UI.progOpen}"><span class="prog-ic">${ic('dumbbell')}</span>
-      <span class="grow"><b>${tr('Mon programme')}</b><small>${mainT.length ? `${tr(pl(mainT.length) ? '{n} séances' : '{n} séance', { n: mainT.length })} · ${esc(namesShort(mainT.map((t) => tr(t.name))))}` : tr('Aucune séance pour l\'instant')}</small>
-        ${UI.progOpen || !mainT.length ? '' : `<span class="mrow prog-muscles">${[...new Set<any>(mainT.flatMap((t) => (t.exercises || []).map((x) => groupOf(x.name))).filter(Boolean))].slice(0, 8).map((g) => muscleBadge(g, 22)).join('')}</span>`}</span>${ic('chevR', UI.progOpen ? 'chev open' : 'chev')}</button>
-    ${UI.progOpen ? `<button class="prof-line plan-prof rh-line" data-action="rhythm-open">${ic('clock')}<span class="grow"><b>${tr('Mon rythme')}</b><small>${tr(pl(st.perWeek) ? '{n} séances par semaine' : '{n} séance par semaine', { n: st.perWeek })}${formeProg() ? ` · ${esc(pf.minutes)} min` : ''}</small></span>${ic('chevR', 'chev')}</button>${mainT.some((t) => !t.cardio) ? focusLine() : ''}` : ''}
-    ${!UI.progOpen ? '' : `${[...mainT, ...quick].map(tplRow).join('')}${offT.length ? `<button class="ex-row prog-off" data-action="more" data-k="progOff" aria-expanded="${!!UI.progOff}"><span class="grow"><b>${tr(pl(offT.length) ? 'Autres séances · {n}' : 'Autre séance · {n}', { n: offT.length })}</b><br><span class="small muted">${tr('à faire quand tu veux')}</span></span>${ic('chevR', UI.progOff ? 'chev open' : 'chev')}</button>${UI.progOff ? offT.map(tplRow).join('') : ''}` : ''}<button class="ex-row prog-add" data-action="t-add"><span class="prog-plus">${ic('plus')}</span><span class="grow"><b>${tr('Nouvelle séance')}</b></span></button>${oldProg().length ? `<button class="tinted block with-ic" data-action="prog-back" style="margin-top:10px">${ic('undo')}${tr('Reprendre l\'ancien programme')}</button>` : ''}`}
-    ${UI.progOpen ? stageFold() : ''}
-    ${UI.progOpen ? `<div class="prog-tools">${tool('days-open', 'calendar', 'Mes jours et rappels', S.templates.some((t) => t.rotation))}${tool('pl-list', 'dumbbell', 'Programmes tout prêts')}${tool('prog-share', 'share', 'Partager mon programme', shareableProgram().length >= 2)}</div><button class="plain block prog-redo" data-action="ob-replay">${tr('Refaire mon programme')}</button>` : ''}
+  <div class="card tr-set">${rowLine('prog-go', 'dumbbell', 'Mon programme', mainT.length ? `${tr(pl(mainT.length) ? '{n} séances' : '{n} séance', { n: mainT.length })} · ${esc(namesShort(mainT.map((t) => tr(t.name))))}` : tr('Aucune séance pour l\'instant'))}
+    ${rowLine('learn-list', 'bulb', 'Comprendre', tr('{n} fiches courtes et sourcées', { n: FICHES_N }))}${setLine('help')}${rowLine('news-open', 'zap', 'Quoi de neuf', `Stedy v${APP_VERSION}`)}</div>
+  ${member ? plusRowHTML() : ''}`;
+}
+function goalTab() {
+  const P = planNow(), { st, pf, G, mk, preg, adv, tuned, off } = P, vs = adv ? spendVs() : '';   // v0.10.311 : la dépense mesurée contredit la formule
+  // ce qui demande une décision (calcul qui a changé, grossesse) reste écrit ; l'explication ordinaire s'ouvre d'un geste
+  return `<div class="card plan-card"><h2>${tr(preg ? 'Grossesse' : 'Je veux')}</h2>
+    ${preg ? '' : `<div class="goal-four" role="group" aria-label="${tr('Mon objectif')}">${Object.entries<any>(GOALS).map(([k, g]) => `<button class="chip ${pf.goal === k ? 'on' : ''}" aria-pressed="${pf.goal === k}" data-action="goal-set" data-g="${k}">${tr(g.name)}</button>`).join('')}</div>`}
+    ${planTiles(P)}
+    ${mk != null ? `<div class="note info plan-why">${preg ? tr('Grossesse : ce que tu dépenses, plus le supplément de ton trimestre. Pas de perte de poids ni de poids visé : ton objectif reprendra ensuite.') : postInfo()?.breast ? (postInfo().stage === 'done' || (postInfo().wk >= 8 && postInfo().ok)) ? tr(G.dir < 0 ? 'Allaitement : ce que tu dépenses, plus l\'énergie du lait, moins un peu pour une perte de poids lente.' : 'Allaitement : ce que tu dépenses, plus l\'énergie du lait.') : tr('Allaitement : ce que tu dépenses, plus l\'énergie du lait. Une perte de poids lente sera possible après 8 semaines et le feu vert postnatal.') : tr((postInfo() as any)?.loss ? 'Pour l\'instant, tu manges de quoi garder ton poids : la récupération d\'abord.' : 'Après l\'accouchement : tu manges de quoi garder ton poids. La perte de poids attend 8 semaines et le feu vert postnatal.')}</div>` : ''}
+    ${recompChoiceHTML(adv, 'plan-bulk')}
+    ${off ? `<div class="note warn plan-why"><b>${tr('Calcul conseillé : {k} kcal', { k: nf(adv.kcal) })}</b> ${tr('({d} par rapport à ton objectif actuel).', { d: `${adv.kcal > st.kcal ? '+' : '−'}${nf(Math.abs(adv.kcal - st.kcal))}` })}</div>
+      <button class="tinted block" style="margin-top:8px" data-action="kcal-advised">${tr('Appliquer {k} kcal · {p} g', { k: nf(adv.kcal), p: adv.protein })}</button>` : ''}
+    ${adv ? `<details class="why-fold"><summary>${tr('Pourquoi ces chiffres ?')}${ic('chevR', 'chev')}</summary><p>${esc(tr(adv.recomp ? 'Tu montes tes charges petit à petit, avec beaucoup de protéines, et tu manges ce que tu dépenses : le muscle se construit.' : G.desc))}</p>
+      <p>${tuned ? `<b>${tr('Ajusté d\'après ta balance.')}</b> ${tr('Le calcul de départ donnait {k} kcal.', { k: nf(adv.kcal) })} ` : ''}${esc(kcalWhy(off || tuned ? adv : { ...adv, kcal: st.kcal }, G))}</p>${vs ? `<p class="plan-vs">${vs}</p>` : ''}</details>` : ''}
   </div>
-  ${S.settings.advanced ? `<div class="card list period-card"><button class="plan-head prog-head" data-action="period-open"><span class="prog-ic pz-ic">${ic('activity')}</span><span class="grow"><b>${tr('Cycle de progression')}</b><small>${periodLine()}</small></span>${ic('chevR', 'chev')}</button></div>` : ''}
-  ${planCard}
-  <div class="card list set-groups">
-    ${group('equip', 'home', 'Mon matériel', equipSum(pf), equip)}
-    ${group('diet', 'food', 'Régime et allergies', [(st.diet || 'all') === 'all' ? ((st.avoid || []).length ? '' : tr('je mange de tout')) : tr(DIETS[st.diet]?.name || ''), ...(st.avoid || []).map((k) => tr(AVOID[k] || ''))].filter(Boolean).join(' · '), diet)}
-  </div>
-  <div class="section-label">${tr('Réglages')}</div>
-  <div class="card list set-groups">
-    ${group('general', 'settings', 'Affichage et unités', `${getLang() === 'en' ? 'English' : 'Français'} · ${st.unit || 'kg'} · ${st.distUnit || 'km'}`, general)}
-    ${group('session', 'dumbbell', 'Pendant la séance', tr('sons, voix, notification, mode avancé'), during)}
-    <div class="set-g"><button class="set-h" data-action="days-open" data-rm="1">${ic('calendar')}<span class="grow"><b>${tr('Mes jours et rappels')}</b><small>${daysSum()}</small></span>${ic('chevR', 'chev')}</button></div>
-    ${cyFirst ? cyRow : ''}
-    ${cloudUser() ? group('others', 'eye', 'Ce que voient les autres', shareOn() ? tr('tes séances, jamais tes charges') : tr('rien : tes séances restent pour toi'), othersHTML()) : ''}
-    ${cloudOn() ? group('account', 'users', 'Compte et données', accountSummary(), accountHTML(`<div class="set-sub">${tr('Copie de tes données')}</div>${dataHTML(true)}`) + (cloudUser() ? '' : `<div class="set-sub" style="margin-top:16px">${tr('Tes données')}</div>${dataHTML(true)}`)) : ''}   <!-- v0.9.73 : sans compte aussi, exporter et importer -->
-    ${cloudOn() ? '' : group('data', 'database', 'Données', dataSummary(), data)}
-    ${cyFirst ? '' : cyRow}
-  </div>
-  <div class="section-label">${tr('Comprendre et aide')}</div>
-  <div class="card list set-groups">
-    <div class="set-g"><button class="set-h" data-action="learn-list">${ic('bulb')}<span class="grow"><b>${tr('Comprendre')}</b><small>${tr('Séries, repos, protéines, sommeil : {n} fiches courtes et sourcées', { n: FICHES_N })}</small></span>${ic('chevR', 'chev')}</button></div>
-    ${group('help', 'info', 'Aide et contact', tr('Questions fréquentes · nous écrire'), helpHTML())}
-    <div class="set-g"><button class="set-h" data-action="news-open">${ic('zap')}<span class="grow"><b>${tr('Quoi de neuf')}</b><small>Stedy v${APP_VERSION}</small></span>${ic('chevR', 'chev')}</button></div>
-  </div>
-  ${member ? plusRowHTML() : ''}
-  <input type="file" id="import-file" accept="application/json,.json" hidden>`;
+  <div class="section-label">${tr('Ma journée, hors sport')}</div>
+  <div class="seg mini portion-mode day-seg" role="group" aria-label="${tr('Activité de la journée')}">${Object.entries<any>(DAILY).map(([k, d]) => `<button class="${(pf.daily || 'sit') === k ? 'on' : ''}" aria-pressed="${(pf.daily || 'sit') === k}" data-action="daily-set" data-v="${k}">${tr(d.short)}</button>`).join('')}</div>
+  <p class="small muted day-note">${tr('Tes sports s\'ajoutent le jour même : Nutrition › Sport.')}</p>
+  <div class="card tr-set">${rowLine('pf-edit', 'user', 'Mon âge et ma taille', [pf.age ? tr('{n} ans', { n: pf.age }) : '', pf.height ? heightT(pf.height) : '', esc(tr(LEVELS[pf.level]?.name || 'Débutant')), pf.cardio && pf.cardio !== 'none' ? `${tr(pf.cardio === 'main' ? 'Surtout du cardio' : 'Cardio en complément')}${tr(' :')} ${esc(tr((CARDIO[pf.cardioAct] || CARDIO.walk).name).toLowerCase())}` : ''].filter(Boolean).join(' · '))}
+    ${setLine('diet')}${mk != null ? '' : spendRow('tr')}${setLine('hand')}</div>
+  <button class="plain block prog-redo" data-action="ob-replay">${tr('Refaire mon programme')}</button>`;
+}
+function setTab() {
+  const pf = profileOf(), cyFirst = pf.sex === 'f' || cycleOn(), cy = pf.sex === 'm' && !cycleOn() ? '' : setLine('cycle');   // v0.10.264 : en dernier pour qui ne s'en sert pas ; toujours dans la loupe
+  return `<div class="card tr-set">${setLine('general')}${setLine('session')}${rowLine('days-open', 'calendar', 'Mes jours et rappels', daysSum(), ' data-rm="1"')}${cyFirst ? cy : ''}</div>
+  <div class="card tr-set">${cloudUser() ? setLine('others') : ''}${setLine(cloudOn() ? 'account' : 'data')}${cyFirst ? '' : cy}</div>`;
+}
+VIEWS.settings = () => {
+  const k = PARTS_ME.some(([x]) => x === UI.sTab) ? UI.sTab : 'me';
+  return `<div class="ptabs" role="tablist" style="--i:${PARTS_ME.findIndex(([x]) => x === k)}">${PARTS_ME.map(([x, l]) => `<button role="tab" aria-selected="${x === k}" class="${x === k ? 'on' : ''}" data-action="me-part" data-t="${x}">${tr(l)}</button>`).join('')}</div>
+  <div class="ptab-body">${k === 'goal' ? goalTab() : k === 'set' ? setTab() : meTab()}</div>`;
 };
 
 /* ---------- Rappels ----------
@@ -206,7 +201,7 @@ export function dataHTML(inAccount = false) {
   const file = `<div class="dt-rows">${row('export', ic('share'), 'Exporter', 'copie complète, photos comprises')}
     ${row('import', ic('up', 'flip'), 'Importer', cloudUser() ? 'remplace tes données, ici et en ligne' : 'remplace tes données')}
     ${row('export-csv', ic('database'), 'Tableau (CSV)', 'séances, repas et pesées')}
-    ${row('imp-pick', ic('history'), 'Importer depuis Strong ou Hevy', 's\'ajoute, sans rien remplacer')}</div>${csvPick}${undoImportHTML()}`;
+    ${row('imp-pick', ic('history'), 'Importer depuis Strong ou Hevy', 's\'ajoute, sans rien remplacer')}</div>${csvPick}<input type="file" id="import-file" accept="application/json,.json" hidden>${undoImportHTML()}`;
   const wipe = `<button class="plain block danger-text" data-action="reset" style="margin-top:8px">${tr('Effacer mes données')}</button>`;
   if (!cloudUser()) {
     return `<p class="small muted" style="margin-bottom:12px">${tr('Sans compte, tout reste sur ce téléphone, photos comprises : rien n\'est envoyé. Si tu le perds ou changes de téléphone, seul un fichier exporté permet de tout retrouver.')}</p>
@@ -283,7 +278,7 @@ export const tplCard = (t) => `<div class="card">
   </div>`;
 /* Édition d'une séance : chaque exercice tient sur une ligne (nom + résumé) ; on le touche pour le déplier et le régler. */
 export function editTplView(t) {
-  if (!t) { UI.editTpl = null; return VIEWS.settings(); }
+  if (!t) { UI.editTpl = null; return VIEWS.train(); }
   if (t.cardio) return editCardioView(t);
   const f = (x, k, label, attrs = 'type="number" inputmode="decimal"') => `<label class="field"><span>${label}</span><input ${attrs} value="${esc(x[k] ?? '')}" data-xid="${esc(x.id)}" data-xf="${k}"></label>`;
   const n = t.exercises.length;
@@ -338,7 +333,7 @@ function stageHTML() {
    d'utilisation, où se trouve le contact. Pour un problème, la version et l'appareil sont copiés d'abord
    (jamais de données de santé, de poids ni de charges). */
 export const FAQ: [string, string][] = [
-  ['Comment sont calculées mes calories ?', 'Stedy estime ce que tu dépenses : ton corps au repos, ta journée et tes séances. Puis elle ajoute un peu pour prendre du muscle, ou retire un peu pour perdre du gras. Le détail est dans Profil › Mon objectif.'],
+  ['Comment sont calculées mes calories ?', 'Stedy estime ce que tu dépenses : ton corps au repos, ta journée et tes séances. Puis elle ajoute un peu pour prendre du muscle, ou retire un peu pour perdre du gras. Le détail est dans Profil › Objectif.'],
   ['Mes calories changent-elles toutes seules ?', 'Non, rien ne change sans ton appui. Si tu manges trop peu ou si tu perds trop vite, Stedy te prévient. Avec Stedy+, le coach te propose aussi un nouvel objectif d\'après ta balance.'],
   ['Pourquoi la charge proposée a-t-elle changé ?', 'Si c\'est trop dur, elle reste ou baisse. Après une coupure de 10 jours ou plus, tu reprends un peu plus léger, puis tu remontes (ça se coupe dans Réglages, « Pendant la séance »). Quand tu réussis tout, le coach de Stedy+ la monte pour toi. Sans Stedy+, c\'est toi qui la montes : touche-la pendant la séance.'],
   ['Je ne suis pas à la salle aujourd\'hui', 'Avec Stedy+ : Accueil › « Autre séance » › « Chez moi, en voyage ». Dis ce que tu as sous la main, l\'app remplace ce qui n\'est pas faisable. Sans Stedy+ : les circuits guidés gratuits se font partout, sans matériel.'],
@@ -347,11 +342,11 @@ export const FAQ: [string, string][] = [
   ['Pourquoi l\'accueil dit « repos » ?', 'Tes muscles n\'ont pas fini de récupérer, ou ta semaine est complète. Tu peux t\'entraîner quand même. Pour choisir tes jours : « Mes jours », sous la carte de repos.'],
   ['J\'ai mal pendant un exercice', 'Arrête cet exercice. Touche « Ça fait mal ? », sous les boutons : choisis l\'endroit, et la suite de la séance s\'adapte. Douleur vive ou soudaine, gonflement, perte de force ou fourmillements : consulte un médecin.'],
   ['La machine est prise', 'Touche « Machine prise ? » sous l\'exercice, avant ta première série : l\'app propose les mêmes muscles avec autre chose. Tu peux aussi faire l\'exercice suivant et revenir.'],
-  ['Je n\'ai pas le matériel pour un exercice', 'Pendant la séance, « Machine prise ? » ou « Remplacer », sous l\'exercice, propose un exercice qui travaille les mêmes muscles. Pour tout le programme, change ton matériel dans Profil › Mon matériel.'],
+  ['Je n\'ai pas le matériel pour un exercice', 'Pendant la séance, « Machine prise ? » ou « Remplacer », sous l\'exercice, propose un exercice qui travaille les mêmes muscles. Pour tout le programme, change ton matériel dans Entraînement › Mon matériel.'],
   ['Où sont mes données ?', 'Sur ton téléphone. Avec un compte, une copie est aussi sauvegardée en ligne. Le cycle n\'y va qu\'avec ton accord ; blessures et maladie restent sur le téléphone. Tes amis ne voient jamais tes charges, ton poids, tes repas ni ton cycle.'],
   ['Mon niveau de force a baissé', 'Il se calcule sur tes 3 derniers mois, il peut donc baisser après une coupure. Blessure, maladie ou vacances : mets ta série en pause depuis « Pas au top, ou pas le temps ? ».'],
   ['Je viens de Strong ou Hevy', 'Exporte ton historique en CSV depuis l\'autre appli, puis dans Profil › Réglages › Données (ou Compte et données) : « Importer depuis Strong ou Hevy ». Tout se passe sur ton téléphone, rien n\'est envoyé.'],
-  ['Partager mon programme avec un ami', 'Dans Profil › Mon programme : « Partager mon programme », ou « Partager » en ouvrant une de tes séances. Le lien contient les exercices, séries, reps et repos, jamais tes charges ni ton historique. Ton ami choisit d\'en faire son programme ou de juste ajouter les séances.'],
+  ['Partager mon programme avec un ami', 'Dans Entraînement › Programme : « Partager mon programme », ou « Partager » en ouvrant une de tes séances. Le lien contient les exercices, séries, reps et repos, jamais tes charges ni ton historique. Ton ami choisit d\'en faire son programme ou de juste ajouter les séances.'],
   ['Passer Stedy en anglais', 'Profil › Réglages › Affichage et unités › Langue. Tes propres noms de séances et tes notes restent comme tu les as écrits.'],
   ['Installer Stedy sur mon téléphone', 'Dans le menu du navigateur : « Ajouter à l\'écran d\'accueil » (Safari : bouton Partager). Stedy s\'ouvre alors comme une app, même hors ligne. Sur iPhone, l\'app installée repart de zéro : crée ton compte ou exporte un fichier avant, pour y retrouver tes données.'],
 ];

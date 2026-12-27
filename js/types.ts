@@ -32,13 +32,9 @@ export interface UiState {
   pe?: any;   // fiche « Modifier le profil » en cours (js/profile.ts)
   act?: any;
   picked?: string[];   // exercices ajoutés depuis que la liste est ouverte (éditeur de séance)
-  progOff?: boolean;   // « Autres séances » dépliées dans Mon programme
   feel?: any;   // « Pas au top, ou pas le temps ? » : réponses du jour, en mémoire seulement (js/feel.ts)
   restWas?: any;   // v0.10.296 : repos en cours avant la dernière série validée (rendu par « Annuler »)
   backTab?: string;   // onglet d'où l'on a ouvert le Profil (bouton « Retour »)
-  planOpen?: boolean;   // « Mon plan » déplié dans le Profil
-  planHand?: boolean;   // « Régler à la main », dans Mon plan
-  progOpen?: boolean;   // « Programme » déplié dans le Profil
   slotBack?: string | null;
   weighAll?: boolean;   // v0.9.90 : historique des pesées déplié (Progrès › Corps)
   pickFor?: string | null;   // ajout d'exercice : 'session' pendant une séance (mode avancé), 'off' dans « Séances sans l'app », sinon le programme
@@ -70,6 +66,8 @@ export interface UiState {
   chLifts?: any;
   cyDraft?: any;
   editTpl?: any;
+  sTab?: string;   // v0.10.342 : partie du Profil (me, goal, set)
+  subFrom?: string;   // la page a été ouverte depuis un autre onglet : « Retour » y ramène
   sub?: string;   // v0.10.341 : page ouverte derrière l'onglet (consts.ts › SUBS)
   edFrom?: string;   // v0.10.336 : « train » : l'éditeur de séance a été ouvert depuis Entraînement, « Retour » y ramène
   trPart?: number; trShow?: string; trQ?: string; trG?: string;   // Entraînement : partie ouverte, séance à montrer, recherche et muscle choisis
@@ -124,7 +122,6 @@ export interface UiState {
   prevFood?: any;
   rank?: any;
   restore?: any;
-  setOpen?: any;
   shareLink?: any;
   signin?: any;
   statEx?: any;

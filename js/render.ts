@@ -307,17 +307,18 @@ function renderN(scrollTop = false, anim = null) {
     $('#subtitle').textContent = UI.tab === 'home' ? fmtDate(dk(), { weekday: 'long', day: 'numeric', month: 'long' }) : '';
     $('#title').textContent = UI.tab === 'home' ? (S.settings.name ? tr('Salut {name}', { name: S.settings.name }) : tr('Salut')) : tr(TITLES[UI.tab]);
     // v0.10.299 : le retour est toujours au même endroit, au-dessus du titre, avec le même dessin (avant : trois places) ; l'éditeur porte le nom de la séance
-    const T = UI.tab === 'settings' && UI.editTpl ? S.templates.find((t) => t.id === UI.editTpl) : null;
-    if (UI.tab === 'settings') $('#subtitle').innerHTML = T ? backLink('edit-tpl', UI.edFrom === 'train' ? 'Programme' : 'Profil', ' data-id=""') : backLink('profile-back', 'Retour');
+    const T = UI.tab === 'train' && UI.editTpl ? S.templates.find((t) => t.id === UI.editTpl) : null;
+    if (T) $('#subtitle').innerHTML = backLink('edit-tpl', !UI.edFrom ? 'Programme' : UI.edFrom === 'home' ? 'Accueil' : TITLES[UI.edFrom], ' data-id=""');
+    else if (UI.tab === 'settings') $('#subtitle').innerHTML = backLink('profile-back', 'Retour');
     else if (UI.tab === 'train') $('#subtitle').innerHTML = backLink('goto', 'Accueil', ' data-tab="home"');
     else if (UI.tab === 'friends' && UI.club) $('#subtitle').innerHTML = backLink('club-back', 'Clubs');
-    const sub = subNow(); if (sub) { $('#subtitle').innerHTML = backLink('sub-back', TITLES[UI.tab]); $('#title').textContent = tr(sub[1]); }
+    const sub = subNow(); if (sub) { $('#subtitle').innerHTML = backLink('sub-back', TITLES[UI.subFrom || UI.tab] === 'Salut' ? 'Accueil' : TITLES[UI.subFrom || UI.tab]); $('#title').textContent = tr(sub[1]); }
     if (T) $('#title').textContent = tr(T.name);
     if (leaving && pageValid(key)) { v.replaceChildren(...PAGES[key].nodes); reused = true; }
     else v.innerHTML = safeView(sub ? sub[2] : () => VIEWS[UI.tab]());
   }
   // v0.10.287 : l'éditeur s'annonce par le nom de la séance
-  const ed = !inSession && !UI.rank && UI.tab === 'settings' && UI.editTpl ? S.templates.find((t) => t.id === UI.editTpl) : null;
+  const ed = !inSession && !UI.rank && UI.tab === 'train' && UI.editTpl ? S.templates.find((t) => t.id === UI.editTpl) : null;
   if (ed) $('#title').setAttribute('aria-label', tr('Modifier « {x} »', { x: tr(ed.name) })); else $('#title').removeAttribute('aria-label');
   if (key) delete PAGES[key];
   LAST = { key, v: DATA_V, day: dk() };

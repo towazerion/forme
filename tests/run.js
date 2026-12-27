@@ -64,6 +64,8 @@ const serieVue = () => { T.UI.restSmall = true; return T.sessionView(); };
 const ex = (o) => ({ name: 'Chest press', sets: 3, min: 8, reps: 10, max: 12, w: 50, inc: 2.5, fails: 0, ...o });
 
 console.log('\nProgression');
+/** Le Profil en entier (ses trois parties et toutes ses pages), une partie, ou une page de réglages. */
+const profil = (k) => { const was = T.UI.sTab, part = (x) => { T.UI.sTab = x; return T.VIEWS.settings(); }; try { return !k ? ['me', 'goal', 'set'].map(part).join('') + Object.keys(T.SETS).map((x) => T.SUBS[`set-${x}`][2]()).join('') : ['me', 'goal', 'set'].includes(k) ? part(k) : T.SUBS[`set-${k}`][2](); } finally { T.UI.sTab = was; } };
 test('réussi sous le haut de fourchette : une rep de plus', () => {
   const p = T.nextPrescription(ex({ outcome: 'done' }));
   expect([p.kind, p.w, p.reps], ['reps', 50, 11]);
@@ -623,9 +625,7 @@ test('Réglages : résumé d\'un exercice, un seul déplié à la fois, objectif
   expect([(html.match(/class="xbody"/g) || []).length, (html.match(/class="xhead"/g) || []).length], [1, t.exercises.length]);
   T.UI.openX = null; T.UI.editTpl = null;
   T.S.settings.plan = [{ date: day(10), kg: 66 }, { date: T.addDays(today, 100), kg: 75 }];
-  T.UI.planOpen = T.UI.planHand = true;
-  const st = T.VIEWS.settings();
-  T.UI.planOpen = T.UI.planHand = false;
+  const st = profil('hand');
   if (!st.includes('<span>Objectif</span>') || st.includes('<span>Étape</span>')) throw new Error('libellés de l\'objectif de poids');
 });
 test('mode avancé (v0.9.35) : séance libre, ajout, séries, ordre ; les ajouts gardent leur progression', () => {
@@ -906,12 +906,12 @@ test('livres et mes disques (v0.9.43)', () => {
 });
 
 test('v0.9.32 / v0.9.55 : Programme replié, niveau de force en haut de Muscles et petit dans le Profil', () => {
-  T.UI.progOpen = false; T.UI.editTpl = null;
+  T.UI.editTpl = null; T.UI.trPart = 0;
   const shut = T.VIEWS.settings();
-  expect(shut.includes('data-action="edit-tpl"'), false, 'séances cachées tant que Programme est replié');
+  expect([shut.includes('data-action="edit-tpl"'), shut.includes('prog-go')], [false, true], 'une ligne mène au programme');
   expect(shut.includes('small-rank'), true, 'petite ligne du niveau dans le Profil');
-  T.UI.progOpen = true; const open = T.VIEWS.settings(); T.UI.progOpen = false;
-  expect(open.includes('data-action="edit-tpl"') && open.includes('t-add'), true, 'séances et « + Nouvelle séance » une fois déplié');
+  const open = T.VIEWS.train();
+  expect(open.includes('data-action="tpl-edit"') && open.includes('t-add'), true, 'séances et « + Nouvelle séance » dans Entraînement');
   expect([T.levelLine().includes('rank-open'), T.strengthTab().includes(T.levelLine())], [true, true], 'le niveau est une ligne de Force');
   expect(T.activityTab().includes('p-rank-card'), false, 'plus de rang dans Activité');
 });
@@ -1025,20 +1025,14 @@ test('passage de niveau automatique (v0.9.58) : débutant → intermédiaire →
   expect(T.levelUpState(), null, 'moins de 16 ans : pas de passage à confirmé');
   T.S.sessions = []; T.S.templates = []; T.S.weights = []; delete T.S.settings.levelUps;
 });
-test('Profil : identité et rang, mon plan, programme, amis visibles ; badges dépliables ; réglages repliés (un seul ouvert)', () => {
-  T.UI.setOpen = null; T.UI.badgesAll = false;
-  T.UI.planOpen = false;
-  const html = T.VIEWS.settings();
-  for (const w of ['me-card', 'rank-open', 'badgesAll', 'plan-card', 'planOpen', 'Programme', 'set-groups']) if (!html.includes(w)) throw new Error('manque ' + w);
-  expect(html.includes('goal-set'), false, 'Mon plan replié par défaut (v0.9.31)');
-  T.UI.planOpen = true; const open = T.VIEWS.settings(); T.UI.planOpen = false;
-  for (const w of ['goal-set', 'daily-set', 'pf-edit']) if (!open.includes(w)) throw new Error('Mon objectif déplié : manque ' + w);
-  expect(html.includes('class="badges"'), false, 'badges repliés');
-  T.UI.badgesAll = true; expect(T.VIEWS.settings().includes('class="badges"'), true, 'badges dépliés'); T.UI.badgesAll = false;
-  expect((html.match(/class="set-b"/g) || []).length, 0, 'tout replié');
-  T.UI.setOpen = 'general';
-  expect((T.VIEWS.settings().match(/class="set-b"/g) || []).length, 1, 'un seul ouvert');
-  T.UI.setOpen = null;
+test('Profil (v0.10.342) : Moi, Objectif, Réglages ; rien de perdu, chaque réglage a sa page', () => {
+  T.UI.badgesAll = false; const me = profil('me'), goal = profil('goal'), set = profil('set');
+  expect([['me-card', 'rank-open', 'badgesAll', 'prog-go', 'learn-list', 'set-help', 'news-open'].filter((w) => !me.includes(w)), ['goal-set', 'daily-set', 'pf-edit', 'set-diet', 'set-hand', 'ob-replay'].filter((w) => !goal.includes(w)), ['set-general', 'set-session', 'days-open', 'set-cycle'].filter((w) => !set.includes(w))], [[], [], []], 'manque :');
+  expect([me.includes('class="badges"'), me.includes('goal-set'), set.includes('me-card')], [false, false, false], 'chacun chez soi :');
+  T.UI.badgesAll = true; expect(profil('me').includes('class="badges"'), true, 'badges dépliés'); T.UI.badgesAll = false;
+  for (const k of Object.keys(T.SETS)) expect(T.SUBS[`set-${k}`][2]().length > 60, true, k);
+  // ouverte depuis Entraînement (Mon matériel, une ligne de la loupe) : Retour y ramène
+  const tab = T.UI.tab; T.UI.tab = 'food'; T.subOpen('set-diet'); expect([T.UI.tab, T.UI.sub, T.UI.subFrom], ['settings', 'set-diet', 'food']); T.subBack(); expect([T.UI.tab, T.UI.sub], ['food', '']); T.UI.tab = tab;
 });
 
 test('service worker : la construction peut écrire la version et la liste des fichiers ; les fichiers cités par le code existent', () => {
@@ -4547,7 +4541,7 @@ test('robustesse (v0.10.130) : liens reçus abîmés ou piégés (défi, résum�
       scan(P && (kind === 't' ? P : { ...P }), where);
       where = kind + ':handle'; T.handleIncoming(T.packLink(kind, arr), true);
       if (kind === 'p' && P) { where = 'p:keep'; T.keepFriend(P); scan(T.S.social.friends, 'friends'); }
-      where = 'écran amis'; T.VIEWS.friends(); where = 'écran réglages'; T.VIEWS.settings();
+      where = 'écran amis'; T.VIEWS.friends(); where = 'écran réglages'; profil();
     } catch (e) { fails.add(`${where} · ${String(e.message).slice(0, 70)}${process.env.FUZZ_N ? ' @ ' + String(e.stack).split('\n')[1].trim().replace(/.*\/js\//, '') : ''}`); }
   }
   T.UI.incoming = null;
@@ -5786,10 +5780,8 @@ test('code-barres (v0.10.201) : lu sans l\'aide du navigateur (iPhone), droit, r
   expect([T.decodeEAN({ d: noise, w: 500, h: 300 }), T.decodeEAN({ d: new Uint8Array(500 * 300).fill(200), w: 500, h: 300 })], [null, null]);
 });
 
-test('Mon programme (v0.10.203) : « Refaire mon programme » est dans la carte dépliée', () => {
-  const n = () => (T.VIEWS.settings().match(/data-action="ob-replay"/g) || []).length;
-  T.UI.progOpen = false; const shut = n(); T.UI.progOpen = true; const open = n(); T.UI.progOpen = false;
-  expect(open - shut, 1);
+test('Mon programme (v0.10.203) : « Refaire mon programme » est dans Programme et dans Objectif, une fois chacun', () => {
+  T.UI.trPart = 0; expect([T.VIEWS.train(), profil('goal')].map((h) => (h.match(/data-action="ob-replay"/g) || []).length), [1, 1]);
 });
 
 test('suite du catalogue (v0.10.205) : fiches complètes, démos distinctes, jamais choisies d\'office, repères de santé écrits', () => {
@@ -6171,7 +6163,7 @@ test('robustesse (v0.10.216) : 600 sauvegardes aux nouvelles données abîmées,
     let d; try { d = T.hydrate(JSON.parse(JSON.stringify(raw))); } catch (e) { if (/abîmées|illisibles/.test(e.message)) continue; throw e; }
     T.S = d;
     try {
-      const html = [T.VIEWS.food(), T.VIEWS.progress(), T.VIEWS.settings(), T.VIEWS.home(), T.liftGoalsCard(), T.waterRow(T.dk()), T.mobWeekTxt(), T.recListHTML(''), T.shopTxt().replace(/<i>zz/g, ''), T.csvExport().replace(/<i>zz/g, ''), T.exGoalRow('Chest press'), ...T.mineRecs().map((r) => JSON.stringify(T.perPortion(r)))].join('');
+      const html = [T.VIEWS.food(), T.VIEWS.progress(), profil(), T.VIEWS.home(), T.liftGoalsCard(), T.waterRow(T.dk()), T.mobWeekTxt(), T.recListHTML(''), T.shopTxt().replace(/<i>zz/g, ''), T.csvExport().replace(/<i>zz/g, ''), T.exGoalRow('Chest press'), ...T.mineRecs().map((r) => JSON.stringify(T.perPortion(r)))].join('');
       if (/<i>zz|NaN|\[object Object\]/.test(html.replace(/&lt;i&gt;zz/g, ''))) throw new Error('texte abîmé : ' + /[\s\S]{0,90}(<i>zz|NaN|\[object Object\])[\s\S]{0,30}/.exec(html)?.[0]);
       T.checkGoals(false); T.histMatch(T.S.sessions[0] || { name: 'x' }, 'a'); T.lastNote({ name: 'Push' });
     } catch (e) { throw new Error(`tirage ${i} : ${e.message}\n${(e.stack || '').split('\n')[1]}`); }
@@ -6505,7 +6497,7 @@ test('grossesse (v0.10.231) : poids d\'avant retrouvé dans les pesées, jamais 
   T.pregOf().w0 = 61; T.mamaSetDate(T.pregOf(), 'due', T.addDays(due, 3)); expect(T.pregOf().w0, 61);
   T.S.weights = [{ date: day(30), kg: 61 }]; expect(T.pregGain(), null, 'pesée d\'il y a un mois');
   // le Profil montre les calories de la grossesse, sans poids visé
-  T.UI.planOpen = true; const h = T.VIEWS.settings(); expect([/perdre du gras\./.test(h), h.includes(T.nf(T.mamaKcal())), /Appliquer/.test(h)], [false, true, false]); T.UI.planOpen = false;
+  const h = profil('goal'); expect([/perdre du gras\./.test(h), h.includes(T.nf(T.mamaKcal())), /Appliquer/.test(h)], [false, true, false]);
 });
 test('grossesse (v0.10.231) : déclarer ou quitter un mode ne rejuge pas les jours passés ; allaiter après un an', () => {
   T.S.settings.profile = { ...T.defaultProfile(), goal: 'fat', sex: 'f', age: 30, height: 165 }; Object.assign(T.S.settings, { goal: 'fat', kcal: 1500 }); T.S.weights = [{ date: T.dk(), kg: 60 }];
@@ -7062,13 +7054,13 @@ test('parcours (v0.10.245) : malade tout le temps possible, retour allégé, pla
     T.startSession(T.S.templates[0].id); let it = T.S.active.items[0]; expect([it.sets, it.w, it.reps, it.br], [2, 6, 10, 12]); it.setsDone = 2; it.log = [{ reps: 10, w: 6 }, { reps: 10, w: 6 }]; it.outcome = 'done'; T.finishSession(); const x = T.S.templates[0].exercises[0]; expect([x.w, x.reps, T.S.care.after], [6, 12, 1]);
     T.S.active = null; T.S.sessions[0].date = T.addDays(today, -20); T.S.sessions.length = 1; T.S.care = { after: 2 }; T.startSession(T.S.templates[0].id); expect(T.S.active.items[0].sets, 2, 'coupure et maladie'); T.S.active = null; T.S.care = undefined;
     // objectif ajusté d'après la balance : le Profil ne propose pas de revenir en arrière
-    T.S.weights = [{ date: today, kg: 58 }]; T.S.settings.kcal = 2350; T.S.settings.kcalBy = 2350; T.UI.planOpen = true; T.UI.tab = 'settings'; expect(/kcal-advised/.test(T.VIEWS.settings()), false); T.S.settings.kcalBy = undefined; expect(/kcal-advised/.test(T.VIEWS.settings()), true);
+    T.S.weights = [{ date: today, kg: 58 }]; T.S.settings.kcal = 2350; T.S.settings.kcalBy = 2350; T.UI.tab = 'settings'; expect(/kcal-advised/.test(profil('goal')), false); T.S.settings.kcalBy = undefined; expect(/kcal-advised/.test(profil('goal')), true);
     // semaine trop légère en prise de muscle : pas « Rien à changer »
     T.S.settings.goal = 'muscle'; T.S.settings.protein = 100; const F = { n: 4, goal: 4, foodDays: 7, kcal: 1723, aim: 2204, prot: 110 }; expect(/collation|kcal/.test(T.weekTip(F)), true); expect(/Rien à changer/.test(T.weekTip({ ...F, kcal: 2180 })), true);
     // ménopause : ni règles à ajouter ni grossesse ; un côté à la fois : c'est écrit
     T.S.cycle = { on: true, mode: 'meno' }; T.openCycle(); expect(/début de règles|Enceinte/.test(document.querySelector('#sheet-body').innerHTML), false);
     expect([T.perSide({ name: 'Step-up haltères' }), T.perSide({ name: 'Rowing haltère un bras' }), T.perSide({ name: 'Squat barre' })], ['par jambe', 'par bras', '']);
-  } finally { T.setS(JSON.parse(old)); T.UI.planOpen = false; [T.UI.tab, T.UI.foodDay] = ui; }
+  } finally { T.setS(JSON.parse(old)); [T.UI.tab, T.UI.foodDay] = ui; }
 });
 
 test('parcours cardio (v0.10.245) : paliers gardés, reprise après une coupure, un jour entre deux courses, arrêt sans échec', () => {
@@ -7597,13 +7589,13 @@ test('accueil et Profil plus simples (v0.10.262) : un seul conseil à la fois, M
     T.UI.heroTips = true; expect(n(T.VIEWS.home()) > 0, true, 'déplié'); T.UI.heroTips = false;
     T.S.care = { zones: [], sick: null, after: 0 }; const one = T.VIEWS.home(); expect(n(one), 1, 'un seul conseil');
   } finally { T.setS(JSON.parse(keep)); T.UI.heroTips = false; }
-  T.UI.planOpen = true; T.UI.planHand = false; const shut = T.VIEWS.settings(); T.UI.planHand = true; const open = T.VIEWS.settings(); T.UI.planOpen = T.UI.planHand = false;
+  const shut = profil('goal'), open = profil('hand');
   expect([shut.includes('data-setting="kcal"'), open.includes('data-setting="kcal"'), open.includes('data-setting="perWeek"')], [false, true, false], 'le rythme a son écran (v0.10.282) :');
-  const set = (k) => { T.UI.setOpen = k; const h = T.VIEWS.settings(); T.UI.setOpen = null; return h; };
+  const set = profil;
   expect(['theme', 'unit-set', 'waterOff', 'fx'].every((x) => set('general').includes(x)), true, 'affichage');
   expect(set('equip').includes('gear-open') && set('equip').includes('plan-place') && set('diet').includes('diet-set') && set('diet').includes('avoid-set'), true, 'matériel et régime à part (v0.10.263)');
   expect(['data-setting="sound"', 'gymVoice', 'data-setting="voice"', 'data-setting="notif"', 'data-setting="advanced"'].every((x) => set('session').includes(x)), true, 'séance');
-  expect(['learn-list', 'news-open', 'data-k="help"', 'data-action="days-open" data-rm="1"', 'data-k="cycle"'].every((x) => T.VIEWS.settings().includes(x)), true, 'rien de perdu');
+  expect(['learn-list', 'news-open', 'data-s="set-help"', 'data-action="days-open" data-rm="1"', 'data-s="set-cycle"'].every((x) => profil().includes(x)), true, 'rien de perdu');
 });
 
 atest('« À toi de jouer » (v0.10.264) : l\'ordre, trois lignes, une par ami, une fin, et rien qui presse au repos ou malade', async () => {
@@ -7865,7 +7857,7 @@ test('écrans (v0.10.266) : « L\'adapter » au bon nombre et jamais sur un prog
 test('portes et textes en listes (v0.10.266) : tout est traduit, aucune porte ne remet une page gardée en mémoire', () => {
   const en = (L) => [...new Set(L)].filter((x) => x && !T.DICT_EN[x] && /[a-zàâéèêîôûç]{3}/i.test(x));
   expect(en(T.SPOTS.flatMap((p) => [p[1], p[2]])).filter((x) => !['Cardio', 'Express'].includes(x)), [], 'loupe'); expect(en(T.NEWS.flatMap((n) => [n.t, n.d])), [], 'nouveautés'); expect(en(T.OTHERS.flatMap((o) => [o[2], o[3]])), [], 'autre séance'); expect(en(T.FAQ.flat()), [], 'questions');
-  const bad = []; for (const f of fs.readdirSync(path.join(root, 'js')).filter((x) => x.endsWith('.ts'))) fs.readFileSync(path.join(root, 'js', f), 'utf8').split('\n').forEach((l, i) => { if (/UI\.(setOpen|planOpen|progOpen|pTab|amisTab|badgesAll) = [^=]/.test(l) && /[^\w.]go\('/.test(l)) bad.push(`${f}:${i + 1}`); }); expect(bad, [], 'une rubrique précise s\'ouvre avec goTo');
+  const bad = []; for (const f of fs.readdirSync(path.join(root, 'js')).filter((x) => x.endsWith('.ts'))) fs.readFileSync(path.join(root, 'js', f), 'utf8').split('\n').forEach((l, i) => { if (/UI\.(sTab|trPart|pTab|amisTab|badgesAll) = [^=]/.test(l) && /[^\w.]go\('/.test(l)) bad.push(`${f}:${i + 1}`); }); expect(bad, [], 'une rubrique précise s\'ouvre avec goTo');
   for (const p of T.SPOTS) if (!T.ACTIONS[p[3]]) throw new Error(`loupe : ${p[3]} n'existe pas`);
   expect(/Ça fait mal/.test(fs.readFileSync(path.join(root, 'js/care.ts'), 'utf8')) && T.ACTIONS['goto-cycle-settings'] != null, true);
 });
@@ -8496,7 +8488,7 @@ test('mémoire d\'un affichage (v0.10.277) : mêmes écrans avec et sans, oubli�
   T.S.templates = ['A', 'B'].map((n) => ({ id: 't' + n, name: 'Full body ' + n, rotation: true, exercises: [ex({}), ex({ name: 'Presse à cuisses', w: 100 })] })); T.S.weights = [40, 20, 5, 0].map((n, i) => ({ date: day(n), kg: 80 + i / 2 }));
   T.S.sessions.forEach((s, i) => { s.tplId = 'tA'; s.results = [{ name: 'Chest press', w: 40 + i, reps: 10, sets: 3, outcome: 'done' }, { name: 'Presse à cuisses', w: 100, reps: 8 + (i % 4), sets: 3, outcome: i % 5 ? 'done' : 'fail' }]; });
   store.set(T.CLOUD_STORE, JSON.stringify({ session: { access: 'a', refresh: 'r', exp: Date.now() + 36e5, user: { id: 'u1' } }, profile: { id: 'u1', name: 'Tom', code: 'AB' }, queue: [], cache: { me: { id: 'u1' }, friends: [{ id: 'u2', name: 'Léa', status: 'friend', since: new Date(Date.now() - 9e9).toISOString(), sum: { wk: [1, 3, 3], pw: 3, w0: +T.weekStart(today).replace(/-/g, ''), total: 9, last: day(1) } }], feed: [{ id: 5, user_id: 'u2', kind: 'session', created_at: new Date().toISOString(), data: { n: 'Push', min: 40 } }], cheers: [], comments: [], nudges: [], challenges: [], members: [], guilds: [], gfeed: [], gmembers: [], at: Date.now() } }));
-  const views = { home: () => T.VIEWS.home(), amis: () => T.VIEWS.friends(), defis: () => { T.UI.amisTab = 'challenges'; const h = T.VIEWS.friends(); T.UI.amisTab = 'feed'; return h; }, force: () => T.strengthTab(), activite: () => { T.UI.pTab = 'activity'; return T.VIEWS.progress(); }, profil: () => T.VIEWS.settings(), cloche: () => T.bellHTML() };
+  const views = { home: () => T.VIEWS.home(), amis: () => T.VIEWS.friends(), defis: () => { T.UI.amisTab = 'challenges'; const h = T.VIEWS.friends(); T.UI.amisTab = 'feed'; return h; }, force: () => T.strengthTab(), activite: () => { T.UI.pTab = 'activity'; return T.VIEWS.progress(); }, profil: () => profil(), cloche: () => T.bellHTML() };
   for (const [k, f] of Object.entries(views)) { f(); const a = f(); let b; T.duringRender(() => { b = f(); }); if (a !== b) { const i = [...a].findIndex((c, j) => c !== b[j]); throw new Error(`${k} : « ${a.slice(i - 40, i + 60)} » / « ${b.slice(i - 40, i + 60)} »`); } }
   const up = JSON.stringify(T.upcoming(6)), wl = JSON.stringify(T.weekLog(T.addDays(today, 3)));
   T.duringRender(() => { T.weekLog(); T.exHistory('Chest press'); expect(JSON.stringify(T.upcoming(6)), up, 'simulation :'); expect(JSON.stringify(T.weekLog(T.addDays(today, 3))), wl, 'rien de la simulation ne reste :');
@@ -8536,7 +8528,7 @@ test('ancien programme (v0.10.278) : un appui pour y revenir, avec son nombre de
   expect([T.oldProg().map((t) => t.id), T.S.settings.perWeek], [['tA', 'tB', 'tC'], Math.min(7, n + 1)]); const now = rot();
   const undo = T.swapProg(); expect([rot(), T.S.settings.perWeek, T.oldProg().map((t) => t.id).sort(), T.tplById('cd').rotation], [['tA', 'tB', 'tC'], 3, [...now].sort(), true]); undo(); expect(rot(), now);
   T.S.templates = T.S.templates.filter((t) => t.id !== 'tB'); expect(T.oldProg().length, 2, 'une séance supprimée entre-temps :'); r.undo(); expect(T.S.settings.prevProg, undefined);
-  expect(T.sanitize({ settings: { prevProg: { ids: 'x' } } }).settings.prevProg, undefined); T.UI.progOpen = true; T.takeProg(id); const h = T.VIEWS.settings(); expect([/prog-back/.test(h), /Autres séances · 2/.test(h), h.indexOf('data-id="tA"')], [true, true, -1]); T.UI.progOpen = false;
+  expect(T.sanitize({ settings: { prevProg: { ids: 'x' } } }).settings.prevProg, undefined); T.UI.trPart = 0; T.takeProg(id); const h = T.VIEWS.train(); expect([/prog-back/.test(h), /tpl-edit" data-id="tA"/.test(h)], [true, true]);
 });
 
 // v0.10.278 · relecture : ne rien perdre, ni une séance, ni une charge
@@ -8545,7 +8537,7 @@ const j278 = (x) => JSON.parse(JSON.stringify(x)), hl278 = (o = {}) => ({ id: 'H
 const on278 = (base, fn) => { T.S = j278(base); fn(); return j278(T.S); }, sync278 = (b, l, r) => T.oneProgram(b, l, r, T.merge3(b, l, r, 'local')), rot278 = (d) => d.templates.filter((t) => t.rotation).map((t) => t.name);
 const redo278 = (o = {}) => T.applyPlan({ ...T.profileOf(), ...o }, null, null, null, {});
 test('« Modifier cette séance » (v0.10.278, relecture) : l\'éditeur de cette séance s\'ouvre, pas la liste', () => {
-  prog278(); T.UI.tab = 'home'; T.ACTIONS['tpl-edit']({ dataset: { id: 'tB' } }); expect([T.UI.tab, T.UI.editTpl, T.UI.backTab], ['settings', 'tB', 'home']); T.UI.editTpl = null; T.UI.tab = 'home'; T.UI.progOpen = false;
+  prog278(); T.UI.tab = 'home'; T.ACTIONS['tpl-edit']({ dataset: { id: 'tB' } }); expect([T.UI.tab, T.UI.editTpl, T.UI.edFrom], ['train', 'tB', 'home']); T.ACTIONS['edit-tpl']({ dataset: { id: '' } }); expect([T.UI.tab, T.UI.editTpl], ['home', null], 'Retour ramène d\'où l\'on vient :');
 });
 test('rien à tour de rôle (v0.10.278, relecture) : toutes mes séances se voient avant Express ; Express seule n\'est pas un programme', () => {
   box278((box) => { prog278(); for (const t of T.S.templates) t.rotation = false; const h = T.trainHTML(0); expect([/<details class="lr-more/.test(h), h.indexOf('Full body A') > 0 && h.indexOf('Full body A') < h.indexOf('Express')], [false, true]); expect(/Express[^/]*<span class="pill green"/.test(h), false, 'Express conseillée :'); });
@@ -8976,14 +8968,14 @@ test('Mes jours et rappels (v0.10.282) : un seul endroit, aucun jour allumé san
   st.remind = { days: [1, 3, 5], time: '18:00', weigh: '' }; expect([on(sheet(true)), /En faire tes jours/.test(sheet(false)), T.myDays()], [0, false, null], 'jours proposés d\'office avant, jamais confirmés :');
   st.remind.sent = true; h = sheet(false); expect([on(h), /lun, mer, ven/.test(h), /En faire tes jours/.test(h)], [0, true, true], 'déjà dans l\'agenda :'); T.ACTIONS['days-keep'](); expect([T.myDays(), on(sheet(false))], [[1, 3, 5], 3]);
   T.ACTIONS['remind-ics'](); expect([st.remind.sent, st.remind.sentKey], [true, '1,3,5|18:00|']); expect(/dans ton agenda/.test(sheet(false)), true); st.remind.time = '19:00'; expect([/dans ton agenda/.test(sheet(false)), /Mettre à jour mon agenda/.test(sheet(true))], [false, true], 'heure changée : à renvoyer :');
-  expect([/data-action="days-open" data-rm="1"/.test(T.VIEWS.settings()), /data-k="remind"/.test(T.VIEWS.settings()), T.daysSum()], [true, false, 'lun, mer, ven'], 'plus la bonne heure dans l\'agenda :'); st.remind.time = '18:00'; expect(T.daysSum(), 'lun, mer, ven · dans ton agenda'); T.UI.daysRm = false; delete st.remind;
+  expect([/data-action="days-open" data-rm="1"/.test(profil('set')), /data-k="remind"/.test(profil('set')), T.daysSum()], [true, false, 'lun, mer, ven'], 'plus la bonne heure dans l\'agenda :'); st.remind.time = '18:00'; expect(T.daysSum(), 'lun, mer, ven · dans ton agenda'); T.UI.daysRm = false; delete st.remind;
 });
 test('« Pas au top, ou pas le temps ? » (v0.10.282) : les choix d\'abord, les questions si on hésite', () => {
   prog278(); T.UI.feel = null; const t = T.S.templates.find((x) => x.rotation); T.openFeel(t.id); const a = T.feelHTML(), n = (h) => (h.match(/<button/g) || []).length; expect([n(a), /feel-set/.test(a), /data-v="short"/.test(a), /feel-help/.test(a), /feel-sick/.test(a)], [6, false, true, true, true]);
   T.ACTIONS['feel-help'](); expect(/feel-set/.test(T.feelHTML()), true); T.ACTIONS['feel-set']({ dataset: { k: 'e', v: '2' } }); T.openFeel(t.id); expect([T.UI.feel.view, /conseillée/.test(T.feelHTML())], ['help', true], 'déjà répondu aujourd\'hui : les réponses restent :'); T.UI.feel = null;
 });
 test('Profil (v0.10.282) : le cycle ne s\'affiche pas à un homme, sauf s\'il s\'en sert ou le cherche ; une copie manquante se voit', () => {
-  const p = T.S.settings.profile; T.S.cycle = { on: false }; T.S.settings.profile = { ...(p || {}), sex: 'm' }; T.UI.setOpen = null; const h = () => /data-k="cycle"/.test(T.VIEWS.settings()); const a = h(); T.UI.setOpen = 'cycle'; const b = h(); T.UI.setOpen = null; T.S.settings.profile.sex = null; const c = h(); T.S.settings.profile = p; expect([a, b, c], [false, true, true]);
+  const p = T.S.settings.profile; T.S.cycle = { on: false }; T.S.settings.profile = { ...(p || {}), sex: 'm' }; const h = () => /data-s="set-cycle"/.test(profil('set')); const a = h(), b = T.SUBS['set-cycle'][2]().length > 200; T.S.settings.profile.sex = null; const c = h(); T.S.settings.profile = p; expect([a, b, c], [false, true, true]);
   T.S.sessions = [1, 2, 3].map((i) => ({ id: `s${i}`, date: day(i), name: 'A', results: [] })); T.S.lastBackup = null; T.S.owner = undefined; cloudReset(); expect(/aucune copie/.test(T.accountSummary()), true); T.S.lastBackup = day(1); expect(/aucune copie/.test(T.accountSummary()), false); T.S.lastBackup = null;
 });
 
@@ -9502,14 +9494,14 @@ const focus285 = (fn) => {
   els.vue = el('vue', { childNodes: [], querySelectorAll: () => [], querySelector: (q) => { const m = /data-id="([^"]*)"/.exec(q), a = /data-action="([^"]*)"/.exec(q); return a && new RegExp(`data-action="${a[1]}"${m ? `[^>]*data-id="${m[1]}"` : ''}`).test(els.vue.innerHTML || '') ? bouton(a[1], { id: m?.[1] || '' }) : null; } }); els.titre = el('titre'); els.feuille = el('feuille', { hidden: true }); els.club = el('club', { tagName: 'H2' });
   const q = (s) => (s === '#view' ? els.vue : s === '#title' ? els.titre : s === '#sheet' ? els.feuille : /cl-hero/.test(s) ? (/cl-hero/.test(els.vue.innerHTML || '') ? els.club : null) : /#flow|#restbig|#celebrate|session-head/.test(s) ? null : stub);
   ctx.CSS ||= { escape: (x) => x }; ctx.document = new Proxy(stub, { get: (t, k) => (k === 'querySelector' ? q : k === 'activeElement' ? active : k === 'body' ? body : k === 'createElement' ? () => (els.cree = { tagName: 'BUTTON', closest: () => null, hasAttribute: () => false, remove() { if (active === els.cree) active = body; } }) : k === Symbol.toPrimitive ? () => '' : stub), set: () => true });
-  try { fn({ log, els, to: (x) => { active = x || body; }, press: (a, data) => { active = bouton(a, data); }, last: () => { const x = log.at(-1); log.length = 0; return x; } }); } finally { ctx.document = d; T.UI.tab = 'home'; T.UI.editTpl = null; T.UI.club = null; T.UI.progOpen = false; }
+  try { fn({ log, els, to: (x) => { active = x || body; }, press: (a, data) => { active = bouton(a, data); }, last: () => { const x = log.at(-1); log.length = 0; return x; } }); } finally { ctx.document = d; T.UI.tab = 'home'; T.UI.editTpl = null; T.UI.club = null; }
 };
 test('focus (v0.10.287) : ouvrir une séance dans l\'éditeur ou un club va au titre, revenir va au bouton d\'où l\'on vient ; jamais pris à une saisie', () => {
-  prog278(); T.UI.tab = 'settings'; T.UI.progOpen = true; focus285(({ press, last, els, log, to }) => {
-    T.render(); last(); press('edit-tpl', { id: 'tB' }); T.ACTIONS['edit-tpl']({ dataset: { id: 'tB' } }); expect([last(), els.titre.attrs['aria-label']], ['titre', 'Modifier «\u00a0Full body B\u00a0»']);
-    press('edit-tpl', { id: '' }); T.ACTIONS['edit-tpl']({ dataset: { id: '' } }); expect([last(), els.titre.attrs['aria-label']], ['edit-tpl:tB', undefined]);
-    press('edit-tpl', { id: 'tB' }); T.ACTIONS['edit-tpl']({ dataset: { id: 'tB' } }); expect(last(), 'titre', 'rouvrir la même séance : son titre, pas son bouton « Retour » :'); T.ACTIONS['edit-tpl']({ dataset: { id: '' } }); log.length = 0;
-    to(null); T.render(); expect(log, [], 'rien n\'avait le focus : rien ne bouge :'); to({ tagName: 'INPUT', closest: () => null }); T.ACTIONS['edit-tpl']({ dataset: { id: 'tB' } }); expect(log, [], 'saisie en cours ailleurs : elle garde le focus :');
+  prog278(); T.UI.tab = 'train'; T.UI.trPart = 0; focus285(({ press, last, els, log, to }) => {
+    T.render(); last(); press('tpl-edit', { id: 'tB' }); T.ACTIONS['tpl-edit']({ dataset: { id: 'tB' } }); expect([last(), els.titre.attrs['aria-label']], ['titre', 'Modifier «\u00a0Full body B\u00a0»']);
+    press('edit-tpl', { id: '' }); T.ACTIONS['edit-tpl']({ dataset: { id: '' } }); expect([last(), els.titre.attrs['aria-label']], ['tpl-edit:tB', undefined]);
+    press('tpl-edit', { id: 'tB' }); T.ACTIONS['tpl-edit']({ dataset: { id: 'tB' } }); expect(last(), 'titre', 'rouvrir la même séance : son titre, pas son bouton « Retour » :'); T.ACTIONS['edit-tpl']({ dataset: { id: '' } }); log.length = 0;
+    to(null); T.render(); expect(log, [], 'rien n\'avait le focus : rien ne bouge :'); to({ tagName: 'INPUT', closest: () => null }); T.ACTIONS['tpl-edit']({ dataset: { id: 'tB' } }); expect(log, [], 'saisie en cours ailleurs : elle garde le focus :');
   });
   const tab = T.UI.amisTab; cloudConf(); signedIn({ profile: { id: 'me', name: 'Léa', code: 'ABCD2345' }, cache: { friends: [], names: {}, feed: [], cheers: [], nudges: [], challenges: [], members: [], comments: [], guilds: [{ id: 'g1', name: 'Midi', code: 'CLUB2345', owner: 'me', color: 0 }], gmembers: [{ guild_id: 'g1', user_id: 'me', role: 'owner' }] } });
   // feuille ouverte par un bouton qui n'est plus là quand elle se ferme (« Faire l'exercice suivant »)
@@ -10143,7 +10135,7 @@ test('premiers jours (v0.10.301) : sans pesée, une phrase et la pesée ; sans p
   expect([/Pas encore de pesée/.test(h), /–<small>kg/.test(h), /0 kg sur/.test(h), /wc-main[^>]*data-action="weigh"/.test(h)], [true, false, false, true]);
   expect([/Pas encore de pesée/.test(b), /ch-weight/.test(b), /data-action="weigh"/.test(b)], [true, false, true]);
   T.S.weights = [{ date: T.dk(), kg: 76 }]; expect([/ch-weight/.test(T.bodyTab()), /Pas encore de pesée/.test(T.VIEWS.home())], [true, false]);
-  T.S.templates = []; expect([/à créer/.test(T.VIEWS.home()), /0 séance · </.test(T.VIEWS.settings()), /Aucune séance pour l'instant/.test(T.VIEWS.settings())], [true, false, true]);
+  T.S.templates = []; expect([/à créer/.test(T.VIEWS.home()), /0 séance · </.test(profil('me')), /Aucune séance pour l'instant/.test(profil('me'))], [true, false, true]);
 });
 
 test('version douce (v0.10.301) : cardio au palier du dessous, une marche au premier palier ou avant un effort intense ; la carte montre ce qui s\'ouvrira', () => {
@@ -10189,8 +10181,8 @@ test('Entraînement (v0.10.336) : chaque séance s\'ouvre et se lance, les objet
 test('Entraînement (v0.10.336, relecture) : l\'anneau « Séance » ouvre mes séances, le retour de l\'éditeur ne traîne pas, la séance fatiguée n\'a pas le bouton fort, sa note reste sur la carte', () => {
   prog278(); T.S.care = undefined; T.S.cycle = { on: false }; T.S.active = null; const el = (d) => ({ dataset: d }), id = T.S.templates[0].id;
   T.S.templates.forEach((t) => { t.rotation = false; }); sheet288(() => T.ACTIONS['hero-open']()); expect([T.UI.tab, T.UI.trPart], ['train', 0], 'anneau :');
-  sheet288(() => T.ACTIONS['tpl-edit'](el({ id }))); expect([T.UI.tab, T.UI.edFrom], ['settings', 'train']); sheet288(() => T.ACTIONS['edit-tpl'](el({ id: '' }))); expect([T.UI.tab, T.UI.trPart, T.UI.editTpl], ['train', 0, null], 'retour :');
-  sheet288(() => { T.ACTIONS['tpl-edit'](el({ id })); T.go('food'); T.go('settings'); T.ACTIONS['tpl-edit'](el({ id })); T.ACTIONS['edit-tpl'](el({ id: '' })); }); expect([T.UI.tab, T.UI.edFrom], ['settings', ''], 'depuis le Profil :'); T.UI.tab = 'home';
+  sheet288(() => T.ACTIONS['tpl-edit'](el({ id }))); expect([T.UI.tab, T.UI.edFrom], ['train', '']); sheet288(() => T.ACTIONS['edit-tpl'](el({ id: '' }))); expect([T.UI.tab, T.UI.trPart, T.UI.editTpl], ['train', 0, null], 'retour :');
+  sheet288(() => { T.ACTIONS['tpl-edit'](el({ id })); T.go('food'); T.go('settings'); T.ACTIONS['tpl-edit'](el({ id })); T.ACTIONS['edit-tpl'](el({ id: '' })); }); expect([T.UI.tab, T.UI.edFrom, T.UI.editTpl], ['settings', '', null], 'depuis le Profil :'); T.UI.tab = 'home';
   prog278(); T.S.settings.days = undefined; const nx = T.nextTemplate(); T.S.sessions = [{ id: 'm', date: day(1), tplId: 'zz', name: 'Autre', duration: 3000, end: Date.now() - 5 * 36e5, results: nx.exercises.map((x) => ({ name: x.name, sets: 3, reps: 10, w: 40, outcome: 'done' })) }];
   const tired = T.tplFatigue(nx).tired.length > 0, row = T.trainHTML(0).split('data-row="').find((x) => x.startsWith(nx.id)), h = T.VIEWS.home(), off = ['rest', 'done'].includes(T.dayPlan()?.k); expect([tired, /tr-go main/.test(row)], [true, false]); if (!off) expect(h.indexOf('rec-note tired') > 0 && h.indexOf('rec-note tired') < h.indexOf('hero-go'), true, 'note :'); prog278();
 });
@@ -11293,7 +11285,7 @@ test('vraie dépense, relecture (v0.10.311) : « Mon objectif » dit quand sa fo
   expect(vs({ burn: 3300, eat: () => 2500, kcal: 2500 }), [true, true, false], 'dépense plus, la formule dit de baisser :'); expect(vs({ burn: 3300, eat: () => 2100, kcal: 2100 }), [true, false, false], 'dépense plus, objectif déjà bas :');
   expect(vs({ burn: 2600, eat: () => 2000, kcal: 2000 }), [false, false, false], 'd\'accord :'); expect(vs({ burn: 3300, eat: () => 2500, kcal: 2500 }, false), [false, false, false], 'sans Stedy+, aucun chiffre :');
   expect(vs({ burn: 1900, eat: () => 2000, kcal: 2000, w: 56, goal: 'muscle' })[2], false, 'maigre :'); expect(vs({ burn: 1900, eat: () => 2000, kcal: 2100, w: 75, prof: { age: 72 } })[2], false, '72 ans :'); expect(vs({ burn: 3300, eat: () => 2500, kcal: 2500, prof: { age: 16 } }), [false, false, false], '16 ans :');
-  R311.put({ burn: 3300, eat: () => 2500, kcal: 2500 }); T.S.settings.plus = { on: true }; T.UI.planOpen = true; try { expect(T.VIEWS.settings().includes('Inutile de baisser'), true, 'à l\'écran :'); } finally { T.UI.planOpen = false; }
+  R311.put({ burn: 3300, eat: () => 2500, kcal: 2500 }); T.S.settings.plus = { on: true }; expect(profil('goal').includes('Inutile de baisser'), true, 'à l\'écran :');
 });
 
 test('cycle de progression, relecture (v0.10.311) : enceinte ou en reprise, ni lancement ni Stedy+ proposés ; un cycle déjà lancé reste affiché', () => {
@@ -13733,12 +13725,12 @@ test('vraie dépense offerte (v0.10.321, relecture) : changer d\'objectif ne bou
 
 /* ---------- Retours du propriétaire (v0.10.322) ---------- */
 test('Stedy+ à sa place (v0.10.322) : la carte est en haut du Profil en gratuit et pendant l\'essai, tout en bas une fois abonné ; les jours offerts sont à côté du nom', () => smKeepS(() => {
-  const vu = (plus) => { smGym({ plus }); T.UI.progOpen = true; const h = T.VIEWS.settings(), at = (x) => h.indexOf(x); return [(h.match(/plus-card/g) || []).length, at('plus-card') < at('prog-card'), at('plus-card') > at('news-open'), /p-id.*?fp-sign (\w+) still/.exec(h)?.[1]]; };
+  const vu = (plus) => { smGym({ plus }); const h = profil('me'), at = (x) => h.indexOf(x); return [(h.match(/plus-card/g) || []).length, at('plus-card') < at('prog-go'), at('plus-card') > at('news-open'), /p-id.*?fp-sign (\w+) still/.exec(h)?.[1]]; };
   expect([vu(LOCK()), vu(over(9)), vu(ON315())], [[1, true, false, undefined], [1, true, false, 'trial'], [1, false, true, undefined]]);
 }));
 test('Mon programme et Mon objectif (v0.10.322) : « Refaire mon programme » est aux deux endroits ; Aperçu, Partager et Modifier ne sont plus sur la même ligne', () => smKeepS(() => {
-  smGym({ plus: LOCK() }); const n = (o, x) => { Object.assign(T.UI, { progOpen: false, planOpen: false, ...o }); return (T.VIEWS.settings().match(x) || []).length; }; expect([n({}, /ob-replay/g), n({ progOpen: true }, /ob-replay/g), n({ planOpen: true }, /ob-replay/g)], [0, 1, 1]);
-  T.UI.planOpen = false; const h = T.VIEWS.settings(); expect([/class="p-edit"/.test(h), /class="me-ib"[^>]*data-action="profile-card" aria-label="Partager"/.test(h), /me-edit" data-action="prof-edit">Modifier le profil/.test(h)], [false, true, true]);
+  smGym({ plus: LOCK() }); const n = (k) => (profil(k).match(/ob-replay/g) || []).length; expect([n('me'), n('goal'), n('set')], [0, 1, 0]);
+  const h = T.VIEWS.settings(); expect([/class="p-edit"/.test(h), /class="me-ib"[^>]*data-action="profile-card" aria-label="Partager"/.test(h), /me-edit" data-action="prof-edit">Modifier le profil/.test(h)], [false, true, true]);
 }));
 
 /* ---------- v0.10.325 · la course après 30 min et les techniques avancées ---------- */

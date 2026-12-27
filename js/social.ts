@@ -8,10 +8,11 @@ import { avatar, weeksOf } from './amis.ts';
 import { openCard } from './cardsLazy.ts';
 import { cloudCache, cloudPushChallenge, cloudPut, cloudQueue, cloudState, cloudUser } from './cloud.ts';
 import { onlineClubInvite } from './clubs.ts';
-import { $, addDays, barOf, barW, timed, daysBetween, dk, esc, exName, fmtDate, fromKey, fromKg, kg, newExercise, norm, round1, S, save, smooth, toKg, U, UI, uid, alignLoads, weekStart, perWeekAt, dayN, ld, pct } from './core.ts';
+import { $, addDays, barOf, barW, timed, daysBetween, dk, esc, exName, fmtDate, fromKey, fromKg, kg, newExercise, norm, round1, S, save, toKg, U, UI, uid, alignLoads, weekStart, perWeekAt, dayN, ld, pct } from './core.ts';
 import { nameOf, onlineInvite, teamTotal, friendsOnly, idleDays } from './friends.ts';
 import { friendLv, levelForFriends, lvEmblem, lvLabel } from './level.ts';
-import { goTo } from './main.ts';
+import { edOpen, goTo } from './main.ts';
+import { openTrain } from './train.ts';
 import { qrSvg } from './qr.ts';
 import { countedActDays, weekLog } from './rank.ts';
 import { render } from './render.ts';
@@ -812,11 +813,11 @@ export const ACTIONS_SOCIAL = {
     if (!t) return;
     closeSheet();
     if (t.all) {   // programme : la liste des séances, ouverte, pour les mettre dans la rotation
-      if (!inSess()) { UI.tab = 'settings'; UI.editTpl = null; UI.progOpen = true; render(true, 'fwd'); setTimeout(() => $('#view .prog-card')?.scrollIntoView({ block: 'start', behavior: smooth() }), 120); }
+      openTrain(0);
       toast(t.asMine ? tr('Nouveau programme : tes anciennes séances restent dans la liste') : tr('{n} séances ajoutées dans « Autres séances »', { n: t.all.length }), () => { undoAccept(t); if (!inSess()) render(); });
       return;
     }
-    if (!inSess()) { UI.tab = 'settings'; UI.edFrom = ''; UI.editTpl = t.id; UI.openX = null; render(true, 'fwd'); }
+    if (!inSess()) { UI.editTpl = null; UI.tab = 'train'; edOpen(t.id); }
     toast(tr('Séance ajoutée dans « Autres séances »'), () => { undoAccept(t); if (!inSess()) render(); });
   },
   'prog-share': () => {
