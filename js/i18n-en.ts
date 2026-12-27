@@ -1678,6 +1678,9 @@ export default {
   'Ton coach de salle': 'Your gym coach',
   '{n} semaines d\'affilée': '{n} weeks in a row',
   'exercices': 'exercises',
+  // Mannequin (0.10.344)
+  'Ralenti': 'Slow',
+  // Mannequin (0.10.344)
   // Nouveautés (0.10.344)
   'Règle ta séance avec − et +': 'Adjust your workout with − and +',
   'Une seule liste, et chaque exercice se règle d\'un geste. Pour en ajouter un, choisis le muscle en images.': 'One list, and each exercise is adjusted in one tap. To add one, pick the muscle from pictures.',

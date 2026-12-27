@@ -29,7 +29,7 @@ import type { State, UiState } from './types.ts';
 
 export const KEY = 'forme.v3';
 /** Version de l'app, affichée en bas du Profil : majeure.mineure.correctif (à monter à chaque mise en ligne ; la construction en tire la VERSION du service worker). */
-export const APP_VERSION = '0.10.343';
+export const APP_VERSION = '0.10.344';
 export const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 
 /** Premier élément qui correspond (typé comme un champ : value, checked, dataset… sont disponibles). */
@@ -612,7 +612,7 @@ export function exListHTML(q = '') {
   const row = ([n, , , , , e]) => { const has = inTpl.has(norm(n)), st = exerciseSetup(n);
     // v0.10.46 · à côté de chaque exercice, « Bien faire » : consignes et schéma avant de l'ajouter
     return `<div class="ex-pick-row"><button class="food-row ${has ? 'has' : ''}" data-action="${look ? 'ex-sheet' : 'x-pick'}" data-name="${esc(n)}">${demoSlot(n)}<span class="grow"><b>${esc(tr(n))}</b><br>
-          <span class="small muted">${has ? tr('déjà dans la séance') : `${equipTxt(e)} · ${st.w ? `${kg(st.w)}\u00a0${U()}` : `${st.min}-${st.max}\u00a0${/\(secondes/.test(n) ? 's' : /\(pas\)/.test(n) ? tr('pas') : 'reps'}`}`}</span></span>${ic(has ? 'check' : look ? 'chevR' : 'plus')}</button>${look ? '' : `
+          <span class="small muted">${has ? tr('déjà dans la séance') : `${equipTxt(e)} · ${st.w ? `${kg(st.w)}\u00a0${U()}` : `<span class="nw">${st.min}-${st.max}\u00a0${/\(secondes/.test(n) ? 's' : /\(pas\)/.test(n) ? tr('pas') : 'reps'}</span>`}`}</span></span>${ic(has ? 'check' : look ? 'chevR' : 'plus')}</button>${look ? '' : `
           <button class="ex-peek" data-action="ex-peek" data-name="${esc(n)}" aria-label="${esc(tr('Bien faire : {x}', { x: tr(n) }))}">${ic('info')}</button>`}</div>`; };
   // v0.10.278 : ce qu'on vient d'ajouter reste à sa place dans « Récents », coché (la ligne partait : le deuxième appui tombait sur la suivante)
   const old = new Set([...inTpl].filter((n) => UI.pickFor != null || !(tplById(UI.editTpl)?.exercises || []).some((x) => UI.picked?.includes(x.id) && norm(x.name) === n)));

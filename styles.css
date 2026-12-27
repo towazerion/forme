@@ -5089,3 +5089,5 @@ button.st-more { margin-top: 8px; gap: 4px; } .st-more .ic { width: 15px; height
 .x-list .xhead { padding: 9px 0; } .am-seen { margin: 14px 0 10px; } .turn .xacts button { min-height: 44px; } button.ex-eq { min-height: 44px; }
 .sheet-panel:has(#ex-list) { height: calc(100dvh - 64px); }   /* filtrer ne fait plus sauter la fenêtre */
 .ex-flat .food-row[data-action="ex-sheet"] > .ic { width: 18px; height: 18px; color: var(--faint); }
+.ex-flat .ex-mini.d3-th { width: 64px; height: 64px; margin: -2px 0; background: none; } .ex-mini.d3-th { background: none; }
+.ex-flat .nw { white-space: nowrap; } .ex-flat .ex-mini:not(.d3-th) { margin: 0 4px; } #sheet-body .d3.free ~ .ex-mus { margin-bottom: 10px; }

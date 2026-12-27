@@ -18,7 +18,7 @@ import { cloudPut, cloudState, cloudUser } from './cloud.ts';
 import { sessOf, MUSCLES, bodySvg, catalogOf, muscleColor, timed, $, addDays, avg7, BU, bwN, daysBetween, dec, distT, distV, dk, DU, esc, fmtDate, fmtMin, foodStatus, fromKey, groupOf, kg, LB, LEN, lenK, lenV, muscleBadge, norm, num, progressList, round1, S, save, stagnation, targetAt, U, UI, weekStart, weightStatus, weightTxt, bwv, actsOf, glue, ld, clockT, topW, ALSO, shortGroup } from './core.ts';
 import { PHASES, cycleDay, cycleTracks, cycleUsual, cycleWater } from './cycle.ts';
 import { demoSvg } from './demo.ts';
-import { has3d, sess3d, sides3d, slot3d } from './demo3d.ts';
+import { has3d, sides3d, slot3d } from './demo3d.ts';
 import { howtoHTML } from './howto.ts';
 import { glassSlot } from './home.ts';
 import { levelLine } from './level.ts';
@@ -566,8 +566,8 @@ export function musclesFig(name) {
   const say = [tr(shortGroup(m.main)), ...m.help.map((h) => tr(shortGroup(h)).toLowerCase())];
   return `<figure class="ex-mus"><div>${bodySvg('f', c.f)}${bodySvg('b', c.b)}</div><figcaption><b>${esc(say[0])}</b>${say.length > 1 ? `<br>${esc(tr('avec {x}', { x: say.slice(1).join(', ') }))}` : ''}</figcaption></figure>`;
 }
-/** Démo et muscles côte à côte. */
-const topFig = (name) => { const d = demoSvg(name), m = musclesFig(name); return d && m ? `<div class="ex-top">${d}${m}</div>` : d || m; };
+/** Le mouvement en 3D et ses muscles ; sans 3D, le dessin et les muscles côte à côte. */
+const topFig = (name) => { if (has3d(name)) return `${slot3d(name, 'free')}${sides3d(name)}${musclesFig(name)}`; const d = demoSvg(name), m = musclesFig(name); return d && m ? `<div class="ex-top">${d}${m}</div>` : d || m; };
 /** v0.10.46 · « Bien faire » depuis la liste des exercices : schéma, consigne, erreurs, puis Ajouter ou revenir à la liste (recherche gardée). */
 export function openExPeek(name, q = '') {
   UI.peekQ = q;
@@ -596,7 +596,7 @@ export function openExSheet(name, how = false) {
     return `${same && r.log?.length ? `${sets.length} × ${sets[0].reps}${s}` : l}${loadTxt(r.w, lest || r.w < 0) ? ` · ${loadTxt(r.w, lest || r.w < 0)}` : ''}`;
   };
   const icon = { done: ic('check', 'ok'), easy: ic('plus', 'blue'), fail: ic('x', 'warn') };
-  const move = `${sess3d() && has3d(name) ? `${slot3d(name, 'free')}${sides3d(name)}${musclesFig(name)}` : topFig(name)}${cueOf(name) ? `<p class="ex-cue">${esc(tr(cueOf(name)))}</p>` : ''}${howtoHTML(name)}`, after = H.length >= 3 && !how;
+  const move = `${topFig(name)}${cueOf(name) ? `<p class="ex-cue">${esc(tr(cueOf(name)))}</p>` : ''}${howtoHTML(name)}`, after = H.length >= 3 && !how;
   // v0.10.299 : dès trois fois faites, seul ce qui est déjà noté reste en haut (réglage de la machine, objectif) ; ce qui reste à remplir passe après les chiffres
   const memoRow = `<button class="ex-memo" data-action="memo-edit" data-name="${esc(name)}">${ic('sliders')}<span class="grow">${memo ? esc(memo) : `<span class="muted">${tr('Noter mes réglages (siège, prise…)')}</span>`}</span>${ic('chevR', 'chev')}</button>`, crans = `${isStack(name) ? `<button class="ex-memo" data-action="steps-open" data-name="${esc(name)}">${ic('sliders')}<span class="grow">${stepsTxt(name) || `<span class="muted">${tr('Crans de cette machine')}</span>`}</span>${ic('chevR', 'chev')}</button>` : ''}`, goalRow = exGoalRow(name), hasGoal = /lg-open/.test(goalRow);
   const rowsTop = after ? (memo ? memoRow : '') + (hasGoal ? goalRow : '') : memoRow + crans + goalRow, rowsEnd = after ? (memo ? '' : memoRow) + crans + (hasGoal ? '' : goalRow) : '';

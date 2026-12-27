@@ -1,12 +1,11 @@
 /* Stedy · demo3d.ts (v0.10.330) : le mannequin 3D des démos, pendant la séance.
    Un seul canevas pour toute l'app : il se pose dans l'emplacement visible ([data-d3] : le lecteur, sinon la feuille, sinon l'écran) et y rejoue le mouvement.
    Le moteur et ses images (dossier corps/) se chargent à la première séance. Sans WebGL, sans démo 3D pour cet exercice, ou si quelque chose manque : le dessin d'avant reste. */
-import { MUSCLES, S, UI, catalogOf, esc, groupOf } from './core.ts';
+import { MUSCLES, S, catalogOf, esc, groupOf } from './core.ts';
 import { demoSvg, moveSvg } from './demo.ts';
 import { HUE } from './fx.ts';
 import { tr } from './i18n.ts';
 import { MOVES } from './mobdata.ts';
-import { inSess } from './pace.ts';
 
 /** Démos pas encore assez justes : le dessin les remplace. */
 export const NO3D = ['Pompes piquées mains surélevées', 'Boxe assise', 'Flexion du cou au disque', 'Extension du cou au disque'];
@@ -148,9 +147,7 @@ function thumbs() {
   if (document.querySelector('.d3-th:empty')) thWait = requestAnimationFrame(() => { thWait = 0; thumbs(); });
 }
 /** Face, profil, dos, lent : sous la démo de « Comment faire ». */
-export const sides3d = (name: string) => (has3d(name) ? `<div class="d3-sides">${[['f', 'Face'], ['p', 'Profil'], ['d', 'Dos'], ['l', 'Lent']].map(([k, t]) => `<button data-action="${k === 'l' ? 'd3-slow' : 'd3-side'}" data-k="${k}" aria-pressed="false">${tr(t)}</button>`).join('')}</div>` : '');
-/** « Comment faire » ouvert pendant la séance : le mannequin remplace le dessin. */
-export const sess3d = () => !!S.active && inSess() && !UI.summary;
+export const sides3d = (name: string) => (has3d(name) ? `<div class="d3-sides">${[['f', 'Face'], ['p', 'Profil'], ['d', 'Dos'], ['l', 'Ralenti']].map(([k, t]) => `<button data-action="${k === 'l' ? 'd3-slow' : 'd3-side'}" data-k="${k}" aria-pressed="false">${tr(t)}</button>`).join('')}</div>` : '');
 const YAW: Record<string, number> = { f: 0, p: Math.PI / 2, d: Math.PI };
 export const ACTIONS_3D: Record<string, (el: any) => any> = {
   'd3-side': (el) => { if (!H) return; const k = el.dataset.k, y = YAW[k]; D3.turn = y + Math.round((H.S.yaw - y) / (2 * Math.PI)) * 2 * Math.PI; side(k); if (still()) { H.S.yaw = D3.turn; D3.turn = null; paint(); } },

@@ -1,5 +1,6 @@
 import { tr } from './i18n.ts';
 import { catalogOf, esc, muscleColor } from './core.ts';
+import { has3d, place3d } from './demo3d.ts';
 import { FACE, fitPose, gearSvg, workSvg, type Kit, type P, type Pose } from './demogear.ts';
 import { LIB, MORE_DEMOS } from './library.ts';
 /* Stedy · demo.ts : petites démos animées des exercices (v0.9.73).
@@ -363,7 +364,7 @@ export const demoSlot = (name) => `<span class="ex-mini" data-demo="${esc(name)}
 let seen: any = null;
 export function fillDemos(root: any = typeof document !== 'undefined' ? document : null) {
   const L = root?.querySelectorAll?.('.ex-mini:empty') || []; if (!L.length) return;
-  const put = (e) => { e.innerHTML = demoSvg(e.dataset.demo, true).replace(/<figcaption>.*?<\/figcaption>/, ''); };
+  const put = (e) => { if (!e.closest('.po-rows') && has3d(e.dataset.demo)) { e.dataset.th = e.dataset.demo; e.classList.add('d3-th'); place3d(); return; } e.innerHTML = demoSvg(e.dataset.demo, true).replace(/<figcaption>.*?<\/figcaption>/, ''); };
   if (typeof IntersectionObserver !== 'function') { L.forEach(put); return; }
   seen?.disconnect(); seen = new IntersectionObserver((E) => { for (const x of E) if (x.isIntersecting) { seen.unobserve(x.target); put(x.target); } }, { rootMargin: '200px 0px' });
   L.forEach((e) => seen.observe(e));

@@ -3237,6 +3237,11 @@ test('programme (v0.10.343) : − et + vont de cran en cran, sans passer sous la
 test('programme (v0.10.343) : trois séances cardio identiques ont chacune leur ligne, pour les régler ou les supprimer', () => {
   const keep = JSON.stringify(T.S); try { T.S.templates = ['a', 'b', 'c'].map((id) => ({ id, name: 'Course', rotation: true, exercises: [], cardio: { track: 'run0', stage: 0 } })); T.UI.trPart = 0; T.UI.editTpl = null; expect((T.VIEWS.train().match(/class="tr-row"/g) || []).length, 3); } finally { T.setS(JSON.parse(keep)); }
 });
+test('fiche d\'un exercice (v0.10.344) : le mannequin 3D partout, le dessin seulement quand la 3D manque', () => {
+  const doc = globalThis.document, box = {}, mk = (q) => (box[q] ||= new Proxy({ innerHTML: '', textContent: '' }, { get: (o, k) => (k in o ? o[k] : stub), set: (o, k, v) => { o[k] = v; return true; } })); globalThis.document = new Proxy(stub, { get: (t, k) => (k === 'querySelector' ? mk : k === 'getElementById' ? (q) => mk('#' + q) : stub) });
+  try { const see = (n) => { T.openExPeek(n); return box['#sheet-body'].innerHTML; };
+  expect([/data-d3=/.test(see('Tirage prise serrée')), /data-d3=/.test(see('Boxe assise')), /ex-demo/.test(see('Boxe assise'))], [true, false, true]); } finally { globalThis.document = doc; }
+});
 test('Social (v0.9.83) : un seul Bravo, qui l\'a dit, et ses textes', () => {
   const c = lifeCache(), me = 'u1';
   const mineCard = T.postCard(c.feed[0], c, me), his = T.postCard(c.feed[1], c, me);

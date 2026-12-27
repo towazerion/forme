@@ -2,6 +2,7 @@
 
 La plus récente en haut. Le fonctionnement de l'app est décrit dans le [README](README.md).
 
+- **Le mannequin 3D dans tous les exercices (v0.10.344)** : Le choix d'un exercice montre des images 3D, et chaque fiche rejoue le mouvement en 3D : de face, de profil, de dos ou au ralenti, même hors séance.
 - **Une séance se règle avec − et + (v0.10.343)** : Une séance tient dans une seule liste, et chaque exercice se règle avec − et +. Le choix d'un exercice se fait par muscle, en images. Le fil des amis est plus court. Depuis la fiche d'un exercice, un appui mène à sa séance.
 - **Profil en trois parties (v0.10.342)** : Moi, Objectif, Réglages : ta carte ne change pas, et chaque réglage a sa page avec « Retour ». Le programme et le matériel sont dans Entraînement. « Retour » ramène là d'où l'on vient.
 - **Progrès plus court et plus clair (v0.10.341)** : Activité : ta régularité (séance ou autre activité), le mois en trois chiffres, tes trois dernières séances. Force : on choisit l'exercice d'une touche. Corps : la courbe, puis une ligne par sujet. Historique, bilans, pesées, mensurations et photos ont chacun leur page, avec « Retour ».
