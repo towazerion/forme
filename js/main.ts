@@ -72,7 +72,7 @@ import { weekSheet, PDB, PTABS, historyListHTML, PHOTOS, compressPhoto, isPhoto,
 import { ACTIONS_PUBLIC } from './public.ts';
 import { pauseOn, pauseSet } from './rank.ts';
 import { canRerender, countUp, fitTitle, landOn, render, repaintColors, switchPart, subNow, PAGES, SCROLL } from './render.ts';
-import { stepW, loadTxt, TECH_PLUS, CELEB, begun, chainOf, closeCeleb, finishSession, levelAfter, logOutcome, openMemo, openSetEdit, roundTo, sessionEnough, sessionItem, setEditHTML, setWeight, startFree, startSession, streak, streakAfter, takeSuggested, uniOf, upLoad, downLoad, freeVariant, partOf, startNow, settleItems, liveW, sugFor, deloadOn, dropNow, dropLine, addedNew, czKeep, failSays } from './session.ts';
+import { stepW, tplLoad, loadTxt, TECH_PLUS, CELEB, begun, chainOf, closeCeleb, finishSession, levelAfter, logOutcome, openMemo, openSetEdit, roundTo, sessionEnough, sessionItem, setEditHTML, setWeight, startFree, startSession, streak, streakAfter, takeSuggested, uniOf, upLoad, downLoad, freeVariant, partOf, startNow, settleItems, liveW, sugFor, deloadOn, dropNow, dropLine, addedNew, czKeep, failSays } from './session.ts';
 import { bugInfo, downloadReminders, xSummary, undoable } from './settings.ts';
 import { shareSend, shareSession } from './share.ts';
 import { ACTIONS_SOCIAL, handleIncoming, incomingFromUrl, social } from './social.ts';
@@ -440,7 +440,7 @@ function edBack() {
 /** Ouvre une page derrière son onglet (consts.ts › SUBS), d'où que l'on vienne. */
 export function subOpen(k: string) {
   const s = SUBS[k]; if (!s || inSess()) return; if (!$('#sheet').hidden) closeSheet();
-  if (!subNow()) UI.subFrom = UI.tab === s[0] ? '' : UI.tab;   // ouverte d'ailleurs (loupe, Entraînement…) : « Retour » y ramène
+  if (subNow()?.[0] !== s[0]) UI.subFrom = UI.tab === s[0] ? '' : UI.tab;   // ouverte d'ailleurs (loupe, Entraînement…) : « Retour » y ramène
   UI.editTpl = null; UI.edFrom = ''; UI.rank = false; UI.tab = s[0]; UI.sub = k; delete PAGES[`${s[0]}/${k}`]; delete (SCROLL as any)[`${s[0]}/${k}`]; render(true, 'fwd');
 }
 export function subBack() { UI.sub = ''; if (UI.subFrom) { UI.tab = UI.subFrom; delete PAGES[UI.tab]; UI.subFrom = ''; } render(true, 'back'); }
@@ -448,7 +448,7 @@ export function goTo(tab) { delete PAGES[tab]; if (tab === UI.tab && UI.sub) UI.
 export function go(tab) {
   // toucher l'onglet où l'on est déjà : retour en haut de l'écran
   if (tab === UI.tab && !UI.editTpl && !UI.rank && tab === 'friends' && UI.club) { ACTIONS['club-back'](); return; }   // v0.10.293 : dans un club, l'onglet Amis en sort
-  if (tab === UI.tab && !UI.editTpl && !UI.rank && UI.sub) return subBack();
+  if (tab === UI.tab && !UI.editTpl && !UI.rank && subNow()) { UI.sub = ''; UI.subFrom = ''; delete PAGES[tab]; return render(true, 'back'); }   // l'onglet mène à sa racine ; seul « Retour » ramène d'où l'on vient
   if (tab === UI.tab && !UI.editTpl && !UI.rank) { window.scrollTo({ top: 0, behavior: smooth() }); return; }
   const dir = tabRank(tab) >= tabRank(UI.tab) ? 'fwd' : 'back';
   if (tab === 'food' && UI.tab !== 'food') UI.foodDay = null;
@@ -949,7 +949,7 @@ export const ACTIONS = {
   'measure-del': () => { const k = UI.mDay || dk(), gone = S.measures.find((m) => m.date === k); S.measures = S.measures.filter((m) => m.date !== k); save(); closeSheet(); render(); toast(tr('Mesure supprimée'), () => { if (gone && !S.measures.some((m) => m.date === k)) S.measures = [...S.measures, gone].sort((a, b) => a.date.localeCompare(b.date)); save(); render(); }); },
   'measure-key': (el) => { UI.mKey = el.dataset.k; render(); },
   ptab: (el) => { buzz(6); switchPart(PTABS.some(([k]) => k === UI.pTab) ? UI.pTab : 'activity', el.dataset.t, () => { UI.pTab = el.dataset.t; }); },
-  'stat-pick': (el) => { if (el.dataset.name === UI.statEx) return; UI.statEx = el.dataset.name; buzz(6); render(); },
+  'stat-pick': (el) => { if (el.dataset.name === UI.statEx) return; UI.statEx = el.dataset.name; buzz(6); const at = document.querySelector('.st-ex')?.scrollLeft || 0; render(); const box = document.querySelector('.st-ex'); if (box) box.scrollLeft = at; },
   'me-part': (el) => { const v = el.dataset.t; buzz(6); switchPart(UI.sTab || 'me', v, () => { UI.sTab = v; }); },
   'my-ex': (el) => { UI.myEx = el.dataset.k; buzz(6); render(); },
   // bilan : semaine ou mois (v0.9.58) ; v0.9.78 : changé sur place, sans redessiner la page
@@ -1202,7 +1202,7 @@ export const ACTIONS = {
     setTrack(t, trackFor(act, t)); buzz(8); save(); render(); },
   'cd-track': (b) => { const t = tplById(UI.editTpl); if (!t?.cardio) return; const key = b.dataset.v, go = () => { setTrack(t, key); buzz(8); save(); render(); }; runOpen(key, t) ? go() : plusAsk('run', go); },
   'cd-stage': (b) => { const c = tplById(UI.editTpl)?.cardio; if (!c) return; c.stage = clampStage(c.track, c.stage + +b.dataset.d); c.ok = 0; c.bad = 0; if (c.top != null && c.stage > c.top) c.top = c.stage; buzz(8); save(); render(); },
-  'summary-close': () => { UI.summary = null; UI.tab = 'home'; render(true, 'zoom'); plusSoon('record'); },
+  'summary-close': () => { UI.summary = null; UI.tab = 'home'; UI.editTpl = null; UI.edFrom = ''; render(true, 'zoom'); plusSoon('record'); },
 
   weigh: () => {
     const W = weightStatus();
@@ -1292,8 +1292,9 @@ export const ACTIONS = {
     if (!confirm(tr('Supprimer la séance « {x} » ? L\'historique est conservé.', { x: tr(t.name) }))) return;
     S.templates = S.templates.filter((x) => x !== t); save(); edBack();
   },
+  'ex-eq': () => { UI.exEq = !UI.exEq; ACTIONS['ex-filt']({ dataset: { k: '' } }); },
   'ex-filt': (el) => {
-    if (el.dataset.k === '0') { UI.exE = ''; UI.exG = ''; } else UI[el.dataset.k] = el.dataset.v || '';
+    if (el.dataset.k === '0') { UI.exE = ''; UI.exG = ''; } else if (el.dataset.k) { UI[el.dataset.k] = el.dataset.v || ''; if (el.dataset.k === 'exE') UI.exEq = false; }
     buzz(6);
     const box = $('#ex-filts'), at = [...box.querySelectorAll('.ex-filt')].map((x: any) => x.scrollLeft);
     box.innerHTML = exFiltersHTML(); [...box.querySelectorAll('.ex-filt')].forEach((x: any, i) => { x.scrollLeft = at[i] || 0; });
@@ -1303,6 +1304,7 @@ export const ACTIONS = {
   // v0.10.278 : du bouton de l'accueil à la séance du jour, sans repasser par la liste
   // (sans go(), qui referme l'éditeur : on tombait sur la liste)
   'tpl-edit': (el) => { closeSheet(); edOpen(tplById(el.dataset.id) ? el.dataset.id : null); },
+  'x-in': (el) => { closeSheet(); if (!tplById(el.dataset.id)) return; edOpen(el.dataset.id); UI.openX = el.dataset.x; render(); setTimeout(() => document.querySelector('.xcard.open')?.scrollIntoView({ block: 'center' }), 80); },
   'tpl-turn': (el) => { const t = tplById(UI.editTpl); if (!t || !moveRotation(t, +el.dataset.d)) return; buzz(8); save(); render(); },
   // v0.10.327 : 3 fiches en gratuit (exceptions : plus.ts › roomPass)
   'cx-open': () => {
@@ -1360,7 +1362,18 @@ export const ACTIONS = {
   'x-del': (el) => { const a = tplById(UI.editTpl)?.exercises; if (!a) return; const i = xIndex(a, el); if (i < 0) return; if (confirm(tr('Retirer « {x} » ?', { x: tr(a[i].name) }))) { const [gone] = a.splice(i, 1); if (a[i - 1]?.ss && !gone?.ss) a[i - 1].ss = false; ssTidy(a); save(); render(); } },
   'x-up': (el) => { const a = tplById(UI.editTpl)?.exercises; if (!a) return; const i = xIndex(a, el); if (!(i >= 1 && i < a.length)) return; [a[i - 1], a[i]] = [a[i], a[i - 1]]; ssTidy(a, i - 1); save(); buzz(8); render(); },
   'x-down': (el) => { const a = tplById(UI.editTpl)?.exercises; if (!a) return; const i = xIndex(a, el); if (!(i >= 0 && i < a.length - 1)) return; [a[i + 1], a[i]] = [a[i], a[i + 1]]; ssTidy(a, i); save(); buzz(8); render(); },
-  'x-open': (el) => { UI.openX = UI.openX === el.dataset.id ? null : el.dataset.id; buzz(6); unfold(`[data-action="x-open"][data-id="${el.dataset.id}"]`, () => render()); },
+  'x-more': () => { UI.xMore = !UI.xMore; buzz(6); render(); },
+  // v0.10.343 : − et + écrivent dans le champ, puis suivent le chemin de la saisie (bornes, « Aussi dans Push ? », résumé)
+  'x-step': (el) => {
+    const { id, k } = el.dataset, d = +el.dataset.d, x = S.templates.flatMap((tp) => tp.exercises || []).find((e) => e.id === id), inp = el.parentElement?.querySelector('input'); if (!x || !inp) return;
+    const send = () => inp.dispatchEvent(new Event('change', { bubbles: true }));
+    if (document.activeElement === inp && inp.value !== String(x[k] ?? '')) send();   // chiffre tapé, champ encore actif (Safari) : on repart de lui
+    const v = k === 'w' ? tplLoad(x, d) : (x[k] || 0) + d * (k === 'rest' ? 15 : 1); if (v == null || (k === 'rest' ? v < 0 : k !== 'w' && v < 1)) return;
+    if ((k === 'min' && v > x.max) || (k === 'max' && v < x.min)) return;   // l'un ne pousse pas l'autre
+    const edge = (k === 'min' || k === 'max') && x.reps === x[k];   // les reps visées étaient au bord : elles le suivent, et « + » puis « − » revient au point de départ
+    buzz(8); inp.value = String(v); send(); if (edge && x.reps !== x[k]) { x.reps = x[k]; const r = document.querySelector<HTMLInputElement>(`[data-xid="${id}"][data-xf="reps"]`); if (r) r.value = String(x.reps); save(); }
+  },
+  'x-open': (el) => { UI.xW = null; UI.openX = UI.openX === el.dataset.id ? null : el.dataset.id; buzz(6); unfold(`[data-action="x-open"][data-id="${el.dataset.id}"]`, () => render()); },
 
   food: (el) => {
     const k = fday(), v = el.dataset.v, sBefore = streak().n;
@@ -1732,8 +1745,10 @@ export function boot() {
       if (head) { head.querySelector<HTMLInputElement>('b').textContent = tr(x.name); head.querySelector<HTMLInputElement>('.small').textContent = xSummary(x); }
       // v0.10.249 · charge réglée ici : la même ailleurs, si elle y était égale (Haut corrigé, Push restait à l'ancienne)
       if (f === 'w' && x.w !== w0 && x.w != null) {
-        const L = S.templates.flatMap((tp) => (tp.exercises || []).filter((y) => y !== x && norm(y.name) === norm(x.name) && y.w === w0 && y.min === x.min && y.max === x.max).map((y) => ({ y, n: tr(tp.name) })));
-        if (L.length) { save(); const v = x.w; toast(tr('Aussi dans {x} ?', { x: [...new Set(L.map((z) => z.n))].join(', ') }), () => { for (const { y } of L) y.w = v; save(); render(); }, tr('Oui')); return; }
+        // v0.10.343 : plusieurs « + » de suite comptent depuis la charge de départ, et « Oui » prend la charge affichée à ce moment-là
+        const from = UI.xW?.id === x.id ? UI.xW.w : w0; UI.xW = { id: x.id, w: from };
+        const L = x.w === from ? [] : S.templates.flatMap((tp) => (tp.exercises || []).filter((y) => y !== x && norm(y.name) === norm(x.name) && y.w === from && y.min === x.min && y.max === x.max).map((y) => ({ y, n: tr(tp.name) })));
+        if (L.length) { save(); toast(tr('Aussi dans {x} ?', { x: [...new Set(L.map((z) => z.n))].join(', ') }), () => { for (const { y } of L) y.w = x.w; UI.xW = null; save(); render(); }, tr('Oui')); return; }
       }
       return save();
     }

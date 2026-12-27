@@ -5,7 +5,7 @@
    Un programme à soi, ou modifié à la main, n'est jamais refait : l'app propose des exercices à ajouter, un par un.
    Pendant la présentation, la même feuille travaille sur le brouillon (UI.obP). */
 import { NECK_NO, NECK_WARN, careLoad, careZones, neckAsk, neckAsked, neckShut, zonesTxt } from './care.ts';
-import { $, BODY_VB, BODY_Z, BODY_MIRROR, MUSCLES, S, UI, bodySvg, capacityOf, esc, muscleBadge, muscleColor, save, smoothPath } from './core.ts';
+import { $, BODY_VB, BODY_Z, BODY_MIRROR, MUSCLES, S, UI, bodySvg, capacityOf, esc, muscleBadge, muscleColor, save, smoothPath, shortGroup } from './core.ts';
 import { formeProg } from './day.ts';
 import { type Focus, type FocusAdd, type FocusDiff, FOCUS, PICKS, TARGETS, focusAdds, focusDiff, focusOf, focusTargets, gWeek, oldLeft, oldPrio, prioSet, sameFocus, tCredit, tWeek, targetEx } from './focus.ts';
 import { LOC, getLang, pl, tr } from './i18n.ts';
@@ -16,7 +16,7 @@ import { applyPlan, buildProgram, profileOf, progTouched } from './plan.ts';
 import { plusAsk } from './plus.ts';
 import { plusTag } from './plusui.ts';
 import { render } from './render.ts';
-import { shortGroup } from './session.ts';
+
 import { openMuscle } from './stats.ts';
 import { progTuned } from './rhythm.ts';
 import { buzz, closeSheet, ic, showSheet, srSay, toast } from './ui.ts';

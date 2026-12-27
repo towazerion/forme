@@ -205,7 +205,7 @@ function syncMe() {
 const backLink = (a: string, l: string, d = '') => `<button class="back-link" data-action="${a}"${d}>${ic('chevL')}${tr(l)}</button>`;
 
 /** v0.10.1 · l'élément qui a le focus, décrit par ses attributs (le même bouton se retrouve après avoir redessiné l'écran). */
-const FOCUS_ATTRS = ['data-action', 'data-i', 'data-id', 'data-s', 'data-k', 'data-t', 'data-d', 'data-o', 'data-v', 'data-u', 'data-l', 'data-g', 'data-n'];
+const FOCUS_ATTRS = ['data-action', 'data-i', 'data-id', 'data-s', 'data-k', 'data-t', 'data-d', 'data-o', 'data-v', 'data-u', 'data-l', 'data-g', 'data-n', 'data-name'];
 export function focusSig(el) {
   if (!el || !el.closest?.('#view') || el === document.body) return null;
   if (el.id) return `#${CSS.escape(el.id)}`;
@@ -267,6 +267,7 @@ export function safeView(fn: () => string): string {
 export function render(scrollTop = false, anim = null) { duringRender(() => renderN(scrollTop, anim)); }
 function renderN(scrollTop = false, anim = null) {
   winW();   // v0.10.289 : largeur lue avant de remplir la page (après, le navigateur devait tout mettre en page deux fois : 0,1 à 0,2 s à l'ouverture sur un téléphone lent)
+  if (UI.sub && SUBS[UI.sub]?.[0] !== UI.tab) { UI.sub = ''; UI.subFrom = ''; }   // on a quitté l'onglet de cette page (séance finie, déconnexion…) : elle ne revient pas toute seule
   // v0.10.12 · la langue suit le réglage (il peut aussi arriver d'un autre appareil par la synchro) : pages gardées et onglets à refaire
   if (getLang() !== (S.settings.lang === 'en' ? 'en' : 'fr')) { setLang(S.settings.lang); for (const k of Object.keys(PAGES)) delete PAGES[k]; const tb = document.getElementById('tabs'); if (tb) tb.dataset.ready = ''; }
   // v0.10.75 · anglais arrivé par la synchro sans dictionnaire chargé : on le charge, puis on redessine (pages gardées refaites)

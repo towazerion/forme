@@ -29,7 +29,7 @@ import type { State, UiState } from './types.ts';
 
 export const KEY = 'forme.v3';
 /** Version de l'app, affichée en bas du Profil : majeure.mineure.correctif (à monter à chaque mise en ligne ; la construction en tire la VERSION du service worker). */
-export const APP_VERSION = '0.10.342';
+export const APP_VERSION = '0.10.343';
 export const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 
 /** Premier élément qui correspond (typé comme un champ : value, checked, dataset… sont disponibles). */
@@ -613,7 +613,7 @@ export function exListHTML(q = '') {
     // v0.10.46 · à côté de chaque exercice, « Bien faire » : consignes et schéma avant de l'ajouter
     return `<div class="ex-pick-row"><button class="food-row ${has ? 'has' : ''}" data-action="${look ? 'ex-sheet' : 'x-pick'}" data-name="${esc(n)}">${demoSlot(n)}<span class="grow"><b>${esc(tr(n))}</b><br>
           <span class="small muted">${has ? tr('déjà dans la séance') : `${equipTxt(e)} · ${st.w ? `${kg(st.w)}\u00a0${U()}` : `${st.min}-${st.max}\u00a0${/\(secondes/.test(n) ? 's' : /\(pas\)/.test(n) ? tr('pas') : 'reps'}`}`}</span></span>${ic(has ? 'check' : look ? 'chevR' : 'plus')}</button>${look ? '' : `
-          <button class="icon ex-peek" data-action="ex-peek" data-name="${esc(n)}" aria-label="${esc(tr('Bien faire : {x}', { x: tr(n) }))}">${ic('info')}</button>`}</div>`; };
+          <button class="ex-peek" data-action="ex-peek" data-name="${esc(n)}" aria-label="${esc(tr('Bien faire : {x}', { x: tr(n) }))}">${ic('info')}</button>`}</div>`; };
   // v0.10.278 : ce qu'on vient d'ajouter reste à sa place dans « Récents », coché (la ligne partait : le deuxième appui tombait sur la suivante)
   const old = new Set([...inTpl].filter((n) => UI.pickFor != null || !(tplById(UI.editTpl)?.exercises || []).some((x) => UI.picked?.includes(x.id) && norm(x.name) === n)));
   const rec = !f && !UI.exG ? recentEx(old).map((n) => CAT_IDX.get(norm(n)).c).filter((c) => okEq(c) && okNeck(c)) : [];
@@ -628,24 +628,27 @@ export function exListHTML(q = '') {
     return `<div class="ex-group"><div class="ex-group-head">${muscleBadge(g, 26)}<b>${tr(g)}</b></div>
       ${rows.map(row).join('')}</div>`;
   }).join('');
-  return out || `<p class="empty">${tr('Aucun exercice trouvé.')}</p>${eq || UI.exG ? `<button class="tinted block" data-action="ex-filt" data-k="0">${tr('Retirer les filtres')}</button>` : ''}`;
+  // v0.10.343 : « Créer un exercice » finit la liste, là où l'on constate qu'il manque
+  return `${out || `<p class="empty">${tr('Aucun exercice trouvé.')}</p>${eq || UI.exG ? `<button class="tinted block" data-action="ex-filt" data-k="0">${tr('Retirer les filtres')}</button>` : ''}`}<button class="plain block with-ic ex-own" data-action="cx-open">${ic('plus')}${tr('Créer un exercice')}${roomTag('custom')}</button>`;
 }
-/** v0.10.205 · Filtres de la liste : matériel, puis muscle (deux rangées qui défilent). */
+export const shortGroup = (g) => g.replace(/ \(.*\)/, '').replace('Arrière d\'épaule', 'Arr. d\'épaule');
+/** v0.10.205 · Filtres de la liste. v0.10.343 : les muscles, avec leur dessin ; le matériel s'ouvre d'un geste. */
 export function exFiltersHTML() {
   const own = UI.pickFor === 'ob' ? UI.obP : profileOf(), chip = (k, v, l, cur) => `<button class="chip ${(cur || '') === v ? 'on' : ''}" aria-pressed="${(cur || '') === v}" data-action="ex-filt" data-k="${k}" data-v="${esc(v)}">${esc(tr(l))}</button>`;
   const eqs = [['', 'Tout'], ...(placeOf(own) !== 'gym' ? [['mine', 'Mon matériel']] : []), ['m', 'Machine'], ['d', 'Haltères'], ['b', 'Barre'], ['w', 'Poids du corps'], ['c', 'Kettlebell'], ['e', 'Élastique']];
-  return `<div class="ex-filt" role="group" aria-label="${tr('Matériel')}">${eqs.map(([v, l]) => chip('exE', v, l, UI.exE)).join('')}</div>
-    <div class="ex-filt" role="group" aria-label="${tr('Muscle principal')}">${chip('exG', '', 'Tous les muscles', UI.exG)}${Object.keys(CATALOG).filter((g) => g !== 'Cou' || !neckShut(pickWho())).map((g) => chip('exG', g, g, UI.exG)).join('')}</div>`;
+  const mus = (g, l) => `<button class="ex-mu ${(UI.exG || '') === g ? 'on' : ''}" aria-pressed="${(UI.exG || '') === g}" data-action="ex-filt" data-k="exG" data-v="${esc(g)}">${g ? muscleBadge(g, 48) : `<i class="ex-all">${ic('dumbbell')}</i>`}<span>${esc(tr(l))}</span></button>`, eqN = eqs.find(([v]) => v === (UI.exE || ''))?.[1] || 'Tout';
+  return `<div class="ex-filt ex-mus-f" role="group" aria-label="${tr('Muscle principal')}">${mus('', 'Tous')}${Object.keys(CATALOG).filter((g) => g !== 'Cou' || !neckShut(pickWho())).map((g) => mus(g, { 'Dos (tirage vertical)': 'Dos, tirages', 'Dos (tirage horizontal)': 'Dos, rowings' }[g] || shortGroup(g))).join('')}</div>
+    <button class="plain ex-eq ${UI.exE ? 'on' : ''}" data-action="ex-eq" aria-expanded="${!!UI.exEq}">${tr('Matériel')}${tr(' :')} <b>${esc(tr(eqN))}</b>${ic('chevR', 'chev')}</button>
+    ${UI.exEq ? `<div class="ex-eqs" role="group" aria-label="${tr('Matériel')}">${eqs.map(([v, l]) => chip('exE', v, l, UI.exE)).join('')}</div>` : ''}`;
 }
 export function openExPicker(keep = false) {
   // à la maison ou au poids du corps, la liste s'ouvre sur ce qu'on a
-  if (!keep) { UI.exG = ''; UI.exE = placeOf(UI.pickFor === 'ob' ? UI.obP : profileOf()) !== 'gym' ? 'mine' : ''; }
+  if (!keep) { UI.exEq = false; UI.exG = ''; UI.exE = placeOf(UI.pickFor === 'ob' ? UI.obP : profileOf()) !== 'gym' ? 'mine' : ''; }
   $('#sheet-title').textContent = tr(UI.pickFor === 'browse' ? 'Tous les exercices' : 'Ajouter un exercice');
   $('#sheet-body').innerHTML = `
-    <input id="ex-q" enterkeyhint="search" aria-label="${tr('Rechercher un exercice')}" type="search" placeholder="${tr('Rechercher (presse, curl, dos…)')}" autocomplete="off" style="margin-top:10px">
+    <input id="ex-q" enterkeyhint="search" aria-label="${tr('Rechercher un exercice')}" type="search" placeholder="${tr('Rechercher (presse, curl, dos…)')}" autocomplete="off">
     <div id="ex-filts">${exFiltersHTML()}</div>
-    <div id="ex-list" class="food-list tall">${exListHTML()}</div>
-    <button class="block" data-action="cx-open" style="margin-top:10px">${tr('Exercice perso')}${roomTag('custom')}</button>
+    <div id="ex-list" class="food-list tall ex-flat">${exListHTML()}</div>
     ${UI.pickFor == null && tplById(UI.editTpl) ? `<button class="primary block" id="ex-done" data-action="sheet-close" style="margin-top:6px">${pickedTxt()}</button>` : ``}`;
   showSheet(); fillDemos();
 }

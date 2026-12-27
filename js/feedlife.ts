@@ -7,14 +7,14 @@ import { inSess } from './pace.ts';
 import { pl, tr, getLang } from './i18n.ts';
 import { FRIEND_WEEKS, avatar, dropSessionPhoto, feedPhotoPath, loadFeedPhotos, minPerKm, weeksOf } from './amis.ts';
 import { cloudCache, cloudMsg, cloudPut, cloudQueue, cloudRpc, cloudState, cloudUser } from './cloud.ts';
-import { $, bodySvg, daysBetween, distT, dk, DU, esc, fmtDate, muscleColor, MUSCLES, newExercise, S, smooth, UI, uid, weekStart, CATALOG, addDays } from './core.ts';
+import { $, bodySvg, daysBetween, distT, dk, DU, esc, fmtDate, muscleColor, MUSCLES, newExercise, S, smooth, UI, uid, weekStart, CATALOG, addDays, shortGroup } from './core.ts';
 import { ACTIONS_FRIENDS, agoTxt, duelProposals, idleDays, nameOf, shareOn, openFriendChallenges, andList, waitingFor, friendsOnly } from './friends.ts';
 import { friendLv, levelForFriends, levelForPublic, lvLabel } from './level.ts';
 import { go, goTo } from './main.ts';
 import { PUB, isAdult, myPub, pubCache, pubOn, reportItem } from './public.ts';
 import { emblem, rankOf } from './rank.ts';
 import { render } from './render.ts';
-import { shortGroup, startSession } from './session.ts';
+import { startSession } from './session.ts';
 import { cleanStr, feedNums, medalSvg, chName, challengeState, social, duelOn, duelStart } from './social.ts';
 import { BADGES } from './stats.ts';
 import { buzz, closeSheet, ic, openChoices, showSheet, toast, unfold } from './ui.ts';
@@ -211,7 +211,7 @@ export function bravoTxt(cheers, c, me, owner) {
 export function reactBar(e, c, me) {
   const cheers = cheersOf(e.id, c), n = cmCount(e.id, c), txt = !cheers.length && (UI.allBravo || Date.now() - Date.parse(e.created_at) > 864e5) ? '' : bravoTxt(cheers, c, me, e.user_id);   // « Félicite Julie en premier » : le jour même, pas six jours après, ni sous un « Bravo à tous »
   return `<div class="am-foot">${bravoBtn(e, cheers, me, false, c)}${bravoStack(cheers, c, me)}<span class="am-said">${txt}</span>
-    <button class="am-cm${UI.cmOpen === e.id ? ' on' : ''}" data-action="cm-open" data-id="${e.id}" aria-label="${n ? tr(pl(n) ? '{n} commentaires, commenter' : '{n} commentaire, commenter', { n }) : tr('Commenter')}">${ic('chat')}${n ? `<small>${n}</small>` : ''}</button></div>`;
+    <button class="am-cm${UI.cmOpen === e.id ? ' on' : ''}" data-action="cm-open" data-id="${e.id}" aria-label="${n ? tr(pl(n) ? '{n} commentaires, commenter' : '{n} commentaire, commenter', { n }) : tr('Commenter')}">${ic('chat')}<span>${n ? tr(pl(n) ? '{n} commentaires' : '{n} commentaire', { n }) : tr('Commenter')}</span></button></div>`;
 }
 
 /* ---------- Détail d'une séance (v0.9.83) : ouvert en touchant une carte du fil ---------- */

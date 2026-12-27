@@ -6,11 +6,11 @@
    Les chiffres suivent la recherche sur le volume par muscle. Une série indirecte compte pour une demie, comme dans stats.ts.
    Sans priorité, buildProgram ne passe jamais par ici : le programme reste le même qu'avant. */
 import { careLoad, neckShut, neckSoft } from './care.ts';
-import { ALSO, CATALOG, JOINT, S, U, capacityOf, catalogOf, dk, equipSet, fits, fold, groupOf, lvOf, newExercise, norm, uid } from './core.ts';
+import { ALSO, CATALOG, JOINT, S, U, capacityOf, catalogOf, dk, equipSet, fits, fold, groupOf, lvOf, newExercise, norm, uid, shortGroup } from './core.ts';
 import { own } from './i18n.ts';
 import { mamaAdjust, mamaFlag, mamaMode, pregInfo } from './mama.ts';
 import { COMPOUND, isMinor, planExercise, tplMinutes } from './plan.ts';
-import { shortGroup } from './session.ts';
+
 import { MUSCLE_RANGE, setCredit } from './stats.ts';
 
 /* ---------- Muscles précis ----------

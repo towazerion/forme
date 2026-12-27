@@ -1,7 +1,7 @@
 /* Stedy · train.ts (v0.10.336) : l'écran « Entraînement », ouvert par les trois portes de l'accueil : Programme, Autre séance, Exercices.
    Avant : une feuille « Autre séance » (v0.10.242) où tout s'empilait, le programme au fond du Profil et les exercices au bout de Progrès. Ces deux chemins-là marchent toujours.
    Ce n'est pas un onglet du bas : « Accueil » reste allumé, « Retour » y ramène. */
-import { $, CATALOG, S, U, UI, catalogOf, dk, equipSet, esc, exerciseSetup, fits, groupOf, kg, muscleBadge, nextTemplate, norm, tplById } from './core.ts';
+import { $, CATALOG, S, U, UI, catalogOf, dk, equipSet, esc, exerciseSetup, fits, groupOf, kg, muscleBadge, nextTemplate, norm, tplById, shortGroup } from './core.ts';
 import { cdName, cdSoft, cdToday, stageLabel, tplDuration, tplReady } from './cardio.ts';
 import { neckShut, sickOn } from './care.ts';
 import { VIEWS } from './consts.ts';
@@ -20,7 +20,7 @@ import { profileOf } from './plan.ts';
 import { plusTag, roomTag } from './plusui.ts';
 import { oldProg } from './proglib.ts';
 import { pauseOn } from './rank.ts';
-import { groupsTxt, recovery, shortGroup, todayItems, tplFatigue } from './session.ts';
+import { groupsTxt, recovery, todayItems, tplFatigue } from './session.ts';
 import { editTplView, equipSum, periodLine, stageFold } from './settings.ts';
 import { shareableProgram } from './social.ts';
 import { buzz, closeSheet, ic, rowLine } from './ui.ts';
@@ -32,10 +32,9 @@ const PARTS = ['Programme', 'Autre séance', 'Exercices'];
 /** Les séances qu'on peut lancer, et celle qui est conseillée. */
 export function trainPlan() {
   // la séance qui ménage le mieux les muscles encore fatigués est conseillée
-  const rec = recovery(), nx = nextTemplate()?.id, seen = new Set<string>(), turn = S.templates.some((t) => t.rotation && !t.emergency && tplReady(t)), rank = (t) => (t.emergency ? 1 : t.rotation || !turn ? 0 : 2);   // mon programme, Express, le reste
-  // v0.10.245 : trois courses au même palier ne font qu'une ligne (celle qui est prévue d'abord)
-  const list = [...S.templates.filter(tplReady)].sort((a, b) => +(b.id === nx) - +(a.id === nx)).filter((t) => { if (!t.cardio) return true; const k = `${t.cardio.track}/${t.cardio.stage}/${t.name}`; return !seen.has(k) && !!seen.add(k); })
-    .sort((a, b) => rank(a) - rank(b) || S.templates.indexOf(a) - S.templates.indexOf(b)).map((t) => ({ t, f: tplFatigue(t, rec) }));
+  const rec = recovery(), nx = nextTemplate()?.id, turn = S.templates.some((t) => t.rotation && !t.emergency && tplReady(t)), rank = (t) => (t.emergency ? 1 : t.rotation || !turn ? 0 : 2);   // mon programme, Express, le reste
+  // v0.10.343 : toutes les séances, même trois courses identiques : c'est d'ici qu'on les règle, les range et les supprime
+  const list = S.templates.filter(tplReady).sort((a, b) => rank(a) - rank(b) || S.templates.indexOf(a) - S.templates.indexOf(b)).map((t) => ({ t, f: tplFatigue(t, rec) }));
   // une seule consigne : la séance prévue est la conseillée, sauf si l'accueil prévient lui-même (muscles fatigués) ; un jour de repos, rien n'est conseillé
   const P = dayPlan(), off = ['rest', 'done'].includes(P?.k || ''), plan = list.find(({ t }) => t.id === nx);
   const cold = !off && sickOn()?.k === 'light' ? plan?.t : null, cs = cold?.cardio ? cdSoft(cold.cardio) : null;   // v0.10.301 : enrhumé, la conseillée est la version douce (jamais un jour de repos, séance faite ou avant le feu vert)

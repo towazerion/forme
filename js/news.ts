@@ -8,9 +8,11 @@ import { ic, showSheet } from './ui.ts';
    Une pastille sur l'avatar tant qu'on ne l'a pas ouvert (seulement si on a déjà utilisé l'app), jamais de fenêtre qui s'impose.
    n : numéro de la dernière livraison de nouveautés ; à augmenter quand on ajoute une ligne en tête de liste.
    a : le bouton qui y mène [data-action, attributs]. */
-export const NEWS_N = 19;
+export const NEWS_N = 20;
 export const NEWS: { ic: string; t: string; d: string; a: [string, Record<string, string>?] }[] = [
   { ic: 'dumbbell', t: 'Séance : un seul exercice à l\'écran', d: 'Le mouvement en 3D, ta série, ton repos. Tout le reste est dans les options, en haut à droite.', a: ['goto', { tab: 'home' }] },
+  { ic: 'sliders', t: 'Règle ta séance avec − et +', d: 'Une seule liste, et chaque exercice se règle d\'un geste. Pour en ajouter un, choisis le muscle en images.', a: ['prog-go'] },
+  { ic: 'settings', t: 'Profil : Moi, Objectif, Réglages', d: 'Chaque réglage a sa page. Ton programme et ton matériel sont dans Entraînement.', a: ['goto', { tab: 'settings' }] },
   { ic: 'info', t: 'Forme s\'appelle maintenant Stedy', d: 'Seul le nom change. Ton compte, tes séances et ta série restent les mêmes.', a: ['sheet-close'] },
   { ic: 'target', t: 'Mes priorités', d: 'Avec Stedy+ : choisis un à trois muscles, ton programme penche de ce côté, sans rallonger tes séances.', a: ['fo-open'] },
   { ic: 'up', t: 'Ton coach', d: 'Avec Stedy+, il dit ce qui monte et pourquoi. En version gratuite, il t\'offre une décision par semaine.', a: ['coach-open'] },
@@ -30,7 +32,6 @@ export const NEWS: { ic: string; t: string; d: string; a: [string, Record<string
   { ic: 'flame', t: 'Vos semaines à deux', d: 'La série continue après 10 semaines, et une semaine manquée par mois ne la coupe plus.', a: ['am-tab', { k: 'challenges' }] },
   { ic: 'calendar', t: 'Se donner rendez-vous', d: 'Depuis la fiche d\'un ami : la séance, le jour et l\'heure.', a: ['am-tab', { k: 'feed' }] },
   { ic: 'progress', t: 'Progrès en quatre parties', d: 'Activité, Force, Muscles, Corps : plus court, et une seule liste d\'exercices.', a: ['goto', { tab: 'progress', p: 'strength' }] },
-  { ic: 'settings', t: 'Un Profil mieux rangé', d: 'Ton matériel, ton régime et ce que voient les autres ont chacun leur ligne.', a: ['goto', { tab: 'settings' }] },
   { ic: 'shield', t: 'Ça fait mal ?', d: 'En séance, un bouton sous l\'exercice : choisis l\'endroit, et la suite s\'adapte.', a: ['care-open'] },
   { ic: 'dumbbell', t: 'Une seule paire d\'haltères', d: 'Indique la tienne : on progresse en répétitions, pas en charge.', a: ['gear-open'] },
   { ic: 'bulb', t: 'Les mots de la salle', d: 'Rep, fourchette, gainage, décharge : une phrase pour chacun.', a: ['learn', { id: 'mots' }] },

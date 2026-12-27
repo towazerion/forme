@@ -7,7 +7,7 @@ import { newsNew } from './news.ts';
 import { FICHES_N } from './content.ts';
 import { SUBS, VIEWS } from './consts.ts';
 import { avatar } from './amis.ts';
-import { restT, CARDIO, editCardioView } from './cardio.ts';
+import { restT, CARDIO, editCardioView, tplDuration } from './cardio.ts';
 import { cloudOn, cloudState, cloudUser } from './cloud.ts';
 import { APP_VERSION, BU, bwv, beforeAt, bwN, dk, equipPickHTML, esc, fmtDate, groupOf, heightT, kg, muscleBadge, S, U, UI, z2, PLACES, placeOf, haveOf, haveChips, save, glue } from './core.ts';
 import { csvPick } from './importcsv.ts';
@@ -118,6 +118,7 @@ function handHTML() {
 /* ---------- Le Profil : Moi, Objectif, Réglages (v0.10.342) ----------
    Une longue page de dix cartes devient trois parties courtes. Le programme et le matériel vivent dans Entraînement. */
 function meTab() {
+  const { unsafe, off, adv } = planNow();   // ce qui demande une décision se voit dès l'ouverture du Profil
   const st = S.settings, sk = streak(), pf = profileOf(), me = myPublicCard(), nSess = S.sessions.length, bDone = BADGES.filter(badgeDone).length;
   const inRot = S.templates.filter((t) => t.rotation), mainT = inRot.length ? inRot : S.templates.filter((t) => !t.emergency), member = plusState() === 'paid';   // v0.10.322 : abonné, la carte Stedy+ sert moins : tout en bas
   // v0.10.236 : le point vert de l'avatar mène à quelque chose : la nouveauté est en haut tant qu'on ne l'a pas ouverte
@@ -136,7 +137,7 @@ function meTab() {
   </div>
   ${UI.badgesAll ? badgesCard() : ''}
   ${member ? '' : plusRowHTML()}
-  <div class="card tr-set">${rowLine('prog-go', 'dumbbell', 'Mon programme', mainT.length ? `${tr(pl(mainT.length) ? '{n} séances' : '{n} séance', { n: mainT.length })} · ${esc(namesShort(mainT.map((t) => tr(t.name))))}` : tr('Aucune séance pour l\'instant'))}
+  <div class="card tr-set">${unsafe || off ? rowLine('plan-go', 'info', 'Mon objectif', `<span class="rec-warn">${unsafe ? tr('Au-delà de la limite de Stedy.') : tr('Calcul conseillé : {k} kcal', { k: nf(adv.kcal) })}</span>`) : ''}${rowLine('prog-go', 'dumbbell', 'Mon programme', mainT.length ? `${tr(pl(mainT.length) ? '{n} séances' : '{n} séance', { n: mainT.length })} · ${esc(namesShort(mainT.map((t) => tr(t.name))))}` : tr('Aucune séance pour l\'instant'))}
     ${rowLine('learn-list', 'bulb', 'Comprendre', tr('{n} fiches courtes et sourcées', { n: FICHES_N }))}${setLine('help')}${rowLine('news-open', 'zap', 'Quoi de neuf', `Stedy v${APP_VERSION}`)}</div>
   ${member ? plusRowHTML() : ''}`;
 }
@@ -276,39 +277,49 @@ export const tplCard = (t) => `<div class="card">
     <label class="switch-row" style="margin-top:8px"><span><b>${tr('À tour de rôle')}</b><small>${tr('Proposée à son tour sur l\'accueil')}</small></span><input type="checkbox" class="switch" data-tid="${t.id}" data-tf="rotation" ${t.rotation ? 'checked' : ''}></label>
     ${turnHTML(t)}
   </div>`;
-/* Édition d'une séance : chaque exercice tient sur une ligne (nom + résumé) ; on le touche pour le déplier et le régler. */
-export function editTplView(t) {
-  if (!t) { UI.editTpl = null; return VIEWS.train(); }
-  if (t.cardio) return editCardioView(t);
-  const f = (x, k, label, attrs = 'type="number" inputmode="decimal"') => `<label class="field"><span>${label}</span><input ${attrs} value="${esc(x[k] ?? '')}" data-xid="${esc(x.id)}" data-xf="${k}"></label>`;
-  const n = t.exercises.length;
-  return `
-  ${n ? '' : tplCard(t)}
-  ${n ? `<div class="section-label">${tr(pl(n) ? '{n} exercices' : '{n} exercice', { n })} · ${tr('touche pour régler')}</div>` : ''}
-  ${t.exercises.map((x, i) => { const open = UI.openX === x.id; return `<div class="card xcard ${open ? 'open' : ''}">
-    <button class="xhead" data-action="x-open" data-id="${x.id}" aria-expanded="${open}">${muscleBadge(groupOf(x.name), 36)}<span class="grow"><b>${esc(tr(x.name))}</b><br><span class="small muted">${xSummary(x)}</span></span>${ic('chevR', 'chev')}</button>
-    ${open ? `<div class="xbody">
-      <label class="field"><span>${tr('Nom')}</span><input value="${esc(tr(x.name))}" data-xid="${x.id}" data-xf="name" style="font-weight:650"></label>
-      <div class="grid3" style="margin-top:10px">${f(x, 'sets', tr('Séries'), 'type="number" inputmode="numeric"')}${f(x, 'w', `${tr(x.bw ? 'Lest / aide' : 'Charge')} (${U()})`, x.bw ? 'type="text" inputmode="text" placeholder="0"' : undefined)}${f(x, 'inc', `${tr('Palier')} (${U()})`)}
-        ${f(x, 'min', tr('Reps min'), 'type="number" inputmode="numeric"')}${f(x, 'reps', tr('Reps visées'), 'type="number" inputmode="numeric"')}${f(x, 'max', tr('Reps max'), 'type="number" inputmode="numeric"')}
-        ${f(x, 'rest', tr('Repos (s)'), 'type="number" inputmode="numeric"')}</div>
-      <input style="margin-top:10px" value="${esc(x.note ? tr(noteOf(x)) : '')}" placeholder="${tr('Note (optionnelle)')}" data-xid="${x.id}" data-xf="note" aria-label="${tr('Note')}">
+/* ---------- Édition d'une séance (v0.10.343) ----------
+   Une seule liste, une ligne par exercice. On en touche un : les cinq réglages courants, avec − et +, le chiffre restant modifiable au clavier.
+   Le reste (nom, palier, reps visées, note, mode avancé) est sous « Plus de réglages ». Les − et + passent par le même chemin que la saisie (main.ts › change). */
+const xStep = (x, k, label, small = '', attrs = 'inputmode="numeric" type="number"') => `<div class="x-step"><span class="grow"><b>${label}</b>${small ? `<small>${small}</small>` : ''}</span><button class="icon" data-action="x-step" data-id="${esc(x.id)}" data-k="${k}" data-d="-1" aria-label="${tr('Moins : {x}', { x: label })}">${ic('minus')}</button><input ${attrs} value="${esc(x[k] ?? '')}" data-xid="${esc(x.id)}" data-xf="${k}" aria-label="${label}"><button class="icon" data-action="x-step" data-id="${esc(x.id)}" data-k="${k}" data-d="1" aria-label="${tr('Plus : {x}', { x: label })}">${ic('plus')}</button></div>`;
+function xBody(t, x, i) {
+  const n = t.exercises.length, more = UI.xMore, f = (k, label, attrs) => `<label class="field"><span>${label}</span><input ${attrs} value="${esc(x[k] ?? '')}" data-xid="${esc(x.id)}" data-xf="${k}"></label>`;
+  return `<div class="xbody">
+      ${xStep(x, 'sets', tr('Séries'))}
+      ${xStep(x, 'min', tr('Reps min'))}
+      ${xStep(x, 'max', tr('Reps max'))}
+      ${xStep(x, 'w', `${tr(x.bw ? 'Lest / aide' : 'Charge')} (${U()})`, '', x.bw ? 'type="text" inputmode="text" placeholder="0"' : 'type="number" inputmode="decimal"')}
+      ${xStep(x, 'rest', tr('Repos (s)'))}
+      <button class="plain block x-more" data-action="x-more" aria-expanded="${!!more}">${tr('Plus de réglages')}${ic('chevR', 'chev')}</button>
+      ${more ? `<div class="x-extra"><label class="field"><span>${tr('Nom')}</span><input value="${esc(tr(x.name))}" data-xid="${esc(x.id)}" data-xf="name"></label>
+        <div class="grid2">${f('reps', tr('Reps visées'), 'type="number" inputmode="numeric"')}${f('inc', `${tr('Palier')} (${U()})`, 'type="number" inputmode="decimal"')}</div>
+        <label class="field"><span>${tr('Note')}</span><input value="${esc(x.note ? tr(noteOf(x)) : '')}" placeholder="${tr('Note (optionnelle)')}" data-xid="${esc(x.id)}" data-xf="note"></label>
       ${S.settings.advanced ? `<div class="x-prog"><span class="small muted">${tr('Progression')}${plusTag()}</span><div class="seg">${[['auto', 'Auto'], ['linear', 'Linéaire'], ['manual', 'Manuelle']].map(([v, l]) => `<button class="${(x.prog || 'auto') === v ? 'on' : ''}" data-action="x-prog" data-id="${x.id}" data-v="${v}">${tr(l)}</button>`).join('')}</div>
         <p class="small muted">${tr({ auto: 'D\'abord des reps en plus, puis un cran de charge en haut de fourchette.', linear: 'Un cran de charge à chaque réussite, toujours les mêmes reps.', manual: 'L\'app ne change rien : tu règles charge et reps toi-même.' }[x.prog || 'auto'])}</p>
         <span class="small muted" style="display:block;margin-top:12px">${tr('Technique')}</span><div class="seg n5">${[['none', 'Aucune'], ...Object.entries(TECHS).map(([k, v]) => [k, v[0]])].map(([v, l]) => `<button class="${(x.tech || 'none') === v ? 'on' : ''}" data-action="x-tech" data-id="${x.id}" data-v="${v}">${tr(l)}${TECH_PLUS.includes(v) && x.tech !== v ? plusDot() : ''}</button>`).join('')}</div>
         ${x.tech ? `<p class="small muted">${tr(TECHS[x.tech][2])}</p>` : ''}
         <button class="x-ss ${uniOf(x) ? 'on' : ''}" data-action="x-uni" data-id="${x.id}" aria-pressed="${uniOf(x)}"><span class="grow"><b>${tr('Un côté à la fois')}</b><small>${tr('reps notées à gauche et à droite, écart suivi')}</small></span><i class="x-ss-sw"></i></button>
-        ${i < n - 1 ? `<button class="x-ss ${x.ss ? 'on' : ''}" data-action="x-ss" data-id="${x.id}" aria-pressed="${!!x.ss}"><span class="grow"><b>${tr('Enchaîner avec le suivant')}</b><small>${tr('{x} sans repos · superset à 2, circuit à 3 ou plus', { x: esc(tr(t.exercises[i + 1].name)) })}</small></span><i class="x-ss-sw"></i></button>` : ''}</div>` : ''}
-      <div class="xacts"><button class="plain with-ic" data-action="x-up" data-i="${i}" data-id="${esc(x.id)}" ${i ? '' : 'disabled'}>${ic('up')}${tr('Monter')}</button>
-        <button class="plain with-ic" data-action="x-down" data-i="${i}" data-id="${esc(x.id)}" ${i < n - 1 ? '' : 'disabled'}>${ic('up', 'flip')}${tr('Descendre')}</button>
-        <button class="plain danger-text" data-action="x-del" data-i="${i}" data-id="${esc(x.id)}">${tr('Retirer')}</button></div>
-      <button class="plain block with-ic x-fiche" data-action="ex-sheet" data-name="${esc(x.name)}">${ic('progress')}${tr('Fiche : records, courbe, réglages')}</button>
-    </div>` : ''}
+        ${i < n - 1 ? `<button class="x-ss ${x.ss ? 'on' : ''}" data-action="x-ss" data-id="${x.id}" aria-pressed="${!!x.ss}"><span class="grow"><b>${tr('Enchaîner avec le suivant')}</b><small>${tr('{x} sans repos · superset à 2, circuit à 3 ou plus', { x: esc(tr(t.exercises[i + 1].name)) })}</small></span><i class="x-ss-sw"></i></button>` : ''}</div>` : ''}</div>` : ''}
+      <div class="x-acts"><button data-action="x-up" data-i="${i}" data-id="${esc(x.id)}" ${i ? '' : 'disabled'}>${ic('up')}<span>${tr('Monter')}</span></button>
+        <button data-action="x-down" data-i="${i}" data-id="${esc(x.id)}" ${i < n - 1 ? '' : 'disabled'}>${ic('up', 'flip')}<span>${tr('Descendre')}</span></button>
+        <button data-action="ex-sheet" data-name="${esc(x.name)}" aria-label="${tr('Fiche : records, courbe, réglages')}">${ic('progress')}<span>${tr('Fiche')}</span></button>
+        <button class="danger-text" data-action="x-del" data-i="${i}" data-id="${esc(x.id)}">${ic('x')}<span>${tr('Retirer')}</span></button></div>
+    </div>`;
+}
+export function editTplView(t) {
+  if (!t) { UI.editTpl = null; return VIEWS.train(); }
+  if (t.cardio) return editCardioView(t);
+  const n = t.exercises.length, go = n && !S.active && !mamaRestHero() && !mamaAlert();
+  return `
+  ${n ? `<div class="section-label x-h"><span>${tr(pl(n) ? '{n} exercices' : '{n} exercice', { n })} · ${tr('environ {n} min', { n: Math.round(tplDuration(t) / 5) * 5 })}</span></div>` : tplCard(t)}
+  <div class="card tr-list x-list">
+  ${t.exercises.map((x, i) => { const open = UI.openX === x.id; return `<div class="xcard ${open ? 'open' : ''}">
+    <button class="xhead" data-action="x-open" data-id="${x.id}" aria-expanded="${open}">${muscleBadge(groupOf(x.name), 44)}<span class="grow"><b>${esc(tr(x.name))}</b><span class="small muted">${xSummary(x)}</span></span>${ic('chevR', 'chev')}</button>
+    ${open ? xBody(t, x, i) : ''}
   </div>`; }).join('')}
-  <button class="primary block big with-ic" data-action="x-add">${ic('plus')}${tr('Ajouter un exercice')}</button>
-  ${n ? `<div class="tpl-two">${!S.active && !mamaRestHero() && !mamaAlert() ? `<button class="tinted with-ic" data-action="start" data-tpl="${t.id}" aria-label="${tr('Faire cette séance')}">${ic('play')}${tr('Faire')}</button>` : ''}<button class="tinted with-ic" data-action="tpl-share" data-id="${t.id}" aria-label="${tr('Partager cette séance')}">${ic('share')}${tr('Partager')}</button></div>
+    <button class="tr-line add" data-action="x-add">${ic('plus')}<span class="grow"><b>${tr('Ajouter un exercice')}</b></span></button></div>
+  ${n ? `<div class="tpl-two">${go ? `<button class="primary with-ic" data-action="start" data-tpl="${t.id}" aria-label="${tr('Faire cette séance')}">${ic('play')}${tr('Faire')}</button>` : ''}<button class="tinted with-ic" data-action="tpl-share" data-id="${t.id}" aria-label="${tr('Partager cette séance')}">${ic('share')}${tr('Partager')}</button></div>
   <div class="section-label">${tr('Nom et place dans le programme')}</div>${tplCard(t)}` : ''}
-  <button class="block danger" style="margin-top:10px" data-action="t-del">${tr('Supprimer cette séance')}</button>`;
+  <button class="plain block danger-text" data-action="t-del">${tr('Supprimer cette séance')}</button>`;
 }
 
 /** v0.9.58 · vers le niveau d'entraînement suivant : les critères, cochés au fur et à mesure. */

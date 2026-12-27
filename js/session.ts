@@ -15,7 +15,7 @@ import { cardioGroups, cdSoft, cardioSummaryView, cardioView, isCardio, startCar
 import { careAdjust, careHint, careNote, careZones, recovLeft, careLoad, sickOn, bedAsk, zoneLoad, ZONES, neckAsk, neckAsked } from './care.ts';
 import { startOuting } from './outing.ts';
 import { warmAsk, warmView } from './sesswarm.ts';
-import { stepsOf, bornAt, sessOf, timed, $, MUSCLES, S, U, UI, addDays, barOf, barW, bodySvg, capacityOf, catalogOf, daysBetween, dk, esc, fmtDate, fold, fromKg, groupOf, kg, muscleBadge, nearLoads, newExercise, nextTemplate, norm, platesFor, round1, round2, save, stagnation, summarySession, tplById, uid, variantOf, warmupSets, weekStart, dumbTxt, nearLoad, upOk, topW, repsAt, ld, onePair, LB, neckEx, holdMax } from './core.ts';
+import { stepsOf, bornAt, sessOf, timed, $, MUSCLES, S, U, UI, addDays, barOf, barW, bodySvg, capacityOf, catalogOf, daysBetween, dk, esc, fmtDate, fold, fromKg, groupOf, kg, muscleBadge, nearLoads, newExercise, nextTemplate, norm, platesFor, round1, round2, save, stagnation, summarySession, tplById, uid, variantOf, warmupSets, weekStart, dumbTxt, nearLoad, upOk, topW, repsAt, ld, onePair, LB, neckEx, holdMax, shortGroup } from './core.ts';
 import { cycleGentle, cycleRedFlag } from './cycle.ts';
 import { postMoment } from './feedlife.ts';
 import { SHORT_N } from './feel.ts';
@@ -174,6 +174,15 @@ export function rirRow(it, i) {
 }
 /** v0.10.330 · − et + sur la charge : la charge voisine qui existe vraiment (crans de la machine, paires d'haltères, ses disques) ; null : rien de ce côté.
     C'est la main de l'utilisateur : ni conseil, ni limite de hausse, comme dans la feuille « Charge ». */
+/** v0.10.343 · Le cran voisin d'une charge du programme : ceux de la machine ou des disques quand on les connaît, sinon le palier. Poids du corps : de l'aide au lest, en passant par zéro. null : on ne descend pas plus bas. */
+export function tplLoad(x, d: number): number | null {
+  const inc = x.inc || 2.5, w = x.w || 0;
+  if (x.bw) { const v = Math.min(1000, Math.max(-500, round2(w + d * inc))); return v === w ? null : v; }   // mêmes bornes que la saisie
+  if (!(w > 0)) {   // rien d'écrit : la charge que l'app proposerait, sinon le premier cran connu
+    if (d < 0) return null; const g = sugFor(x), n = nearLoad(x.name, inc); return g > 0 ? g : n ? n.lo || n.hi || inc : Math.max(inc, barW(barOf(x.name)));
+  }
+  return stepW({ name: x.name, w, inc, sets: 1, setsDone: 1 }, d);
+}
 export function stepW(it, d: number): number | null {
   const inc = it.inc || 2.5, cur = liveW(it) ?? (it.bw ? null : sugFor(it));
   if (it.bw) { if (!it.w) return null; const v = round2(it.w + d * inc); return v < -100 || v > 200 || it.w * v <= 0 ? null : v; }   // revenir au poids du corps seul : en touchant le nombre
@@ -183,7 +192,7 @@ export function stepW(it, d: number): number | null {
   const e = Math.max(0.1, (stepsOf(it.name)?.s || 0) * 0.1), n = nearLoad(it.name, cur) || nearLoad(it.name, cur + d * e);
   let v = n ? (d > 0 ? n.hi : n.lo) : round2(cur + d * inc);
   if (!n && bt !== 'none') { if (cur > low && v < low) v = low; if (v > low && platesFor(v, bt).rest > 0) { const p = nearLoads(v, bt); v = d > 0 ? p.hi : p.lo; } }
-  return v == null || !(v > 0) || v < low || v > max || (d > 0 ? v <= cur : v >= cur) ? null : round2(v);
+  return v == null || !(v > 0) || v < low || (d > 0 ? v > max || v <= cur : v >= cur) ? null : round2(v);
 }
 /** soft : version douce (jour difficile noté, js/cycle.ts) : une série de moins par exercice, charges gardées.
     tpl : séance hors programme (« Faire cette séance » d'un ami, séance à deux : js/feedlife.ts). */
@@ -750,7 +759,6 @@ export function tplFatigue(t, rec = recovery()) {
   const tired = busy.filter((g) => recState(rec, g) === 'tired');
   return { groups, busy, tired, score: busy.length + tired.length };
 }
-export const shortGroup = (g) => g.replace(/ \(.*\)/, '').replace('Arrière d\'épaule', 'Arr. d\'épaule');
 /** « Pectoraux, Dos » : noms courts, sans doublon (les deux dos ne font qu'un). */
 export const groupsTxt = (gs) => [...new Set<any>(gs.map(shortGroup))].map((g) => tr(g)).join(', ');
 export const leftTxt = (h) => (h >= 24 ? `~${Math.round(h / 24)} ${tr('j')}` : `~${h} h`);
@@ -1122,7 +1130,7 @@ export function finishSession(light = false) {
   // v0.10.279 : un exercice ajouté en route et fait : le garder dans le programme ? Pas ailleurs, ni un jour adapté (zone ménagée, grossesse)
   const T0 = a.free || a.at || mamaHold() || careZones().length ? null : tplById(a.tplId), added = !T0 || T0.cardio ? [] : a.items.filter((x) => x.add && x.outcome && x.outcome !== 'skip' && !T0.exercises.some((e) => norm(e.name) === norm(x.name))).map((x) => ({ name: x.name, more: Math.max(0, x.sets - (x.want ?? x.cut ?? x.planned ?? x.sets)) }));   // more : « + Série » faites ; une semaine légère ou une reprise (une série de moins) n'entre pas dans le programme
   if (light) {
-    S.active = null; stopTimer(); keepAwake(false); UI.tab = 'home'; save();
+    S.active = null; stopTimer(); keepAwake(false); UI.tab = 'home'; UI.editTpl = null; UI.edFrom = ''; save();
     toast(tr('Charges enregistrées. Trop court pour compter comme une séance.'));
     render(true, 'zoom');
     return;

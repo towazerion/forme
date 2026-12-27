@@ -1032,7 +1032,10 @@ test('Profil (v0.10.342) : Moi, Objectif, Réglages ; rien de perdu, chaque rég
   T.UI.badgesAll = true; expect(profil('me').includes('class="badges"'), true, 'badges dépliés'); T.UI.badgesAll = false;
   for (const k of Object.keys(T.SETS)) expect(T.SUBS[`set-${k}`][2]().length > 60, true, k);
   // ouverte depuis Entraînement (Mon matériel, une ligne de la loupe) : Retour y ramène
-  const tab = T.UI.tab; T.UI.tab = 'food'; T.subOpen('set-diet'); expect([T.UI.tab, T.UI.sub, T.UI.subFrom], ['settings', 'set-diet', 'food']); T.subBack(); expect([T.UI.tab, T.UI.sub], ['food', '']); T.UI.tab = tab;
+  const tab = T.UI.tab; T.UI.tab = 'food'; T.subOpen('set-diet'); expect([T.UI.tab, T.UI.sub, T.UI.subFrom], ['settings', 'set-diet', 'food']); T.subBack(); expect([T.UI.tab, T.UI.sub], ['food', '']);
+  T.UI.tab = 'home'; T.subOpen('weighs'); T.go('progress'); expect([T.UI.tab, T.UI.sub, T.UI.subFrom], ['progress', '', ''], 'toucher l\'onglet mène à sa racine :');
+  T.subOpen('history'); T.UI.tab = 'home'; T.render(); expect(T.UI.sub, '', 'une page quittée ne traîne pas :'); T.UI.tab = tab;
+  const keep = JSON.stringify(T.S); Object.assign(T.S.settings, { goal: 'muscle', kcal: 900 }); T.S.settings.profile = { ...T.S.settings.profile, goal: 'muscle', age: 30, height: 178, sex: 'm', daily: 'sit' }; T.S.weights = [{ date: T.dk(), kg: 76 }]; const risk = /plan-go/.test(profil('me')); T.setS(JSON.parse(keep)); expect(risk, true, 'objectif dangereux : dit dès « Moi » :');
 });
 
 test('service worker : la construction peut écrire la version et la liste des fichiers ; les fichiers cités par le code existent', () => {
@@ -2831,7 +2834,7 @@ atest('onglet Amis : classement, séries, fil enrichi ; rien de privé', async (
   expect(['Presse à cuisses', 'data-ph="u2/s9.jpg"', 'data-k="force" aria-pressed="true"', '>Toi<', 'am-invite', 'Inviter'].map((x) => html.includes(x)), Array(6).fill(true)); expect(/Avec toi|En même temps/.test(html), false, 'finies à une heure d\'écart : rien ne dit qu\'ils se sont croisés');
   // v0.9.48 : « Ta semaine » (2e sur 2), amis en ronds (Tom aujourd'hui avant Max), chiffres sur une ligne, réactions en icônes
   expect([!defis.includes('Ta semaine'), true, html.indexOf('data-id="u2"') < html.indexOf('data-id="u3"'), html.includes('am-fr today'),
-    html.includes('<small>Séries</small><b>12</b>'), html.includes('Cette semaine'), html.includes('am-stats'), html.includes('Costaud')],
+    html.includes('· 12 séries</small>'), html.includes('Cette semaine'), html.includes('am-stats'), html.includes('Costaud')],
     [true, true, true, true, true, true, false, false]);
   expect(/kg|poids/i.test(html.replace(/km/g, '')), false, 'ni charge ni poids');
   cloudReset();
@@ -2858,7 +2861,7 @@ atest('fil public (v0.9.49) : coupé par défaut, 18 ans et plus, Découvrir, su
   await T.loadPub('discover', true);
   expect(calls.find((c) => c.u.includes('set_public'))?.body.p_adult, true, 'le serveur apprend que je suis adulte, sans rien publier');
   let html = T.VIEWS.friends();
-  expect([html.includes('Ton profil est privé'), html.includes('Profils à suivre'), html.includes('@maya'), html.includes('Jambes · force'), html.includes('Bravo !'), html.includes('Karim'), html.includes('Suivre'), /kg|poids/i.test(html.replace(/km/g, ''))],
+  expect([html.includes('Ton profil est privé'), html.includes('Profils à suivre'), html.includes('@maya'), html.includes('Jambes · force'), html.includes('1 commentaire'), html.includes('Karim'), html.includes('Suivre'), /kg|poids/i.test(html.replace(/km/g, ''))],
     [true, true, true, true, true, true, true, false]);
   await T.toggleFollow('u9');
   expect([T.PUB.people[0].following, calls.some((c) => c.u.includes('/rpc/follow') && c.body.p_user === 'u9')], [true, true], 'suivre sans accord');
@@ -3222,6 +3225,18 @@ test('fil : silhouettes, « Faire cette séance » chez un ami, moments, visibil
   expect([T.visOf(c.feed[1]), T.visOf(c.feed[0])], ['f', 'a']);
   cloudReset();
 });
+test('programme (v0.10.343) : − et + vont de cran en cran, sans passer sous la barre, et le poids du corps passe par zéro', () => {
+  const keep = JSON.stringify(T.S); try {
+    T.S.settings.steps = {}; const L = (x, d) => T.tplLoad(x, d);
+    expect([L({ name: 'Perso', w: 50, inc: 5 }, 1), L({ name: 'Perso', w: 50, inc: 5 }, -1), L({ name: 'Perso', w: 0, inc: 5 }, 1), L({ name: 'Perso', w: 0, inc: 5 }, -1)], [55, 45, 5, null], 'palier :');
+    expect([L({ name: 'Traction', bw: 1, w: 5, inc: 5 }, -1), L({ name: 'Traction', bw: 1, w: 0, inc: 5 }, -1), L({ name: 'Traction', bw: 1, w: null, inc: 5 }, 1)], [0, -5, 5], 'lest, rien, aide :');
+    expect([L({ name: 'Traction', bw: 1, w: -150, inc: 5 }, -1), L({ name: 'Traction', bw: 1, w: 250, inc: 5 }, 1), L({ name: 'Traction', bw: 1, w: 1000, inc: 5 }, 1), L({ name: 'Perso', w: 450, inc: 5 }, -1)], [-155, 255, null, 445], 'hors des charges courantes, un cran à la fois :');
+    const down = L({ name: 'Développé couché barre', w: 20, inc: 2.5 }, -1); expect(down == null || down >= 20, true, 'jamais sous la barre :');
+  } finally { T.setS(JSON.parse(keep)); }
+});
+test('programme (v0.10.343) : trois séances cardio identiques ont chacune leur ligne, pour les régler ou les supprimer', () => {
+  const keep = JSON.stringify(T.S); try { T.S.templates = ['a', 'b', 'c'].map((id) => ({ id, name: 'Course', rotation: true, exercises: [], cardio: { track: 'run0', stage: 0 } })); T.UI.trPart = 0; T.UI.editTpl = null; expect((T.VIEWS.train().match(/class="tr-row"/g) || []).length, 3); } finally { T.setS(JSON.parse(keep)); }
+});
 test('Social (v0.9.83) : un seul Bravo, qui l\'a dit, et ses textes', () => {
   const c = lifeCache(), me = 'u1';
   const mineCard = T.postCard(c.feed[0], c, me), his = T.postCard(c.feed[1], c, me);
@@ -3244,7 +3259,7 @@ test('Social (v0.9.83) : détail d\'une séance et fil rangé par jour', () => {
   const now = new Date().toISOString(), y = new Date(Date.now() - 864e5).toISOString();
   const list = [{ ...c.feed[1], id: 20, created_at: now }, { ...c.feed[1], id: 21, created_at: now }, { ...c.feed[1], id: 22, created_at: y }];
   const html = T.feedByDay(list, c, me);
-  expect([(html.match(/am-day/g) || []).length, html.indexOf('Aujourd\'hui') < html.indexOf('Hier')], [2, true]);
+  expect([(html.match(/<article/g) || []).length, html.indexOf('post-20') < html.indexOf('post-22'), /am-day/.test(html)], [3, true, false], 'v0.10.343 : dans l\'ordre, sans titre par jour :');
   // la ligne du fil envoyée après une séance : séries par exercice, jamais de charge
   const ev = T.cloudSessionEvent({ id: 'abc', name: 'Push', duration: 3000, results: [{ name: 'Développé couché', sets: 4, w: 80, reps: 8 }, { name: 'Dips', sets: 3, w: 0, reps: 10 }] });
   expect([ev.data.ex, ev.data.es, JSON.stringify(ev.data).includes('80')], [['Développé couché', 'Dips'], [4, 3], false]);
@@ -13263,7 +13278,7 @@ function ecrans318() {
   const t = T.S.templates[0], P2 = [{ id: 'a', date: day(40), data: 'x' }, { id: 'b', date: day(9), data: 'x' }], go = (a, d = {}) => () => T.ACTIONS[a]({ dataset: d, closest: () => null, querySelector: () => null }), ouvre = { 'séance sur mesure': () => T.openMade(), 'la séance ailleurs': go('away-open'), 'une recette fermée': () => T.openRecipe(T.RECIPES.find((r) => !T.REC_FREE.has(r.id) && T.recOk(r)).id), 'un circuit fermé': go('ci-open', { id: (T.circuitList().find((c) => !T.CIRC_FREE.includes(c.id)) || {}).id }), 'un programme fermé': go('pl-open', { id: T.PROGS.find((p) => !T.progFree(p.id)).id }), circuits: go('ci-list'), programmes: go('pl-list'), recettes: go('rc-open'), courses: go('shop-open'), cycles: go('period-open'), 'bilan du mois': () => T.openMonthReview(day(20)), 'ajouter un repas': go('meal-add') };
   for (const p of [0, 1, 2]) lis(p === 1 ? 'autre séance' : `entraînement ${p}`, T.trainHTML(p), 1);
   for (const [k, f] of Object.entries(ouvre)) out.set(k, boites318(f));
-  out.set('bilan de la semaine', T.weekCoach(T.S.sessions.at(-1).results)); out.set('la loupe', ['cycle', 'recette', 'menu', 'circuit', 'force'].map((q) => T.findHTML(q)).join('')); out.set('un repas en une phrase', T.mealTextHTML('200 g de riz, 2 œufs, 1 kiwi')); T.UI.mt = null; out.set('avant et après', T.compareHTML(false, P2)); out.set('vraie dépense', T.spendRow() + T.spendRow('line')); T.UI.openX = t.exercises[0].id; out.set('réglages d\'un exercice', T.editTplView(t)); T.UI.openX = null; out.set('une courbe coupée', T.curveBox('C', true)); out.set('bilans', T.reviewDoors(2026) + T.reviewDoors(null));
+  out.set('bilan de la semaine', T.weekCoach(T.S.sessions.at(-1).results)); out.set('la loupe', ['cycle', 'recette', 'menu', 'circuit', 'force'].map((q) => T.findHTML(q)).join('')); out.set('un repas en une phrase', T.mealTextHTML('200 g de riz, 2 œufs, 1 kiwi')); T.UI.mt = null; out.set('avant et après', T.compareHTML(false, P2)); out.set('vraie dépense', T.spendRow() + T.spendRow('line')); T.UI.openX = t.exercises[0].id; T.UI.xMore = true; out.set('réglages d\'un exercice', T.editTplView(t)); T.UI.openX = null; T.UI.xMore = false; out.set('une courbe coupée', T.curveBox('C', true)); out.set('bilans', T.reviewDoors(2026) + T.reviewDoors(null));
   return out;
 }
 /** Une personne en gratuit avec de l'historique : tous les écrans ont quelque chose à montrer. */

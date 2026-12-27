@@ -1678,6 +1678,25 @@ export default {
   'Ton coach de salle': 'Your gym coach',
   '{n} semaines d\'affilée': '{n} weeks in a row',
   'exercices': 'exercises',
+  // Nouveautés (0.10.344)
+  'Règle ta séance avec − et +': 'Adjust your workout with − and +',
+  'Une seule liste, et chaque exercice se règle d\'un geste. Pour en ajouter un, choisis le muscle en images.': 'One list, and each exercise is adjusted in one tap. To add one, pick the muscle from pictures.',
+  'Profil : Moi, Objectif, Réglages': 'Profile: Me, Goal, Settings',
+  'Chaque réglage a sa page. Ton programme et ton matériel sont dans Entraînement.': 'Each setting has its own page. Your program and equipment are in Training.',
+  // Exercices (0.10.343)
+  'Régler dans {x}': 'Adjust in {x}',
+  // Exercices (0.10.343)
+  'Dos, tirages': 'Back, pulls',
+  'Dos, rowings': 'Back, rows',
+  // Amis (0.10.343)
+  '{n} commentaires': '{n} comments',
+  '{n} commentaire': '{n} comment',
+  // Séance et exercices (0.10.343)
+  'Créer un exercice': 'Create an exercise',
+  'Moins : {x}': 'Less: {x}',
+  'Plus : {x}': 'More: {x}',
+  'Plus de réglages': 'More settings',
+  'Fiche': 'Details',
   // Profil (0.10.342)
   'Je veux': 'I want to',
   'Cycle et grossesse': 'Cycle and pregnancy',
@@ -3727,8 +3746,6 @@ export default {
   'Depuis la fiche d\'un ami : la séance, le jour et l\'heure.': 'From a friend\'s page: the workout, the day and the time.',
   'Progrès en quatre parties': 'Progress in four parts',
   'Activité, Force, Muscles, Corps : plus court, et une seule liste d\'exercices.': 'Activity, Strength, Muscles, Body: shorter, with a single exercise list.',
-  'Un Profil mieux rangé': 'A tidier Profile',
-  'Ton matériel, ton régime et ce que voient les autres ont chacun leur ligne.': 'Your equipment, your diet and what others see each have their own line.',
   'Voir les plus anciennes': 'Show older ones',
   // v0.10.263 petits tris
   'Arrête cet exercice. Touche « Ça fait mal ? », sous les boutons : choisis l\'endroit, et la suite de la séance s\'adapte. Douleur vive ou soudaine, gonflement, perte de force ou fourmillements : consulte un médecin.': 'Stop this exercise. Tap “Does it hurt?”, below the buttons: pick the spot, and the rest of the workout adapts. Sharp or sudden pain, swelling, loss of strength or tingling: see a doctor.',
@@ -6204,7 +6221,6 @@ export default {
 
   'Retirer les filtres': 'Clear filters',
   'Mon matériel': 'My equipment',
-  'Tous les muscles': 'All muscles',
   'Agrès': 'Bars & stations',
   'Kettlebell': 'Kettlebell',
   'Barre de traction': 'Pull-up bar',
@@ -8243,7 +8259,6 @@ export default {
   'linéaire': 'linear',
   'manuelle': 'manual',
   'enchaîné au suivant': 'linked to the next',
-  'touche pour régler': 'tap to adjust',
   'Lest / aide': 'Added weight / assist',
   'Reps min': 'Min reps',
   'Reps visées': 'Target reps',

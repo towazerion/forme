@@ -2,7 +2,7 @@ import { plusTag, plusDot } from './plusui.ts';
 import { afterLeft, careLoad, careZones, recovLeft, sickOn, zonesTxt } from './care.ts';
 import { CARDIO, heartBar, heartMinutes } from './cardio.ts';
 import { cycleRedFlag } from './cycle.ts';
-import { $, BU, MUSCLES, S, U, UI, actsOf, addDays, avg7, bodySvg, bwN, catalogOf, daysBetween, distT, dk, duringRender, esc, fmtDate, fmtMin, fromKey, groupOf, kcalGoalOf, kcalOf, ld, muscleBadge, muscleColor, norm, nutritionAdvice, protOf, repsAt, stagnation, timed, topW, weekStart, z2 } from './core.ts';
+import { $, BU, MUSCLES, S, U, UI, actsOf, addDays, avg7, bodySvg, bwN, catalogOf, daysBetween, distT, dk, duringRender, esc, fmtDate, fmtMin, fromKey, groupOf, kcalGoalOf, kcalOf, ld, muscleBadge, muscleColor, norm, nutritionAdvice, protOf, repsAt, stagnation, timed, topW, weekStart, z2, shortGroup } from './core.ts';
 import { calm, halted } from './duo.ts';
 import { foodNoted } from './foodlog.ts';
 import { lumi } from './home.ts';
@@ -13,7 +13,7 @@ import { hourTxt } from './meet.ts';
 import { isMinor, profileOf } from './plan.ts';
 import { plusAsk, plusOn } from './plus.ts';
 import { pauseOn, weekLog, weekPaused } from './rank.ts';
-import { comeback, cutOf, deloadDue, deloadOn, e1rm, shortGroup } from './session.ts';
+import { comeback, cutOf, deloadDue, deloadOn, e1rm } from './session.ts';
 import { MUSCLE_RANGE, cardioKm, counted, lowMuscles, monthStart, muscleRange, periodStats, plannedSets, programGroups, setCredit, yearToShare } from './stats.ts';
 import { buzz, ic, showSheet, srSay } from './ui.ts';
 /* Stedy · review.ts (v0.10.311) : « Bilan du mois » et « Bilan de l'année » (Stedy+).

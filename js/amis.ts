@@ -7,8 +7,8 @@ import { AFTER, VIEWS } from './consts.ts';
 import { drawCard, loadImg, openCard, sessionContent } from './cardsLazy.ts';
 import { CloudError, cloudCache, cloudFetch, cloudFlush, cloudGet, cloudMsg, cloudOn, cloudPut, cloudRpc, cloudState, cloudUser } from './cloud.ts';
 import { clubsTabHTML } from './clubs.ts';
-import { $, addDays, daysBetween, distT, dk, DU, esc, MI, S, UI, weekStart, summarySession, perWeekAt } from './core.ts';
-import { commentsHTML, dayOf, groupsOf, momentCard, reactBar, recOf, visChip, workedFigure } from './feedlife.ts';
+import { $, addDays, daysBetween, distT, dk, DU, esc, MI, S, UI, weekStart, summarySession, perWeekAt, shortGroup } from './core.ts';
+import { commentsHTML, groupsOf, momentCard, reactBar, recOf, visChip, workedFigure } from './feedlife.ts';
 import { agoTxt, duelHTML, duelProposals, duelPropsHTML, friendChallengeRows, friendsOnly, idleDays, nameOf, onlineCard, openFriendChallenges, recruitHTML, watched, waitCard } from './friends.ts';
 import { friendLv, lvEmblem, lvLabel } from './level.ts';
 import { goTo } from './main.ts';
@@ -17,7 +17,7 @@ import { compressPhoto } from './progress.ts';
 import { PUB, PUB_PHOTOS, feedChips, feedSrc, followBtn, loadPub, pubCache, pubFeedHTML, pubForMe } from './public.ts';
 import { actWeekDays } from './rank.ts';
 import { render, switchPart } from './render.ts';
-import { shortGroup } from './session.ts';
+
 import { activeChallenges, chTemplatesHTML, challengeRow, cleanStr, feedNums, friendsTab, isDay, medalSvg, medalsHTML, myName, settleChallenges, social, liveDuels, duelGone } from './social.ts';
 import { dataUrlBlob } from './sync.ts';
 import { ic, showSheet, toast, closeSheet } from './ui.ts';
@@ -120,12 +120,12 @@ export function postCard(e, c, me, opts: any = {}) {
   if (e.kind === 'rank' || e.kind === 'badge') return momentCard(e, c, me);
   const cardio = e.kind === 'cardio', groups = groupsOf(d), rn = recOf(d), along = togetherWith(e, c);
   const v = feedNums(d);   // v0.9.69 : jamais de texte brut venu d'un autre compte
-  // v0.9.83 : chiffres en colonnes, comme une fiche de séance
+  // v0.10.343 : les chiffres sur une ligne ; le détail s'ouvre en touchant la carte
   const stats = cardio
-    ? (v.km ? [['Distance', distT(v.km)], ['Durée', `${v.min} min`], ['Allure', `${minPerKm(v.min, v.km)} /${DU()}`]] : [['Durée', `${v.min} min`]])
-    : [['Durée', `${v.min} min`], ...(v.sets ? [['Séries', v.sets]] : []), ...(v.rec ? [['Records', v.rec]] : [])];
+    ? (v.km ? [distT(v.km), `${v.min} min`, `${minPerKm(v.min, v.km)} /${DU()}`] : [`${v.min} min`])
+    : [`${v.min} min`, ...(v.sets ? [tr(pl(v.sets) ? '{n} séries' : '{n} série', { n: v.sets })] : []), ...(v.rec && !rn.length ? [tr(pl(v.rec) ? '{n} records' : '{n} record', { n: v.rec })] : [])];
   const fig = groups.length ? workedFigure(groups) : '';
-  const sub = [opts.pub ? `@${esc(opts.pub.handle)}` : '', agoTxt(e.created_at), opts.club ? esc(cleanStr(opts.club, 30)) : cardio ? 'Cardio' : tr('Musculation')].filter(Boolean).join(' · ');
+  const sub = [opts.pub ? `@${esc(opts.pub.handle)}` : '', agoTxt(e.created_at), opts.club ? esc(cleanStr(opts.club, 30)) : ''].filter(Boolean).join(' · ');
   const who2 = `${avatar(e.user_id, who, mine)}<span class="grow"><b>${mine ? tr('Toi') : esc(who)}</b><small>${sub}</small></span>`;
   const ami = !mine && !opts.pub && (c.friends || []).some((f) => f.id === e.user_id && f.status === 'friend');
   return `<article class="card am-post" id="post-${e.id}">
@@ -137,20 +137,20 @@ export function postCard(e, c, me, opts: any = {}) {
       : d.ph ? `<div class="am-photo" data-ph="${esc(feedPhotoPath(e.user_id, d.u))}" role="img" aria-label="${tr('Photo de la séance de {x}', { x: esc(mine ? tr('toi') : who) })}"></div>` : ''}
     <button class="am-open" data-action="post-open" data-id="${e.id}" aria-label="${tr('Voir le détail de « {x} »', { x: esc(tr(cleanStr(d.n, 40)) || tr('la séance')) })}">
       <span class="am-head${fig ? ' with-fig' : ''}"><span class="grow"><span class="am-t">${esc(tr(cleanStr(d.n, 40)) || (cardio ? 'Cardio' : tr('Séance')))}</span>
-      ${groups.length ? `<small class="am-mus">${esc([...new Set<any>(groups.map(shortGroup))].map((g) => tr(g)).join(' · '))}</small>` : ''}</span>${fig}</span>
-      <span class="am-st">${stats.map(([l, x]) => `<span class="${l === 'Records' && +x ? 'rec' : ''}"><small>${tr(String(l))}</small><b>${esc(String(x))}</b></span>`).join('')}</span></button>
+      <small class="am-st">${stats.map((x) => esc(String(x))).join(' · ')}</small>
+      ${groups.length ? `<small class="am-mus">${esc([...new Set<any>(groups.map(shortGroup))].map((g) => tr(g)).join(' · '))}</small>` : ''}</span>${fig}</span></button>
     ${along ? `<span class="am-together">${ic('users')}${along}</span>` : ''}
     ${rn.length ? `<div class="am-rec">${ic('trophy')}<span><b>${tr('Nouveau record')}</b> · ${esc(tr(rn[0]))}${rn.length > 1 ? ` ${tr(pl(rn.length - 1) ? 'et {n} autres' : 'et {n} autre', { n: rn.length - 1 })}` : ''}</span></div>` : ''}
     ${reactBar(e, c, me)}
-    ${commentsHTML(e, c, me)}
+    ${UI.cmOpen === e.id || UI.justCheer === e.id ? commentsHTML(e, c, me) : ''}
   </article>`;
 }
-/** Les cartes, rangées par jour : « Aujourd'hui », « Hier », « Mardi »… */
+/** Les cartes, de la plus récente à la plus ancienne ; « Déjà vu » à l'endroit où l'on s'était arrêté. v0.10.343 : plus de titre par jour, chaque carte dit déjà quand. */
 export function feedByDay(list, c, me, opts = (e) => ({})) {
-  let last = '', cut = false; const seen = (UI.feedMark as any)?.seen || 0;
+  let cut = false; const seen = (UI.feedMark as any)?.seen || 0;
   return list.map((e) => {
-    const day = dayOf(e.created_at), old = !cut && seen > 0 && Date.parse(e.created_at) <= seen; if (old) cut = true;
-    const head = `${old ? `<div class="am-seen">${ic('check')}${tr('Déjà vu')}</div>` : ''}${day !== last ? `<div class="section-label am-day">${day}</div>` : ''}`; last = day; return head + postCard(e, c, me, opts(e)); }).join('');
+    const old = !cut && seen > 0 && Date.parse(e.created_at) <= seen; if (old) cut = true;
+    const head = `${old ? `<div class="am-seen">${ic('check')}${tr('Déjà vu')}</div>` : ''}`; return head + postCard(e, c, me, opts(e)); }).join('');
 }
 export function minPerKm(min, km) {
   if (!km) return '–';

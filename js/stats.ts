@@ -12,9 +12,9 @@ import { LOC, getLang, nf, pl, tr } from './i18n.ts';
 import { WHO_MIN } from './consts.ts';
 import { bestHeartWeek } from './cardio.ts';
 import { cloudCache } from './cloud.ts';
-import { ALSO, timed, $, MUSCLES, S, U, UI, actsOf, addDays, catalogOf, daysBetween, dk, esc, fmtDate, foodStatus, fromKey, fromKg, groupOf, kcalGoalOf, kcalOf, mealsOf, muscleBadge, muscleColor, protOf, round1, toKg, weekStart, z2, round2, BU, bwv, distT, lenV, LEN, DU, norm } from './core.ts';
+import { ALSO, timed, $, MUSCLES, S, U, UI, actsOf, addDays, catalogOf, daysBetween, dk, esc, fmtDate, foodStatus, fromKey, fromKg, groupOf, kcalGoalOf, kcalOf, mealsOf, muscleBadge, muscleColor, protOf, round1, toKg, weekStart, z2, round2, BU, bwv, distT, lenV, LEN, DU, norm, shortGroup } from './core.ts';
 import { MEASURES } from './progress.ts';
-import { repsOf, shortGroup, streak } from './session.ts';
+import { repsOf, streak } from './session.ts';
 import { social } from './social.ts';
 import { ic, showSheet } from './ui.ts';
 

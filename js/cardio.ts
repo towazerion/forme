@@ -718,7 +718,7 @@ export function editCardioView(t) {
   </div>
   <div class="section-label">${tr('Nom et place dans le programme')}</div>
   ${tplCard(t)}
-  <button class="block danger" style="margin-top:10px" data-action="t-del">${tr('Supprimer cette séance')}</button>`;
+  <button class="plain block danger-text" data-action="t-del">${tr('Supprimer cette séance')}</button>`;
 }
 /** Un vrai fractionné : « quelques mots seulement ». */
 const isHard = (key) => intensities(trackOf(key)).on === 2;

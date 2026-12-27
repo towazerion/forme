@@ -1,3 +1,4 @@
+import { inSess } from './pace.ts';
 import { plusLine, curveBox, weekCoach } from './plusui.ts';
 import { calm } from './duo.ts';
 import { compareDoor } from './compare.ts';
@@ -14,7 +15,7 @@ import { LOC, own, pl, tr, nf } from './i18n.ts';
 import { AFTER, SUBS, VIEWS } from './consts.ts';
 import { CARDIO, cardioCard, paceTxt, stageTxt, trackOf, withKm } from './cardio.ts';
 import { cloudPut, cloudState, cloudUser } from './cloud.ts';
-import { sessOf, MUSCLES, bodySvg, catalogOf, muscleColor, timed, $, addDays, avg7, BU, bwN, daysBetween, dec, distT, distV, dk, DU, esc, fmtDate, fmtMin, foodStatus, fromKey, groupOf, kg, LB, LEN, lenK, lenV, muscleBadge, norm, num, progressList, round1, S, save, stagnation, targetAt, U, UI, weekStart, weightStatus, weightTxt, bwv, actsOf, glue, ld, clockT, topW, ALSO } from './core.ts';
+import { sessOf, MUSCLES, bodySvg, catalogOf, muscleColor, timed, $, addDays, avg7, BU, bwN, daysBetween, dec, distT, distV, dk, DU, esc, fmtDate, fmtMin, foodStatus, fromKey, groupOf, kg, LB, LEN, lenK, lenV, muscleBadge, norm, num, progressList, round1, S, save, stagnation, targetAt, U, UI, weekStart, weightStatus, weightTxt, bwv, actsOf, glue, ld, clockT, topW, ALSO, shortGroup } from './core.ts';
 import { PHASES, cycleDay, cycleTracks, cycleUsual, cycleWater } from './cycle.ts';
 import { demoSvg } from './demo.ts';
 import { has3d, sess3d, sides3d, slot3d } from './demo3d.ts';
@@ -25,7 +26,7 @@ import { mamaGainNote, pregInfo, mamaNoGoal, mamaQuiet } from './mama.ts';
 import { cueOf } from './plan.ts';
 import { pauseCap, pauseOn, perWeekOf, weekLog, actCounts } from './rank.ts';
 import { chart, render } from './render.ts';
-import { shortGroup, bestE1rm, bestWeight, e1rm, loadTxt, memoOf, recoveryCard, repsOf, sideGap, cutOf } from './session.ts';
+import { bestE1rm, bestWeight, e1rm, loadTxt, memoOf, recoveryCard, repsOf, sideGap, cutOf } from './session.ts';
 import { offExRow } from './offapp.ts';
 import { focusLine } from './focusview.ts';
 import { activityGrid, fmtTons, monthCard, muscleVolumeCard, sessionRecords, sessionSets, sessionVolume, weekStreak, monthStart, periodStats, yearToShare } from './stats.ts';
@@ -576,6 +577,12 @@ export function openExPeek(name, q = '') {
     <button class="plain block" data-action="ex-peek-back">${tr('Retour à la liste')}</button>`;
   showSheet();
 }
+/** v0.10.343 · Où cet exercice est dans le programme : un geste ouvre la séance sur lui, prêt à régler. Pas en séance, ni depuis cet éditeur. */
+export function exInRows(name) {
+  if (inSess()) return '';
+  return S.templates.filter((t) => t.id !== UI.editTpl && !t.cardio).map((t) => ({ t, x: (t.exercises || []).find((y) => norm(y.name) === norm(name)) })).filter((r) => r.x).slice(0, 3)
+    .map(({ t, x }) => `<button class="ex-memo" data-action="x-in" data-id="${esc(t.id)}" data-x="${esc(x.id)}">${ic('dumbbell')}<span class="grow">${tr('Régler dans {x}', { x: esc(tr(t.name)) })}</span>${ic('chevR', 'chev')}</button>`).join('');
+}
 /** v0.10.264 : dès trois fois faites, les chiffres d'abord (pour un exercice fait 49 fois, la démo repoussait la courbe à un écran et demi). how : ouvrir sur le mouvement (le dessin, en séance). */
 export function openExSheet(name, how = false) {
   const H = exHistory(name), g = groupOf(name), memo = memoOf(name), lest = !!catalogOf(name)?.bw, now = lest ? 0 : bestE1rm(name), recs = repRecords(name), br = lest ? Math.max(0, ...H.flatMap(({ r }) => setsOfResult(r).map((x) => x.reps || 0))) : bestReps(name), plus = lest ? '+' : '';
@@ -612,7 +619,7 @@ export function openExSheet(name, how = false) {
       <div class="rep-recs">${recs.map((o) => `<div class="rep-rec ${o.date === today ? 'new' : ''}"><span class="rr-n">${o.reps >= 15 ? '15+' : o.reps}<small>${tr(o.reps > 1 ? 'reps' : 'rep')}</small></span><b>${plus}${ld(o.w)}<small>${U()}</small></b><span class="rr-d">${o.date === today ? tr('aujourd\'hui') : fmtDate(o.date, { day: 'numeric', month: 'short' })}</span></div>`).join('')}</div>
       <p class="small muted" style="margin-top:6px">${tr('La charge la plus lourde tenue pour ce nombre de reps (ou plus).')}</p>` : ''}
     ${exLoads(name)}`}
-    ${rowsEnd ? `<div class="ex-rows">${rowsEnd}</div>` : ''}
+    ${rowsEnd || exInRows(name) ? `<div class="ex-rows">${rowsEnd}${exInRows(name)}</div>` : ''}
     ${after && move ? `<div class="section-label" style="margin:18px 0 8px">${tr('Le mouvement')}</div>${move}` : ''}
     ${own(S.customEx, norm(name)) ? `<div class="grid2 he-acts" style="margin-top:14px"><button class="tinted with-ic" data-action="cx-edit" data-name="${esc(name)}">${ic('sliders')}${tr('Modifier la fiche')}</button><button class="tinted danger-text" data-action="cx-del" data-name="${esc(name)}">${tr('Supprimer')}</button></div>` : ''}
     ${UI.pickFor === 'browse' ? `<button class="plain block" data-action="ex-browse-back" style="margin-top:10px">${tr('Retour à la liste')}</button>` : ``}`;
