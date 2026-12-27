@@ -120,8 +120,8 @@ export function exPick(q = '', g = ''): string[] {
   return L.map((x, i) => [x, i] as const).sort((a, b) => b[0][2] - a[0][2] || a[1] - b[1]).map(([x]) => x[0]).slice(0, MAX);
 }
 function gridHTML() {
-  const L = exPick(UI.trQ, UI.trG), mine = L.length > 0; if (!L.length && !UI.trQ && !UI.trG) L.push(...Object.values<any[]>(CATALOG as any).map((l) => l[0][0]).slice(0, MAX));
-  return `${L.length && !UI.trQ && !UI.trG ? `<div class="section-label">${tr(mine ? 'Tes exercices' : 'Pour commencer')}</div>` : ''}${L.length ? `<div class="tiles">${L.map((n) => { const s = exerciseSetup(n), g = groupOf(n); return `<button class="card tile ex" data-action="ex-sheet" data-name="${esc(n)}">${thumb3d(n, true)}<b>${esc(tr(n))}</b><small>${g ? tr(shortGroup(g)) : ''}${s.w ? ` · ${kg(s.w)}\u00a0${U()}` : ''}</small></button>`; }).join('')}</div>` : `<p class="empty">${tr('Aucun exercice trouvé.')}</p>`}`;
+  const L = exPick(UI.trQ, UI.trG); if (!L.length && !UI.trQ && !UI.trG) L.push(...Object.values<any[]>(CATALOG as any).map((l) => l[0][0]).slice(0, MAX));
+  return `${L.length ? `<div class="tiles">${L.map((n) => { const s = exerciseSetup(n), g = groupOf(n); return `<button class="card tile ex" data-action="ex-sheet" data-name="${esc(n)}">${thumb3d(n, true)}<b>${esc(tr(n))}</b><small>${g ? tr(shortGroup(g)) : ''}${s.w ? ` · ${kg(s.w)}\u00a0${U()}` : ''}</small></button>`; }).join('')}</div>` : `<p class="empty">${tr('Aucun exercice trouvé.')}</p>`}`;
 }
 const exosHTML = () => `<label class="tr-find">${ic('search')}<input type="search" id="tr-q" enterkeyhint="search" autocomplete="off" maxlength="60" placeholder="${tr('Presse, curl, dos…')}" aria-label="${tr('Rechercher un exercice')}" value="${esc(UI.trQ || '')}"></label>
   <div class="ex-filt tr-chips" role="group" aria-label="${tr('Muscle principal')}">${GROUPS.map(([k]) => { const v = k === 'Tous' ? '' : k, on = (UI.trG || '') === v; return `<button class="chip ${on ? 'on' : ''}" aria-pressed="${on}" data-action="train-g" data-v="${v}">${tr(k)}</button>`; }).join('')}</div>

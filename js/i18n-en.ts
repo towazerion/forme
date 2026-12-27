@@ -1683,12 +1683,11 @@ export default {
   'Ton coach de salle': 'Your gym coach',
   '{n} semaines d\'affilée': '{n} weeks in a row',
   'exercices': 'exercises',
-  // Accueil, cartes (v0.10.338)
-  'Tout est bon': 'All good',
+  // Autre séance (v0.10.338)
   'Muscu': 'Strength',
   'Bouger': 'Get moving',
   'Et aussi': 'And also',
-  'Tes exercices': 'Your exercises',
+  // Accueil, cartes (v0.10.338)
   'Entraînement › Programme': 'Training › Program',
   'Programme': 'Program',
   '{n} muscles en récup': '{n} muscles recovering',
