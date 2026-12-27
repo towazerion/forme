@@ -12,8 +12,8 @@ import { beep, buzz, ic, keepAwake, setModal, sheetFrom, openChoices, closeSheet
    Le temps vient de l'horloge : écran verrouillé ou app en arrière-plan, le bloc en cours reste juste au retour.
    Module ES : il importe ce qu'il utilise des autres fichiers de js/ (point d'entrée : js/app.ts). */
 
-/** Un bloc : l titre · s secondes · k rest (récupération, mise en place), move, work · sub précision · cue consigne · art dessin · say texte dit · reps : un bloc à répétitions (v0.10.230), qui attend « C'est fait » au lieu de finir au chrono (s : durée estimée). */
-export interface FlowBlock { l: string; s: number; k: 'rest' | 'move' | 'work'; sub?: string; cue?: string; art?: string; say?: string; side?: string; reps?: number }
+/** Un bloc : l titre · s secondes · k rest (récupération, mise en place), move, work · sub précision · cue consigne · art dessin · big le mouvement en grand, le temps et la consigne dessous (v0.10.334) · say texte dit · reps : un bloc à répétitions (v0.10.230), qui attend « C'est fait » au lieu de finir au chrono (s : durée estimée). */
+export interface FlowBlock { l: string; s: number; k: 'rest' | 'move' | 'work'; sub?: string; cue?: string; art?: string; big?: boolean; say?: string; side?: string; reps?: number }
 export interface FlowOpts {
   title: string; blocks: FlowBlock[];
   rounds?: boolean;      // compteur de tours (AMRAP)
@@ -130,17 +130,17 @@ function draw() {
   el.dataset.i = String(FL.i);
   el.innerHTML = `<div class="flow-head"><div class="grow"><b>${esc(o.title)}</b><div class="sub">${work.length > 1 ? `${Math.min(n, work.length)} / ${work.length} · ` : ''}${tr('reste {t}', { t: `<span id="fl-left">${fmtDur(flowSec(o.blocks.slice(FL.i)) - into())}</span>` })}</div></div>
       <button class="icon" data-action="flow-quit" aria-label="${tr('Arrêter')}">${ic('x')}</button></div>
-    <div class="flow-body">
-      ${b.art || ''}
+    <div class="flow-body ${b.big ? 'fg' : ''}">
+      ${b.big ? `<div class="fg-scene">${b.art}</div>` : b.art || ''}
       <div class="cd-run ${CLS[b.k]} ${paused ? 'paused' : ''}">
-        <h2 class="cd-label">${esc(b.l)}${b.side ? `<span class="pill cd-pill ${CLS[b.k]}">${esc(b.side)}</span>` : ''}</h2>
+        <h2 class="cd-label">${esc(b.l)}${b.side || b.big ? `<span class="pill cd-pill ${CLS[b.k]}">${esc(b.big && (b.k === 'rest' || !b.side) ? tr(b.sub || (b.k === 'rest' ? 'prépare-toi' : 'tiens bon')) : b.side!)}</span>` : ''}</h2>
         <div class="cd-ring" id="fl-ring" style="--p:${Math.min(1, into() / b.s).toFixed(3)}"><div><span class="cd-time" id="fl-time">${b.reps || fmtDur(left)}</span><small>${tr(b.reps ? (b.reps > 1 ? 'répétitions' : 'répétition') : paused ? 'en pause' : (b.sub || (b.k === 'rest' ? 'prépare-toi' : 'tiens bon')) === 'prépare-toi' && b.l === tr('Prépare-toi') ? 'avant le départ' : b.sub || (b.k === 'rest' ? 'prépare-toi' : 'tiens bon'))}</small></div></div>
         ${b.cue ? `<p class="flow-cue">${esc(b.cue)}</p>` : ''}
         ${o.rounds ? `<button class="tinted big with-ic flow-round" data-action="flow-round">${ic('plus')}${tr('Un tour de plus')} · <b>${FL.rounds}</b></button>` : ''}
       </div>
     </div>
     <div class="flow-foot">
-      <div class="cd-next">${nx ? `${tr('Ensuite :')} <b>${nx.side && nx.l === b.l ? esc(nx.side) : `${esc(nx.l)}${nx.side ? ` (${esc(nx.side.toLowerCase())})` : ''}`}</b> · ${nx.reps ? `× ${nx.reps}` : fmtSec(nx.s)}` : (o.stopTxt || work.length < 2 ? '' : `<b>${tr('Dernier bloc !')}</b>`)}</div>
+      <div class="cd-next">${nx ? `${tr('Ensuite :')} <b>${nx.side && nx.l === b.l ? esc(nx.side) : `${esc(nx.l)}${nx.side && !b.big ? ` (${esc(nx.side.toLowerCase())})` : ''}`}</b> · ${nx.reps ? `× ${nx.reps}` : fmtSec(nx.s)}` : (o.stopTxt || work.length < 2 ? '' : `<b>${tr('Dernier bloc !')}</b>`)}</div>
       ${o.blocks.length > 1 ? `<div class="cd-line" aria-hidden="true">${o.blocks.map((x) => `<i class="${CLS[x.k]}" style="flex-grow:${x.s}"></i>`).join('')}<b class="cd-mark" id="fl-mark" style="left:${(((flowSec(o.blocks.slice(0, FL.i)) + into()) / tot) * 100).toFixed(2)}%"></b></div>` : ''}
       <div class="flow-ctrl ${o.stopTxt && b.k !== 'rest' ? 'two' : ''}">
         ${o.stopTxt && b.k !== 'rest' ? '' : `<button class="icon" data-action="flow-prev" aria-label="${tr('Bloc précédent')}">${ic('chevL')}</button>`}

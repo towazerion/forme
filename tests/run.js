@@ -10010,6 +10010,14 @@ test('échauffement (v0.10.333) : son écran avant la séance, une seule fois, e
   mk({ toWarm: false }); expect([/data-action="mob-open"/.test(T.sessionView()), /data-action="mob-open"/.test(T.optsHTML())], [false, true], 'dans les options seulement');
   expect([T.sessMove('warm', 'ex0'), T.sessMove('ex0', 'warm')], ['next', 'prev']); T.S.active = null; T.S.mob = {};
 });
+atest('échauffement en 3D (v0.10.334) : chaque mouvement d\'avant-séance a sa démo, des deux côtés ; les étirements gardent leur dessin', async () => {
+  const { EX } = await import('../corps/mouv/echauf.js'), ids = new Set(T.ROUTINES.filter((r) => r.fam === 'before').flatMap((r) => r.mv.map(([k]) => k)));
+  expect([...ids, 'legswing', 'slowsq'].filter((k) => !T.MOB3D[k] || !EX[`mob:${k}`] || (T.MOVES[k].two && !EX[`mob:${k}:d`])), [], 'sans démo');
+  expect(Object.keys(T.MOB3D).filter((k) => !EX[`mob:${k}`] || !T.MUSCLES[T.MOB3D[k]]), [], 'démo ou couleur absente');
+  for (const [n, x] of Object.entries(EX)) for (const t of [0, 0.4, 1]) { const p = x.at(t); if (!p.pelvis.every(Number.isFinite)) throw new Error(n); }
+  const B = T.routineBlocks([['legswing', 20]]), d = B.map((b) => /data-d3="([^"]+)/.exec(b.art)?.[1]); expect(d, ['mob:legswing', 'mob:legswing', 'mob:legswing:d', 'mob:legswing:d'], 'le bon côté');
+  expect(/data-d3/.test(T.routineBlocks([['fold', 30]])[0].art), false, 'étirement : le dessin');
+});
 test('feuilles (v0.10.295) : ce qui est tapé n\'est plus perdu, Entrée passe au champ suivant, retour à la liste d\'avant', () => {
   const f = (value, defaultValue = '') => ({ value, defaultValue });
   expect(T.typedIn([f(''), f('80', '80')]), false, 'rien de changé : aucun message');

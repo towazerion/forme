@@ -2,9 +2,10 @@
    Un seul canevas pour toute l'app : il se pose dans l'emplacement visible ([data-d3] : le lecteur, sinon la feuille, sinon l'écran) et y rejoue le mouvement.
    Le moteur et ses images (dossier corps/) se chargent à la première séance. Sans WebGL, sans démo 3D pour cet exercice, ou si quelque chose manque : le dessin d'avant reste. */
 import { MUSCLES, S, UI, catalogOf, esc, groupOf } from './core.ts';
-import { demoSvg } from './demo.ts';
+import { demoSvg, moveSvg } from './demo.ts';
 import { HUE } from './fx.ts';
 import { tr } from './i18n.ts';
+import { MOVES } from './mobdata.ts';
 import { inSess } from './pace.ts';
 
 /** Démos pas encore assez justes : le dessin les remplace. */
@@ -16,10 +17,18 @@ const TH = new Map<string, string>();
 const nameOf = (n: string) => catalogOf(n)?.name || n;
 /** false : on sait déjà qu'il n'y a pas de 3D (l'emplacement montre le dessin tout de suite, sans fondu). */
 export const has3d = (n: string) => D3.st !== 'no' && !NO3D.includes(nameOf(n)) && (D3.st !== 'on' || !!D3.ex[nameOf(n)]);
-export const musHex = (n: string, dark = document.documentElement.classList.contains('dark') === true) => (HUE[MUSCLES[groupOf(n)]?.c] || HUE.quads)[dark ? 1 : 0];
+export const musHex = (n: string, dark = document.documentElement.classList.contains('dark') === true) => (HUE[MUSCLES[MOB3D[mobId(n)] || groupOf(n)]?.c] || HUE.quads)[dark ? 1 : 0];
+/** v0.10.334 · Mouvements d'échauffement en 3D (corps/mouv/echauf.js) et le muscle qui donne leur couleur. Dans l'app, leur nom est « mob: » + identifiant ; « :d » = le côté droit. */
+export const MOB3D: Record<string, string> = { march: 'Quadriceps', armcirc: 'Épaules', dislocate: 'Épaules', wallslide: 'Épaules', shroll: 'Épaules', wristcirc: 'Avant-bras', hipcirc: 'Fessiers', legswing: 'Ischios', latswing: 'Fessiers', slowsq: 'Quadriceps', anklewall: 'Mollets', threadn: 'Dos (tirage horizontal)', scappush: 'Dos (tirage horizontal)', inchworm: 'Ischios', lungerot: 'Quadriceps' };
+const mobId = (n: string) => (typeof n === 'string' && n.startsWith('mob:') ? n.split(':')[1] : '');
+const flat2d = (n: string, calm = false) => (mobId(n) ? moveSvg(MOVES[mobId(n)], calm) : demoSvg(n, calm));
+/** Un mouvement d'échauffement, animé ; les étirements gardent leur dessin. */
+export const move3d = (id: string, right = false) => (MOB3D[id] ? slot3d(`mob:${id}${right && MOVES[id].two ? ':d' : ''}`) : moveSvg(MOVES[id]));
+/** Son image fixe, pour une liste. */
+export const moveThumb = (id: string) => (MOB3D[id] ? thumb3d(`mob:${id}`) : moveSvg(MOVES[id], true));
 /** L'emplacement d'une démo. free : on peut tourner autour (« Comment faire »). */
 export function slot3d(name: string, cls = '') {
-  const two = demoSvg(name); if (!two && !has3d(name)) return '';
+  const two = flat2d(name); if (!two && !has3d(name)) return '';
   return `<div class="d3 ${has3d(name) ? 'can' : 'flat'} ${cls}" data-d3="${esc(nameOf(name))}">${two}</div>`;
 }
 /** Petite image fixe pour une liste. */
@@ -76,7 +85,7 @@ export function place3d() {
     else {
       const key = `${n}|${el.closest('#sheet-body') ? 's' : ''}`, moved = cv.parentElement !== el;
       if (D3.key !== key) { pick(n); D3.key = key; D3.turn = null; D3.slow = false; }
-      if (moved) { el.prepend(cv); cv.setAttribute('aria-label', tr('Démonstration : {x}', { x: tr(n) })); el.classList.add('on'); }
+      if (moved) { el.prepend(cv); cv.setAttribute('aria-label', tr('Démonstration : {x}', { x: tr(MOVES[mobId(n)]?.name || n) })); el.classList.add('on'); }
       slot = el; if (moved || H.S.dark !== isDark()) paint();
       if (!raf && !still()) { last = 0; raf = requestAnimationFrame(loop); }
     }
@@ -115,7 +124,7 @@ function loop(t: number) {
   if (D3.turn != null) { H.S.yaw += (D3.turn - H.S.yaw) * Math.min(1, d * 7); if (Math.abs(D3.turn - H.S.yaw) < 0.004) D3.turn = null; }
   paint();
 }
-const flatThumb = (e: HTMLElement) => { e.innerHTML = demoSvg(e.dataset.th, true).replace(/<figcaption>.*?<\/figcaption>/, '') || ' '; };
+const flatThumb = (e: HTMLElement) => { e.innerHTML = flat2d(e.dataset.th!, true).replace(/<figcaption>.*?<\/figcaption>/, '') || ' '; };
 let thWait = 0;
 /** Une image par passage, dans le même canevas, remis comme avant : la feuille s'ouvre sans à-coup. */
 function thumbs() {

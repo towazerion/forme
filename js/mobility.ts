@@ -4,7 +4,7 @@ import { pl, tr } from './i18n.ts';
 import { bedAsk, careZones } from './care.ts';
 import { fmtSec } from './cardio.ts';
 import { $, S, addDays, capacityOf, dk, esc, groupOf, save, uid, nextTemplate } from './core.ts';
-import { moveSvg } from './demo.ts';
+import { move3d, moveThumb } from './demo3d.ts';
 import { flowSay, flowSec, openFlow } from './flow.ts';
 import type { FlowBack, FlowBlock } from './flow.ts';
 import { pregInfo, postRest, postEarly, lost, mamaStop } from './mama.ts';
@@ -52,12 +52,12 @@ export function routineMoves(r: Routine, k = dk()) {
 export function routineBlocks(mv: [string, number][]): FlowBlock[] {
   const out: FlowBlock[] = [];
   for (const [id, s] of mv) {
-    const m = MOVES[id], l = tr(m.name), base = { l, cue: tr(m.cue), art: moveSvg(m) };
+    const m = MOVES[id], l = tr(m.name), base = { l, cue: tr(m.cue), art: move3d(id), big: true }, right = { ...base, art: move3d(id, true) };
     out.push({ ...base, s: PREP, k: 'rest', say: l });
     if (!m.two) { out.push({ ...base, s, k: 'move', sub: 'respire', say: flowSay('', s).replace(/^, /, '') }); continue; }
     out.push({ ...base, s, k: 'move', sub: 'respire', side: tr('Côté gauche'), say: flowSay(tr('Côté gauche'), s) });
-    out.push({ ...base, s: SWITCH, k: 'rest', sub: 'change de côté', side: tr('Côté droit'), say: tr('Change de côté') });
-    out.push({ ...base, s, k: 'move', sub: 'respire', side: tr('Côté droit') });
+    out.push({ ...right, s: SWITCH, k: 'rest', sub: 'change de côté', side: tr('Côté droit'), say: tr('Change de côté') });
+    out.push({ ...right, s, k: 'move', sub: 'respire', side: tr('Côté droit') });
   }
   return out;
 }
@@ -105,7 +105,7 @@ export function openRoutine(id: string) {
   $('#sheet-title').textContent = tr(r.name);
   $('#sheet-body').innerHTML = `<p class="small muted center" style="margin:2px 0 10px">${tr(r.sub)} · ${routineMin(r)} min</p>
     ${routineNotes(r)}
-    <div class="mob-list">${mv.map(([k, s]) => `<div class="mob-mv">${moveSvg(MOVES[k], true)}<span class="grow"><b>${esc(tr(MOVES[k].name))}</b><small>${fmtSec(s)}${MOVES[k].two ? ` · ${tr('de chaque côté')}` : ''}</small></span></div>`).join('')}</div>
+    <div class="mob-list">${mv.map(([k, s]) => `<div class="mob-mv">${moveThumb(k)}<span class="grow"><b>${esc(tr(MOVES[k].name))}</b><small>${fmtSec(s)}${MOVES[k].two ? ` · ${tr('de chaque côté')}` : ''}</small></span></div>`).join('')}</div>
     ${mv.length ? `<div class="go-stick"><button class="primary block big with-ic" data-action="mob-go" data-id="${r.id}">${ic('play')}${tr('Commencer')}</button></div>` : `<p class="empty">${tr('Aucun mouvement de cette routine ne te convient en ce moment. Essaie-en une autre.')}</p>`}
     <button class="plain block" data-action="mob-list">${tr('Toutes les routines')}</button>`;
   showSheet();
