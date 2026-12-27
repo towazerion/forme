@@ -10,6 +10,9 @@ import { logAppError } from './errors.ts';
 import { syncGate } from './friends.ts';
 import { ambient, ambientFor, fxOn, mountSpin, rootColors } from './fx.ts';
 import { skinBg, skinCols } from './skins.ts';
+import { place3d } from './demo3d.ts';
+import { restOn } from './restbig.ts';
+import { sheetSync } from './sessheet.ts';
 import { levelView } from './level.ts';
 import { renderTabs } from './main.ts';
 import { mamaBoot } from './mama.ts';
@@ -206,7 +209,7 @@ export function focusSig(el) {
 }
 // l'en-tête de la carte du jour est un bouton (il la déplie) : il compte comme un titre
 const HEADS = 'h2, h3, .section-label, #hero .fold-head', headTxt = (h) => ((h.querySelector?.('.hero-title') || h).textContent || '').trim();
-const MAIN = ['set-done', 'outcome', 'finish'].map((a) => `[data-action="${a}"]:not([disabled])`).join(', ');
+const MAIN = ['timer-stop', 'hold-go', 'set-done', 'outcome', 'finish'].map((a) => `[data-action="${a}"]:not([disabled])`).join(', ');
 /** v0.10.287 · les intertitres au-dessus d'un bouton, du plus proche au plus lointain : s'il disparaît, le focus se pose sur l'un d'eux. */
 export function headsBefore(el): string[] {
   const out: string[] = [];
@@ -231,7 +234,7 @@ function focusOn(el) {
   try { el.focus?.({ preventScroll: true }); } catch (e) { /* ignoré */ }
 }
 /** Personne n'a le focus (ni saisie, ni barre de repos), et aucune fenêtre n'est par-dessus : on peut le poser. */
-const focusLost = () => (!document.activeElement || document.activeElement === document.body) && !document.querySelector('#flow, #restbig, #celebrate');
+const focusLost = () => (!document.activeElement || document.activeElement === document.body) && !document.querySelector('#flow, #celebrate');
 /** Feuille fermée alors que le bouton qui l'avait ouverte n'est plus là (ui.ts). went : on a changé d'endroit, c'est son titre qui se lit. */
 export function focusAfter(sig: string | null, near: string[], went = false) {
   const a = document.activeElement; if (a && a !== document.body && !a.closest?.('#sheet')) return;
@@ -273,7 +276,7 @@ function renderN(scrollTop = false, anim = null) {
   if (leaving && LAST.key) { gone = [...v.childNodes]; gone.forEach((n) => n.remove()); }
   if (leaving && LAST.key && gone && gone.length) PAGES[LAST.key] = { nodes: gone, v: LAST.v, day: LAST.day };
   const sess = inSess(), inSession = sess || !!UI.summary;
-  document.body.classList.toggle('in-session', inSession);
+  document.body.classList.toggle('in-session', inSession); document.body.classList.toggle('rest-full', restOn());   // le repos prend l'écran : sa barre se cache
   document.body.dataset.screen = sess ? 'session' : UI.summary ? 'summary' : UI.rank ? 'rank' : UI.tab;
   $('#topbar').dataset.screen = document.body.dataset.screen;   // la barre sous le titre garde la couleur de SON écran
   // chaque page a ses couleurs dès sa construction (boutons, barres, calendrier) : rien ne change de couleur sous les yeux
@@ -328,6 +331,7 @@ function renderN(scrollTop = false, anim = null) {
   if (!reused) countUp();
   ambient();
   mountSpin();
+  place3d(); sheetSync();   // v0.10.330 : le mannequin et la feuille ouverte suivent la séance
   // en changeant d'onglet, on retrouve son défilement ; sinon (nouvel écran) on remonte en haut
   if (leaving && key && SCROLL[key] != null) window.scrollTo(0, SCROLL[key]);
   else if (scrollTop) window.scrollTo(0, 0);

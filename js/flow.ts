@@ -3,6 +3,7 @@ import { fmtSec, say, sayDur } from './cardio.ts';
 import { $, S, esc, fmtDur } from './core.ts';
 import { lumi } from './home.ts';
 import { focusSig } from './render.ts';
+import { place3d } from './demo3d.ts';
 import { beep, buzz, ic, keepAwake, setModal, sheetFrom, openChoices, closeSheet, toast } from './ui.ts';
 /* Stedy · flow.ts (v0.10.206) : le lecteur plein écran à blocs minutés.
    Il sert aux routines de mobilité (js/mobility.ts), au minuteur d'intervalles et aux exercices tenus en séance (planche…).
@@ -147,6 +148,7 @@ function draw() {
         ${o.stopTxt && b.k !== 'rest' ? `<button class="big" data-action="flow-stop">${tr(o.stopTxt)}</button>` : `<button class="icon" data-action="flow-next" aria-label="${tr('Bloc suivant')}">${ic('chevR')}</button>`}
       </div>
     </div>`;
+  place3d();
   if (same) el.querySelector?.(`[data-action="${same}"]`)?.focus?.({ preventScroll: true });
 }
 function finish(full: boolean, held = 0) {

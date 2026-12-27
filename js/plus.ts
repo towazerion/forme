@@ -13,7 +13,6 @@ import { periodAt } from './period.ts';
 import { isMinor, levelUpState, profileOf, noDeficit } from './plan.ts';
 import { openAsk, openHi, openMonthEnd, openNow, openOffer, openPlusMine, openPlusStop, openPlusTrial, plans, plusBurst, poTab, poView } from './plusoffer.ts';
 import { REC_FREE, forme, recOk } from './recipes.ts';
-import { RB } from './restbig.ts';
 import { pauseOn } from './rank.ts';
 import { cardioIn, mamaIn, monthDeep, reviewMonth } from './review.ts';
 import { RECIPES } from './content.ts';
@@ -263,8 +262,8 @@ export function plusMay(kind: Nudge, today = dk()) {
 }
 /** Rien d'autre à l'écran : ni séance, ni sortie, ni lecteur, ni feuille, ni fête, ni message ; et le jour pourra être noté (téléphone plein : l'écran reviendrait à chaque ouverture).
     La fin de l'essai et le record ne s'ouvrent que sur l'accueil : passé ailleurs entre-temps, on ne la suit pas. */
-const screenFree = (kind: Nudge) => !NOSTORE && !S.active && (kind === 'hi' || kind === 'month' || (UI.tab === 'home' && !UI.rank)) && !UI.outOn && !FL.o && !RB.on && !UI.summary && !UI.obOpen && !UI.pendingLink && $('#sheet')?.hidden !== false
-  && !document.querySelector?.('#celebrate, #gate:not(.closing), #onboard:not(.closing), #update, #flow, #restbig, #toast.show');
+const screenFree = (kind: Nudge) => !NOSTORE && !S.active && (kind === 'hi' || kind === 'month' || (UI.tab === 'home' && !UI.rank)) && !UI.outOn && !FL.o && !UI.summary && !UI.obOpen && !UI.pendingLink && $('#sheet')?.hidden !== false
+  && !document.querySelector?.('#celebrate, #gate:not(.closing), #onboard:not(.closing), #update, #flow, #toast.show');
 /** La seule porte : décide, note le jour, puis montre. Noté AVANT de montrer : une app fermée d'un geste compte comme un « Pas maintenant ». Rend vrai si l'écran s'est ouvert. */
 export function plusNudge(kind: Nudge, today = dk()) {
   if (!plusMay(kind, today) || !screenFree(kind)) return false;

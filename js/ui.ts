@@ -63,16 +63,16 @@ export const T = { on: false, end: 0, total: 0, label: '', lastSec: null, who: '
 
 /** v0.9.90 · le repos en cours est gardé sur le téléphone : si le système ferme l'app (ou après « Mettre à jour »), il reprend au retour. */
 const REST_KEY = 'forme.rest';
-function keepRest() { try { if (T.on) localStorage.setItem(REST_KEY, JSON.stringify({ end: T.end, total: T.total, label: T.label, id: S.active?.id })); else localStorage.removeItem(REST_KEY); } catch (e) { /* stockage indisponible */ } }
+function keepRest() { try { if (T.on) localStorage.setItem(REST_KEY, JSON.stringify({ end: T.end, total: T.total, label: T.label, who: T.who, id: S.active?.id })); else localStorage.removeItem(REST_KEY); } catch (e) { /* stockage indisponible */ } }
 export function restoreRest() {
   try {
     const r = JSON.parse(localStorage.getItem(REST_KEY) || 'null');
-    if (r && S.active && r.id === S.active.id && r.end > Date.now() + 1000) { Object.assign(T, { on: true, end: r.end, total: r.total, label: r.label, lastSec: null }); updateTimer(); }
+    if (r && S.active && r.id === S.active.id && r.end > Date.now() + 1000) { Object.assign(T, { on: true, end: r.end, total: r.total, label: r.label, who: r.who || '', lastSec: null }); updateTimer(); }
     else localStorage.removeItem(REST_KEY);
   } catch (e) { /* rien */ }
 }
 /** who : l'exercice dont c'est le repos (−15 / +15 le règlent pour ses séries suivantes, js/main.ts › timer-add). */
-export function startRest(sec, label, who = '') { audioOn(); BG.end = 0; Object.assign(T, { who, on: true, end: Date.now() + sec * 1000, total: sec * 1000, label, lastSec: null }); keepRest(); updateTimer(); announceRest(Math.round(sec)); }
+export function startRest(sec, label, who = '') { audioOn(); UI.restSmall = false; BG.end = 0; Object.assign(T, { who, on: true, end: Date.now() + sec * 1000, total: sec * 1000, label, lastSec: null }); keepRest(); updateTimer(); announceRest(Math.round(sec)); }
 /** ± 15 s : la barre de progression suit (le total change avec la fin). */
 export function shiftTimer(sec) {
   if (!T.on) return;
@@ -193,7 +193,7 @@ export const undoWord = () => (getLang() === 'en' ? 'Undo' : 'Annuler');
     v0.10.318 : sur un écran plein de Stedy+ (.po-full), et pour le message de l'activation (.apart, toast), sous le titre de la feuille : sa croix était sous « Annuler », et la toucher défaisait tout sans le dire.
     Lu dans la mise en page (offset…), pas à l'écran : la feuille est encore en train de monter. */
 export function toastPlace(t = $('#toast')) {
-  const s = $('#sheet'), open = !!s && !s.hidden && !s.classList.contains('closing'), h = document.querySelector('#flow, #restbig, #celebrate') || open ? null : document.querySelector('#view .session-head');
+  const s = $('#sheet'), open = !!s && !s.hidden && !s.classList.contains('closing'), h = document.querySelector('#flow, #celebrate') || open ? null : document.querySelector('#view .session-head');
   const p: any = open && (t.classList.contains?.('apart') || s.querySelector?.('.po-full')) ? s.querySelector?.('.sheet-panel') : null, H: any = p ? $('#sheet-title') : null, top = p ? innerHeight - p.offsetHeight : 0;
   const y = p && 14 + t.offsetHeight > top + Math.min(H.offsetTop, p.querySelector('.sheet-x')?.offsetTop ?? H.offsetTop) ? top + H.offsetTop + H.offsetHeight + 8 : h ? h.getBoundingClientRect().bottom + 8 : 0;
   t.classList.toggle('low', !!y); if (y) t.style.setProperty('--ty', `${Math.round(y)}px`);
@@ -336,7 +336,7 @@ export function showSheet() {
   // v0.10.183 : feuille remplacée sur place (fin de séance, remplacement d'exercice) : l'heure est notée pour que le 2e toucher d'un double appui ne frappe pas le nouveau bouton au même endroit (main.ts)
   if (!s.hidden) s.dataset.swap = String(Date.now());
   s.classList.remove('closing'); s.querySelector?.('.sheet-panel')?.style?.setProperty?.('--from', '0px');
-  s.classList.toggle?.('over', !!document.querySelector?.('#flow, #restbig'));   // v0.10.218 : par-dessus un lecteur plein écran (z-index 85), sinon la question s'ouvre dessous, invisible
+  s.classList.toggle?.('over', !!document.querySelector?.('#flow'));   // v0.10.218 : par-dessus un lecteur plein écran (z-index 85), sinon la question s'ouvre dessous, invisible
   if (s.hidden) { sheetFrom = document.activeElement; sheetSig = focusSig(sheetFrom); sheetNear = headsBefore(sheetFrom); sheetWhere = placeNow(); s.hidden = false; setModal(true); s.querySelector?.('.sheet-panel')?.focus?.({ preventScroll: true }); }
   // v0.10.164 : feuille remplacée pendant sa fermeture (le bouton touché a disparu) : le focus revient dans la feuille au lieu de tomber sur la page
   else if (!s.contains?.(document.activeElement)) s.querySelector?.('.sheet-panel')?.focus?.({ preventScroll: true });
@@ -352,12 +352,12 @@ export function closeSheet() {
   clearTimeout(sheetTimer);
   const fromSig = sheetFrom ? focusSig(sheetFrom) || sheetSig : null;   // l'écran a pu être redessiné feuille ouverte : la description prise à l'ouverture
   sheetTimer = setTimeout(() => {
-    s.hidden = true; s.classList.remove('closing', 'top'); if (document.getElementById?.('flow')?.isConnected === true) setModal(true, '#flow'); else if (document.getElementById?.('restbig')?.isConnected === true) setModal(true, '#restbig'); else if (!$('#celebrate')) setModal(false);   // v0.10.206 : le lecteur minuté s'ouvre depuis une feuille
+    s.hidden = true; s.classList.remove('closing', 'top'); if (document.getElementById?.('flow')?.isConnected === true) setModal(true, '#flow'); else if (!$('#celebrate')) setModal(false);   // v0.10.206 : le lecteur minuté s'ouvre depuis une feuille
     const p = s.querySelector?.('.sheet-panel'); if (p?.style) p.style.transform = '';
     // v0.10.122 : l'écran a souvent été redessiné entre-temps : on retrouve le même bouton par ses attributs
     const back = sheetFrom?.isConnected ? sheetFrom : (fromSig && document.querySelector?.('#view')?.querySelector(fromSig)) || document.querySelector?.<HTMLElement>('#flow .flow-ctrl .primary, #flow .flow-ctrl .tinted');
     // v0.10.287 : bouton parti pendant la feuille (« Faire l'exercice suivant ») : le focus ne tombait nulle part. Feuille qui mène ailleurs (« Autre séance », « Mettre en petit ») : au titre, même sans focus avant (doigt)
-    const over = document.querySelector?.('#flow, #restbig, #celebrate, #onboard:not(.closing), #gate:not(.closing)'), went = !over && !!sheetFrom && placeNow() !== sheetWhere;
+    const over = document.querySelector?.('#flow, #celebrate, #onboard:not(.closing), #gate:not(.closing)'), went = !over && !!sheetFrom && placeNow() !== sheetWhere;
     if (back && !went) try { back.focus?.({ preventScroll: true }); } catch (e) { /* ignoré */ }
     else if (sheetFrom && !over) focusAfter(fromSig, sheetNear, went);
     sheetFrom = null;
@@ -419,6 +419,7 @@ export const IC = {
   undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
   skip: '<path d="m6 17 5-5-5-5"/><path d="m13 17 5-5-5-5"/>',
   up: '<path d="m5 12 7-7 7 7"/><path d="M12 19V5"/>',
+  menu: '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
   chevR: '<path d="m9 18 6-6-6-6"/>',
   chevL: '<path d="m15 18-6-6 6-6"/>',
   zap: '<path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/>',

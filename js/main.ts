@@ -6,9 +6,11 @@ import { ACTIONS_OTHER } from './other.ts';
 import { ACTIONS_MADE, hidPut, hidSwap } from './made.ts';
 import { ACTIONS_RHYTHM } from './rhythm.ts';
 import { ACTIONS_AWAY, gearNow } from './away.ts';
-import { ACTIONS_REST, RB, closeBig, comingUp, nextWords } from './restbig.ts';
+import { ACTIONS_REST, comingUp, nextWords, restOn, restTop } from './restbig.ts';
+import { ACTIONS_3D, slot3d } from './demo3d.ts';
+import { ACTIONS_SHEET, shutsSheet } from './sessheet.ts';
 import { enterNext, keepTyping, sheetBack } from './saisie.ts';
-import { ACTIONS_PACE, backToEx, goInView, inSess, quitExtra, dropSession, markPace, toOpenEx } from './pace.ts';
+import { ACTIONS_PACE, backToEx, inSess, quitExtra, dropSession, markPace, toOpenEx } from './pace.ts';
 import { ACTIONS_FOODLOG, keepScan, readCustom, scanOf, trayAdd, trayStart } from './foodlog.ts';
 import { ACTIONS_DAY, askAdapt, remindSet, remindTime } from './day.ts';
 import { merge3 } from './merge.ts';
@@ -62,14 +64,14 @@ import { ACTIONS_COMPARE } from './compare.ts';
 import { ACTIONS_FOCUS, ACTIONS_MVPRIO, focusOb } from './focusview.ts';
 import { ACTIONS_FLOW, FL, openFlow } from './flow.ts';
 import { ACTIONS_MOB, holdBlocks } from './mobility.ts';
-import { demoSvg, demoSlot, fillDemos } from './demo.ts';
+import { demoSlot, fillDemos } from './demo.ts';
 import { ACTIONS_IMPORT, openImport } from './importcsv.ts';
 import { ACTIONS_PROFILE, onAvFile, watchAvatars } from './profile.ts';
 import { weekSheet, PDB, PTABS, historyListHTML, PHOTOS, compressPhoto, isPhoto, loadPhotos, openExPeek, openExSheet, openMeasures, openSession, saveMeasures, setPhotos, switchRecap } from './progress.ts';
 import { ACTIONS_PUBLIC } from './public.ts';
 import { pauseOn, pauseSet } from './rank.ts';
 import { canRerender, countUp, fitTitle, landOn, render, repaintColors, switchPart, PAGES } from './render.ts';
-import { TECH_PLUS, CELEB, begun, chainOf, closeCeleb, finishSession, levelAfter, logOutcome, openMemo, openSetEdit, roundTo, sessionEnough, sessionItem, setEditHTML, setWeight, startFree, startSession, streak, streakAfter, takeSuggested, uniOf, upLoad, downLoad, freeVariant, partOf, startNow, settleItems, liveW, sugFor, deloadOn, dropNow, dropLine, addedNew, czKeep, failSays } from './session.ts';
+import { stepW, loadTxt, TECH_PLUS, CELEB, begun, chainOf, closeCeleb, finishSession, levelAfter, logOutcome, openMemo, openSetEdit, roundTo, sessionEnough, sessionItem, setEditHTML, setWeight, startFree, startSession, streak, streakAfter, takeSuggested, uniOf, upLoad, downLoad, freeVariant, partOf, startNow, settleItems, liveW, sugFor, deloadOn, dropNow, dropLine, addedNew, czKeep, failSays } from './session.ts';
 import { bugInfo, downloadReminders, xSummary, undoable } from './settings.ts';
 import { shareSend, shareSession } from './share.ts';
 import { ACTIONS_SOCIAL, handleIncoming, incomingFromUrl, social } from './social.ts';
@@ -418,6 +420,9 @@ export function renderTabs() {
    Après une série d'échauffement ou « il te restait combien de reps ? », « Série terminée » arrivait sous le doigt ; « Passer » touché deux fois passait deux exercices. */
 export function strayTap(action: string, i: string, last: string, ms: number, auto = 1e9) {
   const [was, wi] = last.split('|');
+  // v0.10.330 : le repos et la série se remplacent au même endroit : le 2e toucher d'un double appui ne compte pas
+  if (['hold-go', 'outcome', 'w-adj', 'rep-adj', 'timer-stop', 'rest-small', 'sess-sets', 'felt-ok', 'rir-quick'].includes(action) && auto < 500) return true;
+  if (was === 'set-done' && ms < 500 && ['timer-stop', 'rest-small', 'sess-sets', 'felt-ok', 'rir-quick', 'timer-add', 'w-adj', 'rep-adj', 'hold-go'].includes(action)) return true;
   if (action === 'set-done') return auto < 500 || ((was === 'warm-set' || was === 'rir-quick' || was === 'outcome') && ms < 500);
   if (action === 'outcome' && was === 'set-done') return ms < 400;
   if (was === 'outcome') return action === 'outcome' ? wi !== i && ms < 700 : ms < 400;
@@ -588,7 +593,7 @@ export const ACTIONS = {
   'free-start': () => { closeSheet(); startFree(); },
   // v0.9.39 : réglages de machine, gardés par exercice et montrés à chaque séance
   'memo-edit': (el) => openMemo(el.dataset.name),
-  'ex-sheet': (el) => { if (UI.pickFor === 'browse' && $('#ex-list') && el.closest?.('#ex-list')) UI.peekQ = $('#ex-q')?.value || ''; else if (!el.closest?.('#sheet')) UI.pickFor = UI.pickFor === 'browse' ? null : UI.pickFor; openExSheet(el.dataset.name, !!el.classList?.contains('ex-thumb')); },
+  'ex-sheet': (el) => { if (UI.pickFor === 'browse' && $('#ex-list') && el.closest?.('#ex-list')) UI.peekQ = $('#ex-q')?.value || ''; else if (!el.closest?.('#sheet')) UI.pickFor = UI.pickFor === 'browse' ? null : UI.pickFor; openExSheet(el.dataset.name, !!el.classList?.contains('s3-how')); },
   'ex-peek': (el) => openExPeek(el.dataset.name, document.querySelector<HTMLInputElement>('#ex-q')?.value || ''),
   'ex-peek-back': () => {   // retour à la liste des exercices, avec la recherche en cours
     openExPicker(true); const q = document.querySelector<HTMLInputElement>('#ex-q');
@@ -683,7 +688,7 @@ export const ACTIONS = {
   },
 
   // v0.10.232 : un exercice passé qu'on rouvre repart où il en était (avant : il s'affichait comme déjà fait)
-  'open-ex': (el) => { const it = curItem(el); UI.open = +el.dataset.i; if (it?.outcome === 'skip') { it.outcome = null; it.actual = null; save(); } render(); },
+  'open-ex': (el) => { const it = curItem(el); UI.open = +el.dataset.i; UI.restSmall = true; if (it?.outcome === 'skip') { it.outcome = null; it.actual = null; save(); } render(); },
 
   'ob-next': () => {
     if (Date.now() - obAt < 400) return;
@@ -870,7 +875,7 @@ export const ACTIONS = {
     if (it.w == null && !it.bw) { toast(tr('Choisis d\'abord la charge')); return; }
     stopTimer();
     const id = S.active.id, k = it.setsDone, nm = norm(it.name);   // une synchro peut recréer les objets pendant le chrono : on retrouve la série par son contenu
-    openFlow({ title: tr('Série {n}', { n: it.setsDone + 1 }), blocks: holdBlocks(it.name, it.reps, demoSvg(it.name)), stopTxt: 'J\'arrête', silentEnd: true,
+    openFlow({ title: tr('Série {n}', { n: it.setsDone + 1 }), blocks: holdBlocks(it.name, it.reps, slot3d(it.name)).map((b) => (b.k === 'work' ? { ...b, cue: tr('Tu t\'arrêtes avant ? Le temps tenu est noté.') } : b)), stopTxt: 'J\'arrête', silentEnd: true,
       done: ({ held }) => { const x = S.active?.items?.[i]; if (x && S.active.id === id && norm(x.name) === nm && x.setsDone === k) ACTIONS['set-done']({ dataset: { i, ...(held && held < it.reps ? { reps: String(held) } : {}) } }); } });
   },
   'set-done': (el) => {
@@ -905,7 +910,7 @@ export const ACTIONS = {
     else { const nx = a.find((x) => x !== it && !x.outcome && (x.setsDone < x.sets || (adv && x.tech === 'rp'))); if (nx) startRest(it.rest, tr('{x} ensuite', { x: tr(nx.name) }), it.name); else stopTimer(); }
     UI.justSet = i;
     save(); render();
-    UI.justSet = null; goInView();
+    UI.justSet = null; restTop();
     // v0.10.251 · deux reps ou plus sous l'objectif : proposer plus léger, une fois par exercice (avant, seulement après « Raté »)
     if (el.dataset.reps != null && !el.dataset.q && !it.la && !timed(it.name) && +el.dataset.reps <= it.reps - 2 && it.setsDone < it.sets && it.tech !== 'amrap' && nextIn < 0) { it.la = true; lighterAsk(i, it); }
     // v0.10.1 · lecteur d'écran : ce qui vient de se passer, en une phrase
@@ -922,8 +927,8 @@ export const ACTIONS = {
   'x-tech': (el) => { const x = S.templates.flatMap((t) => t.exercises).find((e) => e.id === el.dataset.id); if (!x) return; const v = el.dataset.v, go = () => { if (v === 'none') delete x.tech; else x.tech = v; buzz(6); save(); render(); }; TECH_PLUS.includes(v) && v !== x.tech ? plusAsk('tech', go) : go(); },
   'x-ss': (el) => { const x = S.templates.flatMap((t) => t.exercises).find((e) => e.id === el.dataset.id); if (!x) return; if (x.ss) delete x.ss; else x.ss = true; buzz(6); save(); render(); },
   'set-undo': (el) => {
-    const it = curItem(el); if (!it.setsDone) return;
-    it.setsDone--; if (it.log) it.log.length = Math.min(it.log.length, it.setsDone); const R = UI.restWas; UI.restWas = null; backToRest(R && R.it === it && R.k === it.setsDone ? R.r : null); buzz(15); save(); render(); goInView(); toast(tr('Série annulée'));
+    const it = curItem(el); if (!it?.setsDone || it.outcome) return;   // déjà validé : on rouvre l'exercice d'abord
+    it.setsDone--; if (it.log) it.log.length = Math.min(it.log.length, it.setsDone); const R = UI.restWas; UI.restWas = null; backToRest(R && R.it === it && R.k === it.setsDone ? R.r : null); buzz(15); save(); render(); restTop(); toast(tr('Série annulée'));
   },
   'measure-add': () => openMeasures(),
   'measure-save': () => saveMeasures(),
@@ -964,7 +969,6 @@ export const ACTIONS = {
   },
   'force-update': (el) => forceUpdate(el),
   'view-retry': () => location.reload(),   // v0.10.79 : écran en erreur (render.ts safeView)
-  'ex-details': () => { UI.exDetails = !UI.exDetails; buzz(6); unfold('[data-action="ex-details"]', () => render()); },
   'set-open': (el) => { UI.setOpen = UI.setOpen === el.dataset.k ? null : el.dataset.k; buzz(6); unfold(`[data-action="set-open"][data-k="${el.dataset.k}"]`, () => render()); },
   'profile-back': () => go(UI.backTab && UI.backTab !== 'settings' ? UI.backTab : 'home'),
   more: (el) => { UI[el.dataset.k] = !UI[el.dataset.k]; unfold(`[data-action="more"][data-k="${el.dataset.k}"]`, () => render()); },
@@ -1008,6 +1012,16 @@ export const ACTIONS = {
       onOk: (v) => { const it = again(); if (!it) return; const old = it.w; if (it.w == null) it.firstW = true; it.w = round2(v); logW(it, old); const n = ownUp(it, old); save(); render(); if (n) toast(tr('{w} : vise {n} reps', { w: `${kg(it.w)} ${U()}`, n })); stepsAsk(it, old ?? sugFor(it)); },
     });
   },
+  // v0.10.330 · − et + à côté de la charge : la charge voisine qui existe, et le même chemin que la feuille « Charge »
+  'w-adj': (el) => {
+    const it = curItem(el), v = it ? stepW(it, +el.dataset.d) : null; if (v == null) return;
+    const old = it.w, says = () => srSay(it.bw ? loadTxt(v, true) : `${kg(v)} ${U()}`); buzz(6); startNow(S.active);
+    if (S.settings.advanced && it.tech === 'topset' && it.w > 0 && it.setsDone > 0 && it.setsDone < it.sets) { it.lw = v; save(); render(); says(); return; }   // série lourde faite : on règle les séries allégées
+    if (it.bw) { if (it.log?.length && it.setsDone < it.sets) for (const l of it.log) if (l && l.w == null) l.w = 0; it.w = v; logW(it, old); save(); render(); says(); return; }   // séries déjà faites sans lest : elles le restent
+    if (it.w == null) it.firstW = true;
+    it.w = v; logW(it, old); const n = ownUp(it, old); save(); render(); if (n) toast(tr('{w} : vise {n} reps', { w: `${kg(v)} ${U()}`, n })); says();
+  },
+  'sess-end': () => { closeSheet(); ACTIONS.finish(null); },   // depuis une feuille : les questions de « Valider la séance » se posent quand même
   'warm-set': (el) => {
     const it = curItem(el), k = +el.dataset.k, on = document.activeElement === el && el.matches?.('.warm-next'); startNow(S.active);
     it.warmDone = (it.warmDone || 0) > k ? k : k + 1;   // toucher une série faite la décoche
@@ -1048,6 +1062,8 @@ export const ACTIONS = {
     // fromLog : le résultat vient du carnet (« Tout fait », validation toute seule) ; il est juste tel quel et n'est jamais réécrit
     const commit = (actual = null, fromLog = false) => {
       const it = again(); if (!it) return;
+      // réponse changée pendant le repos (« Trop facile » puis « Moins de reps ») : on repart de l'exercice d'avant la première réponse
+      const F = UI.feltWas, was0 = F && F.id === S.active.id && F.now === JSON.stringify(it) ? F.was : was; if (was0 !== was) { const b = JSON.parse(was0); for (const k of ['log', 'actual', 'w']) if (k in b) it[k] = b[k]; else delete it[k]; }
       // v0.10.232 : le carnet garde les séries notées (10, 10 puis « Raté » à 6 = 10 · 10 · 6). S'il est plein et qu'aucune série ne dit la réponse, la dernière la prend
       if (!fromLog && o === 'fail' && actual != null && it.log?.length >= it.sets && !it.log.some((l) => l && l.reps <= actual)) it.log.length = it.sets - 1;
       // v0.10.167 : « Trop facile : 15 reps » après toutes les séries notées à l'objectif : le carnet suit (force estimée, niveau et tonnage lisent le carnet)
@@ -1056,6 +1072,7 @@ export const ACTIONS = {
       // v0.10.189 : « Trop facile » ou « Raté » après quelques séries notées : le carnet est complété (sinon le tonnage du récap ne comptait que les séries notées)
       if ((o === 'easy' || o === 'fail') && it.log?.length) while (it.log.length < it.sets) { const n = actual ?? it.reps, side = it.log.some((l) => l?.l != null); it.log.push({ reps: n, w: setWeight(it, it.log.length), ...(side ? { l: n, r: n } : {}) }); }
       it.outcome = o; it.actual = actual; if (o !== 'skip') it.setsDone = it.sets;
+      UI.feltWas = full && !fromLog && (o === 'easy' || o === 'fail') ? { id: S.active.id, was: was0, now: JSON.stringify(it) } : null;
       UI.open = null; UI.justDone = o === 'skip' ? null : i;
       // v0.10.232 : s'arrêter après 2 séries ne coupe pas le repos en cours ; il annonce l'exercice suivant
       if (o === 'skip' && T.on) { const nx = S.active.items.find((x) => !x.outcome); if (nx) T.label = tr('{x} ensuite', { x: tr(nx.name) }); else stopTimer(); } else if (dropped) { const nx = S.active.items.find((x) => x !== it && !x.outcome && x.setsDone < x.sets); if (nx) startRest(it.rest, tr('{x} ensuite', { x: tr(nx.name) }), it.name); else stopTimer(); } else if (!auto) { if (full) restNext(); else stopTimer(); }   // toutes ses séries étaient faites : le repos vers la suite continue
@@ -1063,7 +1080,7 @@ export const ACTIONS = {
       toOpenEx();
       // v0.10.232 : « Annuler » remet l'exercice comme avant l'appui
       // v0.10.294 : validé tout seul après la dernière série : « Corriger » rouvre l'exercice (trop facile, moins de reps, une série à revoir), sans toucher au repos
-      const undo = auto ? () => { const x = again(); if (!x) return; UI.open = i; UI.lastOpen = null; render(); toOpenEx(); } : () => { if (!again()) return; S.active.items[i] = JSON.parse(was); UI.open = i; UI.lastOpen = null; if (dropped) stopTimer(); save(); render(); };
+      const undo = auto ? () => { const x = again(); if (!x) return; UI.open = i; UI.lastOpen = null; UI.restSmall = true; render(); toOpenEx(); } : () => { if (!again()) return; const b = JSON.parse(was); S.active.items[i] = b; UI.lastOpen = null; if (!b.outcome) { UI.open = i; UI.restSmall = true; } if (dropped) stopTimer(); save(); render(); };
       const nm = tr(it.name).replace(/ \([^)]*\)$/, '');   // v0.10.251 : sans la parenthèse, le message cachait la croix en grand texte
       if (o === 'done' && !fromLog) toast(tr('{x} : validé', { x: nm }), undo, auto ? tr('Corriger') : '');
       else if (o === 'skip') toast(tr(partOf(it) ? (pl(it.setsDone) ? '{x} : tes {n} séries sont gardées' : '{x} : ta série est gardée') : '{x} : passé', { x: nm, n: it.setsDone }), undo);
@@ -1130,7 +1147,7 @@ export const ACTIONS = {
       finishCardio(); return;
     }
     settleItems(S.active);
-    if (!S.active.items.some((it) => (it.outcome && it.outcome !== 'skip') || partOf(it))) { toast(tr('Fais au moins une série. Pour arrêter : la croix, en haut')); return; }
+    if (!S.active.items.some((it) => (it.outcome && it.outcome !== 'skip') || partOf(it))) { toast(tr('Fais au moins une série. Pour arrêter : les options, en haut')); return; }
     // v0.9.69 : une séance presque entièrement passée ne compte pas pour la série, les défis et les badges
     if (!sessionEnough(S.active)) {
       return openChoices(tr('Séance très courte'), [
@@ -1234,7 +1251,7 @@ export const ACTIONS = {
   },
   'rest-keep': () => { const R = UI.summary?.rests || []; for (const r of R) for (const t of S.templates) for (const x of t.exercises || []) if (norm(x.name) === norm(r.name) && (t.id === r.tpl || ((x.min ?? x.reps) === r.min && (x.max ?? x.reps) === r.max))) x.rest = r.to; if (UI.summary) UI.summary.rests = null; save(); buzz(10); render(); toast(tr('Temps de repos gardés')); },
   'rep-adj': (el) => { const i = +el.dataset.i, it = S.active.items[i], v = Math.max(0, Math.min(Math.max(100, it.reps + 20), repsNow(it, i) + +el.dataset.d)); UI.rep = { id: S.active.id, i, k: it.setsDone, n: it.name, v }; buzz(6); render(); srSay(`${v} reps`); },
-  'timer-stop': () => { stopTimer(); if (document.activeElement === document.body || (document.activeElement as HTMLElement)?.closest?.('#timerbar')) (document.querySelector('#view [data-action="set-done"]') as HTMLElement | null)?.focus?.({ preventScroll: true }); },
+  'timer-stop': () => { const big = restOn(); stopTimer(); if (big) { UI.autoAt = Date.now(); render(); restTop(); } if (document.activeElement === document.body || (document.activeElement as HTMLElement)?.closest?.('#timerbar')) (document.querySelector('#view [data-action="hold-go"], #view [data-action="set-done"]') as HTMLElement | null)?.focus?.({ preventScroll: true }); },
 
   'edit-tpl': (el) => { UI.editTpl = el.dataset.id || null; UI.openX = null; UI.cdWas = undefined; render(true, UI.editTpl ? 'fwd' : 'back'); },
   't-add': () => openChoices(tr('Nouvelle séance'), [...Object.entries<any>(MODELS).map(([n, list]) => ({ action: 't-model', data: { m: n }, html: `<b>${esc(tr(n))}</b>${PPL[n] ? `<span class="small muted">${tr(PPL[n])}</span>` : ''}<span class="mrow">${[...new Set<any>(list.map(groupOf))].map((g) => muscleBadge(g, 22)).join('')}</span>` })),
@@ -1527,7 +1544,7 @@ export function backTarget() {
   if ($('#onboard') && (UI.ob || 0) > 0) return () => ACTIONS['ob-back']();
   if ($('#onboard') && UI.obOpen) return () => ACTIONS['ob-close']();
   if ($('#onboard') || $('#gate')) return null;
-  if (RB.on) return () => closeBig();   // v0.10.239 : repos en grand
+  if (restOn()) return () => ACTIONS['rest-small']();   // v0.10.330 : Retour réduit le repos et montre la série suivante
   if (inSess()) return () => ACTIONS.quit();   // en séance : on demande avant de quitter
   if (UI.summary) return () => ACTIONS['summary-close']();
   if (UI.rank) return () => ACTIONS['rank-close']();
@@ -1619,7 +1636,7 @@ export function boot() {
   oldRankBadge();
   mamaBoot();   // v0.10.231 : supplément d'allaitement après un an (js/mama.ts)
   // défis, liens (social.ts) ; amis en ligne, compte (friends.ts) ; onglet Amis (amis.ts)
-  Object.assign(ACTIONS, ACTIONS_FIND, ACTIONS_OTHER, ACTIONS_COMEBACK, ACTIONS_OFF, ACTIONS_RHYTHM, ACTIONS_PLUS, ACTIONS_THEME, ACTIONS_MADE, ACTIONS_MOVES, ACTIONS_MEET, ACTIONS_AWAY, ACTIONS_PACE, ACTIONS_REST, ACTIONS_STEPS, ACTIONS_CYCLE, ACTIONS_MAMA, ACTIONS_OBPLAN, ACTIONS_FLOW, ACTIONS_BACK, ACTIONS_MOB, ACTIONS_PROG, ACTIONS_HIST, ACTIONS_REC, ACTIONS_WATER, ACTIONS_TOOLS, ACTIONS_LEARN, ACTIONS_CIRC, ACTIONS_SKILL, ACTIONS_LIFTS, ACTIONS_OUT, ACTIONS_NEWS, ACTIONS_MT, ACTIONS_DAY, ACTIONS_FOODLOG, ACTIONS_MENU, ACTIONS_SPEND, ACTIONS_REVIEW, ACTIONS_COMPARE, ACTIONS_PLUSUI, ACTIONS_FOCUS, ACTIONS_MVPRIO, ACTIONS_NECK);
+  Object.assign(ACTIONS, ACTIONS_FIND, ACTIONS_OTHER, ACTIONS_COMEBACK, ACTIONS_OFF, ACTIONS_RHYTHM, ACTIONS_PLUS, ACTIONS_THEME, ACTIONS_MADE, ACTIONS_MOVES, ACTIONS_MEET, ACTIONS_AWAY, ACTIONS_PACE, ACTIONS_REST, ACTIONS_3D, ACTIONS_SHEET, ACTIONS_STEPS, ACTIONS_CYCLE, ACTIONS_MAMA, ACTIONS_OBPLAN, ACTIONS_FLOW, ACTIONS_BACK, ACTIONS_MOB, ACTIONS_PROG, ACTIONS_HIST, ACTIONS_REC, ACTIONS_WATER, ACTIONS_TOOLS, ACTIONS_LEARN, ACTIONS_CIRC, ACTIONS_SKILL, ACTIONS_LIFTS, ACTIONS_OUT, ACTIONS_NEWS, ACTIONS_MT, ACTIONS_DAY, ACTIONS_FOODLOG, ACTIONS_MENU, ACTIONS_SPEND, ACTIONS_REVIEW, ACTIONS_COMPARE, ACTIONS_PLUSUI, ACTIONS_FOCUS, ACTIONS_MVPRIO, ACTIONS_NECK);
   ACTIONS['scan-refresh'] = () => { const c = UI.portion?.code; if (c) lookupBarcode(c, true); };
   const CSV_MAX = 20e6, BACKUP_MAX = 100e6;   // historique CSV : 20 Mo ; sauvegarde (photos comprises, une par mois pendant des années) : 100 Mo
   const ONCE = new Set(['ob-end', 'ob-skip', 'set-done', 'celeb-close', 'finish', 'meal-copy', 'day-copy', 'meal-custom', 'act-add', 'x-pick', 'portion-ok', 'sheet-ok', 'amrap-ok', 'meal-add', 'mt-add', 'mt-one', 'finish-light', 'share-send', 'food', 'cd-skip', 'cd-pause', 'plus-start', 'plus-stop-ok', 'ob-next', 'ob-back', 'set-undo', 'meal-quick', 'set-add', 'sx-del', 'lf-add', 'wm-add', 'wm-tray', 'wm-shop', 'wm-new', 'off-save', 'back-keep', 'back-ease', 'plus-no', 'fo-go', 'fo-add']);   // v0.10.109 : finish-light aussi (double toucher)
@@ -1640,7 +1657,7 @@ export function boot() {
     if (el.closest('.gest-row, .mv-line') && Date.now() - lastTap.at < 500) { ev.preventDefault(); return; }
     lastTap = { key, at: Date.now() };
     const fn = ACTIONS[el.dataset.action];
-    if (fn) { ev.preventDefault(); runAction(fn, el); }
+    if (fn) { ev.preventDefault(); if (shutsSheet(el)) closeSheet(); runAction(fn, el); }
   });
   // Recherche en direct (repas, exercices)
   document.addEventListener('input', (ev: Ev) => runAction(() => {   // v0.10.81 : même filet que les boutons (v0.10.80)
@@ -1863,7 +1880,7 @@ export function boot() {
       if (!e.isComposing && enterNext(e.target)) { e.preventDefault(); return; }   // v0.10.295 : champ suivant, puis bouton principal
     }
     if (e.key !== 'Escape') return;
-    if ($('#celebrate')) closeCeleb(); else if (!$('#sheet').hidden) (sheetBack() || (() => ACTIONS['sheet-close']()))(); else if (UI.outOn) ACTIONS[S.outing ? 'out-quit' : 'out-close'](); else if (FL.o) ACTIONS['flow-quit'](); else if (RB.on) closeBig(); else if ($('#celebrate')) closeCeleb();
+    if ($('#celebrate')) closeCeleb(); else if (!$('#sheet').hidden) (sheetBack() || (() => ACTIONS['sheet-close']()))(); else if (UI.outOn) ACTIONS[S.outing ? 'out-quit' : 'out-close'](); else if (FL.o) ACTIONS['flow-quit'](); else if (restOn()) ACTIONS['rest-small'](); else if ($('#celebrate')) closeCeleb();
   });
   window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => !inSess() && AFTER[UI.tab]?.(), 150); });
   applyTheme();

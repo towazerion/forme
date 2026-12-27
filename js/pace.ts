@@ -87,13 +87,8 @@ function paint() {
 }
 /** Ligne sous l'en-tête quand la séance a été raccourcie. */
 export const fastNote = (a) => (a.fast ? `<p class="soft-note">${ic('clock')}<span>${tr('Séance raccourcie : elle compte, et tes charges ne baissent pas.')} <button class="linkish" data-action="pace-undo">${tr('Revenir à la séance complète')}</button></span></p>` : '');
-/** « 2 / 7 exercices · encore 25 min » : un appui propose de finir plus vite. */
 /** v0.10.294 : un exercice passé n'est pas fait : il sort du compte (« Finir plus vite » affichait 3 / 7 sans rien avoir fait de plus). */
 export const doneOf = (a): [number, number] => { const L = a.items.filter((x) => x.outcome !== 'skip' || partOf(x)); return [L.filter((x) => x.outcome).length, L.length]; };
-export function headSub(a) {
-  const [n, tot] = doneOf(a), m = leftMin(a);
-  return !m || a.free ? tr('{a} / {b} exercices', { a: n, b: tot }) : `<span aria-label="${tr('{a} / {b} exercices', { a: n, b: tot })}">${n} / ${tot}</span> · <button class="head-left" data-action="pace-open">${tr('encore {n} min', { n: m })}</button>`;
-}
 
 /* ---------- Séance réduite ---------- */
 /** Ce qu'il faut faire ensuite : exercice, série, et s'il est nouveau. null : plus rien. */
@@ -116,13 +111,11 @@ export const exScroll = (top: number, goBottom: number, limit: number, margin = 
 const screenLimit = () => { const b = document.querySelector<HTMLElement>('#timerbar'); return (b && !b.hidden && b.offsetTop > 0 ? b.offsetTop : window.innerHeight) - 10; };
 const goBtn = () => document.querySelector<HTMLElement>('.ex-open > .primary, .ex-open > [data-action="set-done"], .ex-open > [data-action="outcome"]');
 function exTarget() {
-  const el = document.querySelector<HTMLElement>('.ex-open'); if (!el) return -1;
-  const b = goBtn(); return exScroll(pageTop(el), b ? pageTop(b) + b.offsetHeight : 0, screenLimit(), parseFloat(getComputedStyle(el).scrollMarginTop) || 12);
+  if (!document.querySelector<HTMLElement>('.ex-open')) return -1;
+  const b = goBtn(); return exScroll(0, b ? pageTop(b) + b.offsetHeight : 0, screenLimit());   // v0.10.330 : un seul exercice à l'écran : tout en haut, ou juste assez bas pour voir le bouton
 }
-/** L'exercice ouvert en haut de l'écran. */
+/** L'exercice ouvert, bouton compris. */
 export const toOpenEx = (behavior: ScrollBehavior = smooth()) => { const y = exTarget(); if (y >= 0) window.scrollTo({ top: y, behavior }); };
-/** v0.10.296 · Après une série : le bouton de la suivante reste au-dessus du minuteur, sans bouger s'il se voit déjà. */
-export function goInView() { const b = goBtn(); if (!b || !inSess()) return; const d = pageTop(b) + b.offsetHeight - window.scrollY - screenLimit(); if (d > 0) window.scrollTo({ top: window.scrollY + d, behavior: smooth() }); }
 /** v0.10.294 · séance reprise (réduite, ou app rouverte) : l'écran arrivait tout en haut, sur les exercices déjà faits, « Série terminée » hors de l'écran. */
 export function backToEx() {
   const a = S.active; if (!inSess() || !a?.items?.some((x) => x.outcome || x.setsDone)) return;

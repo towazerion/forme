@@ -1,17 +1,18 @@
 /* v0.10.239 · Le repos en grand, et la voix pendant la muscu.
-   Le téléphone est posé sur le banc : un appui sur le chrono l'affiche en plein écran, avec la prochaine série, les disques et la dernière fois.
+   Le téléphone est posé sur le banc : le repos prend l'écran de la séance, avec la prochaine série, les disques et la dernière fois.
    La voix (coupée au départ) dit la série à venir à la fin du repos. */
-import { $, S, U, barOf, esc, fmtDur, kg, norm, platesHTML, save, timed, warmupSets } from './core.ts';
+import { S, U, UI, barOf, esc, fmtDur, kg, norm, platesHTML, save, timed, warmupSets } from './core.ts';
 import { pl, tr } from './i18n.ts';
 import { say } from './cardio.ts';
-import { demoSvg } from './demo.ts';
-import { lastLine, repsNow, lastHere } from './live.ts';
-import { nextUp } from './pace.ts';
-import { loadTxt, setWeight, sugFor } from './session.ts';
-import { T, buzz, ic, setModal } from './ui.ts';
+import { thumb3d } from './demo3d.ts';
+import { bestHTML, lastLine, repsNow, lastHere } from './live.ts';
+import { backToEx, inSess, nextUp, resume } from './pace.ts';
+import { render } from './render.ts';
+import { careHint } from './care.ts';
+import { mamaNote } from './mama.ts';
+import { loadTxt, logOutcome, rirRow, setSay, setWeight, sugFor } from './session.ts';
+import { T, buzz, ic } from './ui.ts';
 
-export const RB = { on: false };
-const box = () => document.getElementById?.('restbig');
 /** Ce qui vient vraiment après ce repos : la série d'échauffement s'il en reste, la charge proposée à la première fois, le repos-pause.
     name : à dire (l'exercice n'est pas celui dont on se repose : nouvel exercice, ou superset). */
 export function comingUp() {
@@ -36,51 +37,58 @@ export const voiceOn = () => !!S.settings.gymVoice && !!S.settings.sound;
 /** Fin du repos (appelée par le minuteur, ui.ts). */
 export function restSaid() { if (S.active?.items && voiceOn()) say(nextWords(), true); }
 
-function draw() {
-  const el = box(), n: any = comingUp(); if (!el) return;
-  const it = n?.it, w = n?.w ?? null, bt = it ? barOf(it.name) : 'none', left = Math.max(0, Math.ceil((T.end - Date.now()) / 1000));
-  const what = !n ? '' : n.rp ? tr('Repos-pause') : n.warm ? tr('Échauffement {a}/{b}', { a: n.warm.split('/')[0], b: n.warm.split('/')[1] }) : `${tr('Série {n}', { n: n.k })} / ${it.sets}`;
-  el.innerHTML = `<div class="flow-head"><div class="grow"><b>${tr('Repos')}</b><div class="sub">${esc(tr(S.active?.name || ''))}</div></div>
-      <button class="icon" data-action="rb-voice" aria-pressed="${voiceOn()}" aria-label="${tr('Voix pendant la muscu')}">${ic(voiceOn() ? 'sound' : 'mute')}</button>
-      <button class="icon" data-action="rb-close" aria-label="${tr('Fermer')}">${ic('x')}</button></div>
-    <div class="flow-body"><div class="cd-run e0"><div class="cd-ring" id="rb-ring" style="--p:0"><div><span class="cd-time" id="rb-time">${fmtDur(left)}</span></div></div></div>
-      ${it ? `<div class="rb-next"><div class="rb-art">${demoSvg(it.name)}</div><div class="grow"><div class="sub">${tr('Ensuite')} · ${what}</div><h2>${esc(tr(it.name))}</h2>
-        <p class="rb-aim">${n.rp ? tr('Encore quelques reps') : `<b>${n.reps}</b> ${timed(it.name) ? 's' : 'reps'}${w ? ` · <b>${it.bw ? loadTxt(w, true) : `${kg(w)} ${U()}`}</b>${n.sug ? ` <small class="muted">${tr('suggestion')}</small>` : ''}` : it.bw ? '' : ` · ${tr('charge à choisir')}`}`}</p></div></div>
-      ${w > 0 && bt !== 'none' ? platesHTML(w, bt) : ''}
-      ${lastLine(it.name, lastHere(it)) ? `<p class="small muted center rb-last">${esc(lastLine(it.name, lastHere(it)))}</p>` : ''}` : ''}</div>
-    <div class="rb-ctrl"><button class="big" data-action="timer-add" data-sec="-15" aria-label="${tr('Retirer 15 secondes')}">−15</button><button class="big" data-action="timer-add" data-sec="15" aria-label="${tr('Ajouter 15 secondes')}">+15</button><button class="primary big" data-action="timer-stop">${tr('Reprendre')}</button></div>`;
-  tickBig();
+/** Le repos prend l'écran de la séance, sauf si on l'a réduit pour revoir la série (il reste alors dans sa barre). */
+export const restOn = () => T.on && !UI.restSmall && !!S.active?.items && inSess();
+const leftS = () => Math.max(0, Math.ceil((T.end - Date.now()) / 1000));
+const ARC = 791.7;
+const arcAt = () => (ARC * Math.max(0, Math.min(1, 1 - (T.end - Date.now()) / (T.total || 1)))).toFixed(1);
+/** L'exercice dont on se repose, tant que sa dernière série vient d'être faite. */
+function restedAt() {
+  const L = S.active.items, by = T.who ? L.findIndex((x) => norm(x.name) === norm(T.who) && x.log?.length && x.outcome !== 'skip') : -1; if (by >= 0) return by;
+  const n = nextUp(); return n && n.it.log?.length ? n.i : -1;
 }
-let from: any = null;
-export function openBig() {
-  if (!T.on || !S.active?.items || box() || typeof document.createElement !== 'function') return;
-  from = document.activeElement;
-  const el = document.createElement('div'); el.id = 'restbig'; el.className = 'flow e0 restbig'; el.tabIndex = -1;
-  el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', tr('Repos'));
-  document.body.appendChild(el); RB.on = true; draw(); setModal(true, '#restbig'); buzz(8);
-  el.querySelector<HTMLElement>('[data-action="timer-stop"]')?.focus?.({ preventScroll: true });
-  globalThis.dispatchEvent?.(new Event('forme:sheet'));
+/** La réponse vient d'être donnée ici même (outcome, main.ts) et rien n'a bougé depuis : « Bien » peut la reprendre. Sinon le carnet a déjà répondu, on ne demande pas. */
+const feltMine = (it) => (it.outcome === 'easy' || it.outcome === 'fail') && !!UI.feltWas && UI.feltWas.id === S.active.id && UI.feltWas.now === JSON.stringify(it);
+/** v0.10.330 · Le repos : le temps, ce qu'on vient de faire (à corriger d'un appui), et ce qui vient. */
+export function restView() {
+  const a = S.active, n: any = comingUp(), nx = n?.it, w = n?.w ?? null, bt = nx ? barOf(nx.name) : 'none', ri = restedAt(), was = ri >= 0 ? a.items[ri] : null, L = was?.log || [], l = L[L.length - 1];
+  const rir = was && !was.outcome ? rirRow(was, ri) : '', over = was && was.setsDone >= was.sets && was.tech !== 'rp' && (!rir || l?.rir != null) && (feltMine(was) || logOutcome(was).o === 'done'), secs = was && timed(was.name), felt = was?.outcome === 'easy' || was?.outcome === 'fail' ? was.outcome : UI.felt === `${a.id}|${ri}` ? 'ok' : '';
+  const what = !n ? '' : n.rp ? tr('Repos-pause') : n.warm ? tr('Échauffement {a}/{b}', { a: n.warm.split('/')[0], b: n.warm.split('/')[1] }) : tr('Série {a} sur {b}', { a: n.k, b: nx.sets });
+  const aim = !n ? '' : n.rp ? tr('Encore quelques reps') : `${n.reps} ${timed(nx.name) ? 's' : 'reps'}${w ? ` · ${nx.bw ? loadTxt(w, true) : `${kg(w)} ${U()}`}${n.sug ? ` (${tr('suggestion')})` : ''}` : nx.bw ? '' : ` · ${tr('charge à choisir')}`}`;
+  const past = nx ? lastLine(nx.name, lastHere(nx)) : '';
+  return `<section class="s3-rest ${leftS() <= 3 ? 'last' : ''}" aria-label="${tr('Repos')}">
+      <div class="s3-rt"><h2>${tr('Repos')}</h2><button class="icon" data-action="rb-voice" aria-pressed="${voiceOn()}" aria-label="${tr('Voix pendant la muscu')}">${ic(voiceOn() ? 'sound' : 'mute')}</button></div>
+      <div class="s3-ring"><svg viewBox="0 0 268 268" aria-hidden="true"><circle cx="134" cy="134" r="126"/><circle cx="134" cy="134" r="126" stroke-dasharray="${ARC}" stroke-dashoffset="${arcAt()}" id="rb-arc"/></svg><div><b id="rb-time">${fmtDur(leftS())}</b><small id="rb-tot">${tr('sur {t}', { t: fmtDur(Math.round(T.total / 1000)) })}</small></div></div>
+      <div class="s3-quick"><button data-action="timer-add" data-sec="-15" aria-label="${tr('Retirer 15 secondes')}">−15</button><button class="primary big" data-action="timer-stop">${tr('Reprendre')}</button><button data-action="timer-add" data-sec="15" aria-label="${tr('Ajouter 15 secondes')}">+15</button></div></section>
+    ${rir ? `<div class="card s3-ask">${rir}</div>` : ''}
+    ${over ? `<div class="card s3-ask"><h3>${tr('{x} : c\'était comment ?', { x: esc(tr(was.name).replace(/ \([^)]*\)$/, '')) })}</h3><div class="s3-three">${[['easy', 'Trop facile'], ['ok', 'Bien'], ['fail', secs ? 'Moins longtemps' : 'Moins de reps']].map(([k, t]) => `<button ${k === 'ok' ? 'data-action="felt-ok"' : `data-action="outcome" data-o="${k}"`} data-i="${ri}" class="${felt === k ? 'on' : ''}" aria-pressed="${felt === k}">${tr(t)}</button>`).join('')}</div></div>` : ''}
+    <div class="card list s3-after">${was && l ? `<button class="s3-l" data-action="sess-sets" data-i="${ri}">${ic('check')}<span class="grow"><b>${tr('Série {n}', { n: L.length })}${tr(' :')} ${setSay(was, l)}</b></span><span class="small muted">${tr('Corriger')}</span></button>` : ''}
+      ${nx ? `<button class="s3-l" data-action="rest-small">${thumb3d(nx.name)}<span class="grow"><small>${tr('Ensuite')} · ${what}</small><b>${esc(tr(nx.name))}</b><small class="s3-aim">${aim}</small></span>${ic('chevR', 'chev')}</button>` : ''}
+      ${w > 0 && bt !== 'none' ? `<div class="s3-pl">${platesHTML(w, bt)}</div>` : ''}${past ? `<p class="small muted s3-past">${esc(past)}</p>` : ''}</div>
+    ${nx && mamaNote(nx.name) ? `<div class="note warn ex-note mama-note">${esc(mamaNote(nx.name))}</div>` : ''}${nx ? careHint(nx) : ''}
+    <div class="variants rescue"><button class="plain with-ic" data-action="care-open">${ic('shield')}${tr('Ça fait mal ?')}</button></div>
+    ${was ? bestHTML(was) : ''}`;
 }
-export function closeBig() {
-  if (!RB.on) return;
-  RB.on = false; box()?.remove?.();
-  if ($('#sheet')?.hidden !== false && !document.getElementById?.('celebrate')) setModal(false);
-  // le chrono a souvent disparu avec le repos : le focus va alors au bouton de la série suivante
-  const back = from?.isConnected && from.offsetParent ? from : document.querySelector?.<HTMLElement>('#view [data-action="set-done"], #view [data-action="outcome"]');
-  try { back?.focus?.({ preventScroll: true }); } catch (e) { /* ignoré */ }
-  from = null; globalThis.dispatchEvent?.(new Event('forme:sheet'));
-}
-/** À chaque battement du minuteur (ui.ts) : seulement ce qui change. */
+let due: any = 0;
+/** À chaque battement du minuteur (ui.ts) : seulement ce qui change. Repos fini, commencé ou réduit : l'écran suit. */
 export function tickBig() {
-  if (!RB.on) return;
-  if (!T.on) { closeBig(); return; }
-  const left = Math.max(0, Math.ceil((T.end - Date.now()) / 1000)), e = document.getElementById?.('rb-time'), v = fmtDur(left);
-  if (e && e.textContent !== v) e.textContent = v;
-  document.getElementById?.('rb-ring')?.style?.setProperty('--p', Math.max(0, Math.min(1, 1 - (T.end - Date.now()) / (T.total || 1))).toFixed(3));
-  box()?.classList.toggle('last', left <= 3);
+  if (typeof document === 'undefined' || document.body?.dataset?.screen !== 'session') return;
+  const shown = document.body.classList.contains('rest-full') === true;
+  if (shown !== restOn()) { if (S.active?.items && !due) due = setTimeout(() => { due = 0; if (S.active?.items && inSess() && (document.body.classList.contains('rest-full') === true) !== restOn()) { if (shown) UI.autoAt = Date.now(); render(); restTop(); } }, 0); return; }
+  if (!shown) return;
+  const v = fmtDur(leftS()), e = document.getElementById?.('rb-time'); if (!e) return;
+  if (e.textContent !== v) { e.textContent = v; const t = document.getElementById('rb-tot'), x = tr('sur {t}', { t: fmtDur(Math.round(T.total / 1000)) }); if (t && t.textContent !== x) t.textContent = x; document.querySelector('.s3-rest')?.classList.toggle('last', leftS() <= 3); }
+  document.getElementById('rb-arc')?.setAttribute('stroke-dashoffset', arcAt());
 }
+/** Le repos commence ou finit : l'écran repart du haut, la série suivante entière sous les yeux. */
+export function restTop() { if (typeof window === 'undefined') return; if (restOn()) window.scrollTo?.(0, 0); else backToEx(); }
 export const ACTIONS_REST: Record<string, (el: any) => any> = {
-  'rest-big': () => openBig(),
-  'rb-close': () => closeBig(),
-  'rb-voice': () => { const on = !voiceOn(); S.settings.gymVoice = on; if (on) S.settings.sound = true; save(); buzz(8); draw(); if (on) say(nextWords(), true); },
+  'rest-big': () => { if (!T.on || !S.active?.items) return; UI.restSmall = false; if (inSess()) { render(); restTop(); } else resume(); },
+  'rest-small': () => { UI.restSmall = true; UI.autoAt = Date.now(); buzz(6); render(); restTop(); },
+  'felt-ok': (el) => {
+    const it = S.active?.items?.[+el.dataset.i]; if (!it) return;
+    if (feltMine(it)) { S.active.items[+el.dataset.i] = { ...JSON.parse(UI.feltWas.was), outcome: 'done' }; UI.feltWas = null; save(); }   // « Trop facile » touché par erreur : l'exercice redevient réussi, son carnet aussi
+    UI.felt = `${S.active.id}|${+el.dataset.i}`; buzz(8); render();
+  },
+  'rb-voice': () => { const on = !voiceOn(); S.settings.gymVoice = on; if (on) S.settings.sound = true; save(); buzz(8); render(); if (on) say(nextWords(), true); },
 };

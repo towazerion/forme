@@ -14,7 +14,7 @@ self.addEventListener('install', (e) => {
   // cache: 'reload' : on prend les fichiers frais sur le serveur, pas une vieille copie du navigateur.
   // v0.9.72 : la page d'accueil doit être là ; un autre fichier manquant ne bloque plus l'installation (il viendra du réseau)
   // v0.10.246 : un fichier dont le nom porte son empreinte (assets/…-Dl4AdSN.js) ne change jamais : repris de la version d'avant, sinon du navigateur
-  const HASHED = /^(?:\.\/)?assets\/.+-[\w-]{8}\.(js|css)$/;
+  const HASHED = /^(?:\.\/)?assets\/.+-[\w-]{8}\.(js|css|bin|webp|png)$/;
   const kept = async (f) => { for (const k of await caches.keys()) if (k !== CACHE && k.startsWith('forme-')) { const r = await (await caches.open(k)).match(f); if (r) return r; } return null; };
   // les autres : le navigateur demande s'ils ont changé (réponse vide si non)
   const get = (c, f) => (HASHED.test(f) ? kept(f).then((r) => (r ? c.put(f, r) : c.add(f))) : c.add(new Request(f, { cache: 'no-cache' })));

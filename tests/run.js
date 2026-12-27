@@ -57,6 +57,10 @@ function expect(actual, expected, what = '') {
   if (!eq(actual, expected)) throw new Error(`${what} attendu ${JSON.stringify(expected)}, obtenu ${JSON.stringify(actual)}`);
 }
 const today = T.dk(), day = (n) => T.addDays(today, -n);
+/** Tout ce que la séance propose : l'écran, les options et la liste des exercices (v0.10.330). */
+const seanceTout = () => T.sessionView() + T.optsHTML() + T.listHTML();
+/** L'écran de la série, repos réduit (sinon le repos prend l'écran). */
+const serieVue = () => { T.UI.restSmall = true; return T.sessionView(); };
 const ex = (o) => ({ name: 'Chest press', sets: 3, min: 8, reps: 10, max: 12, w: 50, inc: 2.5, fails: 0, ...o });
 
 console.log('\nProgression');
@@ -628,7 +632,7 @@ test('mode avancé (v0.9.35) : séance libre, ajout, séries, ordre ; les ajouts
   T.S.settings.advanced = true;
   T.startFree();
   expect([T.S.active.free, T.S.active.items.length, T.S.active.tplId], [true, 0, null], 'séance libre vide');
-  expect(T.sessionView().includes('sx-add'), true, 'bouton « Ajouter un exercice »');
+  expect(seanceTout().includes('sx-add'), true, 'bouton « Ajouter un exercice »');
   T.UI.pickFor = 'session'; T.ACTIONS['x-pick']({ dataset: { name: 'Tirage vertical' } });
   T.UI.pickFor = 'session'; T.ACTIONS['x-pick']({ dataset: { name: 'Leg curl' } });
   expect(T.S.active.items.map((i) => i.name), ['Tirage vertical', 'Leg curl'], 'exercices ajoutés');
@@ -642,7 +646,7 @@ test('mode avancé (v0.9.35) : séance libre, ajout, séries, ordre ; les ajouts
   expect([T.S.sessions.at(-1).name, T.S.sessions.at(-1).results[0].sets, T.S.library[T.norm('Leg curl')].w], ['Séance libre', 4, 30], 'séance enregistrée, progression gardée');
   T.UI.summary = null; T.S.settings.advanced = false;
   T.startSession(T.S.templates[0].id);
-  expect([T.sessionView().includes('sx-add'), T.sessionView().includes('sx-move')], [true, false], 'sans mode avancé (v0.9.73) : ajouter un exercice oui, retouches non');
+  expect([seanceTout().includes('sx-add'), seanceTout().includes('sx-move')], [true, false], 'sans mode avancé (v0.9.73) : ajouter un exercice oui, retouches non');
   T.S.active = null;
 });
 
@@ -706,7 +710,7 @@ test('techniques avancées (v0.9.38) : top set, max, superset', () => {
   expect(T.UI.open, 1, 'superset : on passe à B');
   T.ACTIONS['set-done']({ dataset: { i: 1 } });
   expect(T.UI.open, 0, 'puis retour à A après B');
-  expect(T.sessionView().includes('tech-line'), true, 'ligne d\'aide de la technique');
+  expect(serieVue().includes('tech-line'), true, 'ligne d\'aide de la technique');
   T.S.active = null; T.UI.open = null; T.S.settings.advanced = false;
   expect(T.setWeight(top, 1), 50, 'sans mode avancé : techniques ignorées');
 });
@@ -714,7 +718,7 @@ test('techniques avancées (v0.9.38) : top set, max, superset', () => {
 test('réglages de machine et lest ou assistance (v0.9.39)', () => {
   T.startSession(T.S.templates[0].id);
   const name = T.S.active.items[0].name;
-  T.UI.memoFor = name; T.S.exMemo = { [T.norm(name)]: 'siège 4, dossier 2' };
+  T.UI.memoFor = name; T.S.exMemo = { [T.norm(name)]: 'siège 4, dossier 2' }; T.UI.open = 0;
   expect(T.sessionView().includes('siège 4, dossier 2'), true, 'réglages montrés sous le nom');
   T.S.active = null;
   // assistance : progression vers moins d'assistance, allègement = plus d'assistance
@@ -776,7 +780,7 @@ test('objectifs par muscle, circuits, repos-pause (v0.9.42)', () => {
   T.ACTIONS['set-done']({ dataset: { i: 0 } }); expect(T.UI.open, 1, 'A → B');
   T.ACTIONS['set-done']({ dataset: { i: 1 } }); expect(T.UI.open, 2, 'B → C');
   T.ACTIONS['set-done']({ dataset: { i: 2 } }); expect(T.UI.open, 0, 'C → retour à A');
-  expect(T.sessionView().includes('Circuit'), true, 'aide « Circuit »');
+  expect(serieVue().includes('Circuit'), true, 'aide « Circuit »');
   expect(!!T.TECHS.rp, true, 'repos-pause');
   T.S.active = null; T.UI.open = null; T.S.settings.advanced = false; delete T.S.settings.musclePrio;
 });
@@ -3790,7 +3794,7 @@ test('intertitres : rôle titre, niveau 2 dans un écran et 3 dans une feuille, 
 });
 test('écrans plein cadre : séance, cardio, bilan et rang ont un titre principal pour TalkBack (v0.10.94)', () => {
   const rd = (f) => fs.readFileSync(path.join(root, 'js', f), 'utf8');
-  expect([/<h1>Push &lt;b<\/h1>/.test(T.sessionHead('1 / 3', 'Push <b')), /\bhead = sessionHead\(/.test(rd('cardio.ts')) && /\$\{sessionHead\(/.test(rd('session.ts')),
+  expect([/<h1>Push &lt;b<\/h1>/.test(T.sessionHead('1 / 3', 'Push <b')), /\bhead = sessionHead\(/.test(rd('cardio.ts')) && /class="session-head s3-head"[\s\S]{0,260}<h1>/.test(rd('session.ts')),
     /hero-title" role="heading" aria-level="1"/.test(rd('session.ts')), /<h1 class="sr-only">\$\{tr\('Mon niveau de force'\)\}<\/h1>/.test(rd('level.ts'))], [true, true, true, true]);
 });
 test('liens reçus : 3 000 contenus au hasard ne font jamais planter la lecture, et ce qui passe reste borné (v0.10.97)', () => {
@@ -4623,7 +4627,7 @@ test('robustesse (v0.10.130) : 200 séances jouées au hasard (séries, annulati
 test('séries (v0.10.130) : séries validées sans être notées, une annulée puis refaite : aucune case vide dans le carnet', () => {
   const keep = T.S; T.S = T.defaults(); T.S.onboarded = true;
   T.startSession(T.S.templates[0].id);
-  const it = T.S.active.items[0]; it.w = it.w ?? 20; it.log = undefined; it.setsDone = it.sets; it.outcome = 'fail';
+  const it = T.S.active.items[0]; it.w = it.w ?? 20; it.log = undefined; it.setsDone = it.sets; it.outcome = null;
   T.ACTIONS['set-undo']({ dataset: { i: '0' } }); T.ACTIONS['set-done']({ dataset: { i: '0' } });
   const ok = it.log.length === it.sets && [...it.log.keys()].every((k) => it.log[k] && Number.isFinite(it.log[k].reps));
   T.openSetEdit(0, 99);   // série qui n'existe pas : rien ne casse
@@ -6606,7 +6610,7 @@ test('séance (v0.10.232) : un exercice pas fini garde ses séries, le programme
   let s = seance232([{ name: 'Développé couché barre' }, { name: 'Rowing assis' }, { name: 'Leg curl assis' }, { name: 'Presse à cuisses' }]);
   for (const i of [0, 1]) { s.set(i); s.set(i); s.set(i); s.out(i, 'done', { auto: '1' }); }
   s.set(2); s.set(2, 9); s.out(2, 'skip'); s.set(3);
-  expect([s.it(2).outcome, s.it(2).setsDone, /2\/3/.test(T.sessionView())], ['skip', 2, true]);
+  expect([s.it(2).outcome, s.it(2).setsDone, /2\/3/.test(seanceTout())], ['skip', 2, true]);
   const before = JSON.stringify(T.S.templates[0].exercises.slice(3)); T.finishSession(); const R = T.S.sessions.at(-1).results;
   expect(R.map((r) => [r.sets, r.outcome, r.log.length, r.next]), [[3, 'done', 3, 'reps'], [3, 'done', 3, 'reps'], [2, 'fail', 2, 'retry'], [1, 'done', 1, 'part']]);
   expect([JSON.stringify(T.S.templates[0].exercises.slice(3)), T.S.templates[0].exercises[0].reps, T.S.templates[0].exercises[2].fails], [before, 11, 1], 'une série ratée compte comme un échec');
@@ -8641,14 +8645,14 @@ const seance279 = (adv = false) => { prog278(); T.S.settings.advanced = adv; T.S
   T.S.templates[0].exercises = [ex({}), ex({ name: 'Presse à cuisses', w: 100 }), ex({ name: 'Tirage vertical', w: 60 })]; T.startSession('tA'); T.UI.open = null; return T.S.active; };
 const act = (a, d) => T.ACTIONS[a]({ dataset: Object.fromEntries(Object.entries(d).map(([k, v]) => [k, String(v)])) });
 test('en séance (v0.10.279) : + / − série et Retirer pour tous ; une série de moins n\'est pas une réussite volée', () => {
-  let a = seance279(); T.UI.exDetails = true; let h = T.sessionView(); expect([/data-action="sx-set"/.test(h), /data-action="sx-del"/.test(h), /data-action="sx-move"/.test(h)], [true, true, false]);
+  let a = seance279(); T.UI.exDetails = true; let h = seanceTout(); expect([/data-action="sx-set"/.test(h), /data-action="sx-del"/.test(h), /data-action="sx-move"/.test(h)], [true, true, false]);
   act('sx-set', { i: 0, d: -1 }); expect([a.items[0].sets, a.items[0].cut], [2, 3]); act('sx-set', { i: 0, d: 1 }); expect([a.items[0].sets, a.items[0].cut], [3, undefined]); act('sx-set', { i: 0, d: 1 }); expect([a.items[0].sets, a.items[0].cut], [4, undefined]);
   const fin = (sets) => { a = seance279(); for (let k = 3; k > sets; k--) act('sx-set', { i: 0, d: -1 }); for (const i of [0, 1, 2]) { while (a.items[i].setsDone < a.items[i].sets) act('set-done', { i }); act('outcome', { o: 'done', i }); } T.finishSession(); return [T.S.templates[0].exercises[0].reps, T.S.sessions.at(-1).results[0].sets]; };
   expect([fin(3), fin(2), fin(1)], [[11, 3], [11, 2], [10, 1]], 'programme après 3, 2 et 1 série sur 3 :');
   a = seance279(); act('sx-del', { i: 1 }); expect(a.items.map((x) => x.name), ['Chest press', 'Tirage vertical']); T.S.active = null; T.UI.exDetails = false;
 });
 test('exercice ajouté en route (v0.10.279) : rangé à la fin sans quitter l\'exercice en cours, et gardé si on le demande', () => {
-  const a = seance279(); act('set-done', { i: 0 }); T.UI.pickFor = 'session'; T.ACTIONS['x-pick']({ dataset: { name: 'Leg curl assis' } }); expect([a.items.at(-1).name, a.items.at(-1).add, T.UI.open], ['Leg curl assis', true, null]); expect(/ex-name">Chest press/.test(T.sessionView()), true);
+  const a = seance279(); act('set-done', { i: 0 }); T.UI.pickFor = 'session'; T.ACTIONS['x-pick']({ dataset: { name: 'Leg curl assis' } }); expect([a.items.at(-1).name, a.items.at(-1).add, T.UI.open], ['Leg curl assis', true, null]); expect(/ex-name">Chest press/.test(serieVue()), true);
   for (const i of [0, 1, 2, 3]) { if (a.items[i].w == null) a.items[i].w = 30; while (a.items[i].setsDone < a.items[i].sets) act('set-done', { i }); act('outcome', { o: 'done', i }); }
   T.finishSession(); expect(T.UI.summary.added.map((x) => x.name), ['Leg curl assis']); expect(/added-keep/.test(T.summaryView()), true); T.ACTIONS['added-keep'](); expect([T.S.templates[0].exercises.at(-1).name, T.S.templates[0].exercises.at(-1).w > 0, /added-keep/.test(T.summaryView())], ['Leg curl assis', true, false]);
   // séance libre vide : le premier s'ouvre, les suivants attendent
@@ -8889,9 +8893,9 @@ test('sans compte (v0.10.281) : une seule invitation sur l\'accueil, et une seul
   T.S.sessions = ses(3); const a = T.backupEnd(); T.S.sessions = ses(4); const b = T.backupEnd(); T.S.lastBackup = day(10); const c = T.backupEnd(); T.S.lastBackup = undefined; T.S.owner = 'u'; const d = T.backupEnd(); T.S.owner = undefined; expect([a, b, c, d], [true, false, true, true], '3e, 4e, export régulier, compte perdu :'); T.CLOUD.google = ''; cloudReset();
 });
 test('en séance (v0.10.281) : pas deux boutons pour la même chose ; la longue consigne trois fois au plus', () => {
-  const s = seance232([{ name: 'Développé couché barre', sets: 3 }, { name: 'Rowing assis' }, { name: 'Presse à cuisses' }, { name: 'Leg curl assis' }], { sessions: [] }), outs = () => (/<div class="outcomes[\s\S]*?<\/div>/.exec(T.sessionView()) || [''])[0].match(/data-o="\w+"/g).map((x) => x.slice(8, -1)).join(' ');
-  const L = [outs()]; s.set(0); s.set(0); L.push(outs()); s.set(0); T.S.active.items[0].outcome = null; L.push(outs()); expect(L, ['done easy fail skip', 'fail easy skip', 'fail easy'], '3 séries à faire, une seule, aucune :');
-  const long = (i) => { T.UI.open = i; return /prends une charge avec laquelle/.test(T.sessionView()); }, X = T.S.active.items; for (const x of X) { x.w = null; x.outcome = null; x.setsDone = 0; x.log = []; } X[0].outcome = X[1].outcome = 'done'; const c = long(2); X[2].outcome = 'done'; const d = [long(3), /1re fois\s: tu dois pouvoir encore faire 2 ou 3 reps à la fin\.</.test(T.sessionView())]; T.UI.open = null; expect([c, d], [true, [false, true]]);
+  const s = seance232([{ name: 'Développé couché barre', sets: 3 }, { name: 'Rowing assis' }, { name: 'Presse à cuisses' }, { name: 'Leg curl assis' }], { sessions: [] }), outs = () => T.optsHTML().match(/data-o="\w+"/g).map((x) => x.slice(8, -1)).join(' ');
+  const L = [outs()]; s.set(0); s.set(0); L.push(outs()); s.set(0); T.S.active.items[0].outcome = null; L.push(outs()); expect(L, ['done easy fail skip', 'easy fail skip', 'easy fail'], '3 séries à faire, une seule, aucune :');
+  T.stopTimer(); const long = (i) => { T.UI.open = i; return /prends une charge avec laquelle/.test(T.sessionView()); }, X = T.S.active.items; for (const x of X) { x.w = null; x.outcome = null; x.setsDone = 0; x.log = []; } X[0].outcome = X[1].outcome = 'done'; const c = long(2); X[2].outcome = 'done'; const d = [long(3), /1re fois\s: tu dois pouvoir encore faire 2 ou 3 reps à la fin\.</.test(T.sessionView())]; T.UI.open = null; expect([c, d], [true, [false, true]]);
 });
 test('bilan (v0.10.281) : ce qui a progressé, pas ce qui va monter ; aucune tuile vide', () => {
   const r = (name, w, reps) => ({ name, sets: 3, reps, w, outcome: 'done', next: 'reps' }), ws = T.weekStart(today), was = T.addDays(ws, -3), P = 'Presse à cuisses', C = 'Chest press', S1 = (id, date, results) => ({ id, date, tplId: 'a', name: 'A', duration: 2400, end: 1, results });
@@ -8911,11 +8915,11 @@ test('fin de séance (relecture v0.10.281) : plus lourd mais raté ou pas fini, 
   const g = go([r(G, null, 30)], [r(G, null, 40)]).h, a = go([r(A, -20, 8)], [r(A, -15, 8)]).h; expect([/1 exercice tenu plus longtemps/.test(g), /3 × 30 s → 3 × 40 s/.test(g), /reps/.test(g), /1 exercice avec moins d'aide/.test(a), /charge en hausse/.test(a)], [true, true, false, true, false]);
 });
 test('en séance (relecture v0.10.281) : validé par erreur puis rouvert, « Passer » est là ; drop set aussi ; la longue consigne après une première course', () => {
-  const s = seance232([{ name: 'Développé couché barre', sets: 3 }, { name: 'Rowing assis' }]), skip = () => /class="outcomes[^>]*>(?:(?!<\/div>)[\s\S])*data-o="skip"/.test(T.sessionView());
+  const s = seance232([{ name: 'Développé couché barre', sets: 3 }, { name: 'Rowing assis' }]), skip = () => /data-o="skip"/.test(T.optsHTML());
   s.out(0, 'done'); T.UI.open = 0; const a = skip(); s.out(0, 'skip'); expect([a, s.it(0).outcome], [true, 'skip'], 'aucune série cochée :');
   const u = seance232([{ name: 'Développé couché barre', sets: 2 }, { name: 'Rowing assis' }]); u.set(0); u.set(0); T.UI.open = 0; expect([u.it(0).log.length, skip()], [2, false], 'séries cochées : « Passer » ne les efface pas, il ne sert à rien :');
-  T.S.settings.advanced = true; const d = seance232([{ name: 'Développé couché barre', sets: 2, tech: 'drop' }, { name: 'Rowing assis' }]); T.S.settings.advanced = true; d.set(0); d.set(0); T.UI.open = 0; expect([d.it(0).outcome || null, /Drop set fait/.test(T.sessionView()), skip()], [null, true, true]); d.out(0, 'skip'); expect(d.it(0).outcome, 'done', 'sans drop set, les séries restent :'); T.S.settings.advanced = false;
-  const c = seance232([{ name: 'Développé couché barre', w: null }], { sessions: [{ id: 'c', date: day(2), name: 'Course', cardio: { track: 'run', stage: 0 }, results: [], duration: 1500, end: 1 }] }); c.it(0).w = null; c.it(0).outcome = null; T.UI.open = 0; expect(/prends une charge avec laquelle/.test(T.sessionView()), true); T.UI.open = null;
+  T.S.settings.advanced = true; const d = seance232([{ name: 'Développé couché barre', sets: 2, tech: 'drop' }, { name: 'Rowing assis' }]); T.S.settings.advanced = true; d.set(0); d.set(0); T.UI.open = 0; expect([d.it(0).outcome || null, /Drop set fait/.test(serieVue()), skip()], [null, true, true]); d.out(0, 'skip'); expect(d.it(0).outcome, 'done', 'sans drop set, les séries restent :'); T.S.settings.advanced = false;
+  const c = seance232([{ name: 'Développé couché barre', w: null }], { sessions: [{ id: 'c', date: day(2), name: 'Course', cardio: { track: 'run', stage: 0 }, results: [], duration: 1500, end: 1 }] }); c.it(0).w = null; c.it(0).outcome = null; T.UI.open = 0; expect(/prends une charge avec laquelle/.test(serieVue()), true); T.UI.open = null;
 });
 test('bilan (relecture v0.10.281) : enceinte, ce qui a été fait, ni progrès ni record', () => {
   const P = 'Presse à cuisses', ws = T.weekStart(today), was = T.addDays(ws, -3), r = (reps, x = {}) => ({ name: P, sets: 3, reps, w: 60, outcome: 'done', ...x }), S1 = (id, date, results) => ({ id, date, tplId: 'a', name: 'A', duration: 2400, end: 1, results }); T.S.sessions = [S1('0', was, [r(10)]), S1('1', ws, [r(12, { record: true })])]; T.UI.recapW = 0;
@@ -9476,7 +9480,7 @@ test('anglais (v0.10.287) : « Undo » pour défaire, « Cancel » pour fermer ;
   box278((b) => { T.openFlow({ title: 'x', keep: true, blocks: [{ l: 'a', s: 1200, k: 'work' }, { l: 'b', s: 60, k: 'work' }], done: () => {} }); T.FL.t0 = Date.now() - 540e3; T.ACTIONS['flow-quit'](); const h = b['#sheet-body'].innerHTML; expect([/flow-go-on/.test(h), /sheet-close/.test(h)], [true, false], 'arrêt d\'un circuit : « Continuer » suffit :'); T.closeFlow(); });
 });
 test('lecteur d\'écran (v0.10.287) : + et − Série ont un nom et disent le total ; à qui va le bravo ; le bouton se lit comme il est écrit', () => {
-  const a = seance279(); T.UI.exDetails = true; const h = T.sessionView(), lab = (d) => (new RegExp(`data-action="sx-set" data-i="0" data-d="${d}"[^>]*aria-label="([^"]*)"`).exec(h) || [])[1]; expect([lab(1), lab(-1)], ['Une série de plus', 'Une série de moins']); T.UI.exDetails = false;
+  const a = seance279(); T.UI.exDetails = true; const h = seanceTout(), lab = (d) => (new RegExp(`data-action="sx-set" data-i="0" data-d="${d}"[^>]*aria-label="([^"]*)"`).exec(h) || [])[1]; expect([lab(1), lab(-1)], ['Une série de plus', 'Une série de moins']); T.UI.exDetails = false;
   const said = [], d = ctx.document, st = ctx.setTimeout; ctx.setTimeout = (f, ms) => { if (ms === 60) f(); return 0; }; ctx.document = new Proxy(d, { get: (t, k) => (k !== 'getElementById' ? t[k] : (id) => (id !== 'sr-live' ? stub : { set textContent(v) { if (v) said.push(v); } })) });
   try { act('sx-set', { i: 0, d: 1 }); act('sx-set', { i: 0, d: -1 }); act('sx-set', { i: 0, d: -1 }); act('sx-set', { i: 0, d: -1 }); act('sx-set', { i: 0, d: -1 }); } finally { ctx.document = d; ctx.setTimeout = st; } expect([said, a.items[0].sets], [['4 séries', '3 séries', '2 séries', '1 série'], 1]); T.S.active = null;
   const e = (u) => ({ id: 1, user_id: u, kind: 'session', created_at: new Date().toISOString(), data: { n: 'Push', min: 40, sets: 12, g: [], ex: [], es: [], u: 'x', v: 'f' } }), c = { feed: [], friends: [], names: { b: 'Lé"a' }, cheers: [], comments: [] }, labs = (u, x = c) => [...T.postCard(e(u), x, 'a').matchAll(/<button class="(?:am-menu|am-bravo)[^>]*aria-label="([^"]*)"/g)].map((m) => m[1]);
@@ -9523,10 +9527,10 @@ test('focus (v0.10.287) : reprendre une séance réduite se lit par son nom ; «
     let undone = 0; T.toast('x', () => { undone++; }); to(els.cree); log.length = 0; els.cree.onclick(); expect([undone, log.length], [1, 1], 'au clavier :'); T.toast('x', () => { undone++; }); to(null); log.length = 0; els.cree.onclick(); expect([undone, log], [2, []], 'au doigt, rien ne bouge :');
   }); T.S.active = null; T.UI.mini = null;
 });
-test('message (v0.10.287) : en séance, sous l\'en-tête et avec lui ; ailleurs, ou par-dessus le repos en grand, tout en haut', () => {
-  const at = (head, over, sheet = null) => { const d = ctx.document, S = new Set(), P = {}, t = { classList: { toggle: (c, on) => (on ? S.add(c) : S.delete(c)) }, style: { setProperty: (k, v) => { P[k] = v; } } }; ctx.document = new Proxy(stub, { get: (o, k) => (k === 'querySelector' ? (q) => (/restbig/.test(q) ? over || null : q === '#sheet' ? sheet : /session-head/.test(q) ? head : null) : stub) }); try { T.toastPlace(t); } finally { ctx.document = d; } return [S.has('low'), P['--ty']]; };
-  const H = (b) => ({ getBoundingClientRect: () => ({ bottom: b }) }); expect([at(H(60)), at(H(-105)), at(null), at(H(60), {})], [[true, '68px'], [true, '-97px'], [false, undefined], [false, undefined]]);
-  const F = (hidden, closing) => ({ hidden, classList: { contains: () => closing } }); expect([at(H(60), null, F(false, false)), at(H(60), null, F(false, true)), at(H(60), null, F(true, false))].map((x) => x[0]), [false, true, true], 'une feuille ouverte garde son titre visible ; en train de se fermer ou fermée :');
+test('message (v0.10.287) : en séance, sous l\'en-tête et avec lui ; ailleurs, tout en haut', () => {
+  const at = (head, sheet = null) => { const d = ctx.document, S = new Set(), P = {}, t = { classList: { toggle: (c, on) => (on ? S.add(c) : S.delete(c)) }, style: { setProperty: (k, v) => { P[k] = v; } } }; ctx.document = new Proxy(stub, { get: (o, k) => (k === 'querySelector' ? (q) => (q === '#sheet' ? sheet : /session-head/.test(q) ? head : null) : stub) }); try { T.toastPlace(t); } finally { ctx.document = d; } return [S.has('low'), P['--ty']]; };
+  const H = (b) => ({ getBoundingClientRect: () => ({ bottom: b }) }); expect([at(H(60)), at(H(-105)), at(null)], [[true, '68px'], [true, '-97px'], [false, undefined]]);
+  const F = (hidden, closing) => ({ hidden, classList: { contains: () => closing } }); expect([at(H(60), F(false, false)), at(H(60), F(false, true)), at(H(60), F(true, false))].map((x) => x[0]), [false, true, true], 'une feuille ouverte garde son titre visible ; en train de se fermer ou fermée :');
   expect([/\.toast\.low \{ --tt: max\(var\(--ty\), calc\(env\(safe-area-inset-top\) \+ 14px\)\); top: var\(--tt\);/.test(css285()), /\.toast-undo \{ min-height: 42px;/.test(css285()), /data-action="fr-join"\]\[data-id\] \{ min-height: 42px; \}/.test(css285()), /data-action="period-del"\] \{ display: grid; place-items: center; width: 42px; height: 42px;/.test(css285())], [true, true, true, true]);
 });
 test('un nombre reste avec son unité (v0.10.287) : « repos 120 s » dans l\'éditeur, les programmes tout prêts et les programmes reçus', () => {
@@ -10025,7 +10029,7 @@ test('séance sur petit écran (v0.10.296) : « Série terminée » au-dessus du
   expect([it.setsDone, T.T.on, T.T.end], [1, true, end], 'le repos d\'avant, avec le temps déjà passé');
   T.ACTIONS['set-undo']({ dataset: { i: '0' } }); expect([it.setsDone, T.T.on], [0, false], 'aucun repos avant la première série');
   const src = fs.readFileSync(path.join(root, 'js/session.ts'), 'utf8'), home = fs.readFileSync(path.join(root, 'js/home.ts'), 'utf8');
-  expect(src.indexOf('<div class="outcomes ') < src.indexOf('${setsRow(it, i)}'), true, 'séries faites sous les boutons');
+  expect(src.indexOf('${primary}') > 0 && src.indexOf('${primary}') < src.indexOf('s3-log"'), true, 'séries faites sous le bouton');
   expect(home.indexOf('<div class="hero-go">') < home.indexOf('<div class="fold-body" ${open'), true, 'la liste s\'ouvre sous « Démarrer »');
 });
 
@@ -10212,8 +10216,8 @@ test('retour de maladie (v0.10.303) : les séances restent allégées sans limit
 });
 
 test('0.10.304 : « Annuler » une série se dit « Undo », la barre des périodes reste sur une ligne avec un texte agrandi', () => {
-  const css = css285(), src = fs.readFileSync(path.join(root, 'js', 'session.ts'), 'utf8');
-  expect([/data-action="set-undo"[^\n]*\$\{undoWord\(\)\}/.test(src), /\.mv-span\.portion-mode, \.minibar \{ flex-wrap: wrap; \}/.test(css), /\.mv-span\.portion-mode button \{[^}]*white-space: nowrap; \}/.test(css), css.includes('minmax(max(42px, 2.4rem), 1fr)')], [true, false, true, true]);
+  const css = css285(), src = fs.readFileSync(path.join(root, 'js', 'sessheet.ts'), 'utf8'), en = fs.readFileSync(path.join(root, 'js', 'i18n-en.ts'), 'utf8');
+  expect([/set-undo[^\n]*Annuler la dernière série/.test(src) && /'Annuler la dernière série': 'Undo /.test(en), /\.mv-span\.portion-mode, \.minibar \{ flex-wrap: wrap; \}/.test(css), /\.mv-span\.portion-mode button \{[^}]*white-space: nowrap; \}/.test(css), css.includes('minmax(max(42px, 2.4rem), 1fr)')], [true, false, true, true]);
 });
 
 test('0.10.305 : chaque point de couleur reste avec sa valeur (protéines, glucides, lipides), boutons par deux sur une ligne avec un texte agrandi', () => {
@@ -10292,7 +10296,7 @@ test('lecteur d\'écran : voix coupée, chaque bloc est quand même annoncé (ca
   st.sound = true; st.voice = false; expect(heard308(() => T.say('Pause')), ['Pause']); expect(/cd-label" aria-live/.test(fs.readFileSync(path.join(root, 'js/flow.ts'), 'utf8')), false, 'pas dit deux fois :');
 });
 test('lecteur d\'écran : échauffement coché annoncé, − et + portent le nom de ce qu\'ils règlent et disent la nouvelle valeur', () => {
-  seance279(); const a = T.S.active; T.UI.exDetails = true; a.items[0].warmDone = 1; const w = [...T.sessionView().matchAll(/class="warm-set[^>]*aria-pressed="(\w+)"/g)].map((m) => m[1]); expect([w[0], w[1]], ['true', 'false']); T.UI.exDetails = false; T.S.active = null;
+  seance279(); const a = T.S.active; T.UI.exDetails = true; a.items[0].warmDone = 1; const w = [...seanceTout().matchAll(/class="warm-set[^>]*aria-pressed="(\w+)"/g)].map((m) => m[1]); expect([w[0], w[1]], ['true', 'false']); T.UI.exDetails = false; T.S.active = null;
   const names = (h) => [...h.matchAll(/<button class="(?:icon|tinted big with-ic|primary big with-ic)"[^>]*aria-label="([^"]*)"/g)].map((m) => m[1]);
   box278((b) => { T.openTimer(); const n = names(b['#sheet-body'].innerHTML); expect([n.length, new Set(n).size, n[0].replace(/\s/g, ' ')], [6, 6, 'Effort : Moins'], 'minuteur :'); });
   box278((b) => { T.S.meals = {}; T.openWater(); const n = names(b['#sheet-body'].innerHTML); expect([n.length, new Set(n).size, n[0].startsWith('Retirer'), n[1].startsWith('Ajouter')], [4, 4, true, true], 'eau :'); });
@@ -12806,7 +12810,7 @@ const ecran320 = (fn, { open = false, busy = false } = {}) => {
   let r; try { r = fn(box); } finally { globalThis.document = doc; } return { r, h: box['#sheet-body']?.innerHTML || '', t: box['#sheet-title']?.textContent || '', toast: box['#toast']?.textContent || '', open: box['#sheet'] ? !box['#sheet'].hidden : open };
 };
 // les autres tests laissent parfois un écran ouvert dans UI
-const libre320 = () => { Object.assign(T.UI, { plusAt: 0, summary: null, outOn: false, obOpen: false, pendingLink: null, tab: 'home', rank: false }); T.FL.o = null; T.RB.on = false; };
+const libre320 = () => { Object.assign(T.UI, { plusAt: 0, summary: null, outOn: false, obOpen: false, pendingLink: null, tab: 'home', rank: false }); T.FL.o = null; };
 const rec320 = (d) => ({ ...mkSet(d, 'Développé couché barre', 80), id: `r${d}`, results: [{ name: 'Développé couché barre', sets: 3, reps: 8, w: 80, outcome: 'done', record: true, log: [{ reps: 8, w: 80 }] }] });
 const MAL320 = { 'en séance': (S) => { S.active = { id: 'a', items: [] }; }, 'en sortie': (S) => { S.outing = { id: 'o' }; }, malade: (S) => { S.care = { zones: [], sick: { s: today, k: 'light' }, after: 0 }; }, 'zone à ménager': (S) => { S.care = { zones: [{ z: 'knee', s: day(2) }], sick: null, after: 0 }; },
   enceinte: (S) => { S.cycle = { on: true, asked: true, mode: 'preg', periods: [], log: {}, preg: { due: T.addDays(today, 100), ok: true } }; }, 'après une naissance': (S) => { S.cycle = { on: true, asked: true, mode: 'post', periods: [], log: {}, post: { birth: day(30) } }; },
@@ -12841,7 +12845,7 @@ test('plein écran (v0.10.320) : une seule fois pour la fin de l\'inscription et
 test('plein écran (v0.10.320) : jamais par-dessus une feuille, une fête, un bilan, une séance réduite, ni le jour où la personne a ouvert l\'offre elle-même', () => smKeepS(() => {
   const go = (more = () => {}, o = {}) => { pop320(65, more); return ecran320(() => T.plusNudge('record'), o).r; }; expect(go(), true, 'écran libre :'); expect([go(() => {}, { open: true }), go(() => {}, { busy: true })], [false, false]);
   for (const [k, v, off] of [['summary', { records: [] }, null], ['outOn', true, false], ['obOpen', true, false], ['pendingLink', '#x', null], ['tab', 'food', 'home'], ['rank', true, false]]) { const r = go(() => { T.UI[k] = v; }); T.UI[k] = off; expect(r, false, `${k} :`); expect(T.S.settings.plusPop, undefined); }
-  for (const [o, k, v, off] of [[T.FL, 'o', { i: 0 }, null], [T.RB, 'on', true, false]]) { const r = go(() => { o[k] = v; }); o[k] = off; expect(r, false, `${k} :`); }
+  for (const [o, k, v, off] of [[T.FL, 'o', { i: 0 }, null]]) { const r = go(() => { o[k] = v; }); o[k] = off; expect(r, false, `${k} :`); }
   // l'invitation part bien du bilan de séance refermé, et du bilan du mois refermé ; fermer une autre feuille ne demande rien
   const closes = (act, title, more) => { pop320(65, more); const f0 = globalThis.setTimeout, late = []; globalThis.setTimeout = (f) => late.push(f); try { return ecran320(() => { globalThis.document.querySelector('#sheet-title').textContent = title; T.ACTIONS[act]({ dataset: {} }); globalThis.document.querySelector('#sheet').hidden = true; late.splice(0).forEach((f) => { try { f(); } catch { /* fausse page */ } }); return T.S.settings.plusPop?.up; }).r; } finally { globalThis.setTimeout = f0; T.UI.bmM = ''; } };
   expect([closes('summary-close', ''), closes('sheet-close', 'Réglages')], [[today], undefined]);
@@ -13740,6 +13744,57 @@ test('limites (v0.10.327) : 3 exercices perso, 2 objectifs, 5 recettes en gratui
   for (const [f, tag] of [[null, true], ['hist', false], ['session', false], ['off', false]]) { smGym({ plus: LOCK() }, {}); T.S.customEx = cx(5); T.UI.pickFor = f; expect(/Stedy\+|5\/3/.test(T.roomTag('custom')), tag, `étiquette, ${f} :`); } T.UI.pickFor = null;
   smGym({ plus: LOCK() }, {}); T.S.customEx = cx(2); expect([T.roomTag('custom').includes('2/3'), T.roomTag('goals')], [true, '']); T.S.customEx = cx(3); expect(/Stedy\+/.test(T.roomTag('custom')), true); T.S.settings.plus = ON315(); expect(T.roomTag('custom'), '');
 }));
+
+test('séance (v0.10.330) : le repos prend l\'écran, se réduit, revient à la série suivante ; Retour le réduit, un nouveau repos le rouvre', () => {
+  const s = seance232([{ name: 'Développé couché barre', sets: 3, w: 40 }, { name: 'Rowing assis', w: 30 }]); T.UI.tab = 'home'; T.UI.sessMin = false; T.UI.restSmall = true; s.set(0);
+  const h = T.sessionView(); expect([T.restOn(), /class="s3-rest/.test(h), /data-action="timer-stop"/.test(h), /data-action="set-done"/.test(h), /Série 1 :\s?/.test(h.replace(/\u00a0/g, ' ')), /Série 2 sur 3/.test(h)], [true, true, true, false, true, true], 'repos :');
+  T.ACTIONS['rest-small'](); expect([T.restOn(), T.T.on, /data-action="set-done"/.test(T.sessionView())], [false, true, true], 'réduit, le temps court toujours :');
+  T.ACTIONS['rest-big'](); expect(T.restOn(), true); T.ACTIONS['timer-stop'](); expect([T.restOn(), T.T.on, /Série 2 terminée/.test(T.sessionView())], [false, false, true], 'fini :');
+  T.UI.restSmall = true; s.set(0); expect(T.restOn(), true, 'nouveau repos :'); T.stopTimer(); T.S.active = null;
+});
+test('séance (v0.10.330) : après la dernière série, « c\'était comment ? » ; « Bien » ne change rien, « Trop facile » se note comme avant', () => {
+  const s = seance232([{ name: 'Développé couché barre', sets: 2, w: 40 }, { name: 'Rowing assis', w: 30 }]), ask = () => /c'était comment/.test(T.sessionView()); s.set(0); expect(ask(), false, 'série au milieu :'); T.stopTimer(); s.set(0); s.out(0, 'done', { auto: '1' });
+  expect([T.restOn(), ask()], [true, true], 'dernière série :'); const before = JSON.stringify(s.it(0)); T.ACTIONS['felt-ok']({ dataset: { i: '0' } }); expect([JSON.stringify(s.it(0)), /data-action="felt-ok"[^>]*aria-pressed="true"/.test(T.sessionView())], [before, true]);
+  s.it(0).outcome = null; T.S.settings.advanced = true; expect(ask(), false, 'mode avancé : d\'abord les reps en réserve :'); s.it(0).log.at(-1).rir = 2; expect(ask(), true); T.S.settings.advanced = false; T.stopTimer(); T.S.active = null;
+});
+test('séance (v0.10.330) : − et + changent la charge d\'un cran qui existe ; jamais sous la barre, jamais d\'assistance qui devient du lest', () => {
+  const at = (name, w, x = {}) => { const s = seance232([{ name, w, ...x }]); T.S.settings.gear = undefined; const it = s.it(0); it.w = w; return it; }, tap = (d) => T.ACTIONS['w-adj']({ dataset: { i: '0', d: String(d) } });
+  let it = at('Développé couché barre', 40); tap(1); expect(it.w, 42.5); tap(-1); tap(-1); expect(it.w, 37.5); it.w = 20; expect([T.stepW(it, -1), T.stepW(it, 1)], [null, 22.5], 'barre à vide :');
+  it = at('Développé couché haltères', 10); T.S.settings.gear = { kg: { db: { step: 2, max: 12 } } }; expect([T.stepW(it, 1), T.stepW(it, -1)], [12, 8]); it.w = 12; expect(T.stepW(it, 1), null, 'pas plus lourd que ses haltères :'); T.S.settings.gear = undefined;
+  it = at('Tractions', -5); for (let k = 0; k < 9; k++) tap(1); expect(it.w < 0, true, 'assistance :'); it.w = 5; for (let k = 0; k < 9; k++) tap(-1); expect(it.w > 0, true, 'lest :');
+  // une série déjà notée garde sa charge ; en topset, seules les séries allégées bougent
+  it = at('Développé couché barre', 40, { sets: 3 }); T.ACTIONS['set-done']({ dataset: { i: '0' } }); T.stopTimer(); tap(1); expect([it.log[0].w, it.w], [40, 42.5]);
+  T.S.settings.advanced = true; it.tech = 'topset'; it.w = 40; delete it.lw; const lw = T.stepW(it, 1); tap(1); expect([it.w, it.lw], [40, lw]); T.S.settings.advanced = false; T.S.active = null;
+});
+test('séance (v0.10.330) : couleurs du mannequin = couleurs des muscles du style ; démos masquées par leur nom exact ; moteur 3D gardé hors ligne', () => {
+  const css = css285(), dk = css.slice(css.indexOf('html.dark')); for (const [k, [a, b]] of Object.entries(T.HUE)) { expect([css.includes(`--m-${k}: ${a}`), dk.includes(`--m-${k}: ${b}`)], [true, true], k); }
+  for (const n of T.NO3D) expect([!!T.catalogOf(n) && T.catalogOf(n).name === n, T.has3d(n)], [true, false], n);
+  expect(/\(js\|css\|bin\|webp\|png\)/.test(fs.readFileSync(path.join(root, 'sw.js'), 'utf8')), true);
+});
+
+test('séance (v0.10.330) : les boutons des options ferment leur feuille puis agissent ; aucun ne ferme avant le toucher (il serait ignoré)', () => {
+  const el = (a, inSheet) => ({ dataset: { action: a }, closest: (q) => (/#sheet-body/.test(q) && inSheet ? {} : null) });
+  expect([T.shutsSheet(el('outcome', true)), T.shutsSheet(el('open-ex', true)), T.shutsSheet(el('sx-set', true)), T.shutsSheet(el('outcome', false))], [true, true, false, false]);
+  const m = fs.readFileSync(path.join(root, 'js/main.ts'), 'utf8'), g = fs.readFileSync(path.join(root, 'js/sessheet.ts'), 'utf8'); expect([/if \(shutsSheet\(el\)\) closeSheet\(\); runAction\(fn, el\)/.test(m), /addEventListener\('click'/.test(g)], [true, false]);
+});
+
+test('séance (relecture v0.10.330) : − et + tombent sur les vrais crans de la machine, petits et grands pas, liste et livres', () => {
+  const go = (steps, w, unit = 'kg') => { const s = seance232([{ name: 'Chest press', w }]); T.S.settings.unit = unit; T.S.steps = { [T.norm('Chest press')]: steps }; const it = s.it(0); it.w = w; return [T.stepW(it, -1), T.stepW(it, 1)]; };
+  try { expect([go({ s: 10 }, 50), go({ s: 7, o: 5 }, 40), go({ s: 5 }, 45), go({ s: 5 }, 5), go({ s: 10 }, 100, 'lb'), go({ s: 5 }, 42.5), go({ l: [5, 12, 20, 26] }, 12), go({ l: [5, 12, 20, 26] }, 26)], [[40, 60], [33, 47], [40, 50], [null, 10], [90, 110], [40, 45], [5, 20], [20, null]]); } finally { T.S.active = null; }
+});
+test('séance (relecture v0.10.330) : « Bien » reprend « Trop facile » touché par erreur, carnet compris ; une réponse en remplace une autre depuis le même départ ; validé, une série ne s\'annule plus', () => {
+  const s = seance232([{ name: 'Développé couché barre', sets: 2, w: 40 }, { name: 'Rowing assis', w: 30 }]); s.set(0); T.stopTimer(); s.set(0); s.out(0, 'done', { auto: '1' }); const was = JSON.stringify(s.it(0));
+  const reply = (o) => { const f = T.ACTIONS['sheet-ok']; T.ACTIONS.outcome({ dataset: { o, i: '0' } }); f({ dataset: {} }); };
+  reply('easy'); expect(s.it(0).outcome, 'easy'); const easy = JSON.stringify(s.it(0).log); expect(easy !== JSON.stringify(JSON.parse(was).log), true, 'carnet complété :');
+  T.ACTIONS['felt-ok']({ dataset: { i: '0' } }); expect(JSON.stringify(T.S.active.items[0].log), JSON.stringify(JSON.parse(was).log)); expect(T.S.active.items[0].outcome, 'done');
+  reply('easy'); reply('fail'); const f = T.S.active.items[0]; expect([f.outcome, f.log.every((l) => l.reps <= f.reps)], ['fail', true], 'rien de « Trop facile » ne reste :');
+  const n = f.setsDone; T.ACTIONS['set-undo']({ dataset: { i: '0' } }); expect(T.S.active.items[0].setsDone, n); T.stopTimer(); T.S.active = null;
+});
+test('séance (relecture v0.10.330) : pendant le repos, « Ça fait mal ? » et la consigne de grossesse restent là ; un double appui ne coupe pas le repos et ne lance rien', () => {
+  const s = seance232([{ name: 'Développé couché barre', sets: 3, w: 40 }]); s.set(0); T.S.active.mama = true; const h = T.sessionView(); expect([T.restOn(), /data-action="care-open"/.test(h), /data-action="mama-signs"/.test(h), /data-action="care-open"/.test(T.optsHTML())], [true, true, true, true]);
+  T.stopTimer(); T.S.active = null; const st = T.strayTap; expect(['timer-stop', 'rest-small', 'felt-ok', 'rir-quick', 'sess-sets'].map((a) => [st(a, '0', 'set-done|0|||', 200), st(a, '0', 'set-done|0|||', 900)]), Array(5).fill([true, false]));
+  expect(['hold-go', 'outcome', 'w-adj', 'set-done'].map((a) => [st(a, '0', 'timer-stop|||', 200, 200), st(a, '0', 'timer-stop|||', 900, 900)]), Array(4).fill([true, false]));
+});
 
 (async () => {
   for (const [name, fn] of atests) {

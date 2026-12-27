@@ -1,0 +1,134 @@
+/* Stedy · demo3d.ts (v0.10.330) : le mannequin 3D des démos, pendant la séance.
+   Un seul canevas pour toute l'app : il se pose dans l'emplacement visible ([data-d3] : le lecteur, sinon la feuille, sinon l'écran) et y rejoue le mouvement.
+   Le moteur et ses images (dossier corps/) se chargent à la première séance. Sans WebGL, sans démo 3D pour cet exercice, ou si quelque chose manque : le dessin d'avant reste. */
+import { MUSCLES, S, UI, catalogOf, esc, groupOf } from './core.ts';
+import { demoSvg } from './demo.ts';
+import { HUE, fxOn } from './fx.ts';
+import { tr } from './i18n.ts';
+import { inSess } from './pace.ts';
+
+/** Démos pas encore assez justes : le dessin les remplace. */
+export const NO3D = ['Pompes piquées mains surélevées', 'Boxe assise', 'Flexion du cou au disque', 'Extension du cou au disque'];
+/** off : pas encore demandé · wait : en chargement · on : prêt · no : impossible sur ce téléphone. */
+export const D3: { st: 'off' | 'wait' | 'on' | 'no'; ex: Record<string, any>; key: string; slow: boolean; turn: number | null; tries: number } = { st: 'off', ex: {}, key: '', slow: false, turn: null, tries: 0 };
+let H: any = null, MAT: any = null, cv: HTMLCanvasElement | null = null, slot: HTMLElement | null = null, raf = 0, last = 0;
+const TH = new Map<string, string>();
+const nameOf = (n: string) => catalogOf(n)?.name || n;
+/** false : on sait déjà qu'il n'y a pas de 3D (l'emplacement montre le dessin tout de suite, sans fondu). */
+export const has3d = (n: string) => D3.st !== 'no' && !NO3D.includes(nameOf(n)) && (D3.st !== 'on' || !!D3.ex[nameOf(n)]);
+export const musHex = (n: string, dark = document.documentElement.classList.contains('dark') === true) => (HUE[MUSCLES[groupOf(n)]?.c] || HUE.quads)[dark ? 1 : 0];
+/** L'emplacement d'une démo. free : on peut tourner autour (« Comment faire »). */
+export function slot3d(name: string, cls = '') {
+  const two = demoSvg(name); if (!two && !has3d(name)) return '';
+  return `<div class="d3 ${has3d(name) ? 'can' : 'flat'} ${cls}" data-d3="${esc(nameOf(name))}">${two}</div>`;
+}
+/** Petite image fixe pour une liste. */
+export const thumb3d = (name: string) => { const k = thumbKey(nameOf(name)), u = TH.get(k); return `<span class="d3-th" data-th="${esc(nameOf(name))}" aria-hidden="true">${u ? `<img src="${u}" alt="">` : ''}</span>`; };
+const isDark = () => document.documentElement.classList.contains('dark');
+const thumbKey = (n: string) => `${n}|${musHex(n)}`;
+const rgb = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
+const still = () => !fxOn() || matchMedia('(prefers-reduced-motion: reduce)').matches;
+function fail(e?: any) {
+  if (e) console.warn('démo 3D', e);
+  D3.st = 'no'; H = null; slot = null; cv?.remove(); cv = null;
+  document.querySelectorAll('.d3.can').forEach((x) => { x.classList.remove('can', 'on'); x.classList.add('flat'); });
+  document.querySelectorAll<HTMLElement>('.d3-th:empty').forEach(flatThumb);
+}
+async function load() {
+  D3.st = 'wait';
+  try {
+    const m = await import('../corps/index.js'); cv = document.createElement('canvas'); cv.setAttribute('role', 'img');
+    H = await m.ouvrir(cv); MAT = m.MAT; D3.ex = m.EX;
+    cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); fail(); if (D3.tries++ < 2) setTimeout(() => { D3.st = 'off'; place3d(); }, 1500); });
+    turnable(cv); D3.st = 'on'; D3.key = '';
+    document.querySelectorAll<HTMLElement>('.d3.flat[data-d3]').forEach((x) => { if (has3d(x.dataset.d3!)) { x.classList.remove('flat'); x.classList.add('can'); } }); place3d();   // la 3D revient après une coupure
+  } catch (e) {
+    // hors ligne à la toute première séance : on réessaie au prochain affichage, trois fois au plus
+    const net = !/WebGL/i.test(String((e as any)?.message)) && D3.tries++ < 3; fail(e); if (net) setTimeout(() => { D3.st = 'off'; }, 20000);
+  }
+}
+/** Le doigt fait tourner le mannequin ; de haut en bas, la page défile toujours. */
+function turnable(c: HTMLCanvasElement) {
+  let x: number | null = null;
+  c.addEventListener('pointerdown', (e) => { x = e.clientX; try { c.setPointerCapture(e.pointerId); } catch (err) { /* ignoré */ } });
+  c.addEventListener('pointermove', (e) => { if (x == null || !H) return; D3.turn = null; side(null); H.S.yaw -= (e.clientX - x) * 0.011; x = e.clientX; paint(); });
+  for (const n of ['pointerup', 'pointercancel']) c.addEventListener(n, () => { x = null; });
+}
+const side = (k: string | null) => document.querySelectorAll('[data-action="d3-side"]').forEach((b) => b.setAttribute('aria-pressed', String((b as HTMLElement).dataset.k === k)));
+/** Où le mannequin doit être en ce moment. */
+function wanted(): HTMLElement | null {
+  const q = (s: string) => document.querySelector<HTMLElement>(`${s} [data-d3].can`), sh = document.querySelector<HTMLElement>('#sheet');
+  if (document.querySelector('#flow')) return q('#flow');
+  if (sh && !sh.hidden && !sh.classList.contains('closing')) return q('#sheet-body') || (slot?.closest('#view') ? slot : null);
+  return q('#view');
+}
+/** Après chaque affichage, ouverture ou fermeture de feuille. */
+export function place3d() {
+  if (typeof document === 'undefined' || !document.body?.querySelector) return;
+  const el = wanted(), th = document.querySelector('.d3-th:empty');
+  if (!el && !th) { if (slot && !slot.isConnected) slot = null; return; }
+  if (D3.st === 'off') { load(); return; }
+  if (D3.st === 'no') { document.querySelectorAll<HTMLElement>('.d3-th:empty').forEach(flatThumb); return; }
+  if (D3.st !== 'on' || !cv) return;
+  if (el) {
+    const n = el.dataset.d3!; if (!D3.ex[n] || NO3D.includes(n)) { el.classList.remove('can'); el.classList.add('flat'); if (!el.firstElementChild) el.closest('.s3-scene')?.classList.add('none'); }   // exercice à toi, sans dessin : pas de grand vide
+    else {
+      const key = `${n}|${el.closest('#sheet-body') ? 's' : ''}`, moved = cv.parentElement !== el;
+      if (D3.key !== key) { pick(n); D3.key = key; D3.turn = null; D3.slow = false; }
+      if (moved) { el.prepend(cv); cv.setAttribute('aria-label', tr('Démonstration : {x}', { x: tr(n) })); el.classList.add('on'); }
+      slot = el; if (moved || H.S.dark !== isDark()) paint();
+      if (!raf && !still()) { last = 0; raf = requestAnimationFrame(loop); }
+    }
+  }
+  if (th) thumbs();
+}
+function pick(n: string) { H.set(n); H.S.zoom = 0.84; H.S.clock = (D3.ex[n].time?.[0] ?? 1.5) * 0.9; }
+function tint(n: string) { const h = musHex(n); H.S.dark = isDark(); H.S.color = h; MAT.vif[0] = MAT.vif[1] = rgb(h); }
+function paint() {
+  if (!cv || !slot || !H) return;
+  const r = Math.min(2, devicePixelRatio || 1), w = Math.round(slot.clientWidth * r), h = Math.round(slot.clientHeight * r); if (!w || !h) return;
+  if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+  tint(slot.dataset.d3!); H.S.t = still() ? 0.85 : null; H.draw();
+}
+const covered = () => { const s = document.querySelector<HTMLElement>('#sheet'); return !!slot?.closest('#view') && !!s && !s.hidden; };
+function loop(t: number) {
+  raf = 0; if (!slot?.isConnected || !cv?.isConnected || document.hidden || still() || D3.st !== 'on') return;
+  raf = requestAnimationFrame(loop);
+  if (t - last < 30) return;   // une trentaine d'images par seconde suffisent, et ménagent la batterie
+  const d = Math.min(0.1, last ? (t - last) / 1000 : 0); last = t; if (covered()) return;
+  H.S.clock += d * (D3.slow ? 0.4 : 1);
+  if (D3.turn != null) { H.S.yaw += (D3.turn - H.S.yaw) * Math.min(1, d * 7); if (Math.abs(D3.turn - H.S.yaw) < 0.004) D3.turn = null; }
+  paint();
+}
+const flatThumb = (e: HTMLElement) => { e.innerHTML = demoSvg(e.dataset.th, true).replace(/<figcaption>.*?<\/figcaption>/, '') || ' '; };
+let thWait = 0;
+/** Une image par passage, dans le même canevas, remis comme avant : la feuille s'ouvre sans à-coup. */
+function thumbs() {
+  if (thWait) return; const e = document.querySelector<HTMLElement>('.d3-th:empty'); if (!e || !cv || !H) return;
+  const n = e.dataset.th!, k = thumbKey(n);
+  if (!D3.ex[n] || NO3D.includes(n)) flatThumb(e);
+  else {
+    let u = TH.get(k);
+    if (!u) {
+      const keep = { ...H.S }, was = D3.key.split('|')[0], w = cv.width, h = cv.height;
+      cv.width = cv.height = 168; pick(n); tint(n); H.S.t = 0.85; H.draw(); u = cv.toDataURL('image/webp', 0.9); TH.set(k, u!);
+      if (was && D3.ex[was]) { H.set(was); Object.assign(H.S, keep); } else D3.key = '';
+      cv.width = w; cv.height = h; if (slot?.isConnected) paint();
+    }
+    document.querySelectorAll<HTMLElement>('.d3-th:empty').forEach((x) => { if (x.dataset.th === n) x.innerHTML = `<img src="${u}" alt="">`; });
+  }
+  if (document.querySelector('.d3-th:empty')) thWait = requestAnimationFrame(() => { thWait = 0; thumbs(); });
+}
+/** Face, profil, dos, lent : sous la démo de « Comment faire ». */
+export const sides3d = (name: string) => (has3d(name) ? `<div class="d3-sides">${[['f', 'Face'], ['p', 'Profil'], ['d', 'Dos'], ['l', 'Lent']].map(([k, t]) => `<button data-action="${k === 'l' ? 'd3-slow' : 'd3-side'}" data-k="${k}" aria-pressed="false">${tr(t)}</button>`).join('')}</div>` : '');
+/** « Comment faire » ouvert pendant la séance : le mannequin remplace le dessin. */
+export const sess3d = () => !!S.active && inSess() && !UI.summary;
+const YAW: Record<string, number> = { f: 0, p: Math.PI / 2, d: Math.PI };
+export const ACTIONS_3D: Record<string, (el: any) => any> = {
+  'd3-side': (el) => { if (!H) return; const k = el.dataset.k, y = YAW[k]; D3.turn = y + Math.round((H.S.yaw - y) / (2 * Math.PI)) * 2 * Math.PI; side(k); if (still()) { H.S.yaw = D3.turn; D3.turn = null; paint(); } },
+  'd3-slow': (el) => { D3.slow = !D3.slow; el.setAttribute('aria-pressed', String(D3.slow)); },
+};
+if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) place3d(); });
+  addEventListener('forme:sheet', () => setTimeout(place3d, 0)); addEventListener('resize', () => { if (slot) paint(); });
+}

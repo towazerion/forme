@@ -71,7 +71,9 @@ export interface UiState {
   cyDraft?: any;
   editTpl?: any;
   cdWas?: Record<string, Record<string, any>>;   // v0.10.288 : paliers quittés en changeant l'activité d'une séance (pour les retrouver)
-  exDetails?: any;
+  restSmall?: boolean;   // v0.10.330 : repos réduit dans sa barre
+  feltWas?: any;   // l'exercice avant « Trop facile » / « Moins de reps » (séance, avant, après)
+  felt?: string;   // « c'était comment ? » : bien (séance|exercice)
   feedAll?: any;
   foodDay?: any;
   friendView?: any;

@@ -541,6 +541,11 @@ export const AURA_SCREEN = {
   summary: [['#ffc247', '#34c46e', '#ff5d73'], ['#ffb020', '#2fc46a', '#ff4d6d']],
   cardio: [['#ff5d73', '#2bb5dc', '#ff9a3d'], ['#ff4d6d', '#1fb0d8', '#ff8a2a']],   // le souffle : corail, ciel, orange
 };
+/** v0.10.330 · la couleur de chaque muscle (clair, sombre), la même que --m-… dans styles.css : le mannequin 3D et les boutons de la séance. */
+export const HUE: Record<string, [string, string]> = {
+  pecs: ['#e03e52', '#f2616f'], delts: ['#e06100', '#ee8236'], rdelt: ['#b5653a', '#cf8a62'], tri: ['#b98200', '#d4a020'], abs: ['#6a9a12', '#8db534'], quads: ['#2f9e44', '#45b862'], hams: ['#0b9a8d', '#27b3a3'],
+  calves: ['#1296b8', '#33aacf'], lats: ['#2f7bf0', '#5c9dff'], back: ['#4c5fe0', '#7d8cff'], bi: ['#8b5cf6', '#a488f7'], glutes: ['#d6409f', '#e668aa'], fore: ['#b14fcf', '#cf80e6'], neck: ['#8a7f2c', '#bfb253'],
+};
 /** Jusqu'à 3 couleurs d'aurore pour une liste de groupes (les premiers comptent le plus). */
 export function auraOf(groups, dark, fallback?) {
   const out = [];
@@ -569,7 +574,8 @@ export function ambientFor(scr, dark) {
   } else if (scr === 'session' && S.active) {
     const a = S.active, i = UI.open ?? a.items.findIndex((it) => !it.outcome);
     groups = [...new Set<any>(a.items.slice(Math.max(0, i)).concat(a.items).map((x) => groupOf(x.name)).filter(Boolean))];
-    cols = auraOf(groups, dark); focus = 0.66; energy = 0.55;
+    const now = a.items[i], h = now && HUE[MUSCLES[groupOf(now.name)]?.c]?.[dark ? 1 : 0];
+    cols = auraOf(groups, dark); if (h) cols = [h, ...cols.slice(1)]; focus = 0.66; energy = 0.55;   // la couleur du muscle travaillé, à l'écran et sur le mannequin
   } else if (scr === 'home') {
     groups = tplGroups(nextTemplate());
     cols = auraOf(groups, dark); focus = 0.78; energy = 0.62;

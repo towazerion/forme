@@ -8,8 +8,9 @@ import { ic, showSheet } from './ui.ts';
    Une pastille sur l'avatar tant qu'on ne l'a pas ouvert (seulement si on a déjà utilisé l'app), jamais de fenêtre qui s'impose.
    n : numéro de la dernière livraison de nouveautés ; à augmenter quand on ajoute une ligne en tête de liste.
    a : le bouton qui y mène [data-action, attributs]. */
-export const NEWS_N = 18;
+export const NEWS_N = 19;
 export const NEWS: { ic: string; t: string; d: string; a: [string, Record<string, string>?] }[] = [
+  { ic: 'dumbbell', t: 'Séance : un seul exercice à l\'écran', d: 'Le mouvement en 3D, ta série, ton repos. Tout le reste est dans les options, en haut à droite.', a: ['goto', { tab: 'home' }] },
   { ic: 'info', t: 'Forme s\'appelle maintenant Stedy', d: 'Seul le nom change. Ton compte, tes séances et ta série restent les mêmes.', a: ['sheet-close'] },
   { ic: 'target', t: 'Mes priorités', d: 'Avec Stedy+ : choisis un à trois muscles, ton programme penche de ce côté, sans rallonger tes séances.', a: ['fo-open'] },
   { ic: 'up', t: 'Ton coach', d: 'Avec Stedy+, il dit ce qui monte et pourquoi. En version gratuite, il t\'offre une décision par semaine.', a: ['coach-open'] },
@@ -22,7 +23,7 @@ export const NEWS: { ic: string; t: string; d: string; a: [string, Record<string
   { ic: 'heart', t: 'Malade, l\'accueil s\'adapte', d: 'Une séance douce avec un rhume, du repos avec de la fièvre, puis un retour en douceur.', a: ['sick-open'] },
   { ic: 'clock', t: 'Mon rythme', d: 'Le nombre et la durée de tes séances : ton programme s\'adapte d\'un geste, tes charges suivent.', a: ['rhythm-open'] },
   { ic: 'chat', t: 'Tes amis te répondent', d: 'Leur mot arrive sur l\'accueil, avec un bouton pour répondre. Un défi d\'équipe annonce son résultat.', a: ['am-tab', { k: 'feed' }] },
-  { ic: 'plus', t: 'Ta séance, à ta main', d: 'Dans Détails : une série de plus ou de moins, un exercice à retirer. Machine prise ? Fais le suivant et reviens.', a: ['goto', { tab: 'home' }] },
+  { ic: 'plus', t: 'Ta séance, à ta main', d: 'Dans les options de la séance : une série de plus ou de moins, un exercice à retirer. Machine prise ? Fais le suivant et reviens.', a: ['goto', { tab: 'home' }] },
   { ic: 'dumbbell', t: 'Tes séances à toi restent', d: 'Refaire ton programme ne les efface plus, et l\'ancien programme se reprend d\'un geste.', a: ['prog-go'] },
   { ic: 'food', t: 'Un mot suffit', d: '« café », « chips », « cassoulet » : l\'aliment courant, avec sa vraie portion.', a: ['meal-add'] },
   { ic: 'users', t: 'À toi de jouer', d: 'Dans Amis : répondre, féliciter, faire signe. Une à trois choses à faire, chacune en un geste.', a: ['am-tab', { k: 'feed' }] },

@@ -82,11 +82,6 @@ export function lastHTML(it) {
 /** Reps qui seront notées en touchant « Série terminée » (l'objectif, sauf si on les a changées pour CETTE série). */
 export function repsNow(it, i) { const r = UI.rep; return r && r.id === S.active?.id && r.i === i && r.k === it.setsDone && norm(r.n) === norm(it.name) ? r.v : it.reps; }
 export const canAdj = (it) => !it.outcome && it.setsDone < it.sets && !timed(it.name) && !(S.settings.advanced && it.tech === 'amrap' && it.setsDone === it.sets - 1);
-export function repAdjHTML(it, i) {
-  if (!canAdj(it)) return '';
-  const v = repsNow(it, i);
-  return `<div class="rep-adj ${v === it.reps ? '' : 'on'}" role="group" aria-label="${tr('Reps de cette série')}"><button data-action="rep-adj" data-i="${i}" data-d="-1" ${v <= 0 ? 'disabled' : ''} aria-label="${tr('Une rep de moins')}">${ic('minus')}</button><b>${v}<small>reps</small></b><button data-action="rep-adj" data-i="${i}" data-d="1" aria-label="${tr('Une rep de plus')}">${ic('plus')}</button></div>`;
-}
 
 /* ---------- Meilleure série ---------- */
 const val = (l) => { const n = l.l != null ? Math.min(l.l, l.r) : l.reps || 0; return l.w > 0 ? { w: l.w, n, v: max1(l.w, n) } : { w: 0, n, v: 0 }; };
