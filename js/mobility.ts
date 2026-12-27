@@ -92,14 +92,19 @@ export function openMobility() {
       <p>${tr('Les étirements ne suppriment presque pas les courbatures : fais-les pour la souplesse et le calme.')}</p></details>`;
   showSheet();
 }
+/** Ce qu'il faut savoir avant de suivre une routine : mouvements retirés, reprise après une naissance, appui. */
+export function routineNotes(r: Routine) {
+  const { off } = routineMoves(r), rest = postRest();
+  return `${off ? `<div class="hint with-ic">${ic('heart')}<span>${tr(lost() ? (pl(off) ? '{n} mouvements retirés pour s\'adapter à toi.' : '{n} mouvement retiré pour s\'adapter à toi.') : pl(off) ? '{n} mouvements retirés pour s\'adapter à toi (grossesse, reprise ou zone ménagée).' : '{n} mouvement retiré pour s\'adapter à toi (grossesse, reprise ou zone ménagée).', { n: off })}</span></div>` : ''}
+    ${rest ? `<div class="hint with-ic">${ic('info')}<span>${tr(lost() ? 'Commence tout doucement, et demande d\'abord l\'avis de ta sage-femme ou de ton médecin.' : 'Après la naissance, commence tout doucement, et demande d\'abord l\'avis de ta sage-femme ou de ton médecin.')}</span></div>` : ''}
+    ${capacityOf(profileOf()).senior ? `<div class="hint with-ic">${ic('info')}<span>${tr('Garde un appui à portée de main pour les mouvements debout, et relève-toi lentement.')}</span></div>` : ''}`;
+}
 export function openRoutine(id: string) {
   const r = ROUTINES.find((x) => x.id === id); if (!r) return;
-  const { mv, off } = routineMoves(r), rest = postRest();
+  const { mv } = routineMoves(r);
   $('#sheet-title').textContent = tr(r.name);
   $('#sheet-body').innerHTML = `<p class="small muted center" style="margin:2px 0 10px">${tr(r.sub)} · ${routineMin(r)} min</p>
-    ${off ? `<div class="hint with-ic">${ic('heart')}<span>${tr(lost() ? (pl(off) ? '{n} mouvements retirés pour s\'adapter à toi.' : '{n} mouvement retiré pour s\'adapter à toi.') : pl(off) ? '{n} mouvements retirés pour s\'adapter à toi (grossesse, reprise ou zone ménagée).' : '{n} mouvement retiré pour s\'adapter à toi (grossesse, reprise ou zone ménagée).', { n: off })}</span></div>` : ''}
-    ${rest ? `<div class="hint with-ic">${ic('info')}<span>${tr(lost() ? 'Commence tout doucement, et demande d\'abord l\'avis de ta sage-femme ou de ton médecin.' : 'Après la naissance, commence tout doucement, et demande d\'abord l\'avis de ta sage-femme ou de ton médecin.')}</span></div>` : ''}
-    ${capacityOf(profileOf()).senior ? `<div class="hint with-ic">${ic('info')}<span>${tr('Garde un appui à portée de main pour les mouvements debout, et relève-toi lentement.')}</span></div>` : ''}
+    ${routineNotes(r)}
     <div class="mob-list">${mv.map(([k, s]) => `<div class="mob-mv">${moveSvg(MOVES[k], true)}<span class="grow"><b>${esc(tr(MOVES[k].name))}</b><small>${fmtSec(s)}${MOVES[k].two ? ` · ${tr('de chaque côté')}` : ''}</small></span></div>`).join('')}</div>
     ${mv.length ? `<div class="go-stick"><button class="primary block big with-ic" data-action="mob-go" data-id="${r.id}">${ic('play')}${tr('Commencer')}</button></div>` : `<p class="empty">${tr('Aucun mouvement de cette routine ne te convient en ce moment. Essaie-en une autre.')}</p>`}
     <button class="plain block" data-action="mob-list">${tr('Toutes les routines')}</button>`;
@@ -113,6 +118,7 @@ export function startRoutine(id: string, from: FlowBack | null = null) {
   const blocks = routineBlocks(routineMoves(r).mv);
   const inS = inSess() && S.active.kind !== 'cardio' && S.active.items?.length > 0 && !S.active.items.some((x) => x.setsDone || x.outcome);   // avant la première série
   openFlow({ keep: true, back: { k: 'mob', id }, title: tr(r.name), blocks, ...(inS ? { endBtn: tr('Passer au premier exercice') } : {}), done: ({ full, sec }) => {
+    if (inS && S.active?.toWarm) { S.active.toWarm = false; save(); setTimeout(() => render(), 0); }   // v0.10.333 : arrêté en route, la séance commence ; la routine reste dans les options
     if (!full) return;
     if (inS && S.active) { (S.active as any).warmed = true; setTimeout(() => render(), 0); }
     const min = logRoutine(r.id, sec); if (!inSess()) render();

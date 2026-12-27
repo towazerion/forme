@@ -84,7 +84,7 @@ export function place3d() {
   if (th) thumbs();
 }
 /** Place autour du mannequin : tout le mouvement tient dans l'image, avec un peu d'air. */
-const ZOOM = 1;
+const ZOOM = 0.95;
 function pick(n: string) { H.set(n); H.S.zoom = ZOOM; H.S.clock = (D3.ex[n].time?.[0] ?? 1.5) * 0.9; }
 function tint(n: string) { const h = musHex(n); H.S.dark = isDark(); H.S.color = h; MAT.vif[0] = MAT.vif[1] = rgb(h); }
 /** Une image de ce que le mannequin montre, pour la copie qui s'efface (sessmove.ts). */
@@ -98,7 +98,7 @@ function paint() {
   if (!cv || !slot || !H) return;
   const r = Math.min(D3.heavy ? 1.25 : 2, devicePixelRatio || 1), w = Math.round(slot.clientWidth * r), h = Math.round(slot.clientHeight * r); if (!w || !h) return;
   if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
-  H.S.zoom = slot.clientHeight < 140 ? 0.88 : ZOOM;   // petit écran : un peu moins d'air, sinon on ne voit plus le geste
+  H.S.zoom = slot.clientHeight < 240 ? 0.9 : ZOOM;   // écran court : un peu moins d'air au-dessus et au-dessous, sinon le geste est trop petit
   tint(slot.dataset.d3!); H.S.t = still() ? 0.85 : null; H.draw();
 }
 const covered = () => { const s = document.querySelector<HTMLElement>('#sheet'); return !!slot?.closest('#view') && !!s && !s.hidden; };

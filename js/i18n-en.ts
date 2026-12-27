@@ -1684,6 +1684,12 @@ export default {
   'Ton coach de salle': 'Your gym coach',
   '{n} semaines d\'affilée': '{n} weeks in a row',
   'exercices': 'exercises',
+  // échauffement (v0.10.333)
+  '{n} min, guidé pas à pas': '{n} min, guided step by step',
+  'Ensuite : {n} séries légères, à partir de {w}, pour préparer {x}.': 'Then: {n} light sets, starting at {w}, to get ready for {x}.',
+  'Ensuite : {n} série légère, à {w}, pour préparer {x}.': 'Then: {n} light set at {w}, to get ready for {x}.',
+  'Commencer l\'échauffement': 'Start the warm-up',
+  'Passer à la séance': 'Skip to the workout',
   'Tu t\'arrêtes avant ? Le temps tenu est noté.': 'Stopping early? The time you held is logged.',
   // séance un exercice à la fois (v0.10.330)
   'Démonstration : {x}': 'Demo: {x}',
@@ -5271,7 +5277,6 @@ export default {
   'Un bon moment pour s\'y mettre : la force progresse nettement, et les os peuvent en profiter.': 'A good time to start: strength improves noticeably, and your bones may benefit too.',
   'Après la ménopause, l\'os perd de sa densité plus vite. La musculation peut aider à la conserver, surtout associée à des activités debout comme la marche rapide ou les escaliers. Les études ne sont pas toutes d\'accord, et il faut des mois de régularité.': 'After menopause, bone density drops faster. Lifting may help maintain it, especially combined with activities on your feet such as brisk walking or stairs. Studies do not all agree, and it takes months of consistency.',
   'La force des bras et des jambes, elle, progresse nettement. Deux séances par semaine sont un bon début, trois si tu peux, avec des charges qui augmentent peu à peu.': 'Arm and leg strength, on the other hand, clearly improves. Two workouts a week are a good start, three if you can, with loads that increase gradually.',
-  'S\'échauffer': 'Warm up',
   'S\'échauffer, combien de temps ?': 'How long should you warm up?',
   'Les études ne s\'accordent pas sur l\'utilité d\'un long cardio avant. Quelques minutes suffisent pour avoir chaud, un peu plus s\'il fait froid ou tôt le matin.': 'Studies disagree on whether a long cardio warm-up helps. A few minutes are enough to feel warm, a little more when it is cold or early in the morning.',
   'Les séries d\'échauffement ne doivent pas te fatiguer : arrête-les loin de l\'effort maximal.': 'Warm-up sets should not tire you out: stop them well short of a maximal effort.',

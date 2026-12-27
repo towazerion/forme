@@ -7,6 +7,8 @@ import { doneOf, fastChoices, leftMin } from './pace.ts';
 import { thumb3d } from './demo3d.ts';
 import { voiceOn } from './restbig.ts';
 import { TECHS, addBtn, canEnd, chainOf, dropNow, freeVariant, liveW, loadTxt, memoOf, partOf, sessAt, setSay, sugFor } from './session.ts';
+import { routineMin } from './mobility.ts';
+import { warmLeft } from './sesswarm.ts';
 import { isStack, stepsTxt } from './steps.ts';
 import { buzz, ic, showSheet } from './ui.ts';
 
@@ -19,6 +21,7 @@ export function optsHTML(a = S.active) {
   const i = sessAt(a), it = a.items[i], adv = !!S.settings.advanced;
   return `<div class="s3-opts">${it ? exOpts(a, it, i, adv) : ''}${group(tr('La séance'), [
     a.items.length ? row('menu', 'sess-list', {}, tr('Voir tous les exercices'), tr('{a} / {b} exercices', { a: doneOf(a)[0], b: doneOf(a)[1] })) : '',
+    (() => { const r = warmLeft(a); return r ? row('waves', 'mob-open', { id: r.id }, tr('Échauffement guidé'), `${routineMin(r)} min`) : ''; })(),
     row('shield', 'care-open', {}, tr('Ça fait mal ?')),
     row('plus', 'sx-add', {}, tr('Ajouter un exercice')),
     !a.free && leftMin(a) && fastChoices(a).length ? row('clock', 'pace-open', {}, tr('Finir plus vite'), tr('Moins de séries, les exercices importants restent')) : '',

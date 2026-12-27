@@ -14,6 +14,7 @@ import { sumPhotoHTML, sumPhotoChip } from './amis.ts';
 import { cardioGroups, cdSoft, cardioSummaryView, cardioView, isCardio, startCardio, cdName } from './cardio.ts';
 import { careAdjust, careHint, careNote, careZones, recovLeft, careLoad, sickOn, bedAsk, zoneLoad, ZONES, neckAsk, neckAsked } from './care.ts';
 import { startOuting } from './outing.ts';
+import { warmAsk, warmView } from './sesswarm.ts';
 import { stepsOf, bornAt, sessOf, timed, $, MUSCLES, S, U, UI, addDays, barOf, barW, bodySvg, capacityOf, catalogOf, daysBetween, dk, esc, fmtDate, fold, fromKg, groupOf, kg, muscleBadge, nearLoads, newExercise, nextTemplate, norm, platesFor, round1, round2, save, stagnation, summarySession, tplById, uid, variantOf, warmupSets, weekStart, dumbTxt, nearLoad, upOk, topW, repsAt, ld, onePair, LB, neckEx, holdMax } from './core.ts';
 import { cycleGentle, cycleRedFlag } from './cycle.ts';
 import { postMoment } from './feedlife.ts';
@@ -35,7 +36,7 @@ import { backNoteSess, gapSay } from './comeback.ts';
 import { offDays, offSet } from './offapp.ts';
 import { canAdj, lastHTML, repsNow, restChanges, restsHTML, setsLine, sumExHTML, versus } from './live.ts';
 import { noteRow } from './progress.ts';
-import { routineFor, routineMin } from './mobility.ts';
+import { routineFor } from './mobility.ts';
 import { beep, buzz, closeSheet, ic, keepAwake, hideToast, setModal, showSheet, stopTimer, toast } from './ui.ts';
 
 /* Stedy · session.ts : Séance guidée, force max, récupération, récap de fin de séance, rang, série, fêtes.
@@ -92,6 +93,7 @@ export function sessionView() {
     ${addBtn(true)}${endBtn(a)}`;
   if (i < 0) return `${top}${sessNotes(a)}<div class="card sx-empty s3-end">${ic('check')}<h2>${tr('Tout est fait')}</h2><p class="small muted">${tr('Valide la séance pour l\'enregistrer. Tu peux encore ajouter un exercice, ou en rouvrir un.')}</p>${endBtn(a, true)}</div>
     <div class="s3-two">${addBtn()}<button class="tinted" data-action="sess-list">${tr('Voir la séance')}</button></div>`;
+  const wr = warmAsk(a); if (wr) return `${top}${sessNotes(a)}${warmView(a, wr)}`;   // v0.10.333
   const [ex, next] = exView(a, i);
   return `<div class="s3-fit">${top}
     ${sessNotes(a)}
@@ -124,24 +126,24 @@ function exView(a, i) {
   const cue = note ? tr(chair && note === cueOf(it.name) ? CHAIR_ROW : note) : plain ? `${plain}.` : '';
   const scene = slot3d(it.name), adj = canAdj(it) && !needW, side = perSide(it), W = liveW(it) ?? sug, canW = more && !it.outcome && !needW;
   const wPm = canW ? pmBtns('w-adj', i, tr('Charge'), tr('Moins lourd'), tr('Plus lourd'), stepW(it, -1) == null, stepW(it, 1) == null) : '';
-  const own1 = isStack(it.name) ? `<button class="plain mini" data-action="steps-open" data-name="${esc(it.name)}">${tr('crans')}</button>` : `<button class="plain mini" data-action="plates" data-i="${i}">${tr(eq === 'd' ? 'mes haltères' : 'disques')}</button>`;
+  const own1 = isStack(it.name) ? `<button class="plain mini" data-action="steps-open" data-name="${esc(it.name)}">${tr('crans')}</button>` : `<button class="plain mini" data-action="plates" data-i="${i}" ${eq === 'd' ? `aria-label="${dumbTxt(it.name) ? `${tr(dumbTxt(it.name))}. ` : ''}${tr('Mes haltères')}"` : ''}>${tr(eq === 'd' ? dumbTxt(it.name) || 'mes haltères' : 'disques')}</button>`;
   const boxW = needW ? `<div><button class="tinted" data-action="set-w" data-i="${i}">${tr('Choisir la charge')}</button><div class="sub">${tr('1re fois')}</div></div>`
     : sug != null ? numBox(`<button class="big-num as-btn sug" data-action="set-w" data-i="${i}"${bnFit(kg(sug))} aria-label="${kg(sug)} ${U()}. ${tr('Changer la charge suggérée')}">${kg(sug)}<small>${U()}</small></button>`, tr(dumbTxt(it.name) ? 'suggestion · {x}' : 'suggestion', { x: tr(dumbTxt(it.name)) }), wPm)
     : it.bw && !it.w ? ''
     : it.bw ? numBox(`<button class="big-num as-btn" data-action="set-w" data-i="${i}"${bnFit(kg(Math.abs(W)), 1)} aria-label="${loadTxt(W, true)}. ${tr('Changer le lest ou l\'assistance')}">${it.w > 0 ? '+' : '−'}${kg(Math.abs(W))}<small>${U()}</small></button>`, tr(it.w > 0 ? 'lest' : 'assistance'), wPm)
-    : numBox(`<button class="big-num as-btn" data-action="set-w" data-i="${i}"${bnFit(kg(W))} aria-label="${kg(W)} ${U()}. ${tr('Changer la charge')}">${kg(W)}<small>${U()}</small></button>`, `${dumbTxt(it.name) ? tr(dumbTxt(it.name)) : tr('charge')} · ${own1}`, wPm);
+    : numBox(`<button class="big-num as-btn" data-action="set-w" data-i="${i}"${bnFit(kg(W))} aria-label="${kg(W)} ${U()}. ${tr('Changer la charge')}">${kg(W)}<small>${U()}</small></button>`, dumbTxt(it.name) && eq === 'd' ? own1 : `${dumbTxt(it.name) ? tr(dumbTxt(it.name)) : tr('charge')} · ${own1}`, wPm);
   const boxR = numBox(`<div class="big-num" style="--n:${String(reps).length.toFixed(2)};--u:${secs ? '1.3rem' : '2.6rem'}">${reps}<small>${secs ? 's' : tr('reps')}</small></div>`, [it.bw && !it.w ? tr(eq === 'e' ? 'élastique' : 'poids du corps') : '', it.max > it.min && it.reps <= it.max ? tr('entre {a} et {b}', { a: it.min, b: it.max }) : '', side ? tr(side) : ''].filter(Boolean).join(' · ') || tr(secs ? 'à tenir' : 'à faire'),
     adj ? `<div class="${reps === it.reps ? '' : 'on'}">${pmBtns('rep-adj', i, tr('Reps de cette série'), tr('Une rep de moins'), tr('Une rep de plus'), reps <= 0)}</div>` : '');
   // ce qui vient vraiment : la suite du superset, sinon le premier exercice pas encore fait (là où l'app revient)
   const todo = (x) => x && !x.outcome && x.setsDone < x.sets, [gs, ge] = adv ? chainOf(a.items, i) : [i, i], N = i < ge && todo(a.items[i + 1]) ? a.items[i + 1] : ge > gs && i === ge && todo(a.items[gs]) ? a.items[gs] : a.items.find((x, k) => k !== i && todo(x));
   return [`<div class="s3-scene ${scene ? '' : 'none'}">${scene}</div>
-    <div class="s3-name"><div class="s3-nm"><h2 class="ex-name">${esc(tr(it.name))}</h2><button class="icon" data-action="ex-sheet" data-name="${esc(it.name)}" aria-label="${tr('Comment faire')}. ${esc(tr('Voir le mouvement : {x}', { x: tr(it.name) }))}">${ic('info')}</button></div>
+    <div class="s3-name"><div class="s3-nm"><h2 class="ex-name"${String(tr(it.name) || '').length > 20 ? ' data-long' : ''}>${esc(tr(it.name))}</h2><button class="icon" data-action="ex-sheet" data-name="${esc(it.name)}" aria-label="${tr('Comment faire')}. ${esc(tr('Voir le mouvement : {x}', { x: tr(it.name) }))}">${ic('info')}</button></div>
       ${it.orig ? `<div class="sub">${tr('remplace {x}', { x: esc(tr(it.orig)) })}</div>` : ''}
       ${cue ? `<p class="ex-note ${cue === tr(CHAIR_ROW) ? 'must' : ''}">${esc(cue)}</p>` : ''}</div>
     ${memoOf(it.name) ? `<button class="ex-memo" data-action="memo-edit" data-name="${esc(it.name)}">${ic('sliders')}<span class="grow">${esc(memoOf(it.name))}</span></button>` : ''}
     ${mamaNote(it.name) ? `<div class="note warn ex-note mama-note">${esc(mamaNote(it.name))}</div>` : ''}
     <div class="card ex-open s3 ${pop ? 'pop' : ''}">
-      <div class="s3-hd"><h3>${it.outcome ? tr('Modifier') : more ? tr('Série {a} sur {b}', { a: it.setsDone + 1, b: it.sets }) : tr('Séries terminées')}</h3>${warmRow(a) || (it.log?.length && more ? `<button class="s3-dots" data-action="sess-sets" data-i="${i}" aria-label="${esc(`${tr('Faites :')} ${setsLine({ ...it, sets: it.log.length, outcome: 'done' })}. ${tr('Corriger')}`)}"><span class="dots" aria-hidden="true">${dots}</span></button>` : `<div class="dots" aria-hidden="true">${dots}</div>`)}</div>
+      <div class="s3-hd"><h3>${it.outcome ? tr('Modifier') : more ? tr('Série {a} sur {b}', { a: it.setsDone + 1, b: it.sets }) : tr('Séries terminées')}</h3>${(it.log?.length && more ? `<button class="s3-dots" data-action="sess-sets" data-i="${i}" aria-label="${esc(`${tr('Faites :')} ${setsLine({ ...it, sets: it.log.length, outcome: 'done' })}. ${tr('Corriger')}`)}"><span class="dots" aria-hidden="true">${dots}</span></button>` : `<div class="dots" aria-hidden="true">${dots}</div>`)}</div>
       ${warm && wd < warm.length ? `<button class="warm-next" data-action="warm-set" data-i="${i}" data-k="${wd}">${ic('flame')}<span class="grow"><b>${tr('Pour t\'échauffer, {a} sur {b}', { a: wd + 1, b: warm.length })}</b><small>${tr('{n} reps légères à {w}', { n: warm[wd].reps, w: `${kg(warm[wd].w)}\u00a0${U()}` })}</small></span><span class="warm-check">${ic('check')}</span></button>` : ''}
       ${lastHTML(it)}
       ${vHint}
@@ -182,12 +184,6 @@ export function stepW(it, d: number): number | null {
   let v = n ? (d > 0 ? n.hi : n.lo) : round2(cur + d * inc);
   if (!n && bt !== 'none') { if (cur > low && v < low) v = low; if (v > low && platesFor(v, bt).rest > 0) { const p = nearLoads(v, bt); v = d > 0 ? p.hi : p.lo; } }
   return v == null || !(v > 0) || v < low || v > max || (d > 0 ? v <= cur : v >= cur) ? null : round2(v);
-}
-/** v0.10.206 · avant la première série : l'échauffement guidé qui va avec la séance. */
-function warmRow(a) {
-  if (!a.items.length || (a.warmed && a.date === dk()) || a.items.some((x) => x.outcome || x.setsDone)) return '';   // v0.10.294 : reste là pendant les séries d'échauffement : en partant, elle faisait remonter « Série 1 terminée » sous le doigt. v0.10.270 : fait, il ne se repropose pas
-  const r = routineFor(a.items.map((x) => x.name), 'before');
-  return r ? `<button class="warm-row s3-wu with-ic" data-action="mob-open" data-id="${r.id}" aria-label="${tr('Échauffement guidé')}, ${routineMin(r)} min">${ic('waves')}<span>${tr('S\'échauffer')}</span></button>` : '';
 }
 /** soft : version douce (jour difficile noté, js/cycle.ts) : une série de moins par exercice, charges gardées.
     tpl : séance hors programme (« Faire cette séance » d'un ami, séance à deux : js/feedlife.ts). */
@@ -457,7 +453,7 @@ export function startSession(tplId, { soft = false, tpl = null, short = false, a
   if (!neckAsked() && dayItems(t, { soft, short, at }).items.some(neck)) { const go = (tpl) => () => { closeSheet(); startSession(tplId, { soft, tpl, short, at, ok: true }); }; neckAsk(go(t), go({ ...t, exercises: t.exercises.filter((x) => !neck(x)) })); return; }
   const { items, mama, reset, back, deload, recov, mamaSw, care, careZ } = dayItems(t, { soft, short, at }), hid = madeHid(t);
   S.active = {
-    id: uid(), tplId: t.id, name: t.name, date: dk(), start: Date.now(), soft, short, mama, reset, back, deload, recov, ...(at ? { at } : {}),
+    id: uid(), tplId: t.id, name: t.name, date: dk(), start: Date.now(), toWarm: true, soft, short, mama, reset, back, deload, recov, ...(at ? { at } : {}),
     items, ...(mamaSw ? { mamaSw } : {}), ...(care ? { care, careZ } : {}), ...(hid.length ? { hid } : {}), ...(tpl ? { src: tpl.exercises.map((x) => ({ ...x })) } : {}),   // src : séance hors programme, pour refaire ses charges si l'on change d'avis (js/comeback.ts)
   };
   UI.open = null; UI.lastOpen = null;

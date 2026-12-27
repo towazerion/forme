@@ -4959,13 +4959,31 @@ html.dark body[data-screen="session"]:has(.s3-head)::after { background: radial-
 @media (min-height: 47em) { .s3-name .ex-note:not(.must) { -webkit-line-clamp: 3; } }
 /* ---------- v0.10.332 · Séance : rien sur le mannequin ; sortie, « Comment faire », échauffement et « Ensuite » à leur place ---------- */
 .s3-nm { display: flex; align-items: flex-start; gap: 10px; } .s3-nm .ex-name { flex: 1; min-width: 0; padding-top: 6px; } .s3-nm .icon { flex: none; width: 44px; height: 44px; margin: 0 -4px 0 0; } .s3-nm .icon .ic { color: color-mix(in srgb, var(--a1) 72%, var(--text)); }
-.s3-hd .s3-wu { position: relative; width: auto; min-height: 36px; margin: -4px -4px -4px 0; padding: 0 13px; gap: 7px; border-radius: 18px; font-size: 0.875rem; font-weight: 620; white-space: nowrap; background: color-mix(in srgb, var(--a1) 13%, transparent); }
-.s3-hd .s3-wu::before { content: ""; position: absolute; inset: -4px 0; } .s3-wu .ic { width: 17px; height: 17px; color: color-mix(in srgb, var(--a1) 72%, var(--text)); }
 button.card.s3-next { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 78px; margin: 10px 0 0; padding: 10px 16px 10px 12px; text-align: left; font-weight: 400; color: var(--text); }
 .s3-next .grow { min-width: 0; } .s3-next b { display: block; font-size: 1rem; font-weight: 650; line-height: 1.3; } .s3-next small { display: block; font-size: 0.8125rem; font-weight: 500; line-height: 1.35; color: var(--muted); } .s3-next .s3-then { font-weight: 620; color: color-mix(in srgb, var(--a1) 72%, var(--text)); }
 .s3-next .chev { flex: none; width: 17px; height: 17px; margin: 0; opacity: .4; }
 .s3-pl .plates { background: none; box-shadow: none; }
-.s3-hd:has(.s3-wu) + .warm-next { margin-top: 12px; }
 @media (max-width: 22em) { .s3 .ex-last .ic { display: none; } }
-@media (max-height: 40em) { .s3-fit:has(.warm-next) > .s3-scene { flex-basis: 4.6rem; min-height: 4.6rem; } .s3-hd:has(.s3-wu) + .warm-next { margin-top: 7px; } }
-@media (min-height: 40.01em) and (max-height: 47em) { .s3-fit > .s3-scene { flex-basis: 10rem; min-height: 10rem; } }
+@media (max-height: 40em) { .s3-fit:has(.warm-next) > .s3-scene { flex-basis: 4.6rem; min-height: 4.6rem; } }
+/* v0.10.333 : − et + toujours sur la même ligne, même si le texte au-dessus passe à deux lignes */
+.target.s3-nums > div { display: flex; flex-direction: column; align-items: center; } .s3-nums > div > :last-child:not(.sub) { margin-top: auto; }
+.s3-nums .sub { max-width: 100%; }
+.s3-name .ex-name[data-long] { font-size: 1.375rem; line-height: 1.16; }
+/* v0.10.333 : la scène suit la hauteur de l'écran, sans palier ; écran court : la carte se resserre, le mouvement prend ce qu'elle rend, et « Machine prise ? » passe sous le bord */
+.s3-fit { min-height: calc(100svh - env(safe-area-inset-bottom) + clamp(-28px, 58em - 100svh, 30px)); }
+@media (min-height: 40.01em) { .s3-fit > .s3-scene { flex-basis: 25svh; min-height: clamp(10rem, 25svh, 17rem); max-height: max(27rem, 46svh); } }
+@media (min-height: 40.01em) and (max-height: 56em) {
+  .s3-name { padding-bottom: 9px; } .s3-name .ex-note { margin-top: 2px; line-height: 1.32; }
+  .card.s3 { padding: 11px 14px 13px; } .target.s3-nums { margin: 6px 0 10px; } .s3-nums .sub { min-height: 1.15rem; line-height: 1.2; } .s3-pm button { height: 42px; } .card.s3 > .primary { min-height: 54px; }
+  .s3 .warm-next { min-height: 44px; }
+}
+/* v0.10.333 · l'écran d'échauffement, avant la séance */
+.wu-t { display: flex; align-items: flex-start; gap: 12px; margin: 16px 2px 12px 4px; } .wu-t h2 { font-size: 1.5rem; line-height: 1.15; letter-spacing: -.02em; } .wu-t p { margin-top: 4px; color: var(--muted); font-weight: 550; }
+.wu-skip { flex: none; min-height: 42px; padding: 0 16px; border-radius: 21px; font-size: 0.9375rem; font-weight: 620; background: var(--fill-2); }
+.wu { display: flex; flex-direction: column; min-height: calc(100svh - env(safe-area-inset-bottom) - 7.6rem); }
+.card.wu-list { flex: 0 1 auto; display: flex; flex-wrap: wrap; justify-content: center; align-content: space-evenly; gap: clamp(6px, 1.7svh, 20px) 4px; padding: clamp(10px, 2svh, 22px) 8px; }
+.wu-mv { flex: 0 0 calc(33.33% - 4px); display: flex; flex-direction: column; align-items: center; text-align: center; min-width: 0; } .wu-mv .ex-demo { width: clamp(46px, 16svh - 60px, 96px); margin: 0 0 3px; } .wu-mv figcaption { display: none; }
+.wu-mv b { max-width: 100%; font-size: 0.8125rem; font-weight: 640; line-height: 1.2; overflow-wrap: break-word; } .wu-mv small { margin-top: 1px; font-size: 0.8125rem; color: var(--muted); }
+.wu-next { margin: 12px 6px 0; font-size: 0.875rem; line-height: 1.4; color: var(--muted); } .wu-next b { color: var(--text); font-weight: 640; }
+.wu-go { position: sticky; bottom: calc(env(safe-area-inset-bottom) + 14px); z-index: 3; margin-top: auto; padding-top: 14px; }
+@media (max-height: 40em) { .wu-t { margin: 8px 2px 8px 4px; } .wu-t p { margin-top: 0; } .wu-next { display: none; } }

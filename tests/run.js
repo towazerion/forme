@@ -6588,7 +6588,7 @@ const seance232 = (xs, over = {}) => {
   const mk = (o) => ({ id: 'x' + o.name, sets: 3, min: 8, reps: 10, max: 12, w: 60, inc: 2.5, fails: 0, rest: 90, ...o });
   T.S.templates = [{ id: 'A', name: 'A', rotation: true, exercises: xs.map(mk) }, ...(over.more || []).map((t) => ({ ...t, rotation: t.rotation ?? true, exercises: t.exercises.map(mk) }))];
   T.S.sessions = over.sessions || [{ id: 's0', tplId: 'A', name: 'A', date: day(2), end: Date.now() - 2 * 86400e3, duration: 3000, results: xs.map((o) => ({ name: o.name, sets: 3, reps: 10, w: o.w ?? 60, outcome: 'done', next: 'reps' })) }];
-  T.UI.open = null; T.UI.summary = null; T.startSession('A', over.opt || {});
+  T.UI.open = null; T.UI.summary = null; T.startSession('A', over.opt || {}); if (T.S.active) T.S.active.toWarm = false;
   return { a: T.S.active, set: (i, reps) => T.ACTIONS['set-done']({ dataset: { i: String(i), ...(reps != null ? { reps: String(reps) } : {}) } }), out: (i, o, more = {}) => T.ACTIONS.outcome({ dataset: { i: String(i), o, ...more } }), it: (i) => T.S.active.items[i] };
 };
 const reps232 = (it) => it.log.map((l) => l.reps);
@@ -9995,9 +9995,21 @@ test('compteur de séance (v0.10.294) : un exercice passé sort du compte, une s
 });
 test('fin de séance (v0.10.294) : question s\'il reste des exercices, abandon rattrapable, échauffement guidé gardé pendant les séries légères', () => {
   const m = fs.readFileSync(path.join(root, 'js/main.ts'), 'utf8'), x = fs.readFileSync(path.join(root, 'js/session.ts'), 'utf8');
-  expect([/left && !asked && !S\.active\.free/.test(m), /toast\(tr\('Séance non enregistrée'\), \(\) =>/.test(m), /x\.outcome \|\| x\.setsDone\)\) return '';/.test(x), /tr\('Corriger'\)/.test(m)], [true, true, true, true]);
+  expect([/left && !asked && !S\.active\.free/.test(m), /toast\(tr\('Séance non enregistrée'\), \(\) =>/.test(m), /x\.outcome \|\| x\.setsDone\)/.test(fs.readFileSync(path.join(root, 'js/sesswarm.ts'), 'utf8')), /tr\('Corriger'\)/.test(m)], [true, true, true, true]);
 });
 
+test('échauffement (v0.10.333) : son écran avant la séance, une seule fois, et plus de bouton en double dans la carte', () => {
+  const mk = (x = {}) => { T.UI.open = null; T.S.mob = {}; T.S.active = { id: 'w1', name: 'Bas A', date: T.dk(), start: Date.now(), toWarm: true, items: [{ name: 'Presse à cuisses', sets: 3, reps: 10, min: 8, max: 12, w: 100, inc: 5, rest: 90, setsDone: 0 }], ...x }; return T.S.active; };
+  const on = () => /data-action="wu-skip"/.test(T.sessionView()), ex = () => /ex-name/.test(T.sessionView());
+  mk(); expect([on(), ex(), /séries légères/.test(T.sessionView())], [true, false, true], 'au départ');
+  T.ACTIONS['wu-skip'](); expect([on(), ex(), T.S.active.toWarm], [false, true, false], 'passé');
+  mk({ warmed: true }); expect(on(), false, 'fait'); mk({ toWarm: undefined }); expect(on(), false, 'séance ouverte avant la mise à jour, ou libre');
+  mk().items[0].setsDone = 1; expect(on(), false, 'série faite'); mk().items[0].warmDone = 1; expect(on(), false, 'série légère faite');
+  mk(); T.S.mob = { [T.dk()]: [{ id: 'm', r: 'wlow', min: 5 }] }; expect(on(), false, 'déjà échauffé aujourd\'hui'); T.S.mob = { [T.dk()]: [{ id: 'm', r: 'wake', min: 5 }] }; expect(on(), true, 'une autre routine ne compte pas');
+  mk(); T.UI.open = 0; expect([on(), ex()], [false, true], 'exercice ouvert depuis la liste'); T.UI.open = null;
+  mk({ toWarm: false }); expect([/data-action="mob-open"/.test(T.sessionView()), /data-action="mob-open"/.test(T.optsHTML())], [false, true], 'dans les options seulement');
+  expect([T.sessMove('warm', 'ex0'), T.sessMove('ex0', 'warm')], ['next', 'prev']); T.S.active = null; T.S.mob = {};
+});
 test('feuilles (v0.10.295) : ce qui est tapé n\'est plus perdu, Entrée passe au champ suivant, retour à la liste d\'avant', () => {
   const f = (value, defaultValue = '') => ({ value, defaultValue });
   expect(T.typedIn([f(''), f('80', '80')]), false, 'rien de changé : aucun message');

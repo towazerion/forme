@@ -7,15 +7,17 @@ import { spin3d, snap3d } from './demo3d.ts';
 import { inSess } from './pace.ts';
 import { restOn } from './restbig.ts';
 import { sessAt } from './session.ts';
+import { warmAsk } from './sesswarm.ts';
 import { ic } from './ui.ts';
 
 type Was = { id: string; key: string; i: number; done: number; nums: string[]; bars: number[]; warm: string };
 let WAS: Was | null = null;
 /** Ce que l'écran de séance montre : le repos, un exercice, ou la fin. */
-export const sessKey = () => (!S.active?.items || !inSess() ? '' : restOn() ? 'rest' : `ex${sessAt()}`);
+export const sessKey = () => (!S.active?.items || !inSess() ? '' : restOn() ? 'rest' : warmAsk() ? 'warm' : `ex${sessAt()}`);
 /** Le passage à jouer entre deux états ('' : même écran). */
 export function sessMove(a: string, b: string): '' | 'next' | 'prev' | 'rest' | 'back' {
   if (!a || !b || a === b) return '';
+  if (a === 'warm') return 'next'; if (b === 'warm') return 'prev';   // v0.10.333
   if (b === 'rest') return 'rest'; if (a === 'rest') return 'back';
   const x = +a.slice(2), y = +b.slice(2); return y < 0 || (x >= 0 && y > x) ? 'next' : 'prev';
 }

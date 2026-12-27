@@ -66,6 +66,7 @@ import './away.ts';   // v0.10.241 : la même séance avec le matériel du jour
 import './pace.ts';   // v0.10.239 : temps restant, finir plus vite, séance réduite
 import './restbig.ts';   // v0.10.239 : repos en grand, voix pendant la muscu
 import './demo3d.ts';   // v0.10.330 : mannequin 3D pendant la séance
+import './sesswarm.ts';   // v0.10.333 : l'écran d'échauffement avant la séance
 import './sessmove.ts';   // v0.10.331 : passages d'un écran à l'autre pendant la séance
 import './sessheet.ts';   // v0.10.330 : options et liste des exercices
 import './steps.ts';   // v0.10.238 : crans des machines
