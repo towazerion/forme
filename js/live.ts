@@ -106,9 +106,9 @@ export function bestNow(it, a = S.active) {
   return (lifted ? x.v > was.v + 0.05 : x.n > was.n) ? { k, x, was } : null;
 }
 export const setTxt = (x) => (x.w > 0 ? tr(pl(x.n) ? '{n} reps à {w}' : '{n} rep à {w}', { n: x.n, w: `${ld(x.w)} ${U()}` }) : `${x.n} ${tr(pl(x.n) ? 'reps' : 'rep')}`);
-export function bestHTML(it) {
+export function bestHTML(it, prev = true) {
   const b = bestNow(it); if (!b) return '';
-  return `<div class="best-line">${ic('trophy', 'gold')}<span><b>${tr('Meilleure série : {a}', { a: setTxt(b.x) })}</b> <small>${tr('avant : {a}', { a: setTxt(b.was) })}</small></span></div>`;
+  return `<div class="best-line">${ic('trophy', 'gold')}<span><b>${tr('Meilleure série : {a}', { a: setTxt(b.x) })}</b>${prev ? ` <small>${tr('avant : {a}', { a: setTxt(b.was) })}</small>` : ''}</span></div>`;
 }
 
 /* ---------- Temps de repos réglé en séance ---------- */

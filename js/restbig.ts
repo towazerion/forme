@@ -11,6 +11,7 @@ import { render } from './render.ts';
 import { careHint } from './care.ts';
 import { mamaNote } from './mama.ts';
 import { loadTxt, logOutcome, rirRow, setSay, setWeight, sugFor } from './session.ts';
+import { beat } from './sessmove.ts';
 import { T, buzz, ic } from './ui.ts';
 
 /** Ce qui vient vraiment après ce repos : la série d'échauffement s'il en reste, la charge proposée à la première fois, le repos-pause.
@@ -58,6 +59,7 @@ export function restView() {
   const past = nx ? lastLine(nx.name, lastHere(nx)) : '';
   return `<section class="s3-rest ${leftS() <= 3 ? 'last' : ''}" aria-label="${tr('Repos')}">
       <div class="s3-rt"><h2>${tr('Repos')}</h2><button class="icon" data-action="rb-voice" aria-pressed="${voiceOn()}" aria-label="${tr('Voix pendant la muscu')}">${ic(voiceOn() ? 'sound' : 'mute')}</button></div>
+      ${was ? bestHTML(was, false) : ''}
       <div class="s3-ring"><svg viewBox="0 0 268 268" aria-hidden="true"><circle cx="134" cy="134" r="126"/><circle cx="134" cy="134" r="126" stroke-dasharray="${ARC}" stroke-dashoffset="${arcAt()}" id="rb-arc"/></svg><div><b id="rb-time">${fmtDur(leftS())}</b><small id="rb-tot">${tr('sur {t}', { t: fmtDur(Math.round(T.total / 1000)) })}</small></div></div>
       <div class="s3-quick"><button data-action="timer-add" data-sec="-15" aria-label="${tr('Retirer 15 secondes')}">−15</button><button class="primary big" data-action="timer-stop">${tr('Reprendre')}</button><button data-action="timer-add" data-sec="15" aria-label="${tr('Ajouter 15 secondes')}">+15</button></div></section>
     ${rir ? `<div class="card s3-ask">${rir}</div>` : ''}
@@ -66,10 +68,9 @@ export function restView() {
       ${nx ? `<button class="s3-l" data-action="rest-small">${thumb3d(nx.name)}<span class="grow"><small>${tr('Ensuite')} · ${what}</small><b>${esc(tr(nx.name))}</b><small class="s3-aim">${aim}</small></span>${ic('chevR', 'chev')}</button>` : ''}
       ${w > 0 && bt !== 'none' ? `<div class="s3-pl">${platesHTML(w, bt)}</div>` : ''}${past ? `<p class="small muted s3-past">${esc(past)}</p>` : ''}</div>
     ${nx && mamaNote(nx.name) ? `<div class="note warn ex-note mama-note">${esc(mamaNote(nx.name))}</div>` : ''}${nx ? careHint(nx) : ''}
-    <div class="variants rescue"><button class="plain with-ic" data-action="care-open">${ic('shield')}${tr('Ça fait mal ?')}</button></div>
-    ${was ? bestHTML(was) : ''}`;
+    <div class="variants rescue"><button class="plain with-ic" data-action="care-open">${ic('shield')}${tr('Ça fait mal ?')}</button></div>`;
 }
-let due: any = 0;
+let due: any = 0, LEFT = 0;
 /** À chaque battement du minuteur (ui.ts) : seulement ce qui change. Repos fini, commencé ou réduit : l'écran suit. */
 export function tickBig() {
   if (typeof document === 'undefined' || document.body?.dataset?.screen !== 'session') return;
@@ -77,7 +78,7 @@ export function tickBig() {
   if (shown !== restOn()) { if (S.active?.items && !due) due = setTimeout(() => { due = 0; if (S.active?.items && inSess() && (document.body.classList.contains('rest-full') === true) !== restOn()) { if (shown) UI.autoAt = Date.now(); render(); restTop(); } }, 0); return; }
   if (!shown) return;
   const v = fmtDur(leftS()), e = document.getElementById?.('rb-time'); if (!e) return;
-  if (e.textContent !== v) { e.textContent = v; const t = document.getElementById('rb-tot'), x = tr('sur {t}', { t: fmtDur(Math.round(T.total / 1000)) }); if (t && t.textContent !== x) t.textContent = x; document.querySelector('.s3-rest')?.classList.toggle('last', leftS() <= 3); }
+  if (e.textContent !== v) { const n = leftS(), jump = Math.abs(n - LEFT) > 2; LEFT = n; e.textContent = v; if (jump || n <= 3) beat(e, jump ? 1.06 : 1.14); const t = document.getElementById('rb-tot'), x = tr('sur {t}', { t: fmtDur(Math.round(T.total / 1000)) }); if (t && t.textContent !== x) t.textContent = x; document.querySelector('.s3-rest')?.classList.toggle('last', leftS() <= 3); }
   document.getElementById('rb-arc')?.setAttribute('stroke-dashoffset', arcAt());
 }
 /** Le repos commence ou finit : l'écran repart du haut, la série suivante entière sous les yeux. */

@@ -95,7 +95,6 @@ export function sessionView() {
   const [ex, next] = exView(a, i);
   return `<div class="s3-fit">${top}
     ${sessNotes(a)}
-    ${warmRow(a)}
     ${ex}</div>${next}`;
 }
 /** Le chiffre de la série (reps ou charge), et ses − et + dessous. */
@@ -135,14 +134,14 @@ function exView(a, i) {
     adj ? `<div class="${reps === it.reps ? '' : 'on'}">${pmBtns('rep-adj', i, tr('Reps de cette série'), tr('Une rep de moins'), tr('Une rep de plus'), reps <= 0)}</div>` : '');
   // ce qui vient vraiment : la suite du superset, sinon le premier exercice pas encore fait (là où l'app revient)
   const todo = (x) => x && !x.outcome && x.setsDone < x.sets, [gs, ge] = adv ? chainOf(a.items, i) : [i, i], N = i < ge && todo(a.items[i + 1]) ? a.items[i + 1] : ge > gs && i === ge && todo(a.items[gs]) ? a.items[gs] : a.items.find((x, k) => k !== i && todo(x));
-  return [`<div class="s3-scene ${scene ? '' : 'none'}">${scene}<button class="s3-how with-ic" data-action="ex-sheet" data-name="${esc(it.name)}" aria-label="${esc(tr('Voir le mouvement : {x}', { x: tr(it.name) }))}">${ic('info')}<span>${tr('Comment faire')}</span></button></div>
+  return [`<div class="s3-scene ${scene ? '' : 'none'}">${scene}<button class="s3-how with-ic" data-action="ex-sheet" data-name="${esc(it.name)}" aria-label="${esc(tr('Voir le mouvement : {x}', { x: tr(it.name) }))}">${ic('info')}<span>${tr('Comment faire')}</span></button>${warmRow(a)}</div>
     <div class="s3-name"><h2 class="ex-name">${esc(tr(it.name))}</h2>
       ${it.orig ? `<div class="sub">${tr('remplace {x}', { x: esc(tr(it.orig)) })}</div>` : ''}
       ${cue ? `<p class="ex-note ${cue === tr(CHAIR_ROW) ? 'must' : ''}">${esc(cue)}</p>` : ''}</div>
     ${memoOf(it.name) ? `<button class="ex-memo" data-action="memo-edit" data-name="${esc(it.name)}">${ic('sliders')}<span class="grow">${esc(memoOf(it.name))}</span></button>` : ''}
     ${mamaNote(it.name) ? `<div class="note warn ex-note mama-note">${esc(mamaNote(it.name))}</div>` : ''}
     <div class="card ex-open s3 ${pop ? 'pop' : ''}">
-      <div class="s3-hd"><h3>${it.outcome ? tr('Modifier') : more ? tr('Série {a} sur {b}', { a: it.setsDone + 1, b: it.sets }) : tr('Séries terminées')}</h3><div class="dots" aria-hidden="true">${dots}</div></div>
+      <div class="s3-hd"><h3>${it.outcome ? tr('Modifier') : more ? tr('Série {a} sur {b}', { a: it.setsDone + 1, b: it.sets }) : tr('Séries terminées')}</h3>${it.log?.length && more ? `<button class="s3-dots" data-action="sess-sets" data-i="${i}" aria-label="${esc(`${tr('Faites :')} ${setsLine({ ...it, sets: it.log.length, outcome: 'done' })}. ${tr('Corriger')}`)}"><span class="dots" aria-hidden="true">${dots}</span></button>` : `<div class="dots" aria-hidden="true">${dots}</div>`}</div>
       ${warm && wd < warm.length ? `<button class="warm-next" data-action="warm-set" data-i="${i}" data-k="${wd}">${ic('flame')}<span class="grow"><b>${tr('Pour t\'échauffer, {a} sur {b}', { a: wd + 1, b: warm.length })}</b><small>${tr('{n} reps légères à {w}', { n: warm[wd].reps, w: `${kg(warm[wd].w)}\u00a0${U()}` })}</small></span><span class="warm-check">${ic('check')}</span></button>` : ''}
       ${lastHTML(it)}
       ${vHint}
@@ -161,7 +160,7 @@ function exView(a, i) {
       <div class="target s3-nums ${boxW ? '' : 'one'}">${boxR}${boxW}</div>
       ${rirRow(it, i)}
       ${primary}
-      ${it.log?.length ? `<button class="plain block s3-log" data-action="sess-sets" data-i="${i}">${tr('Faites :')} <b>${esc(setsLine({ ...it, sets: it.log.length, outcome: 'done' }))}</b></button>` : ''}
+      ${it.log?.length && !more ? `<button class="plain block s3-log" data-action="sess-sets" data-i="${i}">${tr('Faites :')} <b>${esc(setsLine({ ...it, sets: it.log.length, outcome: 'done' }))}</b></button>` : ''}
     </div>
     ${rescue}`, N ? `<div class="card list s3-next"><button class="food-row" data-action="sess-list">${thumb3d(N.name)}<span class="grow"><small>${tr('Ensuite')}</small><b>${esc(tr(N.name))}</b><small>${N.sets} × ${N.reps}${timed(N.name) ? ' s' : ''}${loadTxt(N.w, N.bw) ? ` · ${loadTxt(N.w, N.bw)}` : ''}</small></span>${ic('chevR', 'chev')}</button></div>` : ''];
 }
@@ -188,7 +187,7 @@ export function stepW(it, d: number): number | null {
 function warmRow(a) {
   if (!a.items.length || (a.warmed && a.date === dk()) || a.items.some((x) => x.outcome || x.setsDone)) return '';   // v0.10.294 : reste là pendant les séries d'échauffement : en partant, elle faisait remonter « Série 1 terminée » sous le doigt. v0.10.270 : fait, il ne se repropose pas
   const r = routineFor(a.items.map((x) => x.name), 'before');
-  return r ? `<button class="warm-row" data-action="mob-open" data-id="${r.id}">${ic('waves')}<span class="grow">${tr('Échauffement guidé')}</span><span class="small muted">${routineMin(r)} min</span>${ic('chevR', 'chev')}</button>` : '';
+  return r ? `<button class="s3-how warm-row with-ic" data-action="mob-open" data-id="${r.id}" aria-label="${tr('Échauffement guidé')}, ${routineMin(r)} min">${ic('waves')}<span>${tr('S\'échauffer')}</span></button>` : '';
 }
 /** soft : version douce (jour difficile noté, js/cycle.ts) : une série de moins par exercice, charges gardées.
     tpl : séance hors programme (« Faire cette séance » d'un ami, séance à deux : js/feedlife.ts). */

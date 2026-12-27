@@ -13,6 +13,7 @@ import { skinBg, skinCols } from './skins.ts';
 import { place3d } from './demo3d.ts';
 import { restOn } from './restbig.ts';
 import { sheetSync } from './sessheet.ts';
+import { sessFrom, sessTo } from './sessmove.ts';
 import { levelView } from './level.ts';
 import { renderTabs } from './main.ts';
 import { mamaBoot } from './mama.ts';
@@ -275,7 +276,7 @@ function renderN(scrollTop = false, anim = null) {
   let gone = null;
   if (leaving && LAST.key) { gone = [...v.childNodes]; gone.forEach((n) => n.remove()); }
   if (leaving && LAST.key && gone && gone.length) PAGES[LAST.key] = { nodes: gone, v: LAST.v, day: LAST.day };
-  const sess = inSess(), inSession = sess || !!UI.summary;
+  const sess = inSess(), inSession = sess || !!UI.summary, mv = sess && !leaving ? sessFrom(v) : '';   // v0.10.331 : la copie de l'écran d'avant, encore à ses couleurs
   document.body.classList.toggle('in-session', inSession); document.body.classList.toggle('rest-full', restOn());   // le repos prend l'écran : sa barre se cache
   document.body.dataset.screen = sess ? 'session' : UI.summary ? 'summary' : UI.rank ? 'rank' : UI.tab;
   $('#topbar').dataset.screen = document.body.dataset.screen;   // la barre sous le titre garde la couleur de SON écran
@@ -331,7 +332,7 @@ function renderN(scrollTop = false, anim = null) {
   if (!reused) countUp();
   ambient();
   mountSpin();
-  place3d(); sheetSync();   // v0.10.330 : le mannequin et la feuille ouverte suivent la séance
+  place3d(); sessTo(v, mv); sheetSync();   // v0.10.330 : le mannequin et la feuille ouverte suivent la séance
   // en changeant d'onglet, on retrouve son défilement ; sinon (nouvel écran) on remonte en haut
   if (leaving && key && SCROLL[key] != null) window.scrollTo(0, SCROLL[key]);
   else if (scrollTop) window.scrollTo(0, 0);
@@ -396,7 +397,8 @@ let skinned = false;
 export function repaintColors() {
   if (typeof ambientFor !== 'function') return;
   const dark = document.documentElement.classList.contains('dark'), cols = ambientFor(document.body.dataset.screen, dark).cols;
-  if (fxOn() || skinCols()) rootColors(cols); else if (skinned) rootColors(null);   // fond animé coupé : un thème choisi colore quand même tout
+  if (fxOn() || skinCols() || document.body.dataset.screen === 'session') rootColors(cols); else rootColors(null);   // v0.10.331 : la séance prend la couleur du muscle même sans fond animé
+    // fond animé coupé : un thème choisi colore quand même tout
   if (skinCols() || skinned) {   // v0.10.328 : le fond et la barre du téléphone prennent aussi la teinte du thème
     const root = document.documentElement.style, bg = skinCols() ? skinBg(cols, dark) : '';
     if (bg) root.setProperty('--bg', bg); else root.removeProperty('--bg');

@@ -13778,6 +13778,9 @@ test('séance (v0.10.330) : les boutons des options ferment leur feuille puis ag
   const m = fs.readFileSync(path.join(root, 'js/main.ts'), 'utf8'), g = fs.readFileSync(path.join(root, 'js/sessheet.ts'), 'utf8'); expect([/if \(shutsSheet\(el\)\) closeSheet\(\); runAction\(fn, el\)/.test(m), /addEventListener\('click'/.test(g)], [true, false]);
 });
 
+test('séance (v0.10.331) : le passage joué suit l\'état ; même écran, rien ne bouge', () => {
+  expect(['', 'next', 'prev', 'rest', 'back', 'back', 'next', ''].join(), [T.sessMove('ex0', 'ex0'), T.sessMove('ex0', 'ex2'), T.sessMove('ex3', 'ex1'), T.sessMove('ex0', 'rest'), T.sessMove('rest', 'ex0'), T.sessMove('rest', 'ex-1'), T.sessMove('ex2', 'ex-1'), T.sessMove('', 'ex0')].join(), 'passages');
+});
 test('séance (relecture v0.10.330) : − et + tombent sur les vrais crans de la machine, petits et grands pas, liste et livres', () => {
   const go = (steps, w, unit = 'kg') => { const s = seance232([{ name: 'Chest press', w }]); T.S.settings.unit = unit; T.S.steps = { [T.norm('Chest press')]: steps }; const it = s.it(0); it.w = w; return [T.stepW(it, -1), T.stepW(it, 1)]; };
   try { expect([go({ s: 10 }, 50), go({ s: 7, o: 5 }, 40), go({ s: 5 }, 45), go({ s: 5 }, 5), go({ s: 10 }, 100, 'lb'), go({ s: 5 }, 42.5), go({ l: [5, 12, 20, 26] }, 12), go({ l: [5, 12, 20, 26] }, 26)], [[40, 60], [33, 47], [40, 50], [null, 10], [90, 110], [40, 45], [5, 20], [20, null]]); } finally { T.S.active = null; }

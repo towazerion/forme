@@ -2,6 +2,7 @@
 
 La plus récente en haut. Le fonctionnement de l'app est décrit dans le [README](README.md).
 
+- **Séance : plus de place pour la 3D, passages animés (v0.10.331)** : le mannequin est plus grand et respire ; l'écran prend la couleur du muscle ; les passages entre la série, le repos et l'exercice suivant sont animés, les chiffres et la barre d'avancement aussi ; l'échauffement guidé devient un bouton à côté du mouvement.
 - **Séance : un seul exercice à l'écran, en 3D (v0.10.330)** : le mouvement joué par un mannequin 3D dont le muscle travaillé donne sa couleur à l'écran ; − et + sur les reps et sur la charge ; le repos prend l'écran, avec la prochaine série et les disques ; les options, la liste des exercices et les séries faites s'ouvrent dans une feuille.
 - **Forme devient Stedy (v0.10.329)** : L'app s'appelle maintenant Stedy, et Forme+ devient Stedy+. Seul le nom change : comptes, séances, série et adresse restent les mêmes.
 - **Treize thèmes, sur toute la page (v0.10.328)** : Les thèmes teintent maintenant tout le fond de l'app, pas seulement les boutons, et six nouveaux arrivent : Couchant, Boréale, Bonbon, Minuit, Or et Café. Les couleurs d'origine ne changent pas

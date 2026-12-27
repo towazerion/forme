@@ -3,14 +3,14 @@
    Le moteur et ses images (dossier corps/) se chargent à la première séance. Sans WebGL, sans démo 3D pour cet exercice, ou si quelque chose manque : le dessin d'avant reste. */
 import { MUSCLES, S, UI, catalogOf, esc, groupOf } from './core.ts';
 import { demoSvg } from './demo.ts';
-import { HUE, fxOn } from './fx.ts';
+import { HUE } from './fx.ts';
 import { tr } from './i18n.ts';
 import { inSess } from './pace.ts';
 
 /** Démos pas encore assez justes : le dessin les remplace. */
 export const NO3D = ['Pompes piquées mains surélevées', 'Boxe assise', 'Flexion du cou au disque', 'Extension du cou au disque'];
 /** off : pas encore demandé · wait : en chargement · on : prêt · no : impossible sur ce téléphone. */
-export const D3: { st: 'off' | 'wait' | 'on' | 'no'; ex: Record<string, any>; key: string; slow: boolean; turn: number | null; tries: number } = { st: 'off', ex: {}, key: '', slow: false, turn: null, tries: 0 };
+export const D3: { st: 'off' | 'wait' | 'on' | 'no'; ex: Record<string, any>; key: string; slow: boolean; turn: number | null; tries: number; heavy: number } = { st: 'off', ex: {}, key: '', slow: false, turn: null, tries: 0, heavy: 0 };
 let H: any = null, MAT: any = null, cv: HTMLCanvasElement | null = null, slot: HTMLElement | null = null, raf = 0, last = 0;
 const TH = new Map<string, string>();
 const nameOf = (n: string) => catalogOf(n)?.name || n;
@@ -27,7 +27,8 @@ export const thumb3d = (name: string) => { const k = thumbKey(nameOf(name)), u =
 const isDark = () => document.documentElement.classList.contains('dark');
 const thumbKey = (n: string) => `${n}|${musHex(n)}`;
 const rgb = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
-const still = () => !fxOn() || matchMedia('(prefers-reduced-motion: reduce)').matches;
+/** v0.10.331 : le mannequin bouge aussi sur un téléphone modeste, où le fond animé est coupé d'office ; il s'arrête si on a coupé les effets soi-même, ou s'il est vraiment trop lent ici. */
+const still = () => D3.heavy > 1 || (S.settings.fxSet && S.settings.fx === false) || matchMedia('(prefers-reduced-motion: reduce)').matches;
 function fail(e?: any) {
   if (e) console.warn('démo 3D', e);
   D3.st = 'no'; H = null; slot = null; cv?.remove(); cv = null;
@@ -82,19 +83,32 @@ export function place3d() {
   }
   if (th) thumbs();
 }
-function pick(n: string) { H.set(n); H.S.zoom = 0.84; H.S.clock = (D3.ex[n].time?.[0] ?? 1.5) * 0.9; }
+/** Place autour du mannequin : tout le mouvement tient dans l'image, avec un peu d'air. */
+const ZOOM = 0.92;
+function pick(n: string) { H.set(n); H.S.zoom = ZOOM; H.S.clock = (D3.ex[n].time?.[0] ?? 1.5) * 0.9; }
 function tint(n: string) { const h = musHex(n); H.S.dark = isDark(); H.S.color = h; MAT.vif[0] = MAT.vif[1] = rgb(h); }
+/** Une image de ce que le mannequin montre, pour la copie qui s'efface (sessmove.ts). */
+export function snap3d(): HTMLCanvasElement | null {
+  if (!cv || !H || !slot?.isConnected || !cv.isConnected || !cv.width) return null;
+  const c = document.createElement('canvas'); c.width = cv.width; c.height = cv.height; H.draw(); c.getContext('2d')?.drawImage(cv, 0, 0); return c;
+}
+/** Le mannequin arrive en tournant, puis se cale. */
+export function spin3d(dir: number) { if (!H || still() || !slot?.isConnected) return; const y = D3.ex[slot.dataset.d3!]?.cam?.yaw; if (y == null) return; H.S.yaw = y + dir * 0.95; D3.turn = y; paint(); }
 function paint() {
   if (!cv || !slot || !H) return;
-  const r = Math.min(2, devicePixelRatio || 1), w = Math.round(slot.clientWidth * r), h = Math.round(slot.clientHeight * r); if (!w || !h) return;
+  const r = Math.min(D3.heavy ? 1.25 : 2, devicePixelRatio || 1), w = Math.round(slot.clientWidth * r), h = Math.round(slot.clientHeight * r); if (!w || !h) return;
   if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
   tint(slot.dataset.d3!); H.S.t = still() ? 0.85 : null; H.draw();
 }
 const covered = () => { const s = document.querySelector<HTMLElement>('#sheet'); return !!slot?.closest('#view') && !!s && !s.hidden; };
+/** Trop lent ici ? D'abord une image plus légère, ensuite une image fixe. */
+const DT: number[] = [];
+function pace(d: number) { if (DT.push(d) < 60) return; const m = DT.sort((a, b) => a - b)[30]; DT.length = 0; if (m > (D3.heavy ? 110 : 60)) { D3.heavy++; paint(); } }
 function loop(t: number) {
   raf = 0; if (!slot?.isConnected || !cv?.isConnected || document.hidden || still() || D3.st !== 'on') return;
   raf = requestAnimationFrame(loop);
   if (t - last < 30) return;   // une trentaine d'images par seconde suffisent, et ménagent la batterie
+  if (last) pace(t - last);
   const d = Math.min(0.1, last ? (t - last) / 1000 : 0); last = t; if (covered()) return;
   H.S.clock += d * (D3.slow ? 0.4 : 1);
   if (D3.turn != null) { H.S.yaw += (D3.turn - H.S.yaw) * Math.min(1, d * 7); if (Math.abs(D3.turn - H.S.yaw) < 0.004) D3.turn = null; }

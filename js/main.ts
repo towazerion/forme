@@ -896,7 +896,7 @@ export const ACTIONS = {
     if (it.outcome && it.outcome !== 'skip' && it.setsDone === it.sets && it.log?.length >= it.sets) { const r = logOutcome(it); it.outcome = r.o; it.actual = r.o === 'done' ? null : r.actual; if (r.w != null) it.w = r.w; }
     buzz(30); UI.rep = null;
     // v0.10.235 · meilleure série : dite quand elle tombe (une fois, sauf si la suivante fait encore mieux)
-    const best = bestNow(it); if (best && best.k === it.setsDone - 1) { buzz([30, 60, 90]); toast(tr('Meilleure série : {a}', { a: setTxt(best.x) })); } const said = best && best.k === it.setsDone - 1 ? `${tr('Meilleure série : {a}', { a: setTxt(best.x) })} · ` : '';
+    const best = bestNow(it); const top = !!best && best.k === it.setsDone - 1; if (top) buzz([30, 60, 90]); const said = best && best.k === it.setsDone - 1 ? `${tr('Meilleure série : {a}', { a: setTxt(best.x) })} · ` : '';
     // v0.9.38 · superset (2 exercices) ou circuit (v0.9.42, 3 ou plus) : on enchaîne sans repos, le repos vient après le tour
     const a = S.active.items, live = (x) => x && !x.outcome && x.setsDone < x.sets, [gs, ge] = chainOf(a, i);
     const nextIn = adv && ge > gs ? a.findIndex((x, j) => j > i && j <= ge && live(x)) : -1;
@@ -911,10 +911,11 @@ export const ACTIONS = {
     UI.justSet = i;
     save(); render();
     UI.justSet = null; restTop();
+    if (top && !restOn() && nextIn < 0) toast(tr('Meilleure série : {a}', { a: setTxt(best.x) }));   // pendant le repos, elle est écrite à l'écran
     // v0.10.251 · deux reps ou plus sous l'objectif : proposer plus léger, une fois par exercice (avant, seulement après « Raté »)
     if (el.dataset.reps != null && !el.dataset.q && !it.la && !timed(it.name) && +el.dataset.reps <= it.reps - 2 && it.setsDone < it.sets && it.tech !== 'amrap' && nextIn < 0) { it.la = true; lighterAsk(i, it); }
     // v0.10.1 · lecteur d'écran : ce qui vient de se passer, en une phrase
-    srSay(`${tr('Série {i} sur {n} validée', { i: it.setsDone, n: it.sets })}${it.setsDone < it.sets && T.on ? `. ${tr('Repos {t}', { t: restWords(Math.round(it.rest)) })}` : it.setsDone === it.sets ? `. ${dropNow(it, S.active, i) ? dropLine(it).replace(/<[^>]+>/g, '') : `${tr('{x} terminé', { x: tr(it.name) })}. ${nextWords()}`}` : ''}`);
+    srSay(`${top && restOn() ? said : ''}${tr('Série {i} sur {n} validée', { i: it.setsDone, n: it.sets })}${it.setsDone < it.sets && T.on ? `. ${tr('Repos {t}', { t: restWords(Math.round(it.rest)) })}` : it.setsDone === it.sets ? `. ${dropNow(it, S.active, i) ? dropLine(it).replace(/<[^>]+>/g, '') : `${tr('{x} terminé', { x: tr(it.name) })}. ${nextWords()}`}` : ''}`);
     // v0.9.71 : dernière série faite (hors enchaînement) : l'exercice se valide seul ; « Trop facile » ou « Raté » restent possibles en le rouvrant
     // v0.10.145 : en fin d'enchaînement, TOUS les exercices du tour finis se valident (avant : seul le dernier, les autres pouvaient disparaître)
     if (nextIn < 0 && (firstIn < 0 || firstIn === i)) {

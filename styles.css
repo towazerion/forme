@@ -4838,11 +4838,11 @@ button.card.plus-card.fp-member { background: var(--fp-deep); color: #fff; } .fp
 /* tout tient dans l'écran : le mouvement prend la place qui reste */
 .s3-fit { display: flex; flex-direction: column; min-height: calc(100vh - env(safe-area-inset-bottom) - 28px); min-height: calc(100svh - env(safe-area-inset-bottom) - 28px); }
 .s3-fit > * { flex: none; }
-.s3-fit > .s3-scene { flex: 1 1 9.5rem; min-height: 9.5rem; max-height: 25rem; }
+.s3-fit > .s3-scene { flex: 1 1 13rem; min-height: 11.5rem; max-height: 27rem; }
 .s3-scene { position: relative; margin: 0 -18px; }
 .s3-scene.none { flex: none !important; min-height: 3.25rem !important; }
 .d3 { position: relative; width: 100%; height: 100%; }
-.s3-scene > .d3 { position: absolute; inset: 0 1.25rem 0 0; width: auto; height: auto; }
+.s3-scene > .d3 { position: absolute; inset: -6px 0 0; width: auto; height: auto; }
 .d3 canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: pan-y; cursor: grab; }
 .d3 > .ex-demo { position: absolute; inset: 0; max-width: none; margin: 0; display: grid; place-items: center; }
 .d3 > .ex-demo svg { width: auto; height: 86%; max-width: 74%; }
@@ -4928,8 +4928,38 @@ body.has-timer:not(.rest-full) .s3-fit { min-height: calc(100vh - env(safe-area-
 #sheet-body .d3.free { height: min(340px, 44vh); margin: 0 0 8px; }
 .d3-sides { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin: 0 0 14px; } .d3-sides button { display: grid; place-items: center; min-height: 44px; padding: 0 2px; border-radius: 15px; background: var(--fill); font-size: 0.875rem; font-weight: 620; } .d3-sides button[aria-pressed="true"] { background: var(--text); color: var(--bg); }
 .flow .flow-body > .d3 { flex: 1 1 240px; min-height: 120px; max-height: 340px; }
-@media (max-height: 40em) { .s3-fit .warm-row { min-height: 42px; margin: 0; padding-block: 0; } .s3 .warm-next { margin-top: 6px; padding-block: 6px; } .s3-fit > .s3-scene { flex-basis: 7rem; min-height: 7rem; } .s3-fit:has(.warm-row) > .s3-scene { flex-basis: 4.5rem; min-height: 4.5rem; } .s3-how { width: 44px; min-height: 44px; padding: 0; } .s3-how span { display: none; } .s3-name { padding-bottom: 8px; } .s3-name .ex-note:not(.must) { display: none; } .card.s3 { padding-top: 10px; } .target.s3-nums { margin: 6px 0 10px; } .s3-nums .big-num { min-height: 2.75rem; line-height: 2.75rem; } .s3-pm { margin-top: 4px; } }
+@media (max-height: 40em) { .s3 .warm-next { margin-top: 6px; padding-block: 6px; } .s3-fit > .s3-scene { flex-basis: 7rem; min-height: 7rem; } .s3-how { width: 44px; min-height: 44px; padding: 0; } .s3-how span { display: none; } .s3-name { padding-bottom: 8px; } .s3-name .ex-note:not(.must) { display: none; } .card.s3 { padding-top: 10px; } .target.s3-nums { margin: 6px 0 10px; } .s3-nums .big-num { min-height: 2.75rem; line-height: 2.75rem; } .s3-pm { margin-top: 4px; } }
 @media (max-width: 22em) { .s3-scene { margin: 0 -14px; } .card.s3 { padding-inline: 12px; } .s3-pm button { width: 3.1rem; } .s3-three button, .d3-sides button { font-size: 0.8125rem; } .s3-l { gap: 10px; } }
 @media (max-width: 17em) { .target.s3-nums { grid-template-columns: 1fr; gap: 10px; } .target.s3-nums > div + div { border-left: 0; border-top: 1px solid var(--hair); padding-top: 8px; } .s3-three, .d3-sides { grid-template-columns: 1fr 1fr; } .s3-l { flex-wrap: wrap; } .s3-hd { flex-wrap: wrap; } .s3-quick { grid-template-columns: 1fr 1fr; } .s3-quick .primary { grid-column: 1 / -1; grid-row: 1; } .s3-l .grow { flex-basis: 60%; } }
 @media (prefers-reduced-motion: reduce) { .s3-bar u, .s3-sw, .s3-sw::after { transition: none; } }
 .session-head.s3-head { flex-wrap: nowrap; } .session-head.s3-head .grow { flex: 1 1 0; min-width: 0; order: 0; } .session-head.s3-head .sub { flex-wrap: wrap; column-gap: 5px; row-gap: 0; }
+/* ---------- v0.10.331 · Séance : plus d'air autour du mannequin, passages animés (js/sessmove.ts) ---------- */
+/* la couleur du muscle éclaire le haut de l'écran */
+body[data-screen="session"]:has(.s3-head)::after { content: ""; position: fixed; z-index: -1; inset: 0; pointer-events: none; background: radial-gradient(120% 52% at 10% -4%, color-mix(in srgb, var(--a1) 32%, transparent), transparent 74%); }
+html.dark body[data-screen="session"]:has(.s3-head)::after { background: radial-gradient(120% 52% at 10% -4%, color-mix(in srgb, var(--a1) 30%, transparent), transparent 74%); }
+/* échauffement guidé : en face de « Comment faire », au lieu d'une ligne qui prenait la place du mouvement */
+.s3-how.warm-row { left: 18px; right: auto; width: auto; margin: 0; padding: 0 14px; border-radius: 99px; background: var(--glass-strong); font-weight: 620; }
+.s3-how.warm-row .ic { width: 17px; height: 17px; color: var(--a1); }
+/* la consigne : deux lignes ; la suite est dans « Comment faire » */
+.s3-name .ex-note:not(.must) { display: -webkit-box; font-size: 0.8125rem; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+/* série légère : une ligne */
+.s3 .warm-next { min-height: 48px; margin: 8px 0 0; padding: 5px 10px 5px 13px; border-radius: 16px; }
+.s3 .warm-next b { line-height: 1.25; font-size: 0.75rem; } .s3 .warm-next small { line-height: 1.25; font-size: 0.9375rem; }
+/* séries faites : toucher les repères les ouvre */
+.s3-dots { display: flex; align-items: center; justify-content: flex-end; min-width: 44px; min-height: 44px; margin: -8px -8px -8px 0; padding: 0 8px; background: none; box-shadow: none; }
+/* − et + : la moitié touchée s'allume */
+.s3-pm button { transition: background .25s, transform .35s var(--spring); } .s3-pm button:active { background: color-mix(in srgb, var(--a1) 24%, transparent); transform: scale(.94); }
+.s3-n1 { position: relative; display: inline-block; } .s3-n1 i { position: absolute; inset: 0; font-style: normal; text-align: center; }
+/* repos */
+.s3-ring circle + circle { transition: stroke-dashoffset .3s linear; }
+.s3-rest .best-line { margin: 0 auto 6px; font-size: 0.8125rem; } .s3-rest .best-line .ic { width: 16px; height: 16px; } .s3-rest .best-line small { display: inline; }
+.s3 .hint:empty { display: none; }
+/* la copie de l'écran d'avant, le temps qu'elle s'efface */
+.s3-ghost { position: fixed; z-index: 1; margin: 0; pointer-events: none; will-change: transform, opacity; }
+.s3-ghost .s3-head, .s3-ghost .s3-bar { visibility: hidden; }
+.s3-ghost .card { -webkit-backdrop-filter: none; backdrop-filter: none; }
+.s3-ok .ic { width: 28px; height: 28px; margin: 0 auto; stroke-width: 3; }
+.card.s3.pop { animation: none; }
+@media (prefers-reduced-motion: reduce) { .s3-ring circle + circle, .s3-pm button { transition: none; } }
+@media (max-height: 40em) { .s3-fit > .s3-scene { flex-basis: 7rem; min-height: 7rem; } .s3-fit:has(.warm-next) > .s3-scene { flex-basis: 5rem; min-height: 5rem; } .s3 .warm-next { margin-top: 4px; min-height: 44px; } .s3 .ex-last { margin-top: 3px; } .s3 .ex-last span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } }
+@media (min-height: 47em) { .s3-name .ex-note:not(.must) { -webkit-line-clamp: 3; } }
