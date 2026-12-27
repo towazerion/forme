@@ -141,12 +141,11 @@ VIEWS.home = () => {
   const tipCard = !nx || S.active || restH || bed ? '' : tips.slice(0, tipN).join('') + (more ? `<button class="plain mini hero-tips" data-action="more" data-k="heroTips">${tr(pl(more) ? 'Voir {n} autres conseils' : 'Voir {n} autre conseil', { n: more })}</button>` : '');   // v0.10.336 : sous les portes d'Entraînement ; la carte ne garde que ce qui touche la santé et les charges du jour
   const hero = S.active ? `${mamaAlertHero(today)}${miniHero()}` : restH || (bed ? bedHero(tr(P?.k === 'done' ? 'Séance du jour faite' : 'Aujourd\'hui'), must.join(''), today) : nx ? `
     <div class="card hero jour fold ${open ? 'open' : ''} ${must.length ? 'noted' : ''}" id="hero">
-      <span class="sub">${planSub(P)}</span>
       ${obj3(off ? 'gourde' : walk ? 'course' : objetOf(nx), 'live')}
-      <button class="fold-head" data-action="hero-toggle" aria-expanded="${open}">
+      <div class="jour-top"><button class="fold-head" data-action="hero-toggle" aria-expanded="${open}">
         <span class="hero-title ${heroName.length > 13 ? 'long' : ''}">${esc(tr(heroName))}</span>
         <span class="hero-meta">${walk ? tr('Une marche à la place') : cd ? `${cdSub(heroName, cd)} · ${mins} min` : !todayX.length ? tr('Rien qui te convienne aujourd\'hui : prends une autre séance') : tr(pl(todayX.length) ? '{n} exercices · ~{min} min' : '{n} exercice · ~{min} min', { n: todayX.length, min: mins })}<span class="fold-chev">${ic('chevR')}</span></span>
-      </button>
+      </button><span class="sub">${planSub(P)}</span></div>
       ${walk ? '' : cd ? `<div class="hero-cardio"><span class="cd-ic">${ic(CARDIO[T.act].icon)}</span><span class="grow"><b>${esc(stageTxt(cd.track, cd.stage))}</b>${timelineHTML(trackBlocks(cd.track, cd.stage))}</span></div>`
         : !groups.length ? '' : `<button class="hero-muscles" data-action="goto" data-tab="progress" data-p="muscles" aria-label="${tr('Récupération de tes muscles')}">${groups.map((g) => `<span class="mrec ${recState(rec, g)}">${muscleBadge(g, 30)}</span>`).join('')}</button>`}
       <div class="fold-body" ${open ? '' : 'inert'}><div>
@@ -157,10 +156,10 @@ VIEWS.home = () => {
       ${off ? restMoves(P) : ''}
       <div class="hero-go"><button class="${off || sessionToday || (!cd && !todayX.length) ? 'tinted' : 'primary'} big with-ic" data-action="${cold ? 'start-soft' : 'start'}" data-tpl="${nx.id}">${ic(walk ? 'steps' : 'play')}${tr(walk ? 'Marcher' : cold ? 'Version douce' : 'Démarrer')}</button></div>
       ${!sessionToday && !off ? `<button class="plain hero-feel" data-action="feel-open" data-tpl="${nx.id}">${ic('heart')}${tr('Pas au top, ou pas le temps ?')}</button>` : !sickOn() ? `<button class="plain hero-feel" data-action="sick-open" data-tpl="${nx.id}">${ic('heart')}${tr('Maladie ou blessure ?')}</button>` : ''}
-    </div>` : S.templates.some((t) => tplReady(t) && !t.emergency) ? `<div class="card hero jour" id="hero"><div class="sub">${tr('À toi de choisir')}</div>${obj3('disques', 'live')}<div class="hero-title">${tr('Quelle séance ?')}</div>
+    </div>` : S.templates.some((t) => tplReady(t) && !t.emergency) ? `<div class="card hero jour" id="hero">${obj3('disques', 'live')}<div class="jour-top"><div class="hero-title">${tr('Quelle séance ?')}</div><span class="sub">${tr('À toi de choisir')}</span></div>
       <p class="small muted" style="margin:8px 0 14px">${tr('Aucune de tes séances n\'est à tour de rôle : choisis celle que tu veux, ou règle ça dans « Mon programme ».')}</p>${must.join('')}
       <button class="primary block big with-ic" data-action="other-session" data-v="0">${ic('play')}${tr('Choisir ma séance')}</button></div>`
-    : `<div class="card hero jour" id="hero"><div class="sub">${tr('Bienvenue')}</div>${obj3('barre', 'live')}<div class="hero-title">${tr('Ton programme')}</div><p class="hero-meta">${tr('Quelques questions, puis il est prêt.')}</p><button class="primary block big" data-action="ob-replay">${tr('Créer mon programme')}</button><button class="plain block" data-action="other-session">${tr('Faire autre chose')}</button></div>`);
+    : `<div class="card hero jour" id="hero">${obj3('barre', 'live')}<div class="jour-top"><div class="hero-title">${tr('Ton programme')}</div><span class="sub">${tr('Bienvenue')}</span></div><p class="hero-meta">${tr('Quelques questions, puis il est prêt.')}</p><button class="primary block big" data-action="ob-replay">${tr('Créer mon programme')}</button><button class="plain block" data-action="other-session">${tr('Faire autre chose')}</button></div>`);
 
   // 3. Poids : une ligne, la barre, l'écart ; un geste ouvre Progrès › Corps
   const gained = W.now != null && W.start ? W.now - W.start.kg : 0;

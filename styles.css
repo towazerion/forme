@@ -5003,15 +5003,17 @@ button.card.s3-next { display: flex; align-items: center; gap: 12px; width: 100%
 .o3.flat .ic { width: 26px; height: 26px; margin: 0; color: var(--a1); } .o3.live.flat .ic { width: 64px; height: 64px; opacity: .8; }
 .o3.live > canvas { display: block; width: 100%; height: 100%; touch-action: pan-y pinch-zoom; cursor: grab; } .o3.live > canvas.in { animation: o3-in .6s var(--ease) both; }
 @keyframes o3-in { from { opacity: 0; transform: translateY(8px) scale(.94); } }
-/* la séance du jour : l'objet en grand, puis le titre centré, puis le bouton */
-.card.hero.jour { display: flex; flex-direction: column; text-align: center; }
-.jour > .sub { display: block; position: relative; z-index: 1; }
-.jour > .o3.live { width: auto; height: clamp(140px, 21vh, 184px); margin: 0 -14px -14px; } .jour.noted > .o3.live { height: clamp(112px, 16vh, 142px); }
-.jour .fold-head { display: grid; justify-items: center; gap: 0; position: relative; }
-.jour .hero-title, .fold.jour .hero-title { margin: 0 0 4px; font-size: clamp(1.75rem, 8.4vw, 2.25rem); font-weight: 750; letter-spacing: -.048em; line-height: 1.06; overflow-wrap: anywhere; text-wrap: balance; }
+/* la séance du jour (0.10.337) : l'objet en grand, les textes par-dessus, titre en haut à gauche, information à droite ; si les deux ne tiennent pas, l'information passe au-dessus (wrap-reverse) */
+.card.hero.jour { display: grid; grid-template-columns: minmax(0, 1fr); }
+.jour > .o3.live { grid-area: 1 / 1; width: auto; height: clamp(256px, 39vh, 340px); margin: 2px -18px -34px 34px; } .jour.noted > .o3.live { height: clamp(216px, 32vh, 280px); }   /* plus haut que sa place et décalé à droite : l'objet remplit la carte, le titre garde la gauche */
+.jour-top .hero-title, .jour-top .hero-meta, .jour-top > .sub { text-shadow: 0 0 3px var(--bg), 0 0 7px var(--bg), 0 0 12px var(--bg), 0 0 18px var(--bg); } .jour > :not(.o3, .jour-top) { position: relative; }
+.jour-top { grid-area: 1 / 1; align-self: start; position: relative; z-index: 1; display: flex; flex-wrap: wrap-reverse; align-items: flex-end; justify-content: space-between; gap: 2px 12px; pointer-events: none; } .jour-top > button { pointer-events: auto; }
+.jour-top > .sub { margin: 5px 0 0 auto; text-align: right; }
+.jour .fold-head { display: block; width: auto; max-width: 100%; }
+.jour .hero-title, .fold.jour .hero-title { display: block; margin: 0 0 4px; font-size: clamp(1.75rem, 8.4vw, 2.25rem); font-weight: 750; letter-spacing: -.048em; line-height: 1.06; overflow-wrap: anywhere; text-wrap: balance; }
 .jour .hero-title.long, .fold.jour .hero-title.long { font-size: clamp(1.5rem, 7vw, 1.875rem); letter-spacing: -.04em; }
-.jour .hero-meta { justify-content: center; font-size: 0.9375rem; } .jour p.hero-meta { margin: 0; }
-.jour .hero-muscles { justify-content: center; align-self: center; } .jour .fold-body, .jour .note, .jour .hero-cardio { text-align: left; } .jour > .primary.block { margin-top: 16px; } .jour > .rest-intro { text-wrap: balance; }
+.jour .hero-meta { font-size: 0.9375rem; } .jour p.hero-meta { margin: 0; }
+.jour .hero-muscles { justify-content: center; justify-self: center; margin-top: 8px; } .jour > .primary.block { margin-top: 16px; }
 /* les trois portes d'Entraînement */
 .card.racc { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px; padding: 6px; }
 .racc button { display: grid; justify-items: center; align-content: center; gap: 2px; min-width: 0; min-height: 88px; padding: 6px 2px 8px; border-radius: 20px; background: none; box-shadow: none; color: var(--text); }
@@ -5047,3 +5049,4 @@ button.card.tile { display: grid; justify-items: center; align-content: start; g
 .tr-set > .stage-fold { margin: 0; } .tr-set > .stage-fold > summary { min-height: 56px; padding: 0; border-radius: 0; background: none; gap: 12px; } .tr-set > .stage-fold > summary .ic:first-child { width: 20px; height: 20px; }
 .tr-two > button { font-size: 0.9375rem; }
 .jour > .rec-note, .jour > .soft-offer, .jour > .note, .jour > .hero-cardio, .jour > [class*="note"] { text-align: left; } .jour > .hero-muscles ~ .rec-note, .jour > .hero-muscles ~ .soft-offer, .jour > .hero-muscles ~ .note { margin-top: 12px; }
+.jour-top .fold-chev { background: linear-gradient(var(--fill), var(--fill)), var(--bg); } html.dark .jour-top :is(.hero-title, .hero-meta, .sub) { text-shadow: 0 0 3px rgba(12, 12, 16, .7), 0 0 8px rgba(12, 12, 16, .5); }

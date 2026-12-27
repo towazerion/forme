@@ -226,7 +226,7 @@ export const afterLeft = (today = dk()) => { const c = S.care; return c?.after >
 /** Ligne de la carte « Prochaine séance » : maladie en cours, retour, zones ménagées. */
 /** v0.10.301 · Fièvre, courbatures : la carte du haut dit repos, sans séance dessous (« Pas de séance proposée » était écrit au-dessus d'un « Démarrer »). Les séances restent dans « Autre séance ». */
 export function bedHero(sub: string, notes = '', today = dk()) {
-  return `<div class="card hero jour bed-hero" id="hero"><span class="sub">${sub}</span>${obj3('gourde', 'live')}<span class="hero-title">${tr('Repos')}</span>
+  return `<div class="card hero jour bed-hero" id="hero">${obj3('gourde', 'live')}<div class="jour-top"><span class="hero-title">${tr('Repos')}</span><span class="sub">${sub}</span></div>
     <p class="rest-intro">${bedTxt(today)}</p>${notes}
     <div class="hero-go"><button class="tinted big with-ic" data-action="care-better">${ic('heart')}${tr('Je vais mieux')}</button></div></div>`;
 }

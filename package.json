@@ -1,7 +1,7 @@
 {
   "name": "forme",
   "private": true,
-  "version": "0.10.336",
+  "version": "0.10.337",
   "type": "module",
   "scripts": {
     "dev": "vite",
