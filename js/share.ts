@@ -8,7 +8,7 @@ import { bestE1rm, bestWeight, loadTxt } from './session.ts';
 import { BADGES, badgeDone, monthStart, periodStats, sessionRecords, sessionVolume, weekStreak } from './stats.ts';
 import { ic, showSheet, toast } from './ui.ts';
 
-/* Forme · share.ts : images à partager (séance, carte profil, bilan du mois), dessinées sur un canvas.
+/* Stedy · share.ts : images à partager (séance, carte profil, bilan du mois), dessinées sur un canvas.
    Aucune donnée ne part tant que l'utilisateur ne choisit pas lui-même où partager.
    Module ES : il importe ce qu'il utilise des autres fichiers de js/ (point d'entrée : js/app.ts). */
 
@@ -69,8 +69,8 @@ export async function shareCanvas() {
   };
   const box = (y, h) => { g.fillStyle = 'rgba(255,255,255,.08)'; roundRect(g, 80, y, W - 160, h, 36); g.fill(); };
   const sign = () => {
-    g.fillStyle = 'rgba(255,255,255,.9)'; g.font = F(800, 44); g.fillText('Forme', 80, H - 70);
-    const fw = g.measureText('Forme').width;
+    g.fillStyle = 'rgba(255,255,255,.9)'; g.font = F(800, 44); g.fillText('Stedy', 80, H - 70);
+    const fw = g.measureText('Stedy').width;
     g.fillStyle = 'rgba(255,255,255,.55)'; g.font = F(600, 30); g.fillText(tr('· ton coach de salle'), 80 + fw + 16, H - 72);
   };
   const blob = () => new Promise<any>((res) => c.toBlob((b) => res(b), 'image/png'));
@@ -193,7 +193,7 @@ export function shareSession(id) {
   if (pic) return loadImg(pic).then((img) => openCard('session', s, tr('Partager ta séance'), { photo: img }));
   return openCard('session', s, tr('Partager ta séance'));
 }
-export const shareProfile = () => openShareImage(tr('Ta carte profil'), profileImage, `forme-profil-${dk()}.png`, tr('Carte profil : niveau, séances, records et régularité'), tr('Mon profil Forme 💪'));
+export const shareProfile = () => openShareImage(tr('Ta carte profil'), profileImage, `stedy-profil-${dk()}.png`, tr('Carte profil : niveau, séances, records et régularité'), tr('Mon profil Stedy 💪'));
 export function shareMonth(day = dk()) {
   const name = fromKey(monthStart(day)).toLocaleDateString(LOC(), { month: 'long', year: 'numeric' });
   return openCard('month', day, tr('Bilan de {x}', { x: name }));
@@ -201,6 +201,6 @@ export function shareMonth(day = dk()) {
 export async function shareSend() {
   if (!SHARE.blob) return;
   const file = new File([SHARE.blob], SHARE.name, { type: 'image/png' });
-  try { await navigator.share({ files: [file], text: SHARE.text || tr('Séance terminée avec Forme 💪') }); }
+  try { await navigator.share({ files: [file], text: SHARE.text || tr('Séance terminée avec Stedy 💪') }); }
   catch (e) { if (e?.name !== 'AbortError') toast(tr('Partage impossible : enregistre l\'image puis envoie-la')); }   // annulé : rien ; autre erreur : on le dit (v0.10.120)
 }

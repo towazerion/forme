@@ -1,4 +1,4 @@
-/* Forme · qr.ts : QR code dessiné par l'app elle-même (aucune dépendance, aucun service en ligne).
+/* Stedy · qr.ts : QR code dessiné par l'app elle-même (aucune dépendance, aucun service en ligne).
    Norme ISO/IEC 18004 : mode octets, correction d'erreurs de niveau L, versions 1 à 20 (jusqu'à ~850 caractères).
    Sert à montrer un défi ou un résumé à un ami qui le scanne avec son téléphone.
    Module ES : il importe ce qu'il utilise des autres fichiers de js/ (point d'entrée : js/app.ts). */

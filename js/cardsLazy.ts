@@ -1,5 +1,5 @@
 import type * as Cards from './cards.ts';
-/* Forme · cardsLazy.ts (v0.10.1) : les cartes à partager (cards.ts : dessin sur canvas, objet en verre, QR code)
+/* Stedy · cardsLazy.ts (v0.10.1) : les cartes à partager (cards.ts : dessin sur canvas, objet en verre, QR code)
    ne se chargent qu'au premier partage, pas à l'ouverture de l'app. Ce fichier ne contient que des relais.
    Le service worker garde aussi ce morceau : le partage marche hors ligne comme avant. */
 

@@ -2,7 +2,7 @@ import { tr } from './i18n.ts';
 import { catalogOf, esc, muscleColor } from './core.ts';
 import { FACE, fitPose, gearSvg, workSvg, type Kit, type P, type Pose } from './demogear.ts';
 import { LIB, MORE_DEMOS } from './library.ts';
-/* Forme · demo.ts : petites démos animées des exercices (v0.9.73).
+/* Stedy · demo.ts : petites démos animées des exercices (v0.9.73).
    Une silhouette en traits, vue de profil, qui va et vient entre la position de départ et celle d'arrivée.
    Une démo par type de mouvement (≈ 15), choisie d'après le catalogue : schéma (squat, tirage…) et, pour
    l'isolation, le muscle travaillé. Pas d'image à télécharger : tout est dessiné ici, en SVG.

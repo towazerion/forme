@@ -7,7 +7,7 @@ import { roomTag } from './plusui.ts';
 import { render } from './render.ts';
 import { celebrate, roundTo } from './session.ts';
 import { buzz, closeSheet, ic, showSheet, toast } from './ui.ts';
-/* Forme · lifts.ts (v0.10.214) : objectifs de charge ou de reps (« 100 kg × 5 au développé couché », « 10 tractions »).
+/* Stedy · lifts.ts (v0.10.214) : objectifs de charge ou de reps (« 100 kg × 5 au développé couché », « 10 tractions »).
    S.goals : { id, x exercice, w charge visée en kg (0 : au poids du corps), r reps (ou secondes), at début, s0 point de départ, done date }.
    Atteint seulement par une vraie série notée : la charge visée, au moins le nombre de reps. La barre d'avancement et la date
    estimée viennent de la force max estimée (Epley) ; sans tendance nette, l'app ne donne pas de date.

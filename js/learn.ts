@@ -4,7 +4,7 @@ import { $, esc } from './core.ts';
 import { FICHES, contentOk, withContent } from './content.ts';
 import type { Fiche } from './learndata.ts';
 import { ic, showSheet } from './ui.ts';
-/* Forme · learn.ts (v0.10.212) : « Comprendre », des fiches courtes et sourcées sur l'entraînement, la nutrition et la récupération.
+/* Stedy · learn.ts (v0.10.212) : « Comprendre », des fiches courtes et sourcées sur l'entraînement, la nutrition et la récupération.
    Rien n'est chargé du réseau : une source ne s'ouvre que si on la touche.
    Module ES : il importe ce qu'il utilise des autres fichiers de js/ (point d'entrée : js/app.ts). */
 
@@ -29,7 +29,7 @@ export function openFiche(id: string) {
   $('#sheet-title').textContent = tr(f.t);
   $('#sheet-body').innerHTML = `<p class="learn-s">${esc(tr(f.s))}</p>
     ${f.p.map((p) => `<p class="learn-p">${f.id === 'mots' ? esc(tr(p)).replace(/(^|\. |[.»”] )([^.:«“]{2,46}?)(\s?:)(?= )/g, '$1<b>$2</b>$3') : esc(tr(p))}</p>`).join('')}
-    ${f.app ? `<div class="hint with-ic learn-app">${ic('check')}<span><b>${tr('Dans Forme')}</b><br>${esc(tr(f.app))}</span></div>` : ''}
+    ${f.app ? `<div class="hint with-ic learn-app">${ic('check')}<span><b>${tr('Dans Stedy')}</b><br>${esc(tr(f.app))}</span></div>` : ''}
     ${f.src.length ? `<p class="small muted learn-src">${tr('Sources')}${tr(' :')} ${f.src.map(([n, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(getLang() === 'en' ? tr(n).replace('et coll.', 'et al.').replace('(fréquence)', '(frequency)').replace('(charge)', '(load)').replace(/ et (?=[A-Z])/, ' and ') : n)}</a>`).join(' · ')}</p>` : ''}
     <p class="small muted" style="margin:6px 0 12px">${tr('Repères généraux, pas un avis médical.')}</p>
     ${next && next !== f ? `<button class="food-row mob-row" data-action="learn" data-id="${next.id}"><span class="learn-ic">${ic(next.ic)}</span><span class="grow"><span class="small muted">${tr('À lire ensuite')}</span><br><b>${esc(tr(next.t))}</b></span>${ic('chevR', 'chev')}</button>` : ''}

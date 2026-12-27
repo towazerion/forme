@@ -4,7 +4,7 @@ import { obProfile, obRead, renderOnboard } from './main.ts';
 import { applySwaps, buildProgram, minHealthyKg, similarTo, tplMinutes, weightGoalFor, keepStages } from './plan.ts';
 import { buzz, closeSheet, ic, openChoices, toast } from './ui.ts';
 
-/* Forme · obplan.ts : dans la présentation, tout ce qui touche au programme lui-même (v0.10.201) :
+/* Stedy · obplan.ts : dans la présentation, tout ce qui touche au programme lui-même (v0.10.201) :
    - remplacer un exercice proposé par un exercice proche, avant même de commencer ;
    - recopier son propre programme au lieu d'en recevoir un (« J'ai déjà mon programme ») ;
    - fixer son poids visé au chiffre près. */
@@ -22,7 +22,7 @@ export function goalFloor(d) {
   return d.weight ? Math.min(f, d.weight) : f;
 }
 /** Pourquoi pas plus bas, selon l'âge. */
-export const floorTxt = (d) => tr(d.age != null && d.age < 18 ? 'Avant 18 ans, Forme ne vise pas plus bas : ton corps grandit encore.' : d.age >= 70 ? 'C\'est le bas de la zone santé pour ta taille et ton âge : Forme ne vise pas plus bas.' : 'C\'est le bas de la zone santé pour ta taille : Forme ne vise pas plus bas.');
+export const floorTxt = (d) => tr(d.age != null && d.age < 18 ? 'Avant 18 ans, Stedy ne vise pas plus bas : ton corps grandit encore.' : d.age >= 70 ? 'C\'est le bas de la zone santé pour ta taille et ton âge : Stedy ne vise pas plus bas.' : 'C\'est le bas de la zone santé pour ta taille : Stedy ne vise pas plus bas.');
 /** Lit le champ « Poids visé » : vide = l'app propose ; sinon le chiffre exact. */
 export function readTarget(d, raw: string, toKg) {
   const v = num(raw);
@@ -48,7 +48,7 @@ export function setsTxt(x) {
   const u = /\(secondes/.test(x.name) ? 's' : /\(pas\)/.test(x.name) ? tr('pas') : 'reps';
   return `${tr(pl(x.sets) ? '{n} séries' : '{n} série', { n: x.sets })} · ${r} ${u}`;
 }
-/** Les séances du brouillon : les siennes, sinon celles que Forme construit (avec les exercices remplacés). */
+/** Les séances du brouillon : les siennes, sinon celles que Stedy construit (avec les exercices remplacés). */
 export function obTemplates(d) {
   if (d.own) return mineTemplates(d);
   const p = obProfile(d);
@@ -92,7 +92,7 @@ export function mineHTML(d) {
         <div class="mine-f">${f(x, j, i, 'sets', tr('Séries'))}${f(x, j, i, 'min', tr(/\(secondes/.test(x.name) ? 'Sec. min' : 'Reps min'))}${f(x, j, i, 'max', tr(/\(secondes/.test(x.name) ? 'Sec. max' : 'Reps max'))}${f(x, j, i, 'w', assisted(x.name) ? tr('Aide') : x.bw ? tr('Lest') : tr('Charge'), U())}</div></div>`).join('')}
       ${t.ex.length < MAX_X ? `<button class="tinted block with-ic" data-action="mine-xadd" data-t="${j}">${ic('plus')}${tr('Ajouter un exercice')}</button>` : ''}</div>`).join('')}
     ${d.mine.length < MAX_T ? `<button class="block with-ic" data-action="mine-tadd">${ic('plus')}${tr('Ajouter une séance')}</button>` : ''}
-    <p class="ob-note">${tr('La charge est facultative : sans elle, Forme t\'en propose une à la première séance. Ordre, repos et techniques se règlent ensuite dans Profil › Mon programme.')}</p></div>`;
+    <p class="ob-note">${tr('La charge est facultative : sans elle, Stedy t\'en propose une à la première séance. Ordre, repos et techniques se règlent ensuite dans Profil › Mon programme.')}</p></div>`;
 }
 /** Le programme recopié, au format de l'app. Les séances vides sont laissées de côté. */
 export function mineTemplates(d) {
@@ -127,7 +127,7 @@ export function mineConvert(d, to) {
 const top = () => $('#sheet').classList.add('top');   // au-dessus de la présentation
 const redraw = () => { buzz(6); renderOnboard(true); };
 export const ACTIONS_OBPLAN: Record<string, (el: any) => any> = {
-  // « J'ai déjà mon programme » / retour au programme fait par Forme
+  // « J'ai déjà mon programme » / retour au programme fait par Stedy
   'ob-own': () => { const d = UI.obP; obRead(d); d.own = !d.own; if (d.own) newMine(d); buzz(6); if (d.own && !UI.ob) { UI.ob = 1; renderOnboard(); } else renderOnboard(true); },
   'mine-tadd': () => { const d = UI.obP; obRead(d); d.mine.push({ id: uid(), name: '', ex: [] }); redraw(); (document.querySelector(`#ob-mine [data-mf="name"][data-t="${d.mine.length - 1}"]`) as HTMLElement | null)?.scrollIntoView({ block: 'nearest' }); },
   'mine-tdel': (el) => { const d = UI.obP, t = d.mine[+el.dataset.t]; obRead(d); if (!t || (t.ex.length && !confirm(tr('Retirer « {x} » ?', { x: t.name || letter(+el.dataset.t) })))) return; d.mine.splice(+el.dataset.t, 1); redraw(); },

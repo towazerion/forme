@@ -10,7 +10,7 @@ import { levelState } from './level.ts';
 import { roundTo, longGap } from './session.ts';
 import { ic } from './ui.ts';
 
-/* Forme · plan.ts : le profil (objectif, corps, niveau, matériel, rythme) et ce qu'on en construit :
+/* Stedy · plan.ts : le profil (objectif, corps, niveau, matériel, rythme) et ce qu'on en construit :
    le programme, les calories et protéines, l'objectif de poids. Utilisé au premier lancement et par
    « Refaire mon programme » dans Profil. Module ES (point d'entrée : js/app.ts). */
 
@@ -82,7 +82,7 @@ export function trainingKcal(p, weight, tpls = null) {
 }
 /** Bornes des calories (v0.9.19, élargies selon le niveau en v0.9.20).
     soft : la zone conseillée, la même pour tous (déficit ≤ 750 kcal et jamais sous 1,1 × le métabolisme de base ; surplus de +150 à +500).
-    hard : la butée, au-delà de laquelle Forme ne suit plus, même si on le demande. Plus large quand on sait ce qu'on fait :
+    hard : la butée, au-delà de laquelle Stedy ne suit plus, même si on le demande. Plus large quand on sait ce qu'on fait :
       débutant      déficit ≤ 1 250, jamais sous 0,85 × le métabolisme, 1 200 kcal (femme) / 1 500 (homme) ; surplus ≤ +1 250
       intermédiaire déficit ≤ 1 500, 0,8 ×, 1 100 / 1 400 ; surplus ≤ +1 500
       confirmé      déficit ≤ 1 750, 0,75 ×, 1 000 / 1 300 ; surplus ≤ +2 000
@@ -106,7 +106,7 @@ export const KCAL_HARD = {
   adv: { def: 1750, bmr: 0.75, f: 1000, m: 1300, sur: 2000 },
 };
 export const isMinor = (p) => p?.age != null && p.age < 18;
-/** v0.10.255 · Le plancher de calories de Forme pour cette personne (0 : inconnu), arrondi à 50. */
+/** v0.10.255 · Le plancher de calories de Stedy pour cette personne (0 : inconnu), arrondi à 50. */
 export function kcalFloor() {
   const A: any = advisedNutrition(), p = profileOf(), w = weightStatus().now || 0; if (!A) return 0;
   return Math.ceil(kcalBounds(-1, A.tdee, A.bmr, p.sex, p.level, A.minor, w && isObese(p, w) ? w : 0).hard.lo / 50) * 50;
@@ -138,7 +138,7 @@ export function nutritionFor(p, weight, rate = null, tpls = null) {
     // v0.9.58 : un rythme dans le mauvais sens (objectif déjà dépassé) donne le maintien, pas l'inverse
     kcal = g.dir < 0 ? tdee - Math.max(0, -rate) * 7700 / 30.4 : tdee + Math.max(0, rate) * 350;
   }
-  // 3 mois sans règles (v0.9.29) : signe possible d'énergie insuffisante (REDs) ; Forme ne propose plus de déficit
+  // 3 mois sans règles (v0.9.29) : signe possible d'énergie insuffisante (REDs) ; Stedy ne propose plus de déficit
   const red = g.dir < 0 && p.sex !== 'm' && typeof cycleRedFlag === 'function' && cycleRedFlag();
   const under = g.dir < 0 && !red && noDeficit(p, weight);
   // v0.9.96 · prendre du muscle (ou de la force) avec un IMC de 30 ou plus : recomposition. Les réserves sont là,
@@ -180,7 +180,7 @@ export function weightGoalFor(p, weight, months = 6) {
   return { kg: round1(weight + rate * months), months, rate: round1(rate) };
 }
 /** v0.9.96 · Texte de la recomposition (IMC ≥ 30 et objectif muscle ou force). */
-export const RECOMP_TXT = 'Avec un IMC de 30 ou plus, manger plus ne fait pas plus de muscle : ton corps a déjà l\'énergie qu\'il faut. Forme te fait manger ce que tu dépenses, avec beaucoup de protéines. Le muscle se construit pendant que le gras baisse : ton poids bouge peu, suis plutôt ton tour de taille et tes charges.';
+export const RECOMP_TXT = 'Avec un IMC de 30 ou plus, manger plus ne fait pas plus de muscle : ton corps a déjà l\'énergie qu\'il faut. Stedy te fait manger ce que tu dépenses, avec beaucoup de protéines. Le muscle se construit pendant que le gras baisse : ton poids bouge peu, suis plutôt ton tour de taille et tes charges.';
 /** v0.10.9 · IMC ≥ 30 et muscle : la recomposition est conseillée, la prise de poids reste possible. `act` = action du choix. */
 export function recompChoiceHTML(n, act) {
   if (!n?.recompAsk) return '';

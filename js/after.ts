@@ -10,7 +10,7 @@ import { meets, EARLY } from './meet.ts';
 import { activeChallenges, chGoal, chName, chVal, challengeState, ordSfx, chSpan, social } from './social.ts';
 import { ic } from './ui.ts';
 
-/* Forme · after.ts (v0.10.264) : ce qui se passe avec les autres une fois l'effort fait.
+/* Stedy · after.ts (v0.10.264) : ce qui se passe avec les autres une fois l'effort fait.
    · Fin de séance, « Avec tes amis » : ce que cette séance change (série à deux, duel, défi, club, place), deux lignes au plus.
    · Le lundi : qui a bouclé la semaine, avec un bravo pour tous. On ne nomme jamais ceux qui ne l'ont pas bouclée. */
 

@@ -31,7 +31,7 @@ Jamais montré aux amis : les charges, le tonnage, le poids du corps, les repas,
    - Email OTP Length : **6**.
 4. **Authentication › Emails › Templates** : dans « Magic Link » **et** « Confirm signup », mettre le code dans le message à la place du lien, par exemple :
    ```
-   <h2>Ton code Forme</h2>
+   <h2>Ton code Stedy</h2>
    <p>{{ .Token }}</p>
    <p>Il expire dans une heure. Si tu n'as rien demandé, ignore ce message.</p>
    ```
@@ -41,11 +41,11 @@ Jamais montré aux amis : les charges, le tonnage, le poids du corps, les repas,
    ```
    Cette clé est faite pour être publique. **Ne jamais** mettre la clé `service_role` / `secret` dans l'app.
 6. **Envoi des e-mails : obligatoire.** Le service fourni par Supabase n'envoie qu'aux membres de l'équipe du projet (2 par heure) et, sur les projets gratuits récents, interdit de modifier les modèles. Donc **Authentication › Emails › SMTP Settings** :
-   - en attendant un domaine : une adresse Gmail dédiée, avec la validation en deux étapes et un **mot de passe d'application** ; Host `smtp.gmail.com`, Port `465`, Username et Sender email = cette adresse, Sender name `Forme` ;
+   - en attendant un domaine : une adresse Gmail dédiée, avec la validation en deux étapes et un **mot de passe d'application** ; Host `smtp.gmail.com`, Port `465`, Username et Sender email = cette adresse, Sender name `Stedy` ;
    - avec un domaine : Resend (gratuit jusqu'à 3 000 e-mails par mois), domaine vérifié.
    Puis régler les modèles (étape 4) et **Authentication › Rate Limits** (e-mails par heure).
 7. **Connexion avec Google** (facultatif, conseillé) :
-   - Google Cloud Console › API et services › **Écran de consentement OAuth** : type Externe, nom « Forme », adresse de contact ;
+   - Google Cloud Console › API et services › **Écran de consentement OAuth** : type Externe, nom « Stedy », adresse de contact ;
    - **Identifiants › Créer › ID client OAuth › Application Web** ; Origines JavaScript autorisées : `https://towazerion.github.io` (et `http://localhost:5173` pour les essais) ;
    - Supabase › **Authentication › Sign In / Providers › Google** : activer, coller l'ID client et le code secret (le code secret ne va jamais dans l'app) ;
    - mettre l'ID client dans `js/cloud.ts` (`CLOUD.google`) : il est public, comme la clé anon.

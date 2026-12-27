@@ -13,7 +13,7 @@ import { cueOf, profileOf } from './plan.ts';
 import { render } from './render.ts';
 import { celebrate, streak } from './session.ts';
 import { buzz, closeSheet, ic, showSheet, srSay, toast } from './ui.ts';
-/* Forme · skills.ts (v0.10.230) : les défis solo (« ma première traction », « 30 pompes d'affilée », « planche 2 minutes »…).
+/* Stedy · skills.ts (v0.10.230) : les défis solo (« ma première traction », « 30 pompes d'affilée », « planche 2 minutes »…).
    Un test, puis trois petites séances par semaine calculées sur ce test (40 à 60 % du maximum, jamais jusqu'à l'échec), et un nouveau test
    toutes les 6 séances. Trop dur : on passe à une version plus facile du geste ; assez fort : à la suivante.
    S.skills : [{ id, at début, k version du geste, m dernier test (null : à faire), n séances depuis ce test, adj réglage du ressenti, aim but, last, hist: [{ id: date, k, v }], done }].

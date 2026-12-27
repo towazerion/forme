@@ -20,7 +20,7 @@ import { shareMonth, shareProfile, shareYear } from './share.ts';
 import { earnedBadges, monthStart, periodStats, sessionRecords, sessionVolume, weekStreak } from './stats.ts';
 import { buzz, closeSheet, ic, openChoices, openStepper, showSheet, toast } from './ui.ts';
 
-/* Forme · social.ts : défis entre amis par lien, comparaison avec un ami, liens et QR codes.
+/* Stedy · social.ts : défis entre amis par lien, comparaison avec un ami, liens et QR codes.
    Aucun serveur, aucun compte. Un défi ou un résumé tient dans un lien (ou un QR code) que l'on envoie soi-même,
    par le moyen de son choix. Le lien ne contient jamais les données brutes (séances, poids, repas, mensurations,
    photos) : seulement le défi et un score, ou un résumé chiffré du profil.
@@ -794,7 +794,7 @@ export const ACTIONS_SOCIAL = {
     UI.incoming = null; closeSheet(); toCh();
     if (!inSess()) render(true); toast(tr('Défi relevé. À toi de jouer !')); buzz([30, 40, 60]);
   },
-  'profile-link': () => openShareLink({ title: tr('Envoyer mon résumé'), url: profileLink(), text: tr('Mon résumé Forme : on compare ?'),
+  'profile-link': () => openShareLink({ title: tr('Envoyer mon résumé'), url: profileLink(), text: tr('Mon résumé Stedy : on compare ?'),
     note: tr('Le lien contient un résumé : nombre de séances, régularité, nombre de records et, si tu le montres, ton niveau de force. Jamais tes charges, ton poids, tes repas ni tes photos.') }),
   'friend-open': (el) => { const f = social().friends.find((x) => x.pid === el.dataset.id); if (f) openCompare(f); },
   'friend-keep': () => { const f = UI.friendView; if (!f) return; keepFriend(f); closeSheet(); render(); toast(tr('{x} fait partie de tes amis', { x: f.n })); },
@@ -804,7 +804,7 @@ export const ACTIONS_SOCIAL = {
   'tpl-share': (el) => {
     const t = S.templates.find((x) => x.id === el.dataset.id);
     if (!t || !t.exercises?.length) return; if (!exRows(t).length) { toast(tr('Cette séance ne se partage pas. Choisis-en une autre.')); return; }
-    openShareLink({ title: tr('Partager cette séance'), url: templateLink(t), text: tr('Ma séance « {n} » sur Forme', { n: tr(madePub(t, madeHid(t), t)) }),
+    openShareLink({ title: tr('Partager cette séance'), url: templateLink(t), text: tr('Ma séance « {n} » sur Stedy', { n: tr(madePub(t, madeHid(t), t)) }),
       note: tr('Le lien contient le nom de la séance et ses exercices (séries, reps, repos), jamais tes charges ni ton historique.') + linkLess([t]) });
   },
   'tpl-accept': (b) => {
@@ -822,7 +822,7 @@ export const ACTIONS_SOCIAL = {
   'prog-share': () => {
     const tpls = shareableProgram();
     if (!tpls.length) return; if (!tpls.some((t) => exRows(t).length)) { toast(tr('Cette séance ne se partage pas. Choisis-en une autre.')); return; }
-    openShareLink({ title: tr('Partager mon programme'), url: programLink(tpls), text: tr('Mon programme sur Forme'),
+    openShareLink({ title: tr('Partager mon programme'), url: programLink(tpls), text: tr('Mon programme sur Stedy'),
       note: tr('Le lien contient les séances de ton programme et leurs exercices (séries, reps, repos), jamais tes charges ni ton historique.') + linkLess(tpls) });
   },
   'link-open': () => { const v = $('#link-in')?.value || ''; if (!v.trim()) { toast(tr('Colle d\'abord le lien reçu')); return; } handleIncoming(v); },

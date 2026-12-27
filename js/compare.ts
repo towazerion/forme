@@ -9,8 +9,8 @@ import { isMinor, profileOf } from './plan.ts';
 import { plusAsk, plusOn } from './plus.ts';
 import { PHOTOS } from './progress.ts';
 import { buzz, closeSheet, ic, showSheet } from './ui.ts';
-/* Forme · compare.ts (v0.10.311) : « Avant / après » (Forme+). Deux photos de progrès l'une sur l'autre, un curseur au doigt ou au clavier.
-   Gratuit : la première et la dernière, côte à côte. Forme+ : le curseur et le choix des dates.
+/* Stedy · compare.ts (v0.10.311) : « Avant / après » (Stedy+). Deux photos de progrès l'une sur l'autre, un curseur au doigt ou au clavier.
+   Gratuit : la première et la dernière, côte à côte. Stedy+ : le curseur et le choix des dates.
    Aucun partage, aucun envoi, aucun commentaire sur le corps : seulement les dates, et le poids si la personne le veut (S.settings.pcHide).
    Le poids ne se montre jamais avant 18 ans, ni enceinte ou après une naissance (ces jours-là comme aujourd'hui). */
 

@@ -10,7 +10,7 @@ import { render } from './render.ts';
 import { startSession } from './session.ts';
 import { buzz, closeSheet, ic, showSheet, toast, undoWord } from './ui.ts';
 
-/* Forme · cycle.ts : cycle menstruel. Suivi des règles, phases estimées, ressenti du jour, signaux de santé,
+/* Stedy · cycle.ts : cycle menstruel. Suivi des règles, phases estimées, ressenti du jour, signaux de santé,
    et ce qu'on en fait pour l'entraînement et l'assiette.
 
    Le parti pris, d'après les études (sources en bas de fichier et dans le README) :
@@ -281,9 +281,9 @@ export function cycleAlerts(k = dk()) {
     // v0.10.275 · autour de 50 ans, ce n'est pas la même histoire : ni « tu ne manges pas assez », ni calories bloquées
     if (nurse) { /* allaitement sans retour des règles : habituel */ }
     else if (since >= CY.amen && age >= 45) out.push({ id: 'peri', tone: 'info', ask, red: deficit && age < 50, title: tr('Pas de règles depuis {n} jours', { n: since }),
-      text: tr('Autour de 50 ans, des règles qui s\'espacent puis s\'arrêtent annoncent le plus souvent la ménopause (51 ans en moyenne). {g}Bouffées de chaleur, sommeil haché, saignements qui reprennent : parles-en à ton médecin, il y a des solutions.', { g: age < 55 ? tr('Une grossesse reste possible : un test lève le doute. ') : '' }) + (deficit && age < 50 ? tr(' Manger trop peu peut aussi les arrêter : en attendant, Forme ne te proposera plus de baisser tes calories.') : '') });
+      text: tr('Autour de 50 ans, des règles qui s\'espacent puis s\'arrêtent annoncent le plus souvent la ménopause (51 ans en moyenne). {g}Bouffées de chaleur, sommeil haché, saignements qui reprennent : parles-en à ton médecin, il y a des solutions.', { g: age < 55 ? tr('Une grossesse reste possible : un test lève le doute. ') : '' }) + (deficit && age < 50 ? tr(' Manger trop peu peut aussi les arrêter : en attendant, Stedy ne te proposera plus de baisser tes calories.') : '') });
     else if (since >= CY.amen) out.push({ id: 'amen', tone: 'warn', ask, title: tr('Pas de règles depuis {n} jours', { n: since }),
-      text: tr('Trois mois sans règles, ça mérite un rendez-vous chez ton médecin ou ta gynécologue. Une cause fréquente chez les sportives : ne pas manger assez pour ce que l\'on dépense (on parle de REDs). Grossesse, stress, thyroïde ou ovaires polykystiques sont d\'autres pistes.') + (deficit ? tr(' En attendant, Forme ne te proposera plus de baisser tes calories.') : '') });
+      text: tr('Trois mois sans règles, ça mérite un rendez-vous chez ton médecin ou ta gynécologue. Une cause fréquente chez les sportives : ne pas manger assez pour ce que l\'on dépense (on parle de REDs). Grossesse, stress, thyroïde ou ovaires polykystiques sont d\'autres pistes.') + (deficit ? tr(' En attendant, Stedy ne te proposera plus de baisser tes calories.') : '') });
     else if (!after && U.n >= 1 && since + 1 > U.len + 7) out.push({ id: 'late', tone: 'info', ask, title: tr('Règles en retard de {n} jours', { n: since - U.len }),
       text: tr('Un retard est fréquent (stress, fatigue, voyage, alimentation, entraînement plus dur). Si une grossesse est possible, un test lève le doute. Au-delà de 3 mois sans règles, parles-en à un médecin.') });
     const recent = cycleLens(P).filter(Boolean).slice(-3), m = recent.length >= 3 ? median(recent) : null;
@@ -394,10 +394,10 @@ export function cycleTrainTip(k = dk()) {
     const T = ['La muscu régulière aide les os, les muscles et le sommeil. Commence léger et monte petit à petit.', 'Ce qui entretient le mieux les os : des charges qui montent au fil des mois, avec un geste bien tenu. Ostéoporose connue ou fracture : demande d\'abord à ton médecin quels mouvements éviter.', 'Bouffées de chaleur pendant l\'effort ? Salle aérée, eau fraîche, tenue légère.'];
     return tr(T[daysBetween('2026-01-01', k) % T.length]);
   }
-  if (c.mode === 'pause' && pauseUnknown(k)) return tr('Plus de trois mois sans règles et sans raison connue : parles-en à un médecin. Mange à ta faim : Forme ne te proposera pas de baisser tes calories.');
+  if (c.mode === 'pause' && pauseUnknown(k)) return tr('Plus de trois mois sans règles et sans raison connue : parles-en à un médecin. Mange à ta faim : Stedy ne te proposera pas de baisser tes calories.');
   if (c.mode === 'pause' && c.why) return tr(c.why === 'nurse' ? 'Allaiter retarde souvent le retour des règles. Elles peuvent revenir sans prévenir : note-les ce jour-là.' : 'Ton programme continue normalement. Un doute sur ton traitement ou sur l\'absence de règles ? Parles-en à ton médecin.');
   if (c.mode === 'pause' && c.post?.loss) return tr('Tes règles peuvent mettre quelques semaines à revenir. Toujours rien 8 semaines après : parles-en à ta sage-femme ou à ton médecin.');
-  if (c.mode === 'pause') return tr('Grossesse ou allaitement : demande à ta sage-femme ou à ton médecin quels efforts sont adaptés. Forme a aussi un mode grossesse et un mode après l\'accouchement, dans les réglages du cycle.');
+  if (c.mode === 'pause') return tr('Grossesse ou allaitement : demande à ta sage-femme ou à ton médecin quels efforts sont adaptés. Stedy a aussi un mode grossesse et un mode après l\'accouchement, dans les réglages du cycle.');
   if (cycleRough(k) && softDay(k)) return tr('Journée difficile notée : la version douce de ta séance retire une série par exercice et garde tes charges. Même 20 minutes comptent.');
   const C = cycleDay(k);
   if (!C) return '';
@@ -565,14 +565,14 @@ export function openCycle() {
 /** Ce que dit la science, en clair, avec les sources. */
 export const CY_LEARN = [
   ['Les phases, en bref', 'Règles (jours 1 à 5 environ), phase folliculaire (les œstrogènes remontent), ovulation vers le milieu du cycle, phase lutéale (la progestérone domine), puis les jours d\'avant les règles. Un cycle dure d\'habitude de 24 à 38 jours, et seule une femme sur huit a vraiment un cycle de 28 jours. L\'ovulation arrive en moyenne 12 à 13 jours avant les règles suivantes, mais ça varie : les dates de l\'app sont des estimations.'],
-  ['Muscu : faut-il s\'entraîner selon sa phase ?', 'Non, d\'après les études actuelles. La plus grande méta-analyse (78 études) ne trouve qu\'une baisse minime et incertaine en tout début de cycle, et conclut qu\'il faut adapter à chaque femme plutôt que suivre des règles générales. Une revue de 2023 ne trouve aucun effet de la phase sur la force ni sur les progrès. Forme garde donc ton programme et s\'adapte à ton ressenti du jour.'],
+  ['Muscu : faut-il s\'entraîner selon sa phase ?', 'Non, d\'après les études actuelles. La plus grande méta-analyse (78 études) ne trouve qu\'une baisse minime et incertaine en tout début de cycle, et conclut qu\'il faut adapter à chaque femme plutôt que suivre des règles générales. Une revue de 2023 ne trouve aucun effet de la phase sur la force ni sur les progrès. Stedy garde donc ton programme et s\'adapte à ton ressenti du jour.'],
   ['Cardio et chaleur', 'En phase lutéale, la température du corps monte d\'environ 0,3 à 0,7 °C. Les performances d\'endurance ne changent pas de façon nette, mais l\'effort peut paraître plus chaud : bois davantage.'],
-  ['Calories et faim', 'Le métabolisme au repos monte un peu en phase lutéale, peu et de façon incertaine. On mange en moyenne environ 170 kcal de plus par jour à cette période. Forme ne change donc pas ton objectif, mais t\'aide à placer des collations qui calent.'],
-  ['La balance', 'La rétention d\'eau culmine autour du premier jour des règles. Une hausse soudaine du poids à ce moment-là n\'est pas du gras : Forme ne te propose pas de baisser tes calories pendant ces jours.'],
+  ['Calories et faim', 'Le métabolisme au repos monte un peu en phase lutéale, peu et de façon incertaine. On mange en moyenne environ 170 kcal de plus par jour à cette période. Stedy ne change donc pas ton objectif, mais t\'aide à placer des collations qui calent.'],
+  ['La balance', 'La rétention d\'eau culmine autour du premier jour des règles. Une hausse soudaine du poids à ce moment-là n\'est pas du gras : Stedy ne te propose pas de baisser tes calories pendant ces jours.'],
   ['Le fer', 'Les règles font perdre du fer, et le manque est fréquent chez les sportives (fatigue, essoufflement). Repère Anses : 11 mg par jour, 16 mg en cas de règles abondantes. Le fer animal passe mieux ; la vitamine C aide le fer végétal. En cas de fatigue durable, une prise de sang (ferritine) le vérifie.'],
   ['Douleurs de règles', 'L\'activité physique réduit la douleur des règles (revue Cochrane, 9 essais). Le gingembre a un petit effet. Une douleur qui t\'empêche de vivre normalement mérite un médecin (l\'endométriose existe et se soigne).'],
   ['Avant les règles', 'Dans un grand essai, 1 200 mg de calcium par jour ont réduit les symptômes d\'avant les règles. Moins de sel, de café et d\'alcool est un conseil courant mais peu étudié. Un moral très bas à chaque fois avant les règles peut être un trouble dysphorique prémenstruel (environ 3 % des femmes) : il se soigne.'],
-  ['Énergie insuffisante (REDs)', 'Ne pas manger assez pour ce qu\'on dépense peut faire disparaître les règles, et fragiliser les os et la santé. Des règles qui s\'arrêtent 3 mois sont un signal d\'alarme : Forme arrête alors de proposer un déficit et t\'invite à consulter.'],
+  ['Énergie insuffisante (REDs)', 'Ne pas manger assez pour ce qu\'on dépense peut faire disparaître les règles, et fragiliser les os et la santé. Des règles qui s\'arrêtent 3 mois sont un signal d\'alarme : Stedy arrête alors de proposer un déficit et t\'invite à consulter.'],
   ['Contraception hormonale', 'Pilule, implant ou stérilet hormonal remplacent le cycle naturel : les phases ne s\'appliquent pas, et les saignements sous pilule ne sont pas de vraies règles. L\'effet sur la performance est minime, semaine de pause comprise.'],
   ['Ménopause', 'C\'est le moment où la muscu compte le plus : charges lourdes et sauts entretiennent os et muscles (dans l\'essai LIFTMOR, la densité osseuse du dos a gagné 2,9 % en 8 mois). Protéines : au moins 1,2 g par kilo. Calcium et vitamine D : à voir avec ton médecin.'],
   ['Idées reçues', '« Cycle syncing » (caler sport et repas sur sa phase) et « seed cycling » (manger des graines selon la phase) : aucune étude sérieuse ne les soutient.'],
@@ -599,7 +599,7 @@ export const CY_SOURCES = [
 ];
 export function openLearn() {
   $('#sheet-title').textContent = tr('Comprendre mon cycle');
-  $('#sheet-body').innerHTML = `<p class="small muted" style="margin:2px 0 8px">${tr('Ce que disent les études, sans le marketing. Forme ne remplace pas un médecin.')}</p>
+  $('#sheet-body').innerHTML = `<p class="small muted" style="margin:2px 0 8px">${tr('Ce que disent les études, sans le marketing. Stedy ne remplace pas un médecin.')}</p>
     ${CY_LEARN.map(([t, p]) => `<details class="cy-learn"><summary>${esc(tr(t))}${ic('chevR', 'chev')}</summary><p>${esc(tr(p))}</p></details>`).join('')}
     <details class="cy-learn"><summary>${tr('Sources')}${ic('chevR', 'chev')}</summary><ul class="cy-src">${CY_SOURCES.map((s) => `<li>${esc(tr(s))}</li>`).join('')}</ul></details>`;
   showSheet();
@@ -622,14 +622,14 @@ export function cycleFoodCard(k = dk()) {
 /** Réglages du cycle (Profil › Réglages). */
 export function cycleSettingsHTML() {
   const c = cyc(), on = cycleOn();
-  return `<p class="small muted" style="margin-bottom:10px">${tr('Forme tient compte de ton cycle pour ta séance du jour et ton assiette, et repère ce qui mérite un médecin.')} ${healthWhere()}</p>
+  return `<p class="small muted" style="margin-bottom:10px">${tr('Stedy tient compte de ton cycle pour ta séance du jour et ton assiette, et repère ce qui mérite un médecin.')} ${healthWhere()}</p>
     <label class="switch-row"><span><b>${tr('Suivre mon cycle')}</b>${on ? '' : `<small>${tr('Désactivé')}</small>`}</span><input type="checkbox" class="switch" data-cycle="on" ${on ? 'checked' : ''}></label>
     ${on && !UI.cyModes ? `<div class="ob-list compact cy-modes"><button class="ob-choice shut" data-action="more" data-k="cyModes" aria-expanded="false"><span class="grow"><b>${tr(CY_MODES[c.mode].name)}</b><small>${tr(c.mode === 'pause' && postLasts() ? 'Traitement, autre raison' : CY_MODES[c.mode].sub)}</small></span><span class="cy-chg">${tr('Changer')}</span></button></div>` : ''}
     ${on ? `${!UI.cyModes ? '' : `<div class="ob-list compact cy-modes">${Object.entries<any>(CY_MODES).map(([k, m]) => `<button class="ob-choice ${c.mode === k ? 'on' : ''}" data-action="cycle-mode" data-v="${k}"><span class="grow"><b>${tr(m.name)}</b><small>${tr(k === 'pause' && postLasts() ? 'Traitement, autre raison' : m.sub)}</small></span>${c.mode === k ? `<span class="ob-tick">${ic('check')}</span>` : ''}</button>`).join('')}</div>`}
       ${c.mode === 'natural' ? `<div class="grid2" style="margin-top:10px">
         <label class="field"><span>${tr('Cycle habituel (jours)')}</span><input type="number" inputmode="numeric" min="15" max="60" data-cycle="len" value="${c.len || CY.len}"></label>
         <label class="field"><span>${tr('Règles (jours)')}</span><input type="number" inputmode="numeric" min="1" max="12" data-cycle="plen" value="${c.plen || CY.plen}"></label></div>
-        <p class="small muted" style="margin-top:6px">${tr('Utilisés tant que moins de 2 cycles sont notés ; ensuite, Forme se base sur tes vrais cycles.')}</p>` : ''}
+        <p class="small muted" style="margin-top:6px">${tr('Utilisés tant que moins de 2 cycles sont notés ; ensuite, Stedy se base sur tes vrais cycles.')}</p>` : ''}
       ${c.mode === 'pause' ? `<div class="section-label">${tr('Pourquoi, en ce moment ?')}</div><div class="chips">${pauseWhys().map(([k, l]) => `<button class="chip ${c.why === k ? 'on' : ''}" aria-pressed="${c.why === k}" data-action="cy-why" data-v="${k}">${tr(l)}</button>`).join('')}</div>` : ''}
       ${mamaSettingsHTML()}
       <div class="grid2" style="margin-top:12px"><button class="tinted" data-action="cycle-open">${tr(mamaOn() ? (pregInfo() ? 'Ma grossesse' : 'Mon suivi') : c.mode === 'meno' ? 'Ménopause' : 'Mon cycle')}</button><button class="tinted" data-action="cycle-learn">${tr('Comprendre')}</button></div>

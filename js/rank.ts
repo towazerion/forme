@@ -275,7 +275,7 @@ export function nextRank(r) {
   return r.t + 1 === ELITE ? 'Élite' : `${RANK_TIERS[r.t + 1].name} III`;
 }
 /* ---------------- Emblèmes (rendus 3D, un par rang) ----------------
-   Blasons ailés en métal avec, au centre, le chevron du logo Forme en gemme. Les ornements se multiplient
+   Blasons ailés en métal avec, au centre, le chevron du logo Stedy en gemme. Les ornements se multiplient
    d'un rang à l'autre (Bronze : une paire de lames · Argent : + aile en V · Or : + couronne · Platine : + lames
    et gemmes · Diamant : + pointe · Élite : + anneau doré). Images de face dans icons/rangs/<rang>.webp,
    et un tour complet (36 vues) dans icons/rangs/tour-<rang>.webp pour l'écran du rang (js/fx.ts).

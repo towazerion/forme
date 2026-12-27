@@ -30,7 +30,7 @@ import { hasSecret } from './sync.ts';
 import { skinName } from './theme.ts';
 import { ic, themeTxt, toast } from './ui.ts';
 
-/* Forme · settings.ts : Réglages.
+/* Stedy · settings.ts : Réglages.
    Module ES : il importe ce qu'il utilise des autres fichiers de js/ (point d'entrée : js/app.ts). */
 
 /* ---------- Réglages (seul endroit où l'on modifie) ---------- */
@@ -71,7 +71,7 @@ VIEWS.settings = () => {
       <div><b>${st.protein} g</b><small>${tr('protéines')}</small></div>
       <div><b>${end ? `${bwN(end.kg)}<i>${BU()}</i>` : '–'}</b><small>${end ? tr('vers le {d}', { d: fmtDate(end.date, { day: 'numeric', month: 'short' }) }) : tr(preg ? 'poids visé' : 'objectif')}</small></div>
     </div>
-    ${unsafe ? `<p class="ob-limit max">${ic('info')}<span><b>${tr('Au-delà de la limite de Forme.')}</b> ${adv.minor ? tr('Avant 18 ans, Forme reste dans la zone conseillée : ton corps grandit encore.') + ' ' : ''}${st.kcal < adv.lo ? tr('Sous {k} kcal par jour, tu perdrais surtout du muscle et de l\'énergie.', { k: nf(adv.lo) }) : tr('Au-delà de {k} kcal par jour, c\'est surtout du gras.', { k: nf(adv.hi) })} ${tr('Pour un objectif aussi poussé, parles-en à un professionnel de santé.')}</span></p>` : ''}
+    ${unsafe ? `<p class="ob-limit max">${ic('info')}<span><b>${tr('Au-delà de la limite de Stedy.')}</b> ${adv.minor ? tr('Avant 18 ans, Stedy reste dans la zone conseillée : ton corps grandit encore.') + ' ' : ''}${st.kcal < adv.lo ? tr('Sous {k} kcal par jour, tu perdrais surtout du muscle et de l\'énergie.', { k: nf(adv.lo) }) : tr('Au-delà de {k} kcal par jour, c\'est surtout du gras.', { k: nf(adv.hi) })} ${tr('Pour un objectif aussi poussé, parles-en à un professionnel de santé.')}</span></p>` : ''}
     ${mk != null ? `<div class="note info plan-why">${preg ? tr('Grossesse : ce que tu dépenses, plus le supplément de ton trimestre. Pas de perte de poids ni de poids visé : ton objectif reprendra ensuite.') : postInfo()?.breast ? (postInfo().stage === 'done' || (postInfo().wk >= 8 && postInfo().ok)) ? tr(G.dir < 0 ? 'Allaitement : ce que tu dépenses, plus l\'énergie du lait, moins un peu pour une perte de poids lente.' : 'Allaitement : ce que tu dépenses, plus l\'énergie du lait.') : tr('Allaitement : ce que tu dépenses, plus l\'énergie du lait. Une perte de poids lente sera possible après 8 semaines et le feu vert postnatal.') : tr((postInfo() as any)?.loss ? 'Pour l\'instant, tu manges de quoi garder ton poids : la récupération d\'abord.' : 'Après l\'accouchement : tu manges de quoi garder ton poids. La perte de poids attend 8 semaines et le feu vert postnatal.')}</div>` : ''}
     ${recompChoiceHTML(adv, 'plan-bulk')}
     ${adv ? `<div class="note ${off ? 'warn' : 'info'} plan-why">${off ? `<b>${tr('Calcul conseillé : {k} kcal', { k: nf(adv.kcal) })}</b> ${tr('({d} par rapport à ton objectif actuel).', { d: `${adv.kcal > st.kcal ? '+' : '−'}${nf(Math.abs(adv.kcal - st.kcal))}` })} ` : ''}${tuned ? `<b>${tr('Ajusté d\'après ta balance.')}</b> ${tr('Le calcul de départ donnait {k} kcal.', { k: nf(adv.kcal) })} ` : ''}${esc(kcalWhy(off || tuned ? adv : { ...adv, kcal: st.kcal }, G))}</div>${vs ? `<p class="note info plan-why plan-vs">${vs}</p>` : ''}
@@ -118,7 +118,7 @@ VIEWS.settings = () => {
   const me = myPublicCard();
   const nSess = S.sessions.length, bDone = BADGES.filter(badgeDone).length;
   const inRot = S.templates.filter((t) => t.rotation), mainT = inRot.length ? inRot : S.templates.filter((t) => !t.emergency), quick = S.templates.filter((t) => t.emergency && !t.rotation), offT = inRot.length ? S.templates.filter((t) => !t.rotation && !t.emergency) : [];   // v0.10.278 : mon programme d'abord, le reste replié
-  const member = plusState() === 'paid';   // v0.10.322 : abonné, la carte Forme+ sert moins : tout en bas
+  const member = plusState() === 'paid';   // v0.10.322 : abonné, la carte Stedy+ sert moins : tout en bas
   const tool = (a: string, i: string, t: string, on = true) => (on ? `<button class="tinted" data-action="${a}">${ic(i)}<span>${tr(t)}</span></button>` : '');
   const tplRow = (t) => `<button class="ex-row" data-action="edit-tpl" data-id="${t.id}"><span class="grow"><b>${t.emergency ? ic('zap', 'zap') : ''}${esc(tr(t.name))}</b><br>
       <span class="small muted">${t.cardio ? `cardio · ${stageLabel(t.cardio)} · ${tplDuration(t)} min` : t.exercises.length ? tr(pl(t.exercises.length) ? '{n} exercices' : '{n} exercice', { n: t.exercises.length }) : tr('à construire')}${t.emergency ? ` · ${tr('pour les jours pressés')}` : ''}</span>
@@ -170,7 +170,7 @@ VIEWS.settings = () => {
   <div class="card list set-groups">
     <div class="set-g"><button class="set-h" data-action="learn-list">${ic('bulb')}<span class="grow"><b>${tr('Comprendre')}</b><small>${tr('Séries, repos, protéines, sommeil : {n} fiches courtes et sourcées', { n: FICHES_N })}</small></span>${ic('chevR', 'chev')}</button></div>
     ${group('help', 'info', 'Aide et contact', tr('Questions fréquentes · nous écrire'), helpHTML())}
-    <div class="set-g"><button class="set-h" data-action="news-open">${ic('zap')}<span class="grow"><b>${tr('Quoi de neuf')}</b><small>Forme v${APP_VERSION}</small></span>${ic('chevR', 'chev')}</button></div>
+    <div class="set-g"><button class="set-h" data-action="news-open">${ic('zap')}<span class="grow"><b>${tr('Quoi de neuf')}</b><small>Stedy v${APP_VERSION}</small></span>${ic('chevR', 'chev')}</button></div>
   </div>
   ${member ? plusRowHTML() : ''}
   <input type="file" id="import-file" accept="application/json,.json" hidden>`;
@@ -251,9 +251,9 @@ export function remindIcs(cfg, link = '', now = new Date()) {
       'BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${title}`, 'TRIGGER:PT0M', 'END:VALARM', 'END:VEVENT'];
   };
   const weigh = cfg.weigh === 'daily' ? [0, 1, 2, 3, 4, 5, 6] : cfg.weigh === 'weekly' ? [1] : [];
-  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Forme//Rappels//FR', 'CALSCALE:GREGORIAN',
-    ...event('seance', tr('Séance Forme'), tr('Ta séance est prête : ouvre Forme.'), cfg.days, cfg.time, 60),
-    ...event('pesee', tr('Pesée du matin'), tr('À jeun. Note ton poids dans Forme.'), weigh, '07:30', 5),
+  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Stedy//Rappels//FR', 'CALSCALE:GREGORIAN',
+    ...event('seance', tr('Séance Stedy'), tr('Ta séance est prête : ouvre Stedy.'), cfg.days, cfg.time, 60),
+    ...event('pesee', tr('Pesée du matin'), tr('À jeun. Note ton poids dans Stedy.'), weigh, '07:30', 5),
     // v0.10.162 : lignes longues pliées (norme des agendas : 75 octets au plus, suite précédée d'un espace)
     'END:VCALENDAR'].map((l) => (l.length > 60 ? l.match(/.{1,60}/gu).join('\r\n ') : l)).join('\r\n') + '\r\n';
 }
@@ -261,7 +261,7 @@ export function downloadReminders() {
   const cfg = remindCfg(), days = myDays() || [];   // seulement les jours choisis
   if (!days.length && !cfg.weigh) { toast(tr('Choisis au moins un jour')); return; }
   const blob = new Blob([remindIcs({ ...cfg, days }, appUrl())], { type: 'text/calendar;charset=utf-8' }), a = document.createElement('a');
-  a.href = URL.createObjectURL(blob); a.download = 'forme-rappels.ics'; a.click();
+  a.href = URL.createObjectURL(blob); a.download = 'stedy-rappels.ics'; a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   (cfg as any).sent = true; (cfg as any).sentDays = days.join(); (cfg as any).sentKey = remindKey(); save(); render();
   toast(tr('Ouvre le fichier : ton agenda ajoute les rappels'));
@@ -336,10 +336,10 @@ function stageHTML() {
    d'utilisation, où se trouve le contact. Pour un problème, la version et l'appareil sont copiés d'abord
    (jamais de données de santé, de poids ni de charges). */
 export const FAQ: [string, string][] = [
-  ['Comment sont calculées mes calories ?', 'Forme estime ce que tu dépenses : ton corps au repos, ta journée et tes séances. Puis elle ajoute un peu pour prendre du muscle, ou retire un peu pour perdre du gras. Le détail est dans Profil › Mon objectif.'],
-  ['Mes calories changent-elles toutes seules ?', 'Non, rien ne change sans ton appui. Si tu manges trop peu ou si tu perds trop vite, Forme te prévient. Avec Forme+, le coach te propose aussi un nouvel objectif d\'après ta balance.'],
-  ['Pourquoi la charge proposée a-t-elle changé ?', 'Si c\'est trop dur, elle reste ou baisse. Après une coupure de 10 jours ou plus, tu reprends un peu plus léger, puis tu remontes (ça se coupe dans Réglages, « Pendant la séance »). Quand tu réussis tout, le coach de Forme+ la monte pour toi. Sans Forme+, c\'est toi qui la montes : touche-la pendant la séance.'],
-  ['Je ne suis pas à la salle aujourd\'hui', 'Avec Forme+ : Accueil › « Autre séance » › « Chez moi, en voyage ». Dis ce que tu as sous la main, l\'app remplace ce qui n\'est pas faisable. Sans Forme+ : les circuits guidés gratuits se font partout, sans matériel.'],
+  ['Comment sont calculées mes calories ?', 'Stedy estime ce que tu dépenses : ton corps au repos, ta journée et tes séances. Puis elle ajoute un peu pour prendre du muscle, ou retire un peu pour perdre du gras. Le détail est dans Profil › Mon objectif.'],
+  ['Mes calories changent-elles toutes seules ?', 'Non, rien ne change sans ton appui. Si tu manges trop peu ou si tu perds trop vite, Stedy te prévient. Avec Stedy+, le coach te propose aussi un nouvel objectif d\'après ta balance.'],
+  ['Pourquoi la charge proposée a-t-elle changé ?', 'Si c\'est trop dur, elle reste ou baisse. Après une coupure de 10 jours ou plus, tu reprends un peu plus léger, puis tu remontes (ça se coupe dans Réglages, « Pendant la séance »). Quand tu réussis tout, le coach de Stedy+ la monte pour toi. Sans Stedy+, c\'est toi qui la montes : touche-la pendant la séance.'],
+  ['Je ne suis pas à la salle aujourd\'hui', 'Avec Stedy+ : Accueil › « Autre séance » › « Chez moi, en voyage ». Dis ce que tu as sous la main, l\'app remplace ce qui n\'est pas faisable. Sans Stedy+ : les circuits guidés gratuits se font partout, sans matériel.'],
   ['Je manque de temps pendant une séance', 'Touche « encore … min » en haut de la séance, puis choisis le temps que tu as. L\'app garde les exercices importants avec moins de séries. La séance compte, et tes charges ne baissent pas.'],
   ['Ma machine n\'a pas la charge proposée', 'Pendant la séance, touche « crans » sous la charge et dis de combien en combien va ta machine. L\'app ne proposera plus que des charges qui existent.'],
   ['Pourquoi l\'accueil dit « repos » ?', 'Tes muscles n\'ont pas fini de récupérer, ou ta semaine est complète. Tu peux t\'entraîner quand même. Pour choisir tes jours : « Mes jours », sous la carte de repos.'],
@@ -350,11 +350,11 @@ export const FAQ: [string, string][] = [
   ['Mon niveau de force a baissé', 'Il se calcule sur tes 3 derniers mois, il peut donc baisser après une coupure. Blessure, maladie ou vacances : mets ta série en pause depuis « Pas au top, ou pas le temps ? ».'],
   ['Je viens de Strong ou Hevy', 'Exporte ton historique en CSV depuis l\'autre appli, puis dans Profil › Réglages › Données (ou Compte et données) : « Importer depuis Strong ou Hevy ». Tout se passe sur ton téléphone, rien n\'est envoyé.'],
   ['Partager mon programme avec un ami', 'Dans Profil › Mon programme : « Partager mon programme », ou « Partager » en ouvrant une de tes séances. Le lien contient les exercices, séries, reps et repos, jamais tes charges ni ton historique. Ton ami choisit d\'en faire son programme ou de juste ajouter les séances.'],
-  ['Passer Forme en anglais', 'Profil › Réglages › Affichage et unités › Langue. Tes propres noms de séances et tes notes restent comme tu les as écrits.'],
-  ['Installer Forme sur mon téléphone', 'Dans le menu du navigateur : « Ajouter à l\'écran d\'accueil » (Safari : bouton Partager). Forme s\'ouvre alors comme une app, même hors ligne. Sur iPhone, l\'app installée repart de zéro : crée ton compte ou exporte un fichier avant, pour y retrouver tes données.'],
+  ['Passer Stedy en anglais', 'Profil › Réglages › Affichage et unités › Langue. Tes propres noms de séances et tes notes restent comme tu les as écrits.'],
+  ['Installer Stedy sur mon téléphone', 'Dans le menu du navigateur : « Ajouter à l\'écran d\'accueil » (Safari : bouton Partager). Stedy s\'ouvre alors comme une app, même hors ligne. Sur iPhone, l\'app installée repart de zéro : crée ton compte ou exporte un fichier avant, pour y retrouver tes données.'],
 ];
 /** Infos utiles pour un signalement : version et appareil, rien de personnel. */
-export const bugInfo = () => `Forme v${APP_VERSION} · ${typeof navigator !== 'undefined' ? navigator.userAgent : ''}`;
+export const bugInfo = () => `Stedy v${APP_VERSION} · ${typeof navigator !== 'undefined' ? navigator.userAgent : ''}`;
 export function helpHTML() {
   return `<div class="faq">${FAQ.map(([q, a]) => `<details><summary><span class="grow">${esc(tr(q))}</span>${ic('chevR', 'chev')}</summary><p>${esc(tr(a))}</p></details>`).join('')}</div>
     <div class="help-acts"><button class="tinted block" data-action="help-contact" data-k="write">${ic('chat')}${tr('Nous écrire')}</button><button class="tinted block" data-action="help-contact" data-k="bug">${ic('flag')}${tr('Signaler un problème')}</button></div>

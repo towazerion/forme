@@ -11,7 +11,7 @@ import { render } from './render.ts';
 import { streak } from './session.ts';
 import { logSkill, runOf, skillBlocks, startSkill } from './skills.ts';
 import { buzz, closeSheet, openChoices, toast } from './ui.ts';
-/* Forme · flowback.ts (v0.10.288) : un circuit, une routine de mobilité ou un défi laissé en route (app fermée, téléphone éteint).
+/* Stedy · flowback.ts (v0.10.288) : un circuit, une routine de mobilité ou un défi laissé en route (app fermée, téléphone éteint).
    À la réouverture, on demande une fois ou deux : reprendre, noter ce qui est fait, ou ne rien garder. La trace vient de js/flow.ts.
    Module ES : il importe ce qu'il utilise des autres fichiers de js/ (point d'entrée : js/app.ts). */
 

@@ -1,4 +1,4 @@
-/* Forme · merge.ts : réunir les données de ce téléphone et celles du compte, sans rien perdre ni ressusciter.
+/* Stedy · merge.ts : réunir les données de ce téléphone et celles du compte, sans rien perdre ni ressusciter.
 
    Fusion « à trois » : on compare ce téléphone (local) et le compte (remote) à leur dernier état commun (base,
    celui de la dernière synchronisation réussie). Pour chaque donnée :
@@ -84,12 +84,12 @@ export function listKey(path: string, ...lists: any[][]): string | null {
   return null;
 }
 
-/** Forme+ de deux appareils (voir merge3). */
+/** Stedy+ de deux appareils (voir merge3). */
 export function plusOf(base: any, l: any, r: any) {
   const m = base !== undefined && same(base, l) ? r : base !== undefined && same(base, r) ? l : (r.at || 0) > (l.at || 0) ? r : l, t = [l.trial, r.trial].filter(Boolean).sort()[0];
   return t && m.trial !== t ? { ...m, trial: t } : m;
 }
-/** v0.10.320 · Pleins écrans de Forme+ déjà montrés : ce que l'un des deux appareils a montré l'a été. Rien ne s'enlève. La fin de l'essai garde le jour le plus RÉCENT : l'invitation suivante attend un mois après le dernier écran vu, sur n'importe lequel des deux. */
+/** v0.10.320 · Pleins écrans de Stedy+ déjà montrés : ce que l'un des deux appareils a montré l'a été. Rien ne s'enlève. La fin de l'essai garde le jour le plus RÉCENT : l'invitation suivante attend un mois après le dernier écran vu, sur n'importe lequel des deux. */
 export function popOf(l: any, r: any) {
   const one = (k: string, i: number) => { const d = [l?.[k], r?.[k]].filter(Boolean).sort().at(i); return d ? { [k]: d } : {}; }, up = [...new Set([...(l?.up || []), ...(r?.up || [])])].sort();
   return l || r ? { ...one('hi', 0), ...one('end', -1), ...(up.length ? { up } : {}), ...one('me', -1) } : undefined;
@@ -99,7 +99,7 @@ export function merge3(base, local, remote, prefer: Side = 'local', path = '') {
   if (same(local, remote)) return local;
   // le programme, sans passé commun (première synchronisation) : on n'en mélange pas deux, on en garde un
   if (base === undefined && WHOLE_WITHOUT_BASE.includes(path)) return prefer === 'local' ? local : remote;
-  // v0.10.311 : Forme+ se prend en entier, le dernier changement des deux appareils (actif d'un côté, arrêté de l'autre)
+  // v0.10.311 : Stedy+ se prend en entier, le dernier changement des deux appareils (actif d'un côté, arrêté de l'autre)
   // sauf si un seul des deux a changé : c'est lui, même quand l'horloge de l'autre avance (un arrêt était défait à la synchro suivante)
   // v0.10.315 : l'essai offert a commencé le jour le plus ancien des deux (un deuxième téléphone, ou une ancienne version qui l'a oublié, n'en redonne pas un)
   if (path === 'settings.plus' && isObj(local) && isObj(remote)) return plusOf(base, local, remote);

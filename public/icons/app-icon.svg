@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
-  <!-- Icône de Forme : Lumi en pixel art (32×32) sur un fond clair dépoli aux lueurs Aurore -->
+  <!-- Icône de Stedy : Lumi en pixel art (32×32) sur un fond clair dépoli aux lueurs Aurore -->
   <defs>
     <filter id="blur" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="110"/></filter>
     <filter id="frost" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="30"/></filter>

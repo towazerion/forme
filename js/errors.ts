@@ -1,6 +1,6 @@
 import { cloudFetch, cloudOn } from './cloud.ts';
 import { APP_VERSION, S, UI } from './core.ts';
-/* Forme · errors.ts : quand l'app plante sur un téléphone, on l'apprend (sinon personne ne le saurait).
+/* Stedy · errors.ts : quand l'app plante sur un téléphone, on l'apprend (sinon personne ne le saurait).
    · Seulement les erreurs que l'app n'a pas prévues (window « error » et « unhandledrejection ») ; pas les coupures
      de réseau, ni les erreurs d'extensions du navigateur.
    · Envoyé : version, écran, message, pile d'appels (noms de fichiers et lignes), type d'appareil (« Android 14 · Chrome »).

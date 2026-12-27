@@ -1,4 +1,4 @@
-/* Forme · ean.ts : lecture d'un code-barres de produit (EAN-13, EAN-8, UPC-A) sans l'aide du navigateur.
+/* Stedy · ean.ts : lecture d'un code-barres de produit (EAN-13, EAN-8, UPC-A) sans l'aide du navigateur.
    v0.10.201 · Safari (iPhone), Firefox et beaucoup d'ordinateurs n'ont pas BarcodeDetector : le scanner y était inutilisable.
    L'image est coupée par des lignes, dans plusieurs sens ; chaque ligne devient une suite de barres et d'espaces, comparée aux
    dessins des chiffres. Tout se passe sur le téléphone. Un code n'est rendu que si sa clé de contrôle est juste et qu'au moins

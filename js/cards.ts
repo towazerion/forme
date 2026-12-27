@@ -14,7 +14,7 @@ import { appUrl, chGoal, chVal, challengeLink, challengeState, openShareLink, my
 import { sessionSets, sessionVolume } from './stats.ts';
 import { ic, showSheet, toast } from './ui.ts';
 
-/* Forme · cards.ts : les cartes à partager (séance, défi, moments de fierté) : sur ta photo (chiffres ou bandeau,
+/* Stedy · cards.ts : les cartes à partager (séance, défi, moments de fierté) : sur ta photo (chiffres ou bandeau,
    9:16 ou 4:5), story, carré, ou sticker transparent (séance). Style de l'app : nuit, aurore aux couleurs des muscles, objet en verre,
    panneaux en verre dépoli, logo. Un QR code et le lien d'invitation en bas (désactivables).
    Rien ne part tant que l'utilisateur ne choisit pas lui-même où partager ; la photo reste sur le téléphone. */
@@ -82,7 +82,7 @@ function frost(c, g, x, y, w, h, r, tint = 0.08) {
 async function brand(g, x, y, s = 76) {
   const L = await logoImage();
   if (L) { g.save(); roundRect(g, x, y, s, s, s * 0.27); g.clip(); g.drawImage(L, x, y, s, s); g.restore(); }
-  g.fillStyle = '#fff'; g.font = F(800, Math.round(s * 0.56)); g.fillText('Forme', x + (L ? s + 18 : 0), y + s * 0.7);
+  g.fillStyle = '#fff'; g.font = F(800, Math.round(s * 0.56)); g.fillText('Stedy', x + (L ? s + 18 : 0), y + s * 0.7);
 }
 /** Pastille en verre (date, objectif…), alignée à droite sur x. */
 function pillRight(c, g, xr, y, txt, h = 64) {
@@ -140,8 +140,8 @@ function chips(c, g, x, y, h, items, maxW) {
 /** Pied de carte : QR code + invitation, dans un panneau. Sans lien : la signature seule. */
 function inviteFoot(c, g, x, y, w, h, link) {
   if (!link) {
-    g.fillStyle = 'rgba(255,255,255,.9)'; g.font = F(800, 40); g.fillText('Forme', x, y + h - 30);
-    const fw = g.measureText('Forme').width; g.fillStyle = 'rgba(255,255,255,.55)'; g.font = F(600, 28); g.fillText(tr('· ton coach de salle'), x + fw + 14, y + h - 32);
+    g.fillStyle = 'rgba(255,255,255,.9)'; g.font = F(800, 40); g.fillText('Stedy', x, y + h - 30);
+    const fw = g.measureText('Stedy').width; g.fillStyle = 'rgba(255,255,255,.55)'; g.font = F(600, 28); g.fillText(tr('· ton coach de salle'), x + fw + 14, y + h - 32);
     return;
   }
   frost(c, g, x, y, w, h, 40, 0.1);
@@ -162,7 +162,7 @@ function cover(g, W, H, img) {
   if (img) { const k = Math.max(W / img.width, H / img.height), w = img.width * k, h = img.height * k; g.drawImage(img, (W - w) / 2, (H - h) / 2, w, h); }
   const top = g.createLinearGradient(0, 0, 0, 260); top.addColorStop(0, 'rgba(0,0,0,.38)'); top.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = top; g.fillRect(0, 0, W, 260);
 }
-/** Lien en petit, sans panneau : « Rejoins-moi sur Forme · forme… ». */
+/** Lien en petit, sans panneau : « Rejoins-moi sur Stedy · forme… ». */
 function linkLine(g, x, y, w, link) {
   if (!link) return;
   g.fillStyle = 'rgba(255,255,255,.8)'; g.font = F(650, 28); g.fillText(fitText(g, `${link.title} · ${link.small}`, w), x, y);
@@ -223,9 +223,9 @@ async function drawSticker(c, g, W, H, m) {
   g.save(); g.shadowColor = 'rgba(0,0,0,.5)'; g.shadowBlur = 22; g.textAlign = 'center';
   let y = 150 + (3 - stats.length) * 90;
   const L = await logoImage(), s = 64;
-  g.font = F(800, 40); const bw = (L ? s + 16 : 0) + g.measureText('Forme').width, bx = cx - bw / 2;
+  g.font = F(800, 40); const bw = (L ? s + 16 : 0) + g.measureText('Stedy').width, bx = cx - bw / 2;
   if (L) { g.save(); g.shadowBlur = 0; roundRect(g, bx, y - 50, s, s, 18); g.clip(); g.drawImage(L, bx, y - 50, s, s); g.restore(); }
-  g.textAlign = 'left'; g.fillStyle = '#fff'; g.fillText('Forme', bx + (L ? s + 16 : 0), y - 4); g.textAlign = 'center';
+  g.textAlign = 'left'; g.fillStyle = '#fff'; g.fillText('Stedy', bx + (L ? s + 16 : 0), y - 4); g.textAlign = 'center';
   y += 100;
   g.font = F(800, 56); g.fillText(fitText(g, m.title, W - 160), cx, y);
   y += 60;
@@ -289,8 +289,8 @@ export async function drawCard(fmt, m, photo = null, o: any = {}) {
 export function myInvite() {
   const code = cloudUser() ? cloudState().profile?.code : '';
   const name = (S.settings.name || '').trim();
-  if (code) return { url: inviteLink(code), title: name ? tr('Rejoins {x} sur Forme', { x: name }) : tr('Rejoins-moi sur Forme'), sub: tr('Scanne pour t\'entraîner avec moi'), small: `${shortUrl(appUrl())} · ${tr('code {c}', { c: code })}` };
-  return { url: appUrl(), title: tr('Essaie Forme'), sub: tr('Ton coach de salle'), small: shortUrl(appUrl()) };
+  if (code) return { url: inviteLink(code), title: name ? tr('Rejoins {x} sur Stedy', { x: name }) : tr('Rejoins-moi sur Stedy'), sub: tr('Scanne pour t\'entraîner avec moi'), small: `${shortUrl(appUrl())} · ${tr('code {c}', { c: code })}` };
+  return { url: appUrl(), title: tr('Essaie Stedy'), sub: tr('Ton coach de salle'), small: shortUrl(appUrl()) };
 }
 // v0.9.85 · sur une photo, pas de QR par défaut : la photo d'abord
 const photoFmt = (f = CARD.fmt) => f === 'photo' || f === 'sticker';
@@ -417,7 +417,7 @@ function linkFor() {
   if (CARD.kind === 'challenge' && CARD.ref.clubCode) return { url: clubLink(CARD.ref.clubCode), title: tr('Rejoins le club'), sub: tr('{x} t\'invite dans « {c} »', { x: myShown(), c: CARD.ref.clubName }), small: `${shortUrl(appUrl())} · ${tr('code {c}', { c: CARD.ref.clubCode })}` };
   if (CARD.kind === 'challenge' && !CARD.ref.guild) {
     const u = challengeLink(CARD.ref);
-    return { url: u, title: tr('Rejoins le défi'), sub: tr('{x} te lance le défi sur Forme', { x: myShown() }), small: shortUrl(appUrl()) };
+    return { url: u, title: tr('Rejoins le défi'), sub: tr('{x} te lance le défi sur Stedy', { x: myShown() }), small: shortUrl(appUrl()) };
   }
   return myInvite();
 }
@@ -442,7 +442,7 @@ function cardSheet() {
     <div class="share-acts"></div>
     <div class="share-opts">
       ${CARD.kind === 'session' && !CARD.ref.cardio ? sw('kg', kgOn(), tr('Montrer les charges'), tr('Tonnage et kilos sur l\'image')) : ''}
-      ${sw('link', linkOn(), tr(chal ? 'Lien du défi' : 'Lien d\'invitation'), tr(photoFmt() ? 'Une ligne discrète en bas de l\'image' : chal ? 'Un QR code pour rejoindre le défi en un geste' : inv.url.includes('#f=') ? 'Qui le scanne rejoint tes amis après son inscription' : 'Un QR code vers Forme'))}
+      ${sw('link', linkOn(), tr(chal ? 'Lien du défi' : 'Lien d\'invitation'), tr(photoFmt() ? 'Une ligne discrète en bas de l\'image' : chal ? 'Un QR code pour rejoindre le défi en un geste' : inv.url.includes('#f=') ? 'Qui le scanne rejoint tes amis après son inscription' : 'Un QR code vers Stedy'))}
       <p class="small muted" style="margin:10px 2px 0">${tr('La photo reste sur ton téléphone. Jamais ton poids, tes repas ni ton cycle.')}</p>
     </div>`;
   makeCard();
@@ -461,10 +461,10 @@ async function makeCard() {
   if (n !== CARD.n || !$('.share-stage')) return;   // un autre format a été choisi entre-temps
   stage.classList.remove('busy');
   if (!blob) { stage.innerHTML = `<p class="empty">${tr('Image impossible à créer sur cet appareil.')}</p>`; return; }
-  const file = `forme-${CARD.kind}-${slug(CARD.title || 'carte')}-${CARD.fmt === 'photo' ? `${CARD.style}-${CARD.ratio}` : CARD.fmt}.png`;
+  const file = `stedy-${CARD.kind}-${slug(CARD.title || 'carte')}-${CARD.fmt === 'photo' ? `${CARD.style}-${CARD.ratio}` : CARD.fmt}.png`;
   if (SHARE.url) URL.revokeObjectURL(SHARE.url);
   const link = linkFor();
-  Object.assign(SHARE, { blob, url: URL.createObjectURL(blob), name: file, text: `${CARD.kind === 'challenge' ? tr('{x} te lance un défi sur Forme', { x: myShown() }) : tr('Avec Forme 💪')}${link ? ` ${link.url}` : ''}` });
+  Object.assign(SHARE, { blob, url: URL.createObjectURL(blob), name: file, text: `${CARD.kind === 'challenge' ? tr('{x} te lance un défi sur Stedy', { x: myShown() }) : tr('Avec Stedy 💪')}${link ? ` ${link.url}` : ''}` });
   stage.innerHTML = `<img class="share-preview" src="${SHARE.url}" alt="${esc(tr(CARD.title))}">`;
   const canShare = !!navigator.canShare?.({ files: [new File([blob], file, { type: 'image/png' })] });
   const canCopy = CARD.fmt === 'sticker' && typeof ClipboardItem !== 'undefined' && !!navigator.clipboard?.write;

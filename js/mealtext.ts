@@ -9,7 +9,7 @@ import { addMeals, openMealSheet } from './nutrition.ts';
 import { plusAsk, plusOn, plusQuiet } from './plus.ts';
 import { isMinor, profileOf } from './plan.ts';
 import { buzz, closeSheet, ic } from './ui.ts';
-/* Forme · mealtext.ts (v0.10.223, réécrit en v0.10.225) : écrire (ou dicter) son repas en une phrase dans le champ de recherche :
+/* Stedy · mealtext.ts (v0.10.223, réécrit en v0.10.225) : écrire (ou dicter) son repas en une phrase dans le champ de recherche :
    « 200 g de poulet, 150 g de riz et 1 banane ». Tout se calcule sur le téléphone avec la table des aliments : ni réseau, ni IA.
    1. la phrase est mise au propre (nombres en chiffres, débuts de phrase retirés) ; 2. coupée en aliments ; 3. chaque morceau donne une
    quantité, une unité et des mots ; 4. les mots choisissent l'aliment : ce qu'on note d'habitude, le sens courant (js/mealwords.ts), la table.
@@ -514,7 +514,7 @@ export function mealTextHTML(q: string, alone = false): string {
   const seen: Record<string, number> = {}, key = new Map(parseMeal(q, alone).map((x) => { const n = (seen[x.said] = (Object.hasOwn(seen, x.said) ? seen[x.said] : 0) + 1); return [x, n > 1 ? `${x.said} (${n})` : x.said] as const; }));
   const off = UI.mt?.off || [], L = [...key.keys()].filter((x) => !off.includes(key.get(x)!)); if (!L.length) { UI.mt = null; return ''; }
   const alt = UI.mt?.alt || {}, P = L.map((it) => pickOf(it, alt[key.get(it)!] || 0)), ok = P.filter(Boolean), k = ok.reduce((s, x) => s + x.kcal, 0);
-  // v0.10.315 · deux aliments nommés ou plus, sans Forme+ : chacun s'ajoute d'un + ; tout d'un coup, c'est Forme+
+  // v0.10.315 · deux aliments nommés ou plus, sans Stedy+ : chacun s'ajoute d'un + ; tout d'un coup, c'est Stedy+
   if (!plusOn() && manyFoods(q, L)) return linesHTML(q, L, P, key, alt, off);
   UI.mt = { q, alt, off, list: ok };
   return `<div class="mt"><div class="section-label">${tr('Ton repas')}</div>
@@ -527,7 +527,7 @@ export function mealTextHTML(q: string, alone = false): string {
 const sub = (it: Item, x: any) => `${it.near ? `${tr('le plus proche de « {x} »', { x: esc(it.said) })} · ` : ''}${dec(x.g)} ${x.u}${U() === 'lb' && x.u === 'g' && x.g >= 15 ? ` (${dec(Math.round(x.g / 2.835) / 10)} oz)` : ''}${x.usual ? ` (${tr('portion habituelle')})` : ''} · ${x.kcal} kcal · ${tr('{n} g prot.', { n: Math.round(x.p) })}`;
 /** Déjà ajouté d'un + et toujours dans l'assiette ? « Retirer » le rend à la liste ; une nouvelle feuille repart de zéro. */
 const doneOf = (w: string) => { const d = UI.mt?.done?.[w]; return d && UI.tray?.adds.some((a) => a.ids === d.ids) ? d : null; };
-/** Le même repas sans Forme+ : rien n'est caché, chaque aliment reconnu a son +. */
+/** Le même repas sans Stedy+ : rien n'est caché, chaque aliment reconnu a son +. */
 function linesHTML(q: string, L: Item[], P: any[], key: Map<Item, string>, alt: any, off: string[]): string {
   const W = L.map((it) => `${key.get(it)}|${it.q}|${it.unit}`), D = W.map(doneOf), one = Object.fromEntries(W.map((w, i) => [w, P[i]]).filter(([, x]) => x)), left = P.filter((x, i) => x && !D[i]), k = left.reduce((s, x) => s + x.kcal, 0);
   UI.mt = { q, alt, off, done: UI.mt?.done, one, list: left, many: true };
@@ -558,7 +558,7 @@ export const ACTIONS_MT: Record<string, (el: any) => any> = {
     const T = UI.tray, slot = UI.mealSlot, day = T?.day || '', A = m.list.map(({ usual, ...x }) => ({ ...x, m: 'g' }));   // lu avant l'offre, qui ferme la feuille
     const go = () => {
       UI.mt = null;
-      if (T && UI.tray !== T) { UI.tray = T; UI.mealSlot = slot; openMealSheet(); }   // Forme+ activé d'ici : la feuille revient, avec son assiette, son jour et son moment
+      if (T && UI.tray !== T) { UI.tray = T; UI.mealSlot = slot; openMealSheet(); }   // Stedy+ activé d'ici : la feuille revient, avec son assiette, son jour et son moment
       const q: any = $('#meal-q'), l = $('#meal-list');
       // v0.10.257 : comme le « + », la feuille reste ouverte pour le café ou le dessert ; « Retirer » et « Terminé » apparaissent en bas
       if (q && l && $('#meal-tray')) { q.value = ''; trayAdd(A, '', A.length > 1 ? tr('{n} aliments', { n: A.length }) : ''); l.innerHTML = mealListHTML(); l.scrollTop = 0; return; }

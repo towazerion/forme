@@ -10,7 +10,7 @@ import { emblem } from './rank.ts';
 import { render, PAGES } from './render.ts';
 import { feedNums } from './social.ts';
 import { closeSheet, ic, showSheet, toast } from './ui.ts';
-/* Forme · public.ts : le fil public, préparé en v0.9.49, ouvert en v0.9.51 (CLOUD.publicFeed ; faux = tout disparaît).
+/* Stedy · public.ts : le fil public, préparé en v0.9.49, ouvert en v0.9.51 (CLOUD.publicFeed ; faux = tout disparaît).
    Décisions du 14 décembre 2026 (doc interne du social, « Fil public ») :
    - profil public réservé aux 18 ans et plus (âge du profil de l'app), coupé par défaut, avec un nom public (@pseudo) ;
    - on s'abonne sans accord ; l'amitié reste à double accord ;
@@ -18,7 +18,7 @@ import { closeSheet, ic, showSheet, toast } from './ui.ts';
    - jamais de charges, de poids, de repas ni de cycle, même en public : une ligne publique est la même que pour les amis.
    Côté serveur (supabase/schema.sql, v0.9.49) : set_public, follow, unfollow, public_feed, public_people, public_extras.
    v0.9.50 : fiche d'un profil public (public_profile), mes abonnés (my_follows, drop_follower), signalements précis (report_item),
-   modération pour l'équipe de Forme (mod_queue, mod_action ; un compte devient modérateur dans l'éditeur SQL, table admins),
+   modération pour l'équipe de Stedy (mod_queue, mod_action ; un compte devient modérateur dans l'éditeur SQL, table admins),
    photos des séances publiques chargées seulement si on touche « Voir la photo » (bande passante). */
 
 export const HANDLE_RE = /^[a-z0-9_.]{3,20}$/;
@@ -43,7 +43,7 @@ export function pubSettingsHTML() {
 export function openPub() {
   const m = myPub();
   $('#sheet-title').textContent = tr('Profil public');
-  $('#sheet-body').innerHTML = `<p class="small muted" style="margin:2px 0 12px">${tr('Avec un profil public, tout adulte inscrit sur Forme peut te suivre et voir les séances que tu mets en « Public » : leur nom, leur durée, tes séries et tes records. Jamais tes charges, ton poids, tes repas ni ton cycle.')}</p>
+  $('#sheet-body').innerHTML = `<p class="small muted" style="margin:2px 0 12px">${tr('Avec un profil public, tout adulte inscrit sur Stedy peut te suivre et voir les séances que tu mets en « Public » : leur nom, leur durée, tes séries et tes records. Jamais tes charges, ton poids, tes repas ni ton cycle.')}</p>
     <label class="switch-row"><span><b>${tr('Profil public')}</b><small>${tr('Coupé par défaut. Si tu le coupes de nouveau, tes séances publiques repassent en « Amis et clubs ».')}</small></span><input type="checkbox" class="switch" id="pub-on" ${m.pub ? 'checked' : ''}></label>
     <label class="field" style="margin-top:10px"><span>${tr('Nom public (lettres, chiffres, _ et .)')}</span><input id="pub-handle" maxlength="21" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="${tr('ex. lea_fit')}" value="${esc(m.handle)}"></label>
     <label class="switch-row" style="margin-top:8px"><span><b>${tr('Les inconnus peuvent commenter')}</b><small>${tr('Tes amis peuvent toujours commenter.')}</small></span><input type="checkbox" class="switch" id="pub-cm" ${m.cm ? 'checked' : ''}></label>
@@ -217,7 +217,7 @@ export async function openFollows() {
 /* ---------- Signaler : un commentaire, une séance, un profil (le serveur retrouve l'auteur) ---------- */
 export const reportItem = (kind, ref, target = null, reason = '') => cloudRpc('report_item', { p_kind: kind, p_ref: ref ?? null, p_target: target, p_reason: String(reason).slice(0, 200) });
 
-/* ---------- Modération (équipe de Forme) ---------- */
+/* ---------- Modération (équipe de Stedy) ---------- */
 export const MOD: any = { admin: null, checking: false, queue: null };
 /** Une fois par lancement, et seulement pour un compte connecté : suis-je modérateur ? */
 export function modCheck() {
@@ -227,7 +227,7 @@ export function modCheck() {
 }
 export function modLineHTML() {
   modCheck();
-  return MOD.admin ? `<button class="acc-line pub-line" data-action="mod-open"><span><b>${tr('Modération')}</b><small>${tr('Signalements à traiter (équipe de Forme)')}</small></span>${ic('chevR', 'chev')}</button>` : '';
+  return MOD.admin ? `<button class="acc-line pub-line" data-action="mod-open"><span><b>${tr('Modération')}</b><small>${tr('Signalements à traiter (équipe de Stedy)')}</small></span>${ic('chevR', 'chev')}</button>` : '';
 }
 const KIND_TXT = { comment: 'Commentaire', post: 'Séance', profile: 'Profil', guild: 'Club' };   // libellés traduits à l'affichage
 export function modHTML(q) {
@@ -315,7 +315,7 @@ export const ACTIONS_PUBLIC = {
   },
   'pub-report': async (el) => {
     const k = el.dataset.k;
-    if (!confirm(tr(k === 'post' ? 'Signaler cette séance à l\'équipe de Forme ?' : 'Signaler ce profil à l\'équipe de Forme ?'))) return;
+    if (!confirm(tr(k === 'post' ? 'Signaler cette séance à l\'équipe de Stedy ?' : 'Signaler ce profil à l\'équipe de Stedy ?'))) return;
     try { await reportItem(k, k === 'post' ? +el.dataset.id : null, k === 'profile' ? el.dataset.id : null, k === 'post' ? 'séance publique' : 'profil public'); toast(tr('Signalé, merci')); }
     catch (e) { toast(cloudMsg(e)); }
   },

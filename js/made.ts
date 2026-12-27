@@ -1,4 +1,4 @@
-/* Forme · made.ts (v0.10.311) : « Séance sur mesure » (Forme+). Un temps, les muscles du jour, le matériel : l'app a déjà tout choisi, la personne valide.
+/* Stedy · made.ts (v0.10.311) : « Séance sur mesure » (Stedy+). Un temps, les muscles du jour, le matériel : l'app a déjà tout choisi, la personne valide.
    Rien n'est inventé ici : les exercices viennent des créneaux du programme (plan.ts › candidates, planExercise), les charges de ce qui est déjà connu
    (programme, S.library), sinon de la première fois du programme (suggestWeight), et la séance affichée est celle de session.ts › dayItems : reprise, semaine
    légère, maladie, zone ménagée, grossesse, cycle de 8 ou 12 semaines, comme partout.
@@ -227,7 +227,7 @@ export function smName(zones: string[], mode: string, min: number) {
   let n = Math.min(3, zones.length); while (n > 1 && zList(zones.slice(0, n)).length > 30) n--;   // un muscle de moins plutôt qu'un mot coupé
   return freeName(`${mode === 'full' ? tr('Tout le corps') : mode === 'up' ? tr('Haut du corps') : mode === 'low' ? tr('Bas du corps') : zList(zones.slice(0, n))} · ${min} min`);
 }
-/** Gardée : une séance à soi, hors rotation. Elle se lance depuis « Autre séance », avec ou sans Forme+. */
+/** Gardée : une séance à soi, hors rotation. Elle se lance depuis « Autre séance », avec ou sans Stedy+. */
 export function smKeep(M: Made, mode: string, min: number) {
   const got = M.zones.filter((z) => M.tpl.exercises.some((x) => shortGroup(groupOf(x.name) || '') === z || zOf(z).s.some((s) => gOf(s) === groupOf(x.name))));
   const t = addToRotation({ id: uid(), name: smName(got.length ? got : M.zones, mode, min), rotation: false, own: true, made: true, exercises: M.tpl.exercises.map((x) => ({ ...x, id: uid() })) });

@@ -22,7 +22,7 @@ import { PROGS } from './proglib.ts';
 import { plusOn } from './plus.ts';
 import { buzz, closeSheet, ic, showSheet, toast, openChoices } from './ui.ts';
 
-/* Forme · day.ts (v0.10.236) : que faire aujourd'hui, séance ou repos ?
+/* Stedy · day.ts (v0.10.236) : que faire aujourd'hui, séance ou repos ?
    Avant, l'accueil disait « Séance à faire » tous les jours, même le lendemain d'une séance ou la semaine finie.
    - semaine complète : repos jusqu'à lundi ;
    - jours choisis (« Mes jours et rappels ») : séance ces jours-là, repos les autres ; une séance manquée se rattrape ;
@@ -230,7 +230,7 @@ export function weekTip(F: WeekFacts) {
   if (F.n >= F.goal && F.foodDays < 3 && F.ticks >= 4 && F.okDays < 4) return tr('Tes séances sont là. Côté calories, vise un jour réussi de plus que cette semaine.');
   if (F.n >= F.goal && F.foodDays < 3 && F.ticks < 4) return dir < 0 ? tr('Tes séances sont là. Note tes repas quelques jours pour voir où tu en es de tes {k} kcal.', { k: nf(S.settings.kcal) }) : tr('Tes séances sont là. Note tes repas quelques jours pour voir si tu manges assez.');
   if (F.foodDays >= 4 && F.ticks <= F.foodDays && F.kcal < Math.min(F.aim, +S.settings.kcal || F.aim) * 0.85) return tr('Tes repas notés font {a} kcal par jour pour {b} prévues : il manque peut-être des repas ou des portions.', { a: nf(F.kcal), b: nf(F.aim) });
-  // v0.10.315 : sans Forme+, rien ne monte tout seul : « refais la même semaine » chaque lundi invitait à ne jamais monter
+  // v0.10.315 : sans Stedy+, rien ne monte tout seul : « refais la même semaine » chaque lundi invitait à ne jamais monter
   // seulement si une séance réussie le permet, et jamais en semaine légère, zone ménagée, cycle ou reprise
   const own = F.n >= F.goal && !plusOn() && !F.ups && !easedDay() && !mamaMode() && !periodAt() && !careZones().length ? S.sessions.filter((s) => s.date >= F.ws && s.date <= F.we).flatMap((s) => s.results || []).filter((r: any) => r.rise && r.outcome !== 'fail' && !neckEx(r.name)) : [];
   if (own.length) return tr(own.some((r) => r.w > 0 && !catalogOf(r.name)?.bw) ? 'Semaine complète. Si c\'était facile, monte un peu tes charges cette semaine.' : 'Semaine complète. Si c\'était facile, fais une rep de plus cette semaine.');
@@ -261,10 +261,10 @@ export function weekCard(today = dk()) {
     ${weekTip(F) ? `<p class="wk-tip">${ic('bulb')}<span>${weekTip(F)}</span></p>` : ''}
     <div class="${F.n < F.goal && !calm(today) ? 'grid2' : ''}">${F.n < F.goal && !calm(today) ? `<button class="tinted with-ic" data-action="days-open">${ic('calendar')}${tr('Mes jours')}</button>` : ''}<button class="tinted block" data-action="week-seen" data-ws="${ws}">${tr('Vu')}</button></div></div>`;
 }
-/** Le programme en place vient-il de Forme (profil, « Refaire mon programme ») ? Recopié, choisi tout prêt ou fait à la main : non. */
+/** Le programme en place vient-il de Stedy (profil, « Refaire mon programme ») ? Recopié, choisi tout prêt ou fait à la main : non. */
 export function formeProg() {
   const R = S.templates.filter((t) => t.rotation); if (!R.length) return false;
-  // seulement un programme construit par Forme : « L'adapter » remplaçait un programme recopié ou choisi (Force de base : 2 séances qui alternent, c'est voulu)
+  // seulement un programme construit par Stedy : « L'adapter » remplaçait un programme recopié ou choisi (Force de base : 2 séances qui alternent, c'est voulu)
   const G = new Set(buildProgram(profileOf()).map((t) => t.name)); if ((S.settings.profile as any)?.own || !R.every((t) => G.has(t.name))) return false;
   if (PROGS.some((P) => R.every((t) => P.s.some(([n, l]) => n === t.name && l.filter((x) => t.exercises.some((e) => norm(e.name) === norm(x.split('|')[0]))).length * 2 > l.length)))) return false;
   return true;

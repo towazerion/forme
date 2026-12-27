@@ -8,7 +8,7 @@ import { render } from './render.ts';
 import { offered } from './saisie.ts';
 import { buzz, closeSheet, ic, showSheet, toast } from './ui.ts';
 
-/* Forme · foodlog.ts (v0.10.237) : noter ses repas plus vite, et lire sa semaine.
+/* Stedy · foodlog.ts (v0.10.237) : noter ses repas plus vite, et lire sa semaine.
    - le + ajoute tout de suite et la liste reste ouverte : l'assiette du bas compte les aliments ajoutés ;
    - un code-barres scanné une fois est retenu (S.scans) : la fois suivante, sans réseau, avec la dernière quantité ; un produit absent
      de la base se recopie depuis l'étiquette, pour 100 g, et sera reconnu ensuite ;

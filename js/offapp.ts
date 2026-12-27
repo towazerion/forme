@@ -1,4 +1,4 @@
-/* Forme · offapp.ts (v0.10.318) : « Séances sans l'app ».
+/* Stedy · offapp.ts (v0.10.318) : « Séances sans l'app ».
    La personne s'est entraînée sans l'app (téléphone oublié, carnet, vacances). Elle dit quand, met à jour ce qu'elle soulève maintenant, et les prochaines charges repartent de là.
    - Ce n'est PAS une séance : ni série de semaines, ni niveau, ni records, ni badges, ni historique, ni calendrier, ni volume, ni amis, ni défis. Rien ne lit S.off en dehors des charges.
    - Sans rien changer, un appui dit seulement « je me suis entraîné » : pas de coupure (cutOf, longGap et lateBack, session.ts, lisent offDays).

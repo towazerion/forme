@@ -1,6 +1,6 @@
 {
-  "name": "Forme: gym coach",
-  "short_name": "Forme",
+  "name": "Stedy: gym coach",
+  "short_name": "Stedy",
   "description": "Your gym coach: it tells you what to do, you check it off.",
   "lang": "en",
   "start_url": "./",

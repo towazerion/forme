@@ -162,7 +162,7 @@ export function periodHTML() {
       ${howHTML()}
       <button class="plain block danger-text" data-action="period-stop" style="margin-top:10px">${tr('Arrêter le cycle')}</button>`;
   }
-  // v0.10.311 : enceinte ou en reprise, un cycle ne ferait rien : on ne propose ni de le lancer, ni Forme+ pour ça
+  // v0.10.311 : enceinte ou en reprise, un cycle ne ferait rien : on ne propose ni de le lancer, ni Stedy+ pour ça
   if (!periodOk(p) && (pregInfo() || mamaSoft())) return `<p class="note info">${tr(pregInfo() ? 'Pas de cycle pendant la grossesse : tes charges restent stables. Tu pourras en lancer un après ta reprise.' : 'Pas de cycle pendant la reprise : tes charges remontent d\'abord, en douceur. Tu pourras en lancer un après.')}</p>`;
   // v0.10.180 : cycle lancé en fin de semaine (il démarre lundi) ou mis en pause par une grossesse : la feuille le montre et permet de l'arrêter, au lieu de reproposer d'en lancer un (qui écrasait le premier)
   if (periodOk(p)) {
@@ -185,11 +185,11 @@ const howHTML = () => `<details class="feel-more pz-how"><summary>${tr('Comment 
 export const ACTIONS_PERIOD = {
   'period-open': () => openPeriod(),
   // v0.10.156 : nom à part (« period-start » est le bouton « J'ai mes règles » du cycle, qui le remplaçait)
-  'pz-start': (el) => plusAsk('cycle', () => {   // v0.10.311 : un nouveau cycle est dans Forme+ ; celui qui est lancé va à son terme
+  'pz-start': (el) => plusAsk('cycle', () => {   // v0.10.311 : un nouveau cycle est dans Stedy+ ; celui qui est lancé va à son terme
     const n = +el.dataset.n, today = dk(), ws = weekStart(today);
     const start = daysBetween(ws, today) >= 4 ? addDays(ws, 7) : ws;   // vendredi ou plus tard : on démarre lundi prochain
     S.settings.period = { start, len: n };
-    S.settings.advanced = true;   // le cycle vit dans le mode avancé (periodAt) : ouvert depuis Forme+ sans ce mode, il se lançait sans rien changer
+    S.settings.advanced = true;   // le cycle vit dans le mode avancé (periodAt) : ouvert depuis Stedy+ sans ce mode, il se lançait sans rien changer
     delete S.settings.deload?.snooze;
     save(); buzz(10); closeSheet(); render();
     toast(start > today ? tr('Cycle de {n} semaines : il démarre lundi', { n }) : tr('Cycle de {n} semaines lancé : bloc Volume', { n }));

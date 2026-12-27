@@ -1,4 +1,4 @@
-// Forme · tests/horloges.mjs (v0.10.78) : la suite de tests rejouée à des instants piégeux.
+// Stedy · tests/horloges.mjs (v0.10.78) : la suite de tests rejouée à des instants piégeux.
 // Fuseaux extrêmes (UTC−11 à UTC+14, demi-heures), changements d'heure, minuit, lundi, 31 décembre.
 // Lancer :  npm run test:horloges   (environ 1 min ; pas dans verify, trop long à chaque publication)
 // Sous-processus : node tests/horloges.mjs <fuseau> <instant ISO>  → horloge figée qui avance normalement à partir de cet instant.

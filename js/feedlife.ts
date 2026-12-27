@@ -478,7 +478,7 @@ export const ACTIONS_FEEDLIFE = {
   },
   'cm-report': async (el) => {
     const id = +el.dataset.id, x = [...(cloudCache()?.comments || []), ...(PUB.extras?.comments || [])].find((y) => y.id === id);   // v0.10.118 : commentaires sous les posts publics (Découvrir, abonnements) aussi
-    if (!x || !confirm(tr('Signaler ce commentaire à l\'équipe de Forme ? Il disparaîtra de ton fil.'))) return;
+    if (!x || !confirm(tr('Signaler ce commentaire à l\'équipe de Stedy ? Il disparaîtra de ton fil.'))) return;
     const o = cloudState(); o.cmHidden = [...(o.cmHidden || []), id].slice(-200); cloudPut(o); render(); refreshPost();
     try { await reportItem('comment', id, null, `commentaire : ${cleanStr(x.body, 150)}`); toast(tr('Signalé, merci')); } catch (e) { toast(cloudMsg(e)); }
   },

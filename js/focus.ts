@@ -1,5 +1,5 @@
-/* Forme · focus.ts (v0.10.318) : « Mes priorités ». Un but (dos en V, bras, fessiers…) ou 1 à 3 muscles précis, et le programme penche de ce côté.
-   Rien n'est tiré au hasard : on part du programme que Forme aurait fait (plan.ts › buildProgram), puis on déplace des séries, une par une.
+/* Stedy · focus.ts (v0.10.318) : « Mes priorités ». Un but (dos en V, bras, fessiers…) ou 1 à 3 muscles précis, et le programme penche de ce côté.
+   Rien n'est tiré au hasard : on part du programme que Stedy aurait fait (plan.ts › buildProgram), puis on déplace des séries, une par une.
    - les muscles choisis montent (BUMP, puis HI au plus), passent plus tôt dans la séance et reviennent au moins deux fois par semaine ;
    - la durée choisie ne bouge pas : ce qui monte est pris aux autres, jamais sous l'entretien (floorOf), jamais un mouvement de base en moins, jamais plus pousser que tirer ;
    - un débutant ne reçoit qu'un petit accent ; avant 16 ans et dès 65 ans aussi. Dès 60 ans, les autres muscles gardent 80 % de leurs séries (Bickel, 2011 : un tiers du volume ne suffit plus).

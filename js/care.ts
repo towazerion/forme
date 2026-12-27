@@ -289,7 +289,7 @@ export function careHTML() {
   const cds = sel ? uniq(S.templates.filter((t) => t.rotation !== false && t.cardio && cdHurts(t.cardio, sel)), (t) => t.name) : [];   // v0.10.275 : la course aussi est remplacée
   const cur = on.get(sel);
   return `<div class="care">
-    <p class="small muted center" style="margin:0 0 6px">${tr('Touche l\'endroit qui fait mal : Forme adapte tes séances autour, le temps qu\'il faut.')}</p>
+    <p class="small muted center" style="margin:0 0 6px">${tr('Touche l\'endroit qui fait mal : Stedy adapte tes séances autour, le temps qu\'il faut.')}</p>
     <div class="care-fig"><svg class="bodyfig" viewBox="11 1 78 215" aria-hidden="true"><use href="#bd-f"/>${dots}</svg>
       <div class="care-list">${Object.entries<any>(ZONES).map(([k, Z]) => `<button class="chip ${k === sel ? 'on' : ''}" data-action="care-z" data-z="${k}" aria-pressed="${k === sel}">${tr(Z.n)}${on.has(k) ? ` ${ic('check')}` : ''}</button>`).join('')}</div></div>
     ${sel ? `${cur ? `<div class="care-cur">${ic('shield')}<span class="grow">${tr(sel === 'hip' || sel === 'ankle' ? '{z} ménagée' : '{z} ménagé', { z: tr(ZONES[sel].n) })} ${cur.e ? tr('jusqu\'au {d}', { d: fmtDate(cur.e, { day: 'numeric', month: 'long' }) }) : tr('sans date de fin')}</span><button class="tinted" data-action="care-end" data-z="${sel}">${tr('C\'est fini')}</button></div>` : `
@@ -304,7 +304,7 @@ export function careHTML() {
         : `<p class="small muted">${tr('Aucun exercice de ton programme ne sollicite vraiment {z} : rien ne change.', { z: tr(ZONES[sel].de) })}</p>`}</div>
       ${cur ? '' : `<button class="primary block" data-action="care-save" style="margin-top:14px">${tr('Ménager {z}', { z: tr(ZONES[sel].de) })}</button>`}` : ''}
     <div class="care-alert">${ic('info')}<span>${tr('<b>Consulte un médecin</b> en cas de douleur vive ou soudaine, de gonflement, de perte de force ou de mobilité, de fourmillements ou de douleur la nuit.')}${sel === 'neck' ? ` ${tr('Pour le cou, aussi en cas de vertige, de fièvre ou de mal de tête inhabituel.')}` : ''}</span></div>
-    <p class="small muted feel-priv">${ic('lock')}${tr('Reste sur ce téléphone, jamais partagé. Pas un diagnostic : Forme ajuste l\'entraînement autour de la zone.')}</p>
+    <p class="small muted feel-priv">${ic('lock')}${tr('Reste sur ce téléphone, jamais partagé. Pas un diagnostic : Stedy ajuste l\'entraînement autour de la zone.')}</p>
   </div>`;
 }
 

@@ -16,7 +16,7 @@ import { render } from './render.ts';
 import { streak, streakAfter } from './session.ts';
 import { checkChallenges } from './social.ts';
 import { buzz, closeSheet, ic, showSheet } from './ui.ts';
-/* Forme · circuits.ts (v0.10.213) : circuits guidés, chez soi ou en voyage.
+/* Stedy · circuits.ts (v0.10.213) : circuits guidés, chez soi ou en voyage.
    Des exercices du catalogue enchaînés au chrono (js/flow.ts), avec leur démo et leur consigne.
    Un circuit fini est noté comme une activité (S.activities), avec les mêmes règles qu'une activité notée à la main : 20 min ou plus
    comptent comme séance une fois par semaine (js/rank.ts), et la dépense s'ajoute à l'objectif de calories du jour.
@@ -48,7 +48,7 @@ export const CIRCUITS: Circuit[] = [
   { id: 'chair', name: 'Sur une chaise', sub: 'assis du début à la fin', w: 30, r: 20, n: 2, br: 45, met: 2.3, x: ['Marche assise', 'Boxe assise', 'Extension de genou assis', 'Montées de bras assis', 'Rotation du buste assis', 'Mollets assis (poids du corps)', 'Serrage d\'omoplates assis'] },
   { id: 'abs2', name: 'Abdos, le niveau au-dessus', sub: 'plus long, plus exigeant', w: 40, r: 15, n: 3, br: 45, met: 3.8, x: ['Gainage creux (secondes) > Dead bug', 'Planche toucher d\'épaules > Planche sur les genoux (secondes)', 'Relevés de jambes allongé > Relevés de genoux allongé', 'Planche latérale dynamique > Gainage latéral sur les genoux (secondes)', 'Russian twist > Crunch obliques'] },
 ];
-/** v0.10.315 · Gratuits : de quoi bouger partout, à tout âge (aucun matériel, aucun « intense »). Les autres se lisent en entier et se lancent avec Forme+.
+/** v0.10.315 · Gratuits : de quoi bouger partout, à tout âge (aucun matériel, aucun « intense »). Les autres se lisent en entier et se lancent avec Stedy+.
     Le verrou est sur « Commencer » seulement : un circuit coupé en route se reprend toujours (flowback.ts). */
 export const CIRC_FREE = ['full', 'five', 'abs', 'wake', 'soft', 'desk', 'balance', 'chair'];
 export const circOpen = (id: string) => plusOn() || CIRC_FREE.includes(id);
@@ -96,7 +96,7 @@ function groups(): [string, Circuit[]][] {
   if (capacityOf(profileOf()).senior) G.unshift(G.splice(THEMES.length - 1, 1)[0]);
   return G.filter(([, x]) => x.length);
 }
-/** Sans Forme+ : les gratuits, rangés par envie, puis tous les autres sous un seul titre (vide : plusGroup). */
+/** Sans Stedy+ : les gratuits, rangés par envie, puis tous les autres sous un seul titre (vide : plusGroup). */
 const split = (): [string, Circuit[]][] => { const G = groups(), own = (C: Circuit) => CIRC_FREE.includes(C.id); return [...G.map(([l, L]) => [l, L.filter(own)] as [string, Circuit[]]), ['', G.flatMap(([, L]) => L.filter((C) => !own(C)))] as [string, Circuit[]]].filter(([, L]) => L.length); };
 export function openCircuits() {
   $('#sheet-title').textContent = tr('Circuits guidés');

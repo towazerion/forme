@@ -16,8 +16,8 @@ import { pauseOn, weekLog, weekPaused } from './rank.ts';
 import { comeback, cutOf, deloadDue, deloadOn, e1rm, shortGroup } from './session.ts';
 import { MUSCLE_RANGE, cardioKm, counted, lowMuscles, monthStart, muscleRange, periodStats, plannedSets, programGroups, setCredit, yearToShare } from './stats.ts';
 import { buzz, ic, showSheet, srSay } from './ui.ts';
-/* Forme · review.ts (v0.10.311) : « Bilan du mois » et « Bilan de l'année » (Forme+).
-   Gratuit : la phrase, les séances, le temps, les records ; pour l'année, la première page, les mois et l'image à partager. Forme+ : le détail.
+/* Stedy · review.ts (v0.10.311) : « Bilan du mois » et « Bilan de l'année » (Stedy+).
+   Gratuit : la phrase, les séances, le temps, les records ; pour l'année, la première page, les mois et l'image à partager. Stedy+ : le détail.
    Rien n'est stocké : tout se recalcule des séances, repas et pesées. Une seule lecture de l'historique par bilan.
    Règles : un mois calme n'est jamais un reproche ; grossesse et après une naissance : aucune charge comparée, aucun poids ; avant 18 ans : pas de poids ;
    malade, en pause, zone ménagée, retour d'absence, semaine légère : aucune action ne pousse à en faire plus. */
@@ -147,7 +147,7 @@ const exRow = (n: string, end: string) => `<button class="list-item as-row" data
 const progEnd = (g: Prog) => `<span class="my-ex-v"><b>${progTxt(g)}</b><small>+${g.p}${tr(' %')}</small></span>`;
 const timeB = (min: number) => (min >= 60 ? `${Math.floor(min / 60)}<small>h</small>${z2(min % 60)}` : `${min}<small>min</small>`);
 const tile = (v: string | number, l: string, good = false) => `<div class="stat ${good ? 'good' : ''}"><b>${v}</b><span>${l}</span></div>`;
-/** Les parties du bilan complet : titre et résumé (visibles par tous), contenu (Forme+). Une partie sans donnée n'existe pas. */
+/** Les parties du bilan complet : titre et résumé (visibles par tous), contenu (Stedy+). Une partie sans donnée n'existe pas. */
 export function monthParts(M: MonthDeep): { ic: string; t: string; s: string; h: string }[] {
   const P = [], stuck = M.live ? stuckNow() : [], some = M.ex.length > 0;
   if (M.mama && some) { const L = [...M.ex].sort((a, b) => b.days - a.days); P.push({ ic: 'dumbbell', t: tr('Ce que tu as travaillé'), s: tr(pl(L.length) ? '{n} exercices' : '{n} exercice', { n: L.length }), h: L.slice(0, 5).map((x) => exRow(x.name, `<span class="my-ex-v">${nSes(x.days)}</span>`)).join('') }); }

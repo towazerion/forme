@@ -31,7 +31,7 @@ import { activityGrid, fmtTons, monthCard, muscleVolumeCard, sessionRecords, ses
 import { spendRow } from './spend.ts';
 import { bar, buzz, closeSheet, ic, showSheet, toast } from './ui.ts';
 
-/* Forme · progress.ts : Progrès et photos.
+/* Stedy · progress.ts : Progrès et photos.
    Module ES : il importe ce qu'il utilise des autres fichiers de js/ (point d'entrée : js/app.ts). */
 
 /* ---------- Progrès : quatre onglets pour ne pas tout empiler (v0.10.261 : « Muscles » coupé en deux) ----------
@@ -476,7 +476,7 @@ AFTER.progress = () => {
       series: [{ data: pts.map((p) => p.r.w), color: '--faint', dash: true, width: 1.8 }, ...(held ? [] : [{ data: pts.map((p) => e1rm(p.r)), color: '--brand', width: 2.8 }])] });
   }
 };
-/** v0.10.315 · Courbe de force sans Forme+ : les 3 derniers mois. Moins de 6 séances sur cette période (retour après une coupure, exercice rare) : les 6 dernières, pour ne jamais montrer une courbe vide.
+/** v0.10.315 · Courbe de force sans Stedy+ : les 3 derniers mois. Moins de 6 séances sur cette période (retour après une coupure, exercice rare) : les 6 dernières, pour ne jamais montrer une courbe vide.
     Rien d'autre n'est coupé : séances, records et pesées restent entiers. cut : il y a une suite avant ; n : on montre les n dernières. */
 export const CURVE_DAYS = 91, CURVE_MIN = 6;
 export function freeCut<T extends { date: string }>(L: T[], full = plusOn(), today = dk()) {

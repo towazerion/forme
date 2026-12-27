@@ -18,7 +18,7 @@ import { checkChallenges } from './social.ts';
 import { beep, buzz, closeSheet, ic, showSheet, toast } from './ui.ts';
 import type { Ev } from './types.ts';
 
-/* Forme · nutrition.ts : Nutrition : scanner, quantités au gramme, suivi du jour.
+/* Stedy · nutrition.ts : Nutrition : scanner, quantités au gramme, suivi du jour.
    Module ES : il importe ce qu'il utilise des autres fichiers de js/ (point d'entrée : js/app.ts). */
 
 /* ---------- Scanner un code-barres (Open Food Facts) ----------

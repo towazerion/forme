@@ -6,7 +6,7 @@ import { plusTag } from './plusui.ts';
 import { render, repaintColors } from './render.ts';
 import { SKINS, mineCols, mineOf, skinCols } from './skins.ts';
 import { buzz, ic, showSheet } from './ui.ts';
-/* v0.10.326 · Le choix du thème (Réglages › Affichage, et l'onglet Style de Forme+). Choisir demande Forme+ ; revenir aux couleurs d'origine est toujours libre, et le thème choisi reste après l'arrêt. */
+/* v0.10.326 · Le choix du thème (Réglages › Affichage, et l'onglet Style de Stedy+). Choisir demande Stedy+ ; revenir aux couleurs d'origine est toujours libre, et le thème choisi reste après l'arrêt. */
 
 const cur = () => (skinCols() ? String(S.settings.skin) : '');
 export const skinName = () => { const v = cur(); return tr(!v ? 'D\'origine' : mineOf(v) ? 'Le mien' : SKINS.find((x) => x.id === v)!.n); };

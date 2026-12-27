@@ -18,7 +18,7 @@ import { ic, toastFollow } from './ui.ts';
 import { settle, settleFrom } from './glide.ts';
 import type { Ev } from './types.ts';
 
-/* Forme · render.ts : Graphiques, rendu et navigation entre les écrans.
+/* Stedy · render.ts : Graphiques, rendu et navigation entre les écrans.
    Module ES : il importe ce qu'il utilise des autres fichiers de js/ (point d'entrée : js/app.ts). */
 
 /* ---------- Graphiques (canvas, sans dépendance) ---------- */
@@ -185,7 +185,7 @@ function syncMe() {
   $('#topbar').classList.toggle('has-me', !off);
   // v0.10.247 · loupe : sur chaque onglet. v0.10.262 : toujours là, c'est le titre qui rétrécit (avant, elle disparaissait de l'accueil dès un prénom de 4 lettres)
   let f = $('#find-btn'); if (!f) { $('#topbar').insertAdjacentHTML('beforeend', `<button id="find-btn" class="notif-bell find-btn" data-action="find-open" hidden>${ic('search')}</button>`); f = $('#find-btn'); }
-  f.setAttribute('aria-label', tr('Chercher dans Forme'));
+  f.setAttribute('aria-label', tr('Chercher dans Stedy'));
   const bell = $('#notif-bell') && !$('#notif-bell').hidden;
   f.hidden = inSess() || !!UI.summary || !!UI.rank || !S.onboarded; f.classList.toggle('two', !!bell);
   fitTitle();

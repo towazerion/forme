@@ -4,7 +4,7 @@ import { postInfo, pregInfo } from './mama.ts';
 import { profileOf } from './plan.ts';
 import { render } from './render.ts';
 import { buzz, ic, showSheet, toast, srSay } from './ui.ts';
-/* Forme · water.ts (v0.10.210) : l'eau bue, un appui par verre.
+/* Stedy · water.ts (v0.10.210) : l'eau bue, un appui par verre.
    Repère par défaut : apports adéquats de l'EFSA (2010) pour un adulte en bonne santé, 2,5 L d'eau par jour pour un homme et
    2 L pour une femme, aliments compris ; environ 20 % vient des aliments, reste 2 L et 1,6 L à boire. Grossesse : +300 ml,
    allaitement : +700 ml. Le repère se change, et la ligne se masque. Rien ne dépend de l'eau (ni série, ni objectif, ni calories).

@@ -2,6 +2,7 @@
 
 La plus récente en haut. Le fonctionnement de l'app est décrit dans le [README](README.md).
 
+- **Forme devient Stedy (v0.10.329)** : L'app s'appelle maintenant Stedy, et Forme+ devient Stedy+. Seul le nom change : comptes, séances, série et adresse restent les mêmes.
 - **Treize thèmes, sur toute la page (v0.10.328)** : Les thèmes teintent maintenant tout le fond de l'app, pas seulement les boutons, et six nouveaux arrivent : Couchant, Boréale, Bonbon, Minuit, Or et Café. Les couleurs d'origine ne changent pas
 - **Ce que tu crées : une limite en gratuit (v0.10.327)** : En gratuit : 3 exercices perso, 2 objectifs de charge à la fois et 5 recettes à toi, sans limite (5 objectifs) avec Forme+ ; tout ce qui existe déjà reste, et rien n'est arrêté pendant une séance
 - **Thèmes de couleurs et Forme+ mieux rangé (v0.10.326)** : Sept thèmes de couleurs, et le tien avec deux couleurs au choix (Forme+) ; Forme+ est rangé en cinq onglets, et le comparatif montre toutes les différences

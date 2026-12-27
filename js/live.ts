@@ -9,7 +9,7 @@ import { easedDay, lastResult, loadTxt, max1, sugFor, lastFor } from './session.
 import { fmtTons, sessionVolume } from './stats.ts';
 import { ic } from './ui.ts';
 
-/* Forme · live.ts (v0.10.235) : ce qui aide pendant et juste après la séance.
+/* Stedy · live.ts (v0.10.235) : ce qui aide pendant et juste après la séance.
    - la dernière fois, série par série, et pourquoi la charge du jour est celle-là ;
    - − et + sur les reps de la série en cours (9 au lieu de 10 : deux appuis) ;
    - la meilleure série signalée au moment où elle tombe ;
@@ -39,7 +39,7 @@ export function lastLine(name, r: any = lastResult(name)) {
 /** v0.10.285 · L'exercice du programme derrière celui de la séance (it.slot : s'il y est deux fois), et sa dernière fois à lui (lourd et léger : pas celle de l'autre jour). */
 const homeOf = (it) => { const L = (it.orig ? [] : tplById(S.active?.tplId)?.exercises || []).filter((e) => norm(e.name) === norm(it.name)); return L.find((e) => e.id === it.slot) || L[0] || null; };
 export const lastHere = (it) => { const x = homeOf(it); return (x && lastFor(tplById(S.active.tplId), x)) || lastResult(it.name); };
-/** Les raisons dites en séance, lues aussi par l'aperçu de Forme+ (plusoffer.ts) : le même texte aux deux endroits. w : la nouvelle charge ; d : ce qui s'ajoute ; n : les reps ; s : exercice tenu, en secondes. */
+/** Les raisons dites en séance, lues aussi par l'aperçu de Stedy+ (plusoffer.ts) : le même texte aux deux endroits. w : la nouvelle charge ; d : ce qui s'ajoute ; n : les reps ; s : exercice tenu, en secondes. */
 export const riseTxt = (w: number, d: number, n: number, s = false) => tr(w <= 0 ? 'Tout est passé : moins d\'aide aujourd\'hui' : s ? 'Tout est passé : +{d}' : 'Tout est passé : +{d}, on repart à {n} reps', { d: `${kg(round1(d * 100) / 100)} ${U()}`, n });
 export const moreTxt = (n: number, s = false) => (s ? tr('Réussi : {n} s de plus aujourd\'hui', { n }) : tr(pl(n) ? 'Réussi : {n} reps de plus par série aujourd\'hui' : 'Réussi : une rep de plus par série aujourd\'hui', { n }));
 export const ownTxt = (w: number | null, bw = false, s = false) => tr(w > 0 && !bw ? 'Réussi. Pour monter, touche la charge' : s ? 'Réussi. Tiens un peu plus si tu peux' : 'Réussi. Fais une rep de plus si tu peux');
@@ -53,7 +53,7 @@ export function whyLine(it) {
   if (r.next === 'weight' && dw > 0) return { up: true, t: riseTxt(it.w || 0, dw, it.reps, s) };
   if ((r.next === 'reps' || r.next === 'range') && !dw && dr > 0) return { up: true, t: moreTxt(dr, s) };
   if (r.next === 'deload' && (dw < 0 || (!dw && dr < 0))) return { t: tr(!plusOn() ? 'Moins que prévu deux fois : on allège aujourd\'hui' : dw < 0 && !bw ? 'Moins que prévu deux fois : on allège pour mieux repartir' : 'Moins que prévu deux fois : un peu plus facile aujourd\'hui, pour mieux repartir') };
-  // v0.10.315 · sans Forme+, rien ne monte tout seul : ce qui a été réussi, et le geste pour monter soi-même
+  // v0.10.315 · sans Stedy+, rien ne monte tout seul : ce qui a été réussi, et le geste pour monter soi-même
   // enceinte, après une naissance, malade, en reprise ou en semaine légère : aucune invitation à monter
   if (r.next === 'own' && !dw && r.rise) return plusOn() || easedDay() || mamaMode(a.date) || neckEx(it.name) ? null : { t: ownTxt(it.w, bw, s) };
   if (r.next === 'retry' && !dw && !dr) return { t: tr('Moins que prévu la dernière fois : on retente la même chose') };

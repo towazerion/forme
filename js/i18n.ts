@@ -1,4 +1,4 @@
-/* Forme · i18n.ts : traduction de l'interface (v0.10.12).
+/* Stedy · i18n.ts : traduction de l'interface (v0.10.12).
    Principe : le texte français reste dans le code et sert de clé. tr('Démarrer') rend « Start » en anglais
    si le dictionnaire (js/i18n-en.ts) le connaît, sinon le français : on traduit l'app écran par écran,
    sans jamais casser l'affichage. Variables : tr('{n} exercices', { n: 6 }).

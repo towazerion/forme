@@ -14,7 +14,7 @@ import { SKILLS } from './skills.ts';
 import { FAQ } from './settings.ts';
 import { goTo } from './main.ts';
 import { buzz, closeSheet, ic, showSheet } from './ui.ts';
-/* Forme · find.ts (v0.10.247) : « Chercher dans Forme ». Une loupe en haut de chaque onglet : écrans et réglages, exercices, recettes, fiches, circuits, questions.
+/* Stedy · find.ts (v0.10.247) : « Chercher dans Stedy ». Une loupe en haut de chaque onglet : écrans et réglages, exercices, recettes, fiches, circuits, questions.
    Tout se passe sur le téléphone, rien n'est envoyé ni retenu.
    [icône, titre, où ça se trouve, data-action, attributs, autres mots (français et anglais, jamais affichés)] */
 type Go = [string, string, string, string, Record<string, string>, string];
@@ -80,7 +80,7 @@ export const SPOTS: Go[] = [
   ['swords', 'Duels et défis entre amis', 'Amis › Défis', 'am-tab', { k: 'challenges' }, 'duel challenge competition rejoindre lancer'],
   ['info', 'Quoi de neuf', 'Profil', 'news-open', {}, 'nouveaute version news mettre a jour mise a jour update'],
   ['up', 'Ton coach', 'Accueil', 'coach-open', {}, 'coach charges montees progression decisions raison pourquoi calories ajustees coach loads why progress'],
-  ['plus', 'Forme+', 'Profil', 'plus-open', {}, 'abonnement abonner payer prix tarif premium formule essai gratuit gratuite version resilier arreter subscription subscribe price premium pro upgrade cancel free trial'],
+  ['plus', 'Stedy+', 'Profil', 'plus-open', {}, 'forme+ abonnement abonner payer prix tarif premium formule essai gratuit gratuite version resilier arreter subscription subscribe price premium pro upgrade cancel free trial'],
   ['zap', 'Séance sur mesure', 'Accueil › Autre séance', 'sm-open', {}, 'generer creer proposer muscles temps duree rapide courte personnalisee ia generate custom workout builder time today quick made for me'],
   ['bulb', 'Que manger maintenant ?', 'Nutrition', 'lf-open', {}, 'idee idees repas faim quoi manger ce soir midi reste calories proteines what to eat now meal ideas hungry dinner lunch left'],
   ['calendar', 'Menu de la semaine', 'Nutrition', 'wm-open', {}, 'planning repas dejeuner diner idees courses batch cooking preparer weekly menu meals prep groceries'],
@@ -102,7 +102,7 @@ export function hitScore(W: string[], title: string, more = '', mid = false) {
   let n = 0; for (const w of W) { const a = both(w) || (w.length > 3 && w.endsWith('s') ? both(w.slice(0, -1)) : 0); if (!a) return 0; n += a; }
   return n;
 }
-export interface Hit { ic: string; t: string; s: string; a: string; d: Record<string, string>; n: number; p?: boolean }   // p : dans Forme+
+export interface Hit { ic: string; t: string; s: string; a: string; d: Record<string, string>; n: number; p?: boolean }   // p : dans Stedy+
 export function findAll(q: string): { l: string; hits: Hit[] }[] {
   // deux mots qui n'en font qu'un : « fausse-couche » (ou « fausse cou », en cours de frappe) trouvait le développé couché, « pelvic floor » le floor press
   const W = words(q.replace(/fausses?[\s-]+c\S*/i, 'miscarriage').replace(/pelvic\s+floor/i, 'pelvic')).slice(0, 8); if (!W.length || (W.length === 1 && W[0].length < 2)) return [];
@@ -138,7 +138,7 @@ export function findHTML(q = UI.findQ || '') {
 export function openFind() {
   if (UI.tab !== 'food') UI.foodDay = null; UI.mealSlot = slotNow();   // un repas ajouté d'ici va à aujourd'hui, au moment présent
   UI.findQ = ''; $('#sheet-title').textContent = tr('Chercher');
-  $('#sheet-body').innerHTML = `<input id="find-q" type="search" enterkeyhint="search" autocomplete="off" maxlength="60" placeholder="${tr('Un exercice, un réglage, une recette…')}" aria-label="${tr('Chercher dans Forme')}"><div id="find-list" aria-live="polite">${findHTML()}</div>`;
+  $('#sheet-body').innerHTML = `<input id="find-q" type="search" enterkeyhint="search" autocomplete="off" maxlength="60" placeholder="${tr('Un exercice, un réglage, une recette…')}" aria-label="${tr('Chercher dans Stedy')}"><div id="find-list" aria-live="polite">${findHTML()}</div>`;
   showSheet(); setTimeout(() => $('#find-q')?.focus?.({ preventScroll: true }), 60);
   if (!contentOk) loadContent().then(() => paintFind(), () => {});
 }

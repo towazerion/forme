@@ -1,7 +1,7 @@
 import { tr } from './i18n.ts';
 import { blocksSec, cdPos, cdRaw, paceTxt, say } from './cardio.ts';
 import { DU, MI, S, distT, save } from './core.ts';
-/* Forme · gps.ts (v0.10.213) : la distance d'une marche, d'une course ou d'une sortie à vélo, mesurée par le téléphone.
+/* Stedy · gps.ts (v0.10.213) : la distance d'une marche, d'une course ou d'une sortie à vélo, mesurée par le téléphone.
    La position sert à additionner des mètres et rien d'autre : ni le tracé ni les points ne sont gardés, rien n'est envoyé.
    Une app web ne reçoit la position que l'écran allumé : pendant une veille, la distance reprend en ligne droite jusqu'au point
    suivant, si c'est plausible à la vitesse du sport.

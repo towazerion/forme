@@ -4,7 +4,7 @@ import { skinCols } from './skins.ts';
 import type { Ev } from './types.ts';
 import { tr } from './i18n.ts';
 
-/* Forme · fx.ts : fond animé « aurore » et objets 3D en verre (WebGL 1, aucune dépendance, aucun service externe).
+/* Stedy · fx.ts : fond animé « aurore » et objets 3D en verre (WebGL 1, aucune dépendance, aucun service externe).
    FX.aurora(canvas, options) et FX.glass(canvas, options) renvoient null si WebGL est absent : l'app garde alors
    son fond en CSS. Une seule boucle d'animation, en pause hors écran, quand l'app est cachée ou si l'appareil
    demande moins d'animations. La seconde partie (« Ambiance ») choisit les couleurs selon l'écran et la séance. */

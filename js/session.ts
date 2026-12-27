@@ -36,7 +36,7 @@ import { noteRow, exHistory } from './progress.ts';
 import { routineFor, routineMin } from './mobility.ts';
 import { bar, beep, buzz, closeSheet, ic, keepAwake, hideToast, setModal, showSheet, stopTimer, toast, undoWord } from './ui.ts';
 
-/* Forme · session.ts : Séance guidée, force max, récupération, récap de fin de séance, rang, série, fêtes.
+/* Stedy · session.ts : Séance guidée, force max, récupération, récap de fin de séance, rang, série, fêtes.
    Module ES : il importe ce qu'il utilise des autres fichiers de js/ (point d'entrée : js/app.ts). */
 
 /* ---------- Séance guidée ---------- */
@@ -562,7 +562,7 @@ export const liveW = (it) => (it.outcome || it.setsDone >= it.sets ? it.w : setW
 /** Charge proposée la première fois, pour les reps prévues. */
 export const sugFor = (it) => suggestWeight(it.name, undefined, undefined, it.reps);
 export const setWeight = (it, k) => (it.w == null ? null : S.settings.advanced && it.tech === 'topset' && k > 0 ? it.lw ?? backoffW(it) : it.w);   // lw : charge des séries allégées choisie à la main
-/** v0.10.325 · posées avec Forme+ ; une technique déjà posée continue. Le superset, « Max » et la série lourde restent libres. */
+/** v0.10.325 · posées avec Stedy+ ; une technique déjà posée continue. Le superset, « Max » et la série lourde restent libres. */
 export const TECH_PLUS = ['drop', 'rp'];
 export const TECHS = { amrap: ['Max', 'Dernière série au max', 'La dernière série va jusqu\'au max de reps propres : si tu dépasses l\'objectif de 2 ou plus, il est temps de monter la charge.'],
   drop: ['Drop set', 'Drop set à la fin', 'Après la dernière série, enchaîne tout de suite à 80 % de la charge jusqu\'à l\'échec.'],
@@ -829,9 +829,9 @@ export function downLoad(it) {
 }
 /** v0.10.315 · Ce que le coach décide pour monter. Tout le reste (alléger, retenter, protéger, reprendre, suivre un cycle lancé) est le même pour tous. */
 const RISES = ['weight', 'reps', 'range', 'max', 'limit'];   // « calib » (la toute 1re fois recale la charge proposée) : la mise en route, pour tous
-/** La suite d'un exercice : LE passage obligé (fin de séance, série ratée, séance corrigée). Avec Forme+, le coach. Sans : rien ne monte tout seul, une réussite garde ce qui vient d'être FAIT
+/** La suite d'un exercice : LE passage obligé (fin de séance, série ratée, séance corrigée). Avec Stedy+, le coach. Sans : rien ne monte tout seul, une réussite garde ce qui vient d'être FAIT
     (la charge montée soi-même en séance, les reps en plus). La remontée vers les charges d'avant une coupure (x.pre) se calcule ensuite, dans finishSession : elle reste pour tous. */
-export function nextPrescription(it) { const p = coachNext(it), d = it.day || S.active?.date; return plusOn(d) || periodAt(d) || RISES.includes(it.coach) ? p : ownNext(it, p); }   // coach : ce qu'il avait prévu pour une séance corrigée (sa hausse ne se perd pas le jour où l'on passe en gratuit) ; d : le jour de la séance (finie après minuit le dernier jour de l'essai, ou corrigée plus tard, le coach la compte encore) ; un cycle commencé avec Forme+ va à son terme, exercices d'isolation compris
+export function nextPrescription(it) { const p = coachNext(it), d = it.day || S.active?.date; return plusOn(d) || periodAt(d) || RISES.includes(it.coach) ? p : ownNext(it, p); }   // coach : ce qu'il avait prévu pour une séance corrigée (sa hausse ne se perd pas le jour où l'on passe en gratuit) ; d : le jour de la séance (finie après minuit le dernier jour de l'essai, ou corrigée plus tard, le coach la compte encore) ; un cycle commencé avec Stedy+ va à son terme, exercices d'isolation compris
 /** v0.10.318 · Le cou : « trop facile » y compte comme réussi. Une rep ou un palier de plus, jamais un saut. */
 const slow = (it) => (it.outcome === 'easy' && neckEx(it.name) ? { ...it, outcome: 'done', actual: null } : it);
 export function ownNext(it, p) {
@@ -1005,7 +1005,7 @@ export function asNow(x, it, p, preNext = undefined, stay = false) {
   const e = (o) => o.w * (1 + Math.min(12, o.reps) / 30), bad = it.outcome === 'fail', did = bad ? it.actual ?? (it.min ?? it.reps) - 1 : it.outcome === 'easy' ? Math.max(it.reps, it.actual ?? 0) : it.reps; let o = asStrong(x, p.w, p.reps);
   // jour allégé ou cycle : la charge du jour est plus légère exprès, c'est celle du programme qui dit la force
   if (it.w > 0 && !['rest', 'soft', 'gentle', bad ? '' : 'period'].includes(p.kind)) { const g = asStrong(x, it.w, Math.max(1, did)); if (e(g) < e(o)) o = g; }
-  if (p.kind === 'own') o.w = Math.min(o.w, Math.max(it.w, p.w, x.w || 0));   // sans Forme+ : jamais plus lourd que ce qui a été fait, même ramené à moins de reps
+  if (p.kind === 'own') o.w = Math.min(o.w, Math.max(it.w, p.w, x.w || 0));   // sans Stedy+ : jamais plus lourd que ce qui a été fait, même ramené à moins de reps
   if (bad || stay) { if (x.w > 0 ? e(o) > e(x) : o.w > p.w) { if (x.w > 0) return true; o.w = p.w; } }
   const top = preNext || ((it.back || it.pre) && p.w > it.w ? p.w : 0), pre = top ? asStrong(x, top, p.reps).w : 0;   // rattrapage en cours : x remontera de son côté
   Object.assign(x, o, { fails: 0, limit: undefined, pre: pre > o.w ? pre : undefined });
@@ -1036,7 +1036,7 @@ export function finishSession(light = false) {
     if (others.some((w) => far(w, x) < far(load(it), x))) X.delete(x);
   }
   if (!a.deload && !a.recov && !a.reset && !a.back && !periodAt(a.date)) for (const it of a.items) { const g = it.outcome && it.outcome !== 'skip' && it.w > 0 && !it.bw ? longGap(it.name, a.date) : null; if (g) holes.set(norm(it.name), g); }
-  const mine: any[] = [];   // sans Forme+ : ce que le coach aurait monté (plusui.ts › coachOwn)
+  const mine: any[] = [];   // sans Stedy+ : ce que le coach aurait monté (plusui.ts › coachOwn)
   const results = a.items.filter((it) => it.outcome).map((it, i) => {
     // v0.9.47 : hors mode avancé, la progression choisie (linéaire, manuelle) est ignorée mais gardée
     const first = !it.pz && !a.deload && !a.recov && !a.back && !a.reset && !S.sessions.some((x) => x.results?.some((r) => norm(r.name) === norm(it.name) && r.outcome && r.outcome !== 'skip'));   // v0.9.90 : 1re fois de cet exercice
@@ -1048,7 +1048,7 @@ export function finishSession(light = false) {
     if (it.part && it.cut && it.outcome === 'easy' && (first || it.firstW)) it.part = false;
     const q = { ...it, cz, first, prog: S.settings.advanced ? prog : undefined, soft: !!a.soft, dlw: !!a.deload || !!a.recov, gentle, hold: frozen, ...(it.pz ? { pw: periodNext(it) } : {}) };
     const p = it.part ? { w: it.w, reps: it.reps, fails: it.fails || 0, kind: 'part' } as any : nextPrescription(q);
-    // v0.10.318 · charges gardées au retour d'une pause, et réussies : la hausse qui attendait (it.kp) est toujours au programme, on la garde, avec ou sans Forme+. Pas si la personne a baissé sa charge elle-même ; le coach qui consolide (« à la limite ») la redonne à la séance d'après
+    // v0.10.318 · charges gardées au retour d'une pause, et réussies : la hausse qui attendait (it.kp) est toujours au programme, on la garde, avec ou sans Stedy+. Pas si la personne a baissé sa charge elle-même ; le coach qui consolide (« à la limite ») la redonne à la séance d'après
     let wait: any = null;
     if (it.kp) {
       const X = [...slots.get(it)!], x: any = X.find((y) => y.id != null && y.id === it.slot) || X.sort((y, z) => far(it.w, y) - far(it.w, z))[0] || S.library?.[norm(it.name)], up = (x?.w || 0) > (p.w || 0) + 0.01;
@@ -1117,7 +1117,7 @@ export function finishSession(light = false) {
         hold: hold ? tr(pregInfo() ? 'charge gardée (grossesse)' : 'charge gardée jusqu\'au feu vert') : tr(it.w > 0 ? 'charge gardée (zone ménagée)' : 'même objectif (zone ménagée)'),
         period: p.w > it.base ? tr('cycle : charge habituelle {a} → {b}', { a: kg(it.base), b: `${kg(p.w)} ${U()}` }) : tr('cycle : charge habituelle gardée'),
         same: tr('inchangé'),
-        own: tr(p.w === it.w && p.reps === (it.outcome === 'easy' ? it.actual ?? it.reps : it.reps) ? 'comme aujourd\'hui : {x}' : '{x}', { x: `${p.w ? `${loadTxt(p.w, !!it.bw)} · ` : ''}${p.reps} ${timed(it.name) ? 's' : 'reps'}` }),   // v0.10.315 : sans Forme+, rien ne monte tout seul
+        own: tr(p.w === it.w && p.reps === (it.outcome === 'easy' ? it.actual ?? it.reps : it.reps) ? 'comme aujourd\'hui : {x}' : '{x}', { x: `${p.w ? `${loadTxt(p.w, !!it.bw)} · ` : ''}${p.reps} ${timed(it.name) ? 's' : 'reps'}` }),   // v0.10.315 : sans Stedy+, rien ne monte tout seul
         part: tr(a.back || a.reset || holes.has(norm(it.name)) ? (pl(it.sets) ? '{a} séries sur {b}' : '{a} série sur {b}') : pl(it.sets) ? '{a} séries sur {b} · programme inchangé' : '{a} série sur {b} · programme inchangé', { a: it.sets, b: it.planned }),
       }[p.kind];
       if (p.harder && it.w > 0 && !it.bw && (p.kind === 'range' || p.kind === 'max')) txt2 = ` · ${tr('essaie {x}', { x: tr(p.harder) })}`;

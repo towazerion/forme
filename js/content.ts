@@ -3,7 +3,7 @@ import { $, S, UI } from './core.ts';
 import type { Fiche } from './learndata.ts';
 import type { Recipe } from './recipedata.ts';
 import { toast } from './ui.ts';
-/* Forme · content.ts (v0.10.222) : recettes, fiches « Comprendre » et placements, chargés juste après le premier affichage
+/* Stedy · content.ts (v0.10.222) : recettes, fiches « Comprendre » et placements, chargés juste après le premier affichage
    (contentdata.ts) pour que l'app s'ouvre plus vite. Vides tant que ce n'est pas fini : un écran qui en dépend passe par withContent. */
 export let RECIPES: Recipe[] = [];
 export let FICHES: Fiche[] = [];

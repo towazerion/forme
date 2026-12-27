@@ -1,4 +1,4 @@
-/* Forme · howtodata.ts (v0.10.222) : « Bien se placer », un texte par exercice. Module « feuille », chargé juste après l'ouverture (js/content.ts).
+/* Stedy · howtodata.ts (v0.10.222) : « Bien se placer », un texte par exercice. Module « feuille », chargé juste après l'ouverture (js/content.ts).
    Source des ajouts : doc interne, placements*.  */
 export const HOWTO_SETUP: Record<string, string> = {
   'Squat barre': 'Barre sur le haut du dos, pas sur la nuque. Pieds écartés à la largeur des épaules, pointes légèrement ouvertes. Recule d\'un ou deux pas du rack, pas plus.',

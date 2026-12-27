@@ -69,6 +69,6 @@ export const ACTIONS_AWAY: Record<string, (el: any) => any> = {
   'away-tpl': (el) => { UI.away!.tpl = el.dataset.id; buzz(6); paint(); },
   'away-place': (el) => { UI.away!.at = placeDefaults(el.dataset.v); buzz(6); paint(); },
   'away-have': (el) => { UI.away!.at = haveToggle({ ...profileOf(), ...UI.away!.at }, el.dataset.k); buzz(6); paint(); },
-  // v0.10.315 : regarder et régler est libre, démarrer est dans Forme+ (une séance déjà commencée ailleurs se reprend et se refait sans)
+  // v0.10.315 : regarder et régler est libre, démarrer est dans Stedy+ (une séance déjà commencée ailleurs se reprend et se refait sans)
   'away-go': () => { const A = UI.away; if (!A) return; plusAsk('away', () => { UI.away = null; S.settings.away = A.at; save(); closeSheet(); startSession(A.tpl, { at: A.at }); }); },
 };

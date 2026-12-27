@@ -22,7 +22,7 @@ import { checkChallenges } from './social.ts';
 import { cardioKm, earnedBadges } from './stats.ts';
 import { beep, buzz, ic, keepAwake, srSay, stopTimer, toast, hideToast } from './ui.ts';
 
-/* Forme · cardio.ts : le cardio, construit comme la muscu.
+/* Stedy · cardio.ts : le cardio, construit comme la muscu.
    Une séance cardio suit un parcours (marche, course, vélo, elliptique, rameur, corde) fait de paliers :
    la durée monte, puis l'intensité. Après chaque séance, Facile, Bien ou Trop dur règle le palier suivant,
    comme Tout fait, Trop facile ou Raté règlent la charge en muscu.
@@ -56,7 +56,7 @@ export const CARDIO_MODES = {
   add: { name: 'En complément', sub: '1 ou 2 séances de cardio en plus de la muscu' },
   main: { name: 'Surtout du cardio', sub: 'Le cardio d\'abord, avec un peu de renforcement' },
 };
-/** Forme de départ en cardio : décide du premier palier. */
+/** Stedy de départ en cardio : décide du premier palier. */
 export const CARDIO_LV = [
   { name: 'Je reprends à zéro', sub: 'peu ou pas d\'effort depuis longtemps' },
   { name: 'Je bouge un peu', sub: 'marche, vélo ou sport de temps en temps' },
@@ -742,7 +742,7 @@ const lastOn = (key, at, top) => { const s: any = [...S.sessions].reverse().find
 export function trackFor(act, t) {
   const key = trackWant(act, t); return runOpen(key, t) ? key : runOpen(act, t) ? act : 'run0';
 }
-/** v0.10.325 · la course après « De zéro à 30 min » est dans Forme+. Le programme de départ, lui, reste entier : il peut contenir ces parcours. */
+/** v0.10.325 · la course après « De zéro à 30 min » est dans Stedy+. Le programme de départ, lui, reste entier : il peut contenir ces parcours. */
 export const RUN_PLUS = ['run', 'run-int'];
 /** Déjà à la personne : dans son programme, quitté à l'instant sur cette séance, ou couru un jour, même il y a longtemps (après une naissance, l'app ramène elle-même « de zéro » : le retour ne se paie pas). Qui a le fractionné a l'endurance. */
 export const runMine = (key, t: any = null): boolean => S.templates.some((x) => x.cardio?.track === key) || !!UI.cdWas?.[t?.id]?.[key] || S.sessions.some((s) => s.cardio?.track === key) || (key === 'run' && runMine('run-int', t));

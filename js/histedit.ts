@@ -14,7 +14,7 @@ import { openSession } from './progress.ts';
 import { render } from './render.ts';
 import { bestWeight, logOutcome, startSession, nextPrescription, roundTo, sameSlot, asleep, asNow, asStrong, snapUp, backoffW, firstAs } from './session.ts';
 import { buzz, closeSheet, ic, openChoices, showSheet, toast } from './ui.ts';
-/* Forme · histedit.ts (v0.10.208) : l'historique se corrige.
+/* Stedy · histedit.ts (v0.10.208) : l'historique se corrige.
    - ajouter une séance passée (oubliée, ou faite sans le téléphone), depuis une séance du programme ou de zéro ;
    - modifier une séance : date, durée, séries, reps, charges, exercices ;
    - une note par séance ; refaire une séance déjà faite.

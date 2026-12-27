@@ -10,8 +10,8 @@ import { macroLine, openPortion } from './nutrition.ts';
 import { plusAsk, plusOn, roomFor } from './plus.ts';
 import { RECIPES, contentOk, withContent } from './content.ts';
 import { buzz, ic, showSheet, srSay, toast } from './ui.ts';
-/* Forme · recipes.ts (v0.10.209) : recettes et liste de courses.
-   - les recettes de Forme (js/recipedata.ts), filtrées par le régime et les allergies choisis dans Mon plan ;
+/* Stedy · recipes.ts (v0.10.209) : recettes et liste de courses.
+   - les recettes de Stedy (js/recipedata.ts), filtrées par le régime et les allergies choisis dans Mon plan ;
    - tes recettes (S.recipes) : ingrédients au gramme, calories et macros calculées ; chaque ingrédient garde ses valeurs
      pour 100 g, la recette ne change donc pas si la table change ;
    - une liste de courses (S.shop), cochable, qui additionne les quantités.
@@ -43,7 +43,7 @@ export const forme = (r): Rec => ({ ...r, ing: r.ing.map(([n, g]) => { const b =
 export const mineRecs = (): Rec[] => (Array.isArray(S.recipes) ? S.recipes : []).filter((r) => r && r.id && Array.isArray(r.ing)).map((r) => ({ ...r, n: Math.max(1, +r.n || 1), steps: Array.isArray(r.steps) ? r.steps : [], mine: true }));
 export const recOf = (id: string): Rec | null => mineRecs().find((r) => r.id === id) || (RECIPES.find((r) => r.id === id) ? forme(RECIPES.find((r) => r.id === id)) : easyOf(id));   // easyOf : repas simples du menu (menu.ts)
 /** v0.10.315 · Les 30 recettes gratuites : les plus courantes, au moins trois par moment pour chaque régime courant. Les autres montrent leurs valeurs, leurs ingrédients et leurs allergènes,
-    et se notent dans la journée ; les quantités, les étapes et les courses sont dans Forme+. Rien n'est retiré de RECIPES : le filtre est à l'affichage et dans wmPool (menu.ts). */
+    et se notent dans la journée ; les quantités, les étapes et les courses sont dans Stedy+. Rien n'est retiré de RECIPES : le filtre est à l'affichage et dans wmPool (menu.ts). */
 export const REC_FREE = new Set([
   'porridge-banane-et-beurre-de', 'pancakes-proteines', 'tartines-avocat-et-ufs', 'omelette-champignons-et-from', 'toasts-banane-et-beurre-de-c',
   'tartines-houmous-et-concombr', 'tartines-aux-haricots-a-la-t', 'poelee-du-matin-ufs-et-pomme', 'fromage-blanc-pomme-et-noix', 'smoothie-mangue-et-soja',
@@ -56,7 +56,7 @@ const inMenu = (id: string) => Object.values(S.menu?.d || {}).some((x) => Object
 /** Lisible en entier ? Les siennes, les repas simples du menu, et celles d'un menu fait pendant l'essai le restent. */
 export const recOpen = (r: { id: string; mine?: boolean }) => !!r.mine || plusOn() || REC_FREE.has(r.id) || !!easyOf(r.id) || inMenu(r.id);
 const KNOWN: [string, string][] = [['g', 'gluten'], ['d', 'lait'], ['e', 'œuf'], ['n', 'fruits à coque ou arachide'], ['f', 'poisson ou fruits de mer']];
-/** v0.10.315 · « Contient : gluten, soja… » : ingrédients et étapes confondus (la sauce soja ou la moutarde ne sont parfois que dans les étapes). Recettes de Forme seulement. */
+/** v0.10.315 · « Contient : gluten, soja… » : ingrédients et étapes confondus (la sauce soja ou la moutarde ne sont parfois que dans les étapes). Recettes de Stedy seulement. */
 export function recHas(r: Rec): string[] {
   const t = recTags(r) || r.tags || '', x = fold([...r.ing.map((i) => i[0]), ...r.steps].join(' . ')), out = KNOWN.filter(([k]) => t.includes(k)).map(([, n]) => n);
   if (/\b(soja|tofu|tempeh|edamame|miso)\b/.test(x)) out.push('soja'); if (/\b(moutarde|mayonnaise|vinaigrette)\b/.test(x)) out.push('moutarde'); if (/\b(sesame|tahini?|houmous)\b/.test(x)) out.push('sésame'); if (/\b(celeri|bouillon)\b/.test(x)) out.push('céleri');
@@ -98,11 +98,11 @@ export function recListHTML(q = '') {
   take(half.filter((x) => x.min <= 20), 2); take(half.filter((x) => x.min > 20), 1); take(pool.slice(half.length), 1); take(pool, 4 - ids.length);
   const day = ids.slice(0, 4).map((id) => all.find((x) => x.id === id)).filter(Boolean), slot = slotNow();
   const lower = tr(slot === 'Petit-déj' ? 'le petit-déj' : slot === 'Collation' ? 'la collation' : slot === 'Déjeuner' ? 'le déjeuner' : 'le dîner');
-  // v0.10.315 : trois idées suffisent (petit-déj sans gluten, recettes gratuites) ; puis les recettes gratuites, et celles de Forme+ sous leur titre
+  // v0.10.315 : trois idées suffisent (petit-déj sans gluten, recettes gratuites) ; puis les recettes gratuites, et celles de Stedy+ sous leur titre
   const some = day.length >= 3, rest = all.filter((x) => !some || !day.includes(x)), own = plusOn() ? rest : rest.filter((x) => REC_FREE.has(x.id)), more = plusOn() ? [] : rest.filter((x) => !REC_FREE.has(x.id));
   const seen = !F && !f ? RECIPES.map(forme).filter(recOk) : [];
   return `${seen.length ? plusCount(seen.filter((x) => REC_FREE.has(x.id)).length, seen.length) : ''}${some ? `<div class="section-label" style="margin:14px 0 4px">${tr('Pour {x}', { x: lower })}</div>${day.map((x) => recRow(x)).join('')}` : ''}${mine.length && !F ? `<div class="section-label" style="margin:14px 0 4px">${tr('Tes recettes')}</div>${mine.map((x) => recRow(x)).join('')}` : ''}
-    ${own.length ? `<div class="section-label" style="margin:14px 0 4px">${tr('Recettes de Forme')}</div>${own.map((x) => recRow(x)).join('')}` : ''}
+    ${own.length ? `<div class="section-label" style="margin:14px 0 4px">${tr('Recettes de Stedy')}</div>${own.map((x) => recRow(x)).join('')}` : ''}
     ${more.length ? `${plusGroup()}${more.map((x) => recRow(x, false)).join('')}` : ''}
     ${!mine.length && !all.length ? `<p class="empty">${tr('Aucune recette trouvée.')}</p>` : ''}`;
 }
@@ -150,7 +150,7 @@ export function openRecipe(id: string, n = 0) {
       return `<li><span>${esc(tr(nm))}</span><b>${qtyTxt(a in RAW ? nm : a, w)}</b></li>`; }).join('')}</ul>
     ${has.length || may.length ? `<p class="small rc-has">${has.length ? `<b>${tr('Contient')}${tr(' :')}</b> ${has.map((x) => tr(x)).join(', ')}` : ''}${may.length ? `${has.length ? '<br>' : ''}<b>${tr('Selon la marque')}${tr(' :')}</b> ${may.map((x) => tr(x)).join(', ')}` : ''}</p>` : ''}
     ${r.mine || !r.steps.length || lock ? '' : `<p class="small muted" style="margin:8px 0 0">${tr('Les herbes, épices, citron et sauces cités dans les étapes ne sont pas dans la liste.')}</p>`}
-    ${lock ? `<p class="small muted center" style="margin:14px 0 0">${tr('Les quantités, les {n} étapes et la liste de courses sont dans Forme+.', { n: r.steps.length })}</p>` : r.steps.length ? `<div class="section-label" style="margin:14px 0 4px">${tr('Préparation')}</div><ol class="rc-steps">${r.steps.map((s) => `<li>${esc(tr(s))}</li>`).join('')}</ol>` : ''}
+    ${lock ? `<p class="small muted center" style="margin:14px 0 0">${tr('Les quantités, les {n} étapes et la liste de courses sont dans Stedy+.', { n: r.steps.length })}</p>` : r.steps.length ? `<div class="section-label" style="margin:14px 0 4px">${tr('Préparation')}</div><ol class="rc-steps">${r.steps.map((s) => `<li>${esc(tr(s))}</li>`).join('')}</ol>` : ''}
     ${pregInfo() && recPreg(r).length ? `<div class="hint with-ic" style="margin-top:12px">${ic('heart')}<span><b>${tr('Pendant ta grossesse')}</b><br>${recPreg(r).map((x) => esc(tr(x))).join('<br>')}</span></div>` : ''}
     ${!r.mine || (S.settings.avoid || []).length ? `<p class="small muted" style="margin:10px 0 0">${tr('Vérifie toujours l\'étiquette : un plat peut contenir des traces.')}</p>` : ''}
     ${lock ? `<button class="primary block big" data-action="rc-plus" data-id="${esc(id)}" style="margin-top:14px">${tr('Voir la recette')}${plusTag('on-btn')}</button>` : ''}

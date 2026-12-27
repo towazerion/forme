@@ -17,8 +17,8 @@
       if (document.readyState === 'loading') return document.addEventListener('DOMContentLoaded', function () { say(net); });
       var v = document.getElementById('view'), old = saved(), en = english(old), b, w = document.getElementById('boot'); if (told || !v || v.children.length) return; told = 1; if (w && w.remove) w.remove();
       v.innerHTML = '<div class="card view-err" id="load-err" role="alert"><h2></h2><p class="muted"></p><button class="tinted block"></button></div>';
-      v.querySelector('h2').textContent = net ? (en ? "Forme didn't finish loading" : "Forme n'a pas fini de se charger") : (en ? "Forme couldn't open" : "Forme n'a pas pu s'ouvrir");
-      v.querySelector('p').textContent = net ? (en ? "The connection dropped. Forme starts again on its own when it's back." : "Le réseau a coupé. Ça repart tout seul dès qu'il revient.") : old ? (en ? "What you've logged is still on this phone." : 'Ce que tu as noté est toujours sur ce téléphone.') : (en ? 'Update your browser, then try again.' : 'Mets ton navigateur à jour, puis réessaie.');
+      v.querySelector('h2').textContent = net ? (en ? "Stedy didn't finish loading" : "Stedy n'a pas fini de se charger") : (en ? "Stedy couldn't open" : "Stedy n'a pas pu s'ouvrir");
+      v.querySelector('p').textContent = net ? (en ? "The connection dropped. Stedy starts again on its own when it's back." : "Le réseau a coupé. Ça repart tout seul dès qu'il revient.") : old ? (en ? "What you've logged is still on this phone." : 'Ce que tu as noté est toujours sur ce téléphone.') : (en ? 'Update your browser, then try again.' : 'Mets ton navigateur à jour, puis réessaie.');
       b = v.querySelector('button'); b.textContent = en ? 'Try again' : 'Réessayer'; b.onclick = function () { b.disabled = true; location.reload(); };
       if (net) addEventListener('online', function () { if (document.getElementById('load-err')) location.reload(); });
     }
@@ -32,7 +32,7 @@
     }, true);
   })();</script>
   <meta name="description" content="Ton coach de salle : il te dit quoi faire, tu valides.">
-  <title>Forme</title>
+  <title>Stedy</title>
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="icon" href="/icons/app-icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/icons/app-192.png">
@@ -40,7 +40,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <meta name="apple-mobile-web-app-title" content="Forme">
+  <meta name="apple-mobile-web-app-title" content="Stedy">
   <link rel="preload" href="/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
   <style>
     html { background: #f4f3f7; } html.dark { background: #050506; }
@@ -65,8 +65,8 @@
         <g class="lm-eyes"><ellipse cx="47" cy="52" rx="6.2" ry="8.4" fill="#1a1620"/><circle cx="49" cy="48.5" r="2" fill="#fff" opacity=".85"/><ellipse cx="73" cy="52" rx="6.2" ry="8.4" fill="#1a1620"/><circle cx="75" cy="48.5" r="2" fill="#fff" opacity=".85"/></g>
         <ellipse cx="38" cy="65" rx="6" ry="4" fill="#ff6f8a" opacity=".75"/><ellipse cx="82" cy="65" rx="6" ry="4" fill="#ff6f8a" opacity=".75"/></g>
     </svg>
-    <b lang="fr">Forme se prépare…</b><small lang="fr">Quelques secondes la première fois.</small>
-    <b lang="en">Getting Forme ready…</b><small lang="en">Just a few seconds the first time.</small>
+    <b lang="fr">Stedy se prépare…</b><small lang="fr">Quelques secondes la première fois.</small>
+    <b lang="en">Getting Stedy ready…</b><small lang="en">Just a few seconds the first time.</small>
   </div>
   <!-- feuille de style -->
   <!-- Fond : aurore animée en WebGL (js/fx.js) ; sans WebGL, halos flous en CSS -->
@@ -75,7 +75,7 @@
 
   <header class="topbar" id="topbar">
     <div id="subtitle" class="eyebrow"></div>
-    <h1 id="title">Forme</h1>
+    <h1 id="title">Stedy</h1>
     <button id="rank-badge" class="rank-badge" data-action="rank-open" aria-label="Voir mon rang" hidden></button>
     <button id="notif-bell" class="notif-bell" data-action="notif-open" aria-label="Notifications" hidden></button>
     <button id="me-btn" class="me-btn" data-action="goto" data-tab="settings" aria-label="Mon profil et mes réglages" hidden></button>

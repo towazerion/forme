@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <!-- Logo de Forme : « Ogive », le chevron du haut s'enroule en anneau de progression, le second monte dessous -->
+  <!-- Logo de Stedy : « Ogive », le chevron du haut s'enroule en anneau de progression, le second monte dessous -->
   <defs>
     <radialGradient id="bg" cx=".62" cy=".72" r=".75"><stop offset="0" stop-color="#3a0f3e"/><stop offset=".55" stop-color="#14081c"/><stop offset="1" stop-color="#04040a"/></radialGradient>
     <linearGradient id="g" x1=".15" y1=".1" x2=".85" y2=".95"><stop offset="0" stop-color="#8f4bff"/><stop offset=".5" stop-color="#ff2f7a"/><stop offset="1" stop-color="#ff8a1f"/></linearGradient>

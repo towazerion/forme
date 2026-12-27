@@ -22,7 +22,7 @@ import { activeChallenges, chTemplatesHTML, challengeRow, cleanStr, feedNums, fr
 import { dataUrlBlob } from './sync.ts';
 import { ic, showSheet, toast, closeSheet } from './ui.ts';
 
-/* Forme · amis.ts : l'onglet « Amis » (fil, séries à deux, classement de la semaine, photos de séance).
+/* Stedy · amis.ts : l'onglet « Amis » (fil, séries à deux, classement de la semaine, photos de séance).
    Les données viennent du cache de cloudRefresh() (js/cloud.ts) ; les actions (encourager, motiver, inviter…)
    restent dans js/friends.ts. Règle de toujours : jamais une charge, un poids, un repas ni le cycle.
    Tout le social est décrit dans la doc interne du social (hors du dépôt).

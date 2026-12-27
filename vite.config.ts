@@ -1,4 +1,4 @@
-// Construction de Forme : `npm run build` produit dist/, prêt à publier (GitHub Pages).
+// Construction de Stedy : `npm run build` produit dist/, prêt à publier (GitHub Pages).
 // base './' : l'app marche quel que soit le dossier où elle est servie (/forme/, /forme/next/…).
 import { defineConfig, type Plugin } from 'vite';
 import fs from 'node:fs';

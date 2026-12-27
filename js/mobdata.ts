@@ -1,4 +1,4 @@
-/* Forme · mobdata.ts (v0.10.206) : les mouvements de mobilité et d'étirement, et les routines guidées.
+/* Stedy · mobdata.ts (v0.10.206) : les mouvements de mobilité et d'étirement, et les routines guidées.
    Module « feuille » (aucun import), lu par js/mobility.ts.
    Repères : dynamique avant l'effort, étirements tenus après ou à part (Behm et al., Appl Physiol Nutr Metab 2016) ;
    10 à 30 s par étirement, 30 à 60 s chez les plus âgés, 2 à 3 fois par semaine

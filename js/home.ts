@@ -28,7 +28,7 @@ import { backNote } from './comeback.ts';
 import { dayEase, catchUp, catchUpTxt, comeback, cutOf, deloadDue, deloadEnd, deloadOn, deloadWhy, groupsTxt, recState, recovery, streak, trainWeeks, todayGain, todayItems } from './session.ts';
 import { bar, ic } from './ui.ts';
 
-/* Forme · home.ts : Écran d'accueil et liste d'aliments à ajouter.
+/* Stedy · home.ts : Écran d'accueil et liste d'aliments à ajouter.
    Module ES : il importe ce qu'il utilise des autres fichiers de js/ (point d'entrée : js/app.ts). */
 
 /* ---------- Accueil ---------- */
@@ -187,12 +187,12 @@ ${foot}
 export function storeCard() {
   if (!NOSTORE) return '';
   const user = !!cloudUser(), on = user && !cloudState().backupErr, off = NOSTORE === 'off', here = on && !SPARE_ON ? onlyHere() : [], year = addDays(dk(), -365), slim = !off && Object.keys(S.meals || {}).some((k) => k < year && S.meals[k]?.length > 1);
-  const txt = off && on ? tr('Ce navigateur bloque la mémoire de Forme. Tes notes partent sur ton compte : reconnecte-toi à la prochaine ouverture.')
-    : off && !user ? tr('Ce navigateur bloque la mémoire de Forme. Ce que tu notes disparaît à la fermeture, sauf avec un compte.')
+  const txt = off && on ? tr('Ce navigateur bloque la mémoire de Stedy. Tes notes partent sur ton compte : reconnecte-toi à la prochaine ouverture.')
+    : off && !user ? tr('Ce navigateur bloque la mémoire de Stedy. Ce que tu notes disparaît à la fermeture, sauf avec un compte.')
     : SPARE_ON ? tr('Tes nouvelles notes sont gardées à part sur ce téléphone. Fais un peu de place pour continuer sans risque.')
     : tr(on ? 'Tes nouvelles notes partent sur ton compte, mais ne tiennent plus sur ce téléphone.' : 'Ce que tu notes maintenant disparaît à la fermeture.');
   const act = slim ? ['acc-slim', tr('Alléger les vieux repas')] : !user && cloudOn() ? ['fr-signin', tr(S.owner ? 'Me reconnecter' : 'Créer mon compte')] : null;
-  return `<div class="card soft backup-card urgent row two">${ic('shield', 'big-ic')}<div class="grow"><b>${tr(off ? 'Rien ne s\'enregistre ici' : 'Mémoire de Forme pleine')}</b><br><span class="small muted">${txt}${here.length ? ` ${tr('Ne part pas : {x}.', { x: here.join(', ') })}` : ''}</span></div>
+  return `<div class="card soft backup-card urgent row two">${ic('shield', 'big-ic')}<div class="grow"><b>${tr(off ? 'Rien ne s\'enregistre ici' : 'Mémoire de Stedy pleine')}</b><br><span class="small muted">${txt}${here.length ? ` ${tr('Ne part pas : {x}.', { x: here.join(', ') })}` : ''}</span></div>
     <span class="bk-acts">${act ? `<button class="tinted" data-action="${act[0]}">${act[1]}</button><button class="plain mini" data-action="export">${tr('ou un fichier')}</button>` : `<button class="tinted" data-action="export">${tr('Garder une copie')}</button>`}</span></div>`;
 }
 
@@ -371,7 +371,7 @@ export function mealListHTML(q = '') {
 /** v0.10.312 · Ce que dit le lecteur d'écran après une recherche. Un repas compris en une phrase est lu avec son bouton (« Ton repas : Ajouter les 3 aliments · 650 kcal ») : il était annoncé « 0 résultat ». */
 export function foundTxt(html: string) {
   const go = /mt-go"[^>]*>([^<]+)/.exec(html)?.[1], n = html.split('data-action="meal-pick"').length - 1;
-  const one = html.split('data-action="mt-one"').length - 1;   // v0.10.315 : sans Forme+, chaque aliment a son +
+  const one = html.split('data-action="mt-one"').length - 1;   // v0.10.315 : sans Stedy+, chaque aliment a son +
   return [go ? `${tr('Ton repas')}${tr(' :')} ${go}` : one ? `${tr('Ton repas')}${tr(' :')} ${tr(pl(one) ? '{n} aliments à ajouter' : '{n} aliment à ajouter', { n: one })}` : '', n || !(go || one) ? tr(pl(n) ? '{n} résultats' : '{n} résultat', { n }) : ''].filter(Boolean).join('. ');
 }
 /** v0.10.209 · aliments trouvés pour une recette : [nom, kcal, prot., gluc., lip. pour 100 g, portion habituelle], aliments courants d'abord. */

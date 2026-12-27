@@ -10,7 +10,7 @@ import { lumi } from './home.ts';
 import { render } from './render.ts';
 import { streak } from './session.ts';
 import { beep, buzz, closeSheet, ic, keepAwake, openChoices, setModal, showSheet, toast } from './ui.ts';
-/* Forme · outing.ts (v0.10.214) : sortie libre, marche, course ou vélo, sans programme.
+/* Stedy · outing.ts (v0.10.214) : sortie libre, marche, course ou vélo, sans programme.
    Un chrono, la distance au GPS si on veut, l'allure et un tour par kilomètre. La sortie en cours est gardée sur ce téléphone
    (S.outing, jamais synchronisée) : l'app fermée par erreur la retrouve. À la fin, elle devient une activité du jour, avec les règles
    des activités (js/rank.ts) : 20 min ou plus comptent comme séance une fois par semaine.

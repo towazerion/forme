@@ -10,14 +10,14 @@ import { render } from './render.ts';
 import { roundTo } from './session.ts';
 import { buzz, closeSheet, ic, openChoices, showSheet, toast } from './ui.ts';
 
-/* Forme · mama.ts : grossesse et après l'accouchement (post-partum).
+/* Stedy · mama.ts : grossesse et après l'accouchement (post-partum).
    Deux modes du suivi du cycle (js/cycle.ts, S.cycle.mode) : 'preg' (enceinte) et 'post' (après l'accouchement).
    Données : S.cycle.preg = { due: terme prévu (AAAA-MM-JJ) } · S.cycle.post = { birth, csec, breast, ok, reset } ·
    S.cycle.pf = { jour: true } (exercices du périnée faits). Tout reste sur le téléphone, comme le reste du cycle.
 
    Le parti pris, d'après les recommandations (sources dans MAMA_SOURCES et le README) :
    - Grossesse sans complication : bouger est recommandé (au moins 150 min d'activité modérée par semaine), muscu comprise.
-     Forme garde le programme, n'ajoute plus de charge (les répétitions peuvent encore monter), signale les exercices à
+     Stedy garde le programme, n'ajoute plus de charge (les répétitions peuvent encore monter), signale les exercices à
      adapter selon le terme, et rappelle les signes qui doivent faire arrêter. Toujours l'accord de la sage-femme ou du
      médecin d'abord : il existe des contre-indications.
    - Jamais de déficit de calories pendant la grossesse ; un supplément aux 2e et 3e trimestres ; la prise de poids est
@@ -366,7 +366,7 @@ export function mamaFoodTips(k = dk()) {
     if (I.breast) out.push({ t: tr('Allaitement'), p: tr('Le lait demande de l\'énergie : environ {k} kcal de plus par jour, déjà comptées dans ton objectif. Bois à ta soif. Le sport ne change ni la quantité ni la qualité du lait.', { k: I.days < 183 ? 330 : 400 }) });
     if (!eats('f')) out.push({ t: tr('Fer et oméga-3'), p: tr('Après l\'accouchement, le fer remonte avec les lentilles, le tofu et la vitamine C. Sans poisson, parle à ton médecin d\'un complément d\'oméga-3 (algues), surtout si tu allaites.'), key: 'fe' });
     else out.push({ t: tr('Fer et poisson'), p: tr('Après l\'accouchement, le fer remonte avec la viande, les lentilles et la vitamine C. Le poisson gras (sardine, maquereau) apporte des oméga-3, utiles aussi pendant l\'allaitement.'), key: 'fe' });
-    out.push({ t: tr('Perdre du poids ?'), p: I.wk < 8 ? tr('Pas maintenant : la récupération passe d\'abord. On en reparle après 2 mois.') : !I.ok && I.stage !== 'done' ? tr('Après la consultation postnatale : coche « Feu vert pour reprendre » dans Réglages › Cycle menstruel. D\'ici là, tu manges de quoi garder ton poids.') : I.breast ? tr('Doucement : jusqu\'à environ 0,5 kg par semaine ne gêne pas l\'allaitement. Forme ne propose pas plus.') : tr('C\'est possible, au rythme habituel de Forme, avec beaucoup de protéines.') });
+    out.push({ t: tr('Perdre du poids ?'), p: I.wk < 8 ? tr('Pas maintenant : la récupération passe d\'abord. On en reparle après 2 mois.') : !I.ok && I.stage !== 'done' ? tr('Après la consultation postnatale : coche « Feu vert pour reprendre » dans Réglages › Cycle menstruel. D\'ici là, tu manges de quoi garder ton poids.') : I.breast ? tr('Doucement : jusqu\'à environ 0,5 kg par semaine ne gêne pas l\'allaitement. Stedy ne propose pas plus.') : tr('C\'est possible, au rythme habituel de Stedy, avec beaucoup de protéines.') });
   }
   return out;
 }
@@ -450,7 +450,7 @@ export function mamaAlertHero(k = dk()) {
   return `<div class="card rest-hero" id="hero">
     <span class="sub">${tr(d === k ? 'Signe d\'alerte noté aujourd\'hui' : 'Signe d\'alerte noté le {d}', { d: fmtDate(d, { day: 'numeric', month: 'long' }) })}</span>
     <span class="hero-title">${tr('Pas de sport')}</span>
-    <p class="rest-intro">${tr('Appelle ta maternité, ta sage-femme ou ton médecin, même si tu te sens mieux. En urgence : 15 ou 112. Forme ne te propose pas de séance d\'ici là.')}</p>
+    <p class="rest-intro">${tr('Appelle ta maternité, ta sage-femme ou ton médecin, même si tu te sens mieux. En urgence : 15 ou 112. Stedy ne te propose pas de séance d\'ici là.')}</p>
     <button class="primary block" data-action="mama-signs">${tr('Voir les signes d\'alerte')}</button>
     <button class="plain hero-feel" data-action="mama-ans">${tr('J\'ai eu un avis médical')}</button>
   </div>`;
@@ -517,7 +517,7 @@ export function mamaCard() {
     <div class="cy-top">${ring}
       <span class="grow"><span class="sub">${esc(sub)}</span><b class="cy-head">${esc(head)}</b><span class="cy-tip">${esc(mamaTip(today))}</span></span></div>
     ${danger ? `<button class="cy-alert warn" data-action="mama-signs">${ic('info')}<span class="grow">${tr('Symptôme à signaler : arrête le sport et appelle ta maternité ou ton médecin (urgence : 15)')}</span>${ic('chevR', 'chev')}</button>` : ''}
-    ${G && G.due && !pregOf().term && getLang() === 'fr' ? `<div class="cy-ask"><b>${tr('Ton terme est compté à 41 ou 40 semaines ?')}</b><small>${tr('En France, la date prévue est fixée à 41 SA. Forme comptait 40 : une semaine d\'écart avec ton dossier.')}</small><div class="cy-ask-btns"><button class="tinted" data-action="mama-term" data-now="1" data-v="287">${tr('41 SA (France)')}</button><button class="plain" data-action="mama-term" data-now="1" data-v="280">${tr('40 SA')}</button></div></div>` : ''}
+    ${G && G.due && !pregOf().term && getLang() === 'fr' ? `<div class="cy-ask"><b>${tr('Ton terme est compté à 41 ou 40 semaines ?')}</b><small>${tr('En France, la date prévue est fixée à 41 SA. Stedy comptait 40 : une semaine d\'écart avec ton dossier.')}</small><div class="cy-ask-btns"><button class="tinted" data-action="mama-term" data-now="1" data-v="287">${tr('41 SA (France)')}</button><button class="plain" data-action="mama-term" data-now="1" data-v="280">${tr('40 SA')}</button></div></div>` : ''}
     ${born ? `<button class="primary block with-ic mama-born" data-action="mama-born">${ic('heart')}${tr('Bébé est né')}</button>` : ''}
     ${G && G.due && !pregOf().ok && !danger ? `<div class="cy-ask"><b>${tr('Ta sage-femme ou ton médecin est d\'accord pour le sport ?')}</b><small>${tr('Certaines situations le contre-indiquent : à demander avant la prochaine séance.')}</small><div class="cy-ask-btns"><button class="tinted" data-action="mama-okp">${tr('Oui, c\'est vu')}</button><button class="plain" data-action="mama-signs">${tr('Voir lesquelles')}</button></div></div>` : ''}
     ${I && (I as any).leak ? `<div class="cy-ask-btns mama-leak"><button class="tinted" data-action="mama-leakok">${tr('C\'est passé')}</button><button class="plain" data-action="mama-signs">${tr('Quand consulter')}</button></div>` : ''}
@@ -571,7 +571,7 @@ export function openMama() {
     ${G && G.due ? `<div class="cy-stats"><div><b>${G.sa}<small> ${tr('SA')}</small></b><span>${G.d ? `+ ${tr('{n} j', { n: G.d })}` : tr('pile')}</span></div><div><b>${G.tri}<small>${getLang() === 'en' ? ['st', 'nd', 'rd'][G.tri - 1] : G.tri === 1 ? 'er' : 'e'}</small></b><span>${tr('trimestre')}</span></div><div><b>${fmtDate(G.due, { day: 'numeric', month: 'short' })}</b><span>${tr('terme prévu')}</span></div></div>` : ''}
     ${I && I.birth && !((I as any).loss === 1) ? `<div class="mama-stages">${stages}</div>` : ''}
     ${I && (I as any).leak ? `<div class="cy-ft"><b>${tr('Course et sauts en pause')}</b><p class="small muted">${tr('Tu as noté des fuites ou une pesanteur le {d}. Ils reviendront quand ce sera passé.', { d: fmtDate((I as any).leak, { day: 'numeric', month: 'long' }) })}</p><button class="tinted block" data-action="mama-leakok" style="margin-top:8px">${tr('C\'est passé')}</button></div>` : ''}
-    ${gain ? `<div class="cy-ft"><b>${tr('Prise de poids : {g}', { g: `${gain.gained >= 0 ? '+' : ''}${bwN(gain.gained)} ${BU()}` })}</b><p class="small muted">${tr('Repère à ce terme ({b} avant la grossesse) : {lo} à {hi} {u}, {t0} à {t1} {u} au total (IOM). Un écart se discute avec ta sage-femme : Forme ne fixe pas d\'objectif de poids pendant la grossesse.', { b: esc(tr(gain.band.name)), lo: bwN(gain.lo), hi: bwN(gain.hi), t0: bwN(gain.band.tot[0]), t1: bwN(gain.band.tot[1]), u: BU() })}</p></div>` : G && G.due ? `<p class="small muted">${tr('Pèse-toi de temps en temps et indique ta taille dans Profil : Forme comparera ta prise de poids aux repères.')}</p>` : ''}
+    ${gain ? `<div class="cy-ft"><b>${tr('Prise de poids : {g}', { g: `${gain.gained >= 0 ? '+' : ''}${bwN(gain.gained)} ${BU()}` })}</b><p class="small muted">${tr('Repère à ce terme ({b} avant la grossesse) : {lo} à {hi} {u}, {t0} à {t1} {u} au total (IOM). Un écart se discute avec ta sage-femme : Stedy ne fixe pas d\'objectif de poids pendant la grossesse.', { b: esc(tr(gain.band.name)), lo: bwN(gain.lo), hi: bwN(gain.hi), t0: bwN(gain.band.tot[0]), t1: bwN(gain.band.tot[1]), u: BU() })}</p></div>` : G && G.due ? `<p class="small muted">${tr('Pèse-toi de temps en temps et indique ta taille dans Profil : Stedy comparera ta prise de poids aux repères.')}</p>` : ''}
     <div class="cy-ft"><b>${tr('Ta séance')}</b><p class="small muted">${tr(G ? 'Ton programme continue : charges gardées (les répétitions peuvent encore monter), un conseil sur les exercices à adapter selon le terme. Tu dois pouvoir parler (mais pas chanter) pendant l\'effort. Repère : au moins 150 minutes d\'activité modérée par semaine, sur au moins 3 jours, muscu comprise.' : I && I.stage === 'rest' ? 'Marche, respiration et périnée. Si tu fais une séance, elle sera en version douce, charges gardées.' : 'Version douce (une série de moins) jusqu\'à 12 semaines. À ta première séance, les charges repartent à 70 % de celles d\'avant puis remontent normalement.')}</p></div>
     <div class="grid2" style="margin-top:12px"><button class="tinted" data-action="mama-pf">${tr('Périnée')}</button><button class="tinted" data-action="mama-signs">${tr(G ? 'Quand arrêter' : 'Quand consulter')}</button></div>
     <div class="grid2" style="margin-top:8px"><button class="tinted" data-action="mama-learn">${tr('Comprendre')}</button><button class="tinted" data-action="goto-cycle-settings">${tr('Réglages')}</button></div>
@@ -581,7 +581,7 @@ export function openMama() {
 
 export const MAMA_LEARN = [
   ['Bouger enceinte : recommandé', 'Sans complication, l\'activité physique pendant la grossesse est recommandée : au moins 150 minutes d\'effort modéré par semaine, réparties sur au moins 3 jours. Dans les essais, elle réduit d\'environ 40 % le risque de diabète gestationnel, d\'hypertension et de pré-éclampsie, et aussi la dépression pendant la grossesse et la prise de poids excessive, sans lien avec fausse couche ou prématurité. On peut commencer même sans avoir été sportive avant, en douceur.'],
-  ['Et la muscu ?', 'Elle fait partie des recommandations. Garde des charges que tu maîtrises, 2 ou 3 répétitions en réserve, et souffle pendant l\'effort sans bloquer ta respiration. Pas de record à battre : Forme n\'augmente plus les charges. Si tu soulevais lourd avant, continuer à un niveau proche est possible avec l\'accord de ta sage-femme.'],
+  ['Et la muscu ?', 'Elle fait partie des recommandations. Garde des charges que tu maîtrises, 2 ou 3 répétitions en réserve, et souffle pendant l\'effort sans bloquer ta respiration. Pas de record à battre : Stedy n\'augmente plus les charges. Si tu soulevais lourd avant, continuer à un niveau proche est possible avec l\'accord de ta sage-femme.'],
   ['Sur le dos', 'Quand tu es allongée sur le dos, le poids du bébé peut comprimer une grosse veine et faire baisser la tension (tête qui tourne, malaise). L\'OMS conseille de ne plus faire d\'exercices sur le dos après le 1er trimestre : banc incliné, assise ou sur le côté.'],
   ['À éviter', 'Sports de contact ou avec risque de chute (combat, ski, équitation, sports collectifs), plongée sous-marine, chaleur forte (yoga ou pilates chauds, salle étouffante : bois et aère), effort intense en altitude sans être habituée. Les abdos en flexion (crunch) deviennent peu utiles quand le ventre s\'arrondit : le gainage adapté les remplace.'],
   ['Le périnée', 'Les exercices du périnée pendant la grossesse réduisent nettement les fuites urinaires de fin de grossesse et après (revue Cochrane 2020). Quelques minutes par jour suffisent.'],
@@ -609,7 +609,7 @@ export const MAMA_SOURCES = [
 ];
 export function openMamaLearn() {
   $('#sheet-title').textContent = tr(cyc().mode === 'preg' ? 'Grossesse et sport' : 'Après l\'accouchement');
-  $('#sheet-body').innerHTML = `<p class="small muted" style="margin:2px 0 8px">${tr('Ce que disent les recommandations officielles. Forme ne remplace pas ta sage-femme ni ton médecin.')}</p>
+  $('#sheet-body').innerHTML = `<p class="small muted" style="margin:2px 0 8px">${tr('Ce que disent les recommandations officielles. Stedy ne remplace pas ta sage-femme ni ton médecin.')}</p>
     ${MAMA_LEARN.map(([t, p]) => `<details class="cy-learn"><summary>${esc(tr(t))}${ic('chevR', 'chev')}</summary><p>${esc(tr(p))}</p></details>`).join('')}
     <details class="cy-learn"><summary>${tr('Sources')}${ic('chevR', 'chev')}</summary><ul class="cy-src">${MAMA_SOURCES.map((s) => `<li>${esc(tr(s))}</li>`).join('')}</ul></details>`;
   showSheet();
@@ -746,7 +746,7 @@ export function openMamaDate() {
   const lastP = (cyc().periods || []).map((p) => p.s).filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d)).sort().pop(), sug = G && !P.due && lastP && daysBetween(lastP, dk()) < 280 ? addDays(lastP, pregDays()) : '';
   UI.mamaBreast = !!postOf().breast; UI.mamaCsec = !!postOf().csec; UI.mamaTerm = pregDays();
   $('#sheet-title').textContent = tr(G ? 'Ta grossesse' : 'Bienvenue au bébé');
-  $('#sheet-body').innerHTML = `<p class="small muted" style="margin:2px 0 12px">${tr(G ? 'Forme adapte tes séances semaine par semaine, tes calories et ton assiette.' : 'Forme passe en reprise progressive : périnée d\'abord, puis la muscu en douceur.')} ${healthWhere()}</p>
+  $('#sheet-body').innerHTML = `<p class="small muted" style="margin:2px 0 12px">${tr(G ? 'Stedy adapte tes séances semaine par semaine, tes calories et ton assiette.' : 'Stedy passe en reprise progressive : périnée d\'abord, puis la muscu en douceur.')} ${healthWhere()}</p>
     <label class="field"><span>${tr(G ? 'Date prévue de l\'accouchement (sur l\'échographie)' : 'Date de l\'accouchement')}</span><input type="date" id="mama-date" ${G ? `min="${dk()}" max="${addDays(dk(), 287)}"` : `max="${dk()}" min="${addDays(dk(), -730)}"`} value="${esc((G ? P.due || sug : P.birth) || '')}"></label>
     ${sug ? `<p class="small muted" style="margin-top:6px">${tr('D\'après tes règles du {d}. À corriger après l\'échographie.', { d: fmtDate(lastP, { day: 'numeric', month: 'long' }) })}</p>` : ''}
     ${G ? termPick(UI.mamaTerm) : ''}
@@ -768,7 +768,7 @@ export const ACTIONS_MAMA = {
   'mama-switch': (el) => mamaSwitch(el.dataset.v),
   'mama-born': () => mamaSwitch('post', { born: true }),
   // v0.10.246 : le suivi des règles repart de zéro, sans alerte ni question
-  'mama-stop': () => openChoices(tr('Ma grossesse s\'est arrêtée'), [{ action: 'mama-stop-ok', html: `<b>${tr('Revenir au suivi des règles')}</b><span class="small muted">${tr('Forme ne parle plus de grossesse. Prends le temps qu\'il te faut, et vois ta sage-femme ou ton médecin avant de reprendre le sport.')}</span>` }]),
+  'mama-stop': () => openChoices(tr('Ma grossesse s\'est arrêtée'), [{ action: 'mama-stop-ok', html: `<b>${tr('Revenir au suivi des règles')}</b><span class="small muted">${tr('Stedy ne parle plus de grossesse. Prends le temps qu\'il te faut, et vois ta sage-femme ou ton médecin avant de reprendre le sport.')}</span>` }]),
   'mama-stop-ok': () => {
     pregEnd(true); cyc().mode = 'natural'; save(); closeSheet(); render(true); toast(tr('C\'est noté. Prends soin de toi'));
   },
@@ -809,7 +809,7 @@ export const ACTIONS_MAMA = {
     const now = el.dataset.v === 'now'; closeSheet(); mamaFresh('natural'); cyc().mode = 'natural'; mamaEnter('natural'); if (now) periodStart(dk()); save(); render(); buzz(8);
     if (now) toast(tr('Règles notées. Ta reprise reste progressive')); else setTimeout(() => ACTIONS_CYCLE['cy-ask-yes'](), 320);
   },
-  'mama-quiet': () => openChoices(tr('Masquer ce qui concerne le bébé'), [{ action: 'mama-quiet-ok', html: `<b>${tr('Oui, masquer')}</b><span class="small muted">${tr('Forme n\'en parle plus. Ta récupération garde les mêmes étapes.')}</span>` }]),
+  'mama-quiet': () => openChoices(tr('Masquer ce qui concerne le bébé'), [{ action: 'mama-quiet-ok', html: `<b>${tr('Oui, masquer')}</b><span class="small muted">${tr('Stedy n\'en parle plus. Ta récupération garde les mêmes étapes.')}</span>` }]),
   'mama-quiet-ok': () => { const P = postOf(), c = cyc(); if (P.breast) P.hid = dk(); setNursing(false); if (c.mode === 'post') { mamaFresh('natural'); c.mode = 'natural'; } P.loss = 2; mamaEnter(c.mode); save(); closeSheet(); render(true); toast(tr('C\'est fait. Prends soin de toi')); },
   'mama-gone': () => {
     const P = postOf(); if (mamaStop()) return;

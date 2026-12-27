@@ -18,7 +18,7 @@ import { repsOf, shortGroup, streak } from './session.ts';
 import { social } from './social.ts';
 import { ic, showSheet } from './ui.ts';
 
-/* Forme · stats.ts : chiffres d'activité (volume, séries par muscle, calendrier, mois, badges).
+/* Stedy · stats.ts : chiffres d'activité (volume, séries par muscle, calendrier, mois, badges).
    Uniquement des calculs à partir des séances enregistrées : rien n'est stocké en plus.
    Module ES : il importe ce qu'il utilise des autres fichiers de js/ (point d'entrée : js/app.ts). */
 
@@ -130,9 +130,9 @@ export function muscleWeekly(span = 7, today = dk()) {
   for (const k of Object.keys(raw)) out[k] = Math.round((raw[k] * 7) / days);
   return out;
 }
-/** Les muscles sous le conseillé (et sous ce que le programme de Forme prévoit), pour des séries par semaine données : la carte « Séries par muscle » et le bilan du mois disent la même chose. */
+/** Les muscles sous le conseillé (et sous ce que le programme de Stedy prévoit), pour des séries par semaine données : la carte « Séries par muscle » et le bilan du mois disent la même chose. */
 export function lowMuscles(sets, groups) {
-  // v0.10.309 : programme construit par Forme et suivi jusqu'au bout : rien n'est « un peu juste » (le bilan du lundi disait au même moment « Rien à changer »). Une séance manquée ou un programme à soi : on le dit toujours. Malade ou en pause (calm) : aucun compte à tenir
+  // v0.10.309 : programme construit par Stedy et suivi jusqu'au bout : rien n'est « un peu juste » (le bilan du lundi disait au même moment « Rien à changer »). Une séance manquée ou un programme à soi : on le dit toujours. Malade ou en pause (calm) : aucun compte à tenir
   // Des séries retirées à la main, ou un muscle mis en priorité, comptent comme un choix à soi
   const B = formeProg() && !progTouched() ? buildProgram(profileOf()) : null, less = !B || S.templates.some((t) => t.rotation && t.exercises?.some((x) => (B.find((b) => b.name === t.name)?.exercises.find((y) => norm(y.name) === norm(x.name))?.sets || 0) > x.sets));
   const adv = !!S.settings.advanced, due = less ? null : plannedSets(), P = programGroups(); return groups.filter((g) => (!['Avant-bras', 'Cou'].includes(g) || P.includes(g)) && (sets[g] || 0) < Math.min(muscleRange(g)[0], due && !(adv && !focusOf(S.settings.profile?.focus) && S.settings.musclePrio?.[g] === 'up') ? due[g] || 0 : Infinity));

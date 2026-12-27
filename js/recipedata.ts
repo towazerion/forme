@@ -1,4 +1,4 @@
-/* Forme · recipedata.ts (v0.10.209) : les recettes de Forme. Module « feuille » (aucun import), lu par js/recipes.ts.
+/* Stedy · recipedata.ts (v0.10.209) : les recettes de Stedy. Module « feuille » (aucun import), lu par js/recipes.ts.
    Aucune calorie n'est écrite ici : elles se calculent depuis les ingrédients (js/foods.ts, table Ciqual 2025 de l'Anses).
    slots : P petit-déj, D déjeuner, C collation, S dîner · n : portions · tags : m viande, k porc, f poisson et fruits de mer, d produit laitier,
    e œuf, g gluten, n fruits à coque ou arachide · ing : [aliment de foods.ts, grammes ou millilitres pour toute la recette]. */
@@ -111,7 +111,7 @@ export const RECIPES: Recipe[] = [
     steps: ['Cuis les pommes de terre à la vapeur 20 minutes.', 'Grille le maquereau 4 minutes par face.', 'Sers avec la salade, l\'huile et du citron.'] },
   { id: 'energy-balls-avoine-et-datte', name: 'Energy balls avoine et dattes', slots: 'C', min: 15, n: 6, tags: 'gn',
     ing: [['Flocons d\'avoine', 120], ['Dattes', 150], ['Beurre de cacahuète', 60], ['Chocolat noir 70 %', 30]],
-    steps: ['Mixe les dattes avec le beurre de cacahuète.', 'Ajoute les flocons et le chocolat haché.', 'Forme 12 boules (2 par portion), une heure au frais.'] },
+    steps: ['Mixe les dattes avec le beurre de cacahuète.', 'Ajoute les flocons et le chocolat haché.', 'Stedy 12 boules (2 par portion), une heure au frais.'] },
   { id: 'houmous-express-et-batonnets', name: 'Houmous express et bâtonnets', slots: 'C', min: 8, n: 3, tags: '',
     ing: [['Pois chiches cuits', 300], ['Huile d\'olive', 30], ['Carottes', 300], ['Concombre', 200]],
     steps: ['Mixe les pois chiches avec l\'huile, du citron, de l\'ail et un peu d\'eau.', 'Sers avec les légumes en bâtonnets.'] },
@@ -225,7 +225,7 @@ export const RECIPES: Recipe[] = [
     steps: ['Mélange la viande avec la moitié de l\'oignon haché fin, du persil, de la cannelle, du cumin et du sel, puis forme 24 boulettes.', 'Dore-les 6 minutes dans l\'huile avec le reste de l\'oignon.', 'Ajoute la sauce tomate et 10 cl d\'eau, couvre et mijote 15 minutes, jusqu\'à ce que les boulettes ne soient plus rosées à cœur. Pendant ce temps, cuis le riz.', 'Sers sur le riz. Une fois froides, les boulettes en sauce se congèlent 3 mois.'] },
   { id: 'wraps-de-falafels-au-four', name: 'Wraps de falafels au four', slots: 'DS', min: 45, n: 4, tags: 'g',
     ing: [['Pois chiches cuits', 600], ['Flocons d\'avoine', 40], ['Oignon', 100], ['Huile d\'olive', 20], ['Tortilla (wrap)', 480], ['Tomate', 300], ['Salade verte', 100]],
-    steps: ['Préchauffe le four à 200 °C. Mixe par à-coups les pois chiches égouttés, les flocons, l\'oignon, de l\'ail, du persil et du cumin.', 'Forme 24 petites galettes, badigeonne-les d\'huile et enfourne 25 minutes en les retournant à mi-cuisson.', 'Garnis chaque tortilla de 3 falafels, de tomate, de salade et de citron, puis roule.', 'Une fois froids, les falafels se gardent 2 jours au frais ou 3 mois au congélateur.'] },
+    steps: ['Préchauffe le four à 200 °C. Mixe par à-coups les pois chiches égouttés, les flocons, l\'oignon, de l\'ail, du persil et du cumin.', 'Stedy 24 petites galettes, badigeonne-les d\'huile et enfourne 25 minutes en les retournant à mi-cuisson.', 'Garnis chaque tortilla de 3 falafels, de tomate, de salade et de citron, puis roule.', 'Une fois froids, les falafels se gardent 2 jours au frais ou 3 mois au congélateur.'] },
   { id: 'salade-mexicaine-aux-haricot', name: 'Salade mexicaine aux haricots rouges', slots: 'DS', min: 10, n: 2, tags: '',
     ing: [['Haricots rouges cuits', 480], ['Maïs', 150], ['Poivron', 200], ['Tomate', 200], ['Avocat', 150], ['Huile d\'olive', 10]],
     steps: ['Rince et égoutte les haricots et le maïs.', 'Coupe le poivron, la tomate et l\'avocat en dés.', 'Mélange tout avec l\'huile, du citron vert, du cumin, du piment et de la coriandre.', 'À emporter : garde la salade au frais et ajoute l\'avocat au dernier moment.'] },
@@ -255,7 +255,7 @@ export const RECIPES: Recipe[] = [
     steps: ['Mets tout dans le mixeur, avec une pincée de cardamome.', 'Mixe 30 secondes et bois bien frais.'] },
   { id: 'billes-abricot-et-noix-de-ca', name: 'Billes abricot et noix de cajou', slots: 'C', min: 15, n: 5, tags: 'n',
     ing: [['Abricots secs', 150], ['Noix de cajou', 100]],
-    steps: ['Mixe les noix de cajou en poudre grossière.', 'Ajoute les abricots, un peu de jus de citron et de la cannelle, mixe jusqu\'à ce que la pâte colle.', 'Forme 10 billes (2 par portion), une heure au frais.'] },
+    steps: ['Mixe les noix de cajou en poudre grossière.', 'Ajoute les abricots, un peu de jus de citron et de la cannelle, mixe jusqu\'à ce que la pâte colle.', 'Stedy 10 billes (2 par portion), une heure au frais.'] },
   { id: 'tofu-croustillant-riz-et-bro', name: 'Tofu croustillant, riz et brocoli', slots: 'DS', min: 25, n: 2, tags: 'g',
     ing: [['Tofu', 400], ['Riz cru', 140], ['Brocoli', 300], ['Huile de colza', 20]],
     steps: ['Presse le tofu 5 minutes dans un torchon, puis coupe-le en dés.', 'Cuis le riz ; ajoute le brocoli à la vapeur au-dessus, 8 minutes.', 'Dore le tofu 10 minutes à feu vif dans l\'huile, puis ajoute de l\'ail, du gingembre et de la sauce soja.'] },

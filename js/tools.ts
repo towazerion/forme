@@ -2,7 +2,7 @@ import { tr } from './i18n.ts';
 import { $, U, barOf, barW, catalogOf, incU, kg, num, round1, S, addDays, dk, pct } from './core.ts';
 import { bestE1rm, roundTo } from './session.ts';
 import { buzz, ic, showSheet } from './ui.ts';
-/* Forme · tools.ts (v0.10.210) : le calculateur de charge maximale.
+/* Stedy · tools.ts (v0.10.210) : le calculateur de charge maximale.
    Une série (charge, reps) donne la force max estimée (Epley, la même formule que partout dans l'app) et la charge conseillée pour
    chaque nombre de reps. Fiable jusqu'à une dizaine de reps ; au-delà, c'est un ordre de grandeur. */
 

@@ -14,7 +14,7 @@ import { render } from './render.ts';
 import { activeChallenges, activeDuel, appUrl, chName, chOvertaken, challengeState, challengeLine, cleanStr, openShareLink, ordSfx, social, spanTxt } from './social.ts';
 import { buzz, ic, toast } from './ui.ts';
 
-/* Forme · moves.ts (v0.10.264) : « À toi de jouer », une à trois choses utiles à faire pour ses amis, chacune en un geste.
+/* Stedy · moves.ts (v0.10.264) : « À toi de jouer », une à trois choses utiles à faire pour ses amis, chacune en un geste.
    L'onglet Amis se regardait ; il ne demandait rien et ne répondait pas. Chaque ligne est soit une réponse que quelqu'un attend, soit un
    geste qui fera apparaître quelque chose chez l'autre. La liste a une fin : trois gestes par jour, puis elle se tait.
    Rien n'est calculé ailleurs que sur le téléphone, à partir de ce que l'app a déjà reçu. */
@@ -245,12 +245,12 @@ export const ACTIONS_MOVES: Record<string, (el: any) => any> = {
   },
   'fr-send': async () => {
     const code = cloudState().profile?.code; if (!code) return;
-    if (!(globalThis.navigator as any)?.share) { openShareLink({ title: tr('Inviter un ami'), url: inviteLink(code), text: tr('Je m\'entraîne avec Forme. Tu me rejoins ?'), note: tr('Ton ami ouvre le lien, crée son compte, et tu reçois sa demande.') }); }
-    else if (!(await shareText(tr('Je m\'entraîne avec Forme. Tu me rejoins ?'), inviteLink(code)))) return;
+    if (!(globalThis.navigator as any)?.share) { openShareLink({ title: tr('Inviter un ami'), url: inviteLink(code), text: tr('Je m\'entraîne avec Stedy. Tu me rejoins ?'), note: tr('Ton ami ouvre le lien, crée son compte, et tu reçois sa demande.') }); }
+    else if (!(await shareText(tr('Je m\'entraîne avec Stedy. Tu me rejoins ?'), inviteLink(code)))) return;
     const o = cloudState(); o.inv = dk(); cloudPut(o); render();
   },
-  'ch-tell': (el) => { const x = social().challenges.find((y) => y.id === el.dataset.id); if (x) shareText(tr('J\'ai lancé « {c} » dans Forme. Tu en es ? C\'est dans l\'onglet Amis.', { c: chName(x) }), appUrl()); },
-  'fr-ping': () => shareText(tr('C\'est bon, je suis sur Forme. Accepte ma demande dans l\'onglet Amis !'), appUrl()),
+  'ch-tell': (el) => { const x = social().challenges.find((y) => y.id === el.dataset.id); if (x) shareText(tr('J\'ai lancé « {c} » dans Stedy. Tu en es ? C\'est dans l\'onglet Amis.', { c: chName(x) }), appUrl()); },
+  'fr-ping': () => shareText(tr('C\'est bon, je suis sur Stedy. Accepte ma demande dans l\'onglet Amis !'), appUrl()),
   'fr-write': (el) => writeTo(el.dataset.id, el.dataset.k),
 };
 /** « Lui écrire » : le seul geste qui touche quelqu'un qui n'ouvre plus l'app. Après trois semaines, on prend des nouvelles, sans parler d'entraînement. */

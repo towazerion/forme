@@ -8,7 +8,7 @@ import { plusAsk, plusOn } from './plus.ts';
 import { render } from './render.ts';
 import { acceptTemplate, undoAccept } from './social.ts';
 import { buzz, closeSheet, ic, showSheet, toast } from './ui.ts';
-/* Forme · proglib.ts (v0.10.207) : programmes tout prêts.
+/* Stedy · proglib.ts (v0.10.207) : programmes tout prêts.
    Des trames classiques, écrites pour l'app (pas la méthode d'un auteur). On les parcourt, on voit chaque séance, puis on en fait
    son programme ou on ajoute seulement les séances. Même chemin qu'un programme reçu par lien (js/social.ts › acceptTemplate) :
    rien n'est supprimé, « Annuler » remet tout comme avant.
@@ -130,10 +130,10 @@ export function fitProg(P: Prog, p = profileOf()) {
 /** Programmes à éviter à cet âge : gros volume 6 jours sur 7, ou très lourd. */
 const HARD = new Set(['ppl6', 'pb4']);
 export const progOk = (P: Prog, p = profileOf()) => { const { kid, senior } = capacityOf(p); return !(HARD.has(P.id) && (kid || senior)); };
-/** Combien de programmes cette personne voit, tous lieux confondus (l'offre Forme+ dit ce nombre). */
+/** Combien de programmes cette personne voit, tous lieux confondus (l'offre Stedy+ dit ce nombre). */
 export const progN = () => PROGS.filter((P) => progOk(P)).length;
 const place = () => UI.plPlace || placeOf(profileOf());
-/** v0.10.315 · Programmes gratuits : un par lieu (salle, maison, sans matériel), en plus du programme sur mesure. Les autres se lisent en entier et se prennent avec Forme+. */
+/** v0.10.315 · Programmes gratuits : un par lieu (salle, maison, sans matériel), en plus du programme sur mesure. Les autres se lisent en entier et se prennent avec Stedy+. */
 export const PROG_FREE = ['mach3', 'db3', 'bw3'];
 export const progFree = (id: string) => PROG_FREE.includes(id);
 export const progMin = (P: Prog) => { const m = P.s.map(([, l]) => tplMinutes(l.map(parse))); return Math.round(m.reduce((a, b) => a + b, 0) / m.length / 5) * 5; };

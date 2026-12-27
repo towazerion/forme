@@ -4,17 +4,18 @@ import { isMinor, profileOf } from './plan.ts';
 import { plusQuiet } from './plus.ts';
 import { render } from './render.ts';
 import { ic, showSheet } from './ui.ts';
-/* Forme · news.ts (v0.10.214) : « Quoi de neuf », pour trouver les nouveautés sans fouiller.
+/* Stedy · news.ts (v0.10.214) : « Quoi de neuf », pour trouver les nouveautés sans fouiller.
    Une pastille sur l'avatar tant qu'on ne l'a pas ouvert (seulement si on a déjà utilisé l'app), jamais de fenêtre qui s'impose.
    n : numéro de la dernière livraison de nouveautés ; à augmenter quand on ajoute une ligne en tête de liste.
    a : le bouton qui y mène [data-action, attributs]. */
-export const NEWS_N = 17;
+export const NEWS_N = 18;
 export const NEWS: { ic: string; t: string; d: string; a: [string, Record<string, string>?] }[] = [
-  { ic: 'target', t: 'Mes priorités', d: 'Avec Forme+ : choisis un à trois muscles, ton programme penche de ce côté, sans rallonger tes séances.', a: ['fo-open'] },
-  { ic: 'up', t: 'Ton coach', d: 'Avec Forme+, il dit ce qui monte et pourquoi. En version gratuite, il t\'offre une décision par semaine.', a: ['coach-open'] },
+  { ic: 'info', t: 'Forme s\'appelle maintenant Stedy', d: 'Seul le nom change. Ton compte, tes séances et ta série restent les mêmes.', a: ['sheet-close'] },
+  { ic: 'target', t: 'Mes priorités', d: 'Avec Stedy+ : choisis un à trois muscles, ton programme penche de ce côté, sans rallonger tes séances.', a: ['fo-open'] },
+  { ic: 'up', t: 'Ton coach', d: 'Avec Stedy+, il dit ce qui monte et pourquoi. En version gratuite, il t\'offre une décision par semaine.', a: ['coach-open'] },
   { ic: 'history', t: 'Au retour d\'une pause, tu choisis', d: 'Reprendre plus léger, garder tes charges, ou dire que tu as continué sans l\'app. Pour couper la baisse : Réglages.', a: ['off-open'] },
-  { ic: 'plus', t: 'Forme+, le coach complet', d: 'Il monte tes charges, ajuste tes calories et fait ton menu.', a: ['plus-open'] },
-  { ic: 'trophy', t: 'Ton année en images', d: 'Ton année mois par mois, et une image à partager. Le détail est dans Forme+.', a: ['by-open'] },
+  { ic: 'plus', t: 'Stedy+, le coach complet', d: 'Il monte tes charges, ajuste tes calories et fait ton menu.', a: ['plus-open'] },
+  { ic: 'trophy', t: 'Ton année en images', d: 'Ton année mois par mois, et une image à partager. Le détail est dans Stedy+.', a: ['by-open'] },
   { ic: 'progress', t: 'Touche une courbe', d: 'La valeur et la date du point s\'affichent : ta force, ton poids, tes mesures.', a: ['goto', { tab: 'progress', p: 'strength' }] },
   { ic: 'swap', t: 'Tout suit ton doigt', d: 'Balaie pour changer d\'écran, tire une feuille vers le bas pour la fermer.', a: ['goto', { tab: 'progress' }] },
   { ic: 'undo', t: 'Rien de tapé ne se perd', d: 'Une feuille fermée par erreur ? « Reprendre » remet ce que tu avais écrit.', a: ['meal-add'] },
@@ -33,10 +34,10 @@ export const NEWS: { ic: string; t: string; d: string; a: [string, Record<string
   { ic: 'dumbbell', t: 'Une seule paire d\'haltères', d: 'Indique la tienne : on progresse en répétitions, pas en charge.', a: ['gear-open'] },
   { ic: 'bulb', t: 'Les mots de la salle', d: 'Rep, fourchette, gainage, décharge : une phrase pour chacun.', a: ['learn', { id: 'mots' }] },
   { ic: 'bulb', t: '12 fiches et 24 recettes de plus', d: 'Le poids qui bouge, le ventre, le mal de dos, les compléments. Et des plats végans, express ou à congeler.', a: ['learn-list'] },
-  { ic: 'search', t: 'Chercher dans Forme', d: 'La loupe en haut de l\'écran : un réglage, un exercice, une recette, une question.', a: ['find-open'] },
+  { ic: 'search', t: 'Chercher dans Stedy', d: 'La loupe en haut de l\'écran : un réglage, un exercice, une recette, une question.', a: ['find-open'] },
   { ic: 'sun', t: 'Je pars quelques jours', d: 'Ta série se met en pause, et le retour se fait en douceur.', a: ['days-open'] },
   { ic: 'eye', t: 'Des dessins plus clairs', d: 'Le geste, le matériel et le muscle qui travaille, pour les 295 exercices.', a: ['ex-browse'] },
-  { ic: 'home', t: 'Pas à la salle aujourd\'hui ?', d: 'Avec Forme+ : la même séance, adaptée à ce que tu as chez toi ou à l\'hôtel.', a: ['away-open'] },
+  { ic: 'home', t: 'Pas à la salle aujourd\'hui ?', d: 'Avec Stedy+ : la même séance, adaptée à ce que tu as chez toi ou à l\'hôtel.', a: ['away-open'] },
   { ic: 'clock', t: 'Pressé ? Finis plus vite', d: 'En séance, touche le temps restant : moins de séries, les exercices importants restent.', a: ['goto', { tab: 'home' }] },
   { ic: 'dumbbell', t: 'Une séance plus claire', d: 'La dernière fois sous les yeux, le repos en grand, l\'échauffement, et les vrais crans de tes machines.', a: ['goto', { tab: 'home' }] },
   { ic: 'moon', t: 'Séance ou repos ?', d: 'L\'accueil le dit chaque jour. Choisis tes jours, ou laisse l\'app décider.', a: ['days-open'] },
@@ -54,8 +55,8 @@ export const NEWS: { ic: string; t: string; d: string; a: [string, Record<string
   { ic: 'clock', t: 'Minuteur', d: 'Tabata, EMOM, AMRAP ou à ta façon', a: ['tm-open'] },
   { ic: 'bulb', t: 'Comprendre', d: '33 fiches d\'une minute, avec les études.', a: ['learn-list'] },
 ];
-/** v0.10.311 · avant 18 ans, les lignes qui parlent de Forme+ ne sont pas là (v0.10.315 : ni enceinte, malade ou blessé) : on n'y vient que depuis une fonction, le Profil ou la loupe. */
-export const newsList = () => (isMinor(profileOf()) || plusQuiet() ? NEWS.filter((x) => x.a[0] === 'by-open' || !/Forme\+/.test(x.t + x.d)) : NEWS);
+/** v0.10.311 · avant 18 ans, les lignes qui parlent de Stedy+ ne sont pas là (v0.10.315 : ni enceinte, malade ou blessé) : on n'y vient que depuis une fonction, le Profil ou la loupe. */
+export const newsList = () => (isMinor(profileOf()) || plusQuiet() ? NEWS.filter((x) => x.a[0] === 'by-open' || !/Stedy\+/.test(x.t + x.d)) : NEWS);
 export const newsNew = () => S.onboarded && S.sessions.length > 0 && (+S.settings.news || 0) < NEWS_N;
 export function openNews() {
   const L = newsList();
@@ -63,7 +64,7 @@ export function openNews() {
   const row = (x) => `<button class="food-row mob-row" data-action="${x.a[0]}" ${Object.entries(x.a[1] || {}).map(([k, v]) => `data-${k}="${esc(v)}"`).join(' ')}><span class="learn-ic">${ic(x.ic)}</span><span class="grow"><b>${esc(tr(x.t))}</b><br><span class="small muted">${esc(tr(x.d))}</span></span>${ic('chevR', 'chev')}</button>`;
   $('#sheet-title').textContent = tr('Quoi de neuf');
   $('#sheet-body').innerHTML = `<div class="news">${L.slice(0, 8).map(row).join('')}<details class="lr-more"><summary>${tr('Voir les plus anciennes')}${ic('chevR', 'chev')}</summary>${L.slice(8).map(row).join('')}</details></div>
-    <div class="app-version"><span>Forme v${APP_VERSION}</span><button class="tinted" data-action="force-update">${ic('history')}${tr('Mettre à jour')}</button></div>`;
+    <div class="app-version"><span>Stedy v${APP_VERSION}</span><button class="tinted" data-action="force-update">${ic('history')}${tr('Mettre à jour')}</button></div>`;
   showSheet();
 }
 export const ACTIONS_NEWS: Record<string, (el: any) => any> = { 'news-open': () => { openNews(); render(); } };

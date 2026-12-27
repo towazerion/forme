@@ -1,7 +1,7 @@
-/* Forme · focusview.ts (v0.10.318) : l'écran « Mes priorités ». Les règles et les chiffres sont dans focus.ts.
+/* Stedy · focusview.ts (v0.10.318) : l'écran « Mes priorités ». Les règles et les chiffres sont dans focus.ts.
    1. un but tout prêt, ou « À la carte » : 1 à 3 muscles, touchés sur le corps dessiné ou dans la liste ;
    2. ce que ça change, avec SES séries : avant et après, muscle par muscle, puis séance par séance ;
-   3. un appui l'applique, et ça s'annule. Tout le monde voit l'aperçu ; appliquer est dans Forme+ (plusAsk). Revenir à « Équilibré » est gratuit.
+   3. un appui l'applique, et ça s'annule. Tout le monde voit l'aperçu ; appliquer est dans Stedy+ (plusAsk). Revenir à « Équilibré » est gratuit.
    Un programme à soi, ou modifié à la main, n'est jamais refait : l'app propose des exercices à ajouter, un par un.
    Pendant la présentation, la même feuille travaille sur le brouillon (UI.obP). */
 import { NECK_NO, NECK_WARN, careLoad, careZones, neckAsk, neckAsked, neckShut, zonesTxt } from './care.ts';
@@ -33,7 +33,7 @@ const prof = () => (fo().ob ? obProfile(UI.obP) : profileOf());
 /** Le cou est-il écarté ? Pendant la présentation, « Enceinte » ou « Jeune maman », répondu juste avant, compte déjà. */
 const shutNow = () => neckShut(fo().ob ? UI.obP : profileOf());
 const cur = (): Focus | null => focusOf(fo().ob ? UI.obP.focus : profileOf().focus);
-/** Programme de Forme, jamais retouché : on peut le refaire. Sinon (à soi, tout prêt, modifié à la main), on ne fait que proposer. */
+/** Programme de Stedy, jamais retouché : on peut le refaire. Sinon (à soi, tout prêt, modifié à la main), on ne fait que proposer. */
 const canBuild = () => fo().ob || (formeProg() && !progTouched());
 /** Seulement enlever : un muscle de moins, sans rien de nouveau. Gratuit, comme revenir à « Équilibré ». */
 const onlyLess = (f: any) => { const c = cur(), T = focusTargets(c); return !!f && !!c && focusTargets(f).every((k) => T.includes(k)) && (f.keep || []).every((g) => c.keep?.includes(g)); };
@@ -154,14 +154,14 @@ let adds: FocusAdd[] = [];
 function mineHTML() {
   const o = fo(), forme = formeProg(), redo = !forme ? '' : `<button class="plain block" data-action="fo-redo" style="margin-top:8px">${tr(o.f ? 'Refaire tout mon programme avec cette priorité' : 'Refaire tout mon programme, équilibré')}${paid(o.f) ? plusTag() : ''}</button>
     <p class="small muted center">${tr('Les exercices que tu as changés ou ajoutés seront remplacés.')}</p>`;
-  if (!o.f) return `<p class="fo-say">${tr('Ton programme a changé depuis que Forme l\'a fait. Tu peux enlever ta priorité sans toucher à tes séances, ou les refaire, équilibrées.')}</p>
+  if (!o.f) return `<p class="fo-say">${tr('Ton programme a changé depuis que Stedy l\'a fait. Tu peux enlever ta priorité sans toucher à tes séances, ou les refaire, équilibrées.')}</p>
     <button class="primary block big" data-action="fo-go">${tr('Enlever ma priorité')}</button>${redo}`;
   const T = focusTargets(o.f), p = profileOf(), has = lifts(S.templates).length; adds = has ? focusAdds(o.f, p) : [];
   const card = (a: FocusAdd, i: number) => { const t = TARGETS[a.k], shut = a.k === 'neck' && neckShut(p);
     return `<div class="fo-add">${muscleBadge(t.g, 30)}<span class="grow"><b>${tr(t.n)}</b><small>${a.now ? tr('{x} par semaine aujourd\'hui', { x: sets(a.now) }) : tr('pas encore dans ton programme')}</small>${a.xs ? '</span>' : ''}
       ${a.xs ? `<span class="grow fo-exs"><span class="fo-ex">${esc(listTxt(a.xs.map((x) => tr(x.name))))}</span><small>${tr(a.xs.length > 1 ? '{x} de chaque dans « {t} », ~{m} min' : '{x} dans « {t} », ~{m} min', { x: sets(a.xs[0].sets), t: esc(tr(a.tpl.name)), m: Math.round(a.min! / 5) * 5 })}</small></span>` : `<small>${shut ? tr(NECK_NO[shut]) : tr(a.ok ? 'Il a déjà ce qu\'il lui faut : rien à ajouter.' : !targetEx(a.k, p).length ? 'Rien d\'adapté avec ton matériel.' : 'Rien à ajouter : tes séances sont déjà bien remplies.')}</small></span>`}
       ${a.xs ? `<button class="tinted" data-action="fo-add" data-k="${a.k}" data-i="${i}" aria-label="${esc(tr('Ajouter {x}', { x: listTxt(a.xs.map((x) => tr(x.name))) }))}">${tr('Ajouter')}${plusTag()}</button>` : a.ok ? `<span class="fo-ok">${ic('check')}</span>` : ''}</div>`; };
-  return `<p class="fo-say">${tr(has && forme ? 'Ton programme a changé depuis que Forme l\'a fait : il ne se refait pas tout seul. Voici ce que tu peux y ajouter, un exercice à la fois.' : has ? 'Ton programme est à toi : Forme ne le refait pas. Voici ce que tu peux y ajouter, un exercice à la fois.' : 'Ton programme n\'a pas encore d\'exercice.')}</p>
+  return `<p class="fo-say">${tr(has && forme ? 'Ton programme a changé depuis que Stedy l\'a fait : il ne se refait pas tout seul. Voici ce que tu peux y ajouter, un exercice à la fois.' : has ? 'Ton programme est à toi : Stedy ne le refait pas. Voici ce que tu peux y ajouter, un exercice à la fois.' : 'Ton programme n\'a pas encore d\'exercice.')}</p>
     <div class="fo-adds">${adds.map(card).join('')}</div>
     ${noteHTML(notes(T, p).slice(0, 3))}
     ${sameFocus(cur(), o.f) && !oldPrio() ? '' : `<div class="go-stick"><button class="primary block big" data-action="fo-go">${tr('Garder cette priorité')}${paid(o.f) ? plusTag('on-btn') : ''}</button></div>`}

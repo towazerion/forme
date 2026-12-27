@@ -1,4 +1,4 @@
-/* Forme · comeback.ts (v0.10.318) : au retour d'une pause, alléger est un choix.
+/* Stedy · comeback.ts (v0.10.318) : au retour d'une pause, alléger est un choix.
    - La règle (coupure, part de la charge, santé) est dans session.ts : cutOf, comeback, longGap. Ici : ce qu'on en dit, et ce que la personne en fait.
    - Une seule carte, trois réponses : « Reprendre plus léger » (d'office), « Garder mes charges », « J'ai continué sans l'app » (js/offapp.ts).
    - « Garder mes charges » : pour cette coupure. Dès trois semaines, une série de moins par exercice reste conseillée, et se rend d'un appui. « Toujours garder » coupe le réglage (Profil › Réglages › Pendant la séance).

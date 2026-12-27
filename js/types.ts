@@ -86,7 +86,7 @@ export interface UiState {
   justSet?: any;
   lastFoodDay?: any;
   lastOpen?: any;
-  plusAt?: number;   // v0.10.320 : heure du dernier écran de Forme+ venu de lui-même (plus.ts › stray)
+  plusAt?: number;   // v0.10.320 : heure du dernier écran de Stedy+ venu de lui-même (plus.ts › stray)
   autoAt?: any;   // heure de la dernière validation automatique d'un exercice (strayTap, js/main.ts)
   mKey?: any;
   mamaBreast?: any;
@@ -102,7 +102,7 @@ export interface UiState {
   openX?: any;
   otherBackup?: any;
   pTab?: any;
-  poTab?: string;   // v0.10.326 : onglet ouvert dans Forme+
+  poTab?: string;   // v0.10.326 : onglet ouvert dans Stedy+
   skinMy?: [number, number];   // v0.10.326 : les deux teintes du thème perso
   mt?: { q: string; alt: Record<string, number>; off?: string[]; list: any[]; many?: boolean; one?: Record<string, any>; done?: Record<string, { ids: string[]; x: any }> } | null;   // repas écrit en une phrase (v0.10.223)
   recap?: 'week' | 'month';   // bilan de Progrès › Activité (v0.9.58)
@@ -225,7 +225,7 @@ export interface Settings {
   kcal: number;
   protein: number;
   kcalSince: string;
-  kcalLog?: { until: string; kcal: number; by?: number }[];   // by (v0.10.318) : ce jour-là, l'objectif a changé d'après la balance (Forme+)
+  kcalLog?: { until: string; kcal: number; by?: number }[];   // by (v0.10.318) : ce jour-là, l'objectif a changé d'après la balance (Stedy+)
   seasonStart: string;
   rankPauses?: { s: string, e?: string, care?: boolean }[];   // pauses de la série (blessure, maladie, vacances)
   levelUps?: { date: string, from: string, to: string, rebuilt?: boolean }[];   // passages de niveau automatiques (js/plan.ts, v0.9.58)
@@ -236,11 +236,11 @@ export interface Settings {
   profile?: any;         // réponses de la présentation (js/plan.ts) ; focus: { id, t? } = « Mes priorités » (js/focus.ts)
   goal?: string;
   remind?: any;          // rappel d'entraînement (agenda) ; picked : jours choisis par la personne (js/day.ts)
-  plus?: { on: boolean; plan: 'year' | 'month'; since: string; at: number; trial?: string };   // v0.10.311 : Forme+ (js/plus.ts) ; v0.10.315 : trial = premier jour de l'essai offert
+  plus?: { on: boolean; plan: 'year' | 'month'; since: string; at: number; trial?: string };   // v0.10.311 : Stedy+ (js/plus.ts) ; v0.10.315 : trial = premier jour de l'essai offert
   plusFree?: string;     // v0.10.317 : depuis ce jour, la personne regarde la version gratuite pendant ses jours offerts (à part de plus : ce choix ne doit jamais l'emporter sur un abonnement)
   plusSeen?: 'soon' | 'end';   // v0.10.315 : fin d'essai déjà annoncée sur l'accueil
-  plusPop?: { hi?: string; end?: string; up?: string[]; me?: string };   // v0.10.320 : pleins écrans de Forme+ venus d'eux-mêmes : « Ton mois offert », « Ton mois avec Forme+ », puis chaque invitation ; me : le dernier jour où la personne a ouvert l'offre elle-même (jours ; js/plus.ts › plusMay). À part de plus, dont la date départage deux appareils
-  spendGift?: string;    // v0.10.321 : « Ta vraie dépense », jour où le premier résultat offert a été ouvert, ou « seen » : déjà vu avec Forme+ (js/spend.ts)
+  plusPop?: { hi?: string; end?: string; up?: string[]; me?: string };   // v0.10.320 : pleins écrans de Stedy+ venus d'eux-mêmes : « Ton mois offert », « Ton mois avec Stedy+ », puis chaque invitation ; me : le dernier jour où la personne a ouvert l'offre elle-même (jours ; js/plus.ts › plusMay). À part de plus, dont la date départage deux appareils
+  spendGift?: string;    // v0.10.321 : « Ta vraie dépense », jour où le premier résultat offert a été ouvert, ou « seen » : déjà vu avec Stedy+ (js/spend.ts)
   spendFrom?: string;    // v0.10.321 : premier jour compté dans ce résultat offert : il ne bouge pas quand l'objectif change (le plus ancien des deux téléphones, comme spendGift)
   plusGift?: string;     // v0.10.318 : jour où le coach a offert sa dernière décision (une charge, ou une répétition de plus), en gratuit (une par semaine, js/plusui.ts)
   prevProg?: { ids: string[]; n: number };   // v0.10.278 : séances en rotation avant le dernier changement de programme

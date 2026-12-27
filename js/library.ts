@@ -1,6 +1,6 @@
-/* Forme · library.ts (v0.10.205) : la suite du catalogue d'exercices.
+/* Stedy · library.ts (v0.10.205) : la suite du catalogue d'exercices.
    Module « feuille » (aucun import) : js/core.ts ajoute ces lignes à CATALOG au chargement.
-   Ces exercices se choisissent (Ajouter, Remplacer, exercices proches) ; le programme construit par Forme garde ses
+   Ces exercices se choisissent (Ajouter, Remplacer, exercices proches) ; le programme construit par Stedy garde ses
    exercices de base, sauf à la maison avec seulement des kettlebells (js/plan.ts › candidates).
    Matériel en plus de core.ts : c kettlebell.
    LIB, par exercice : cue consigne · lv difficulté (1 à 3) · j dur pour les articulations · k demande un banc ·

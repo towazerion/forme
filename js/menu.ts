@@ -15,11 +15,11 @@ import { plusAsk, plusOn } from './plus.ts';
 import { forme, mineRecs, openShop, perPortion, recOf, recOpen, recPreg, shopMove, type Rec } from './recipes.ts';
 import { render } from './render.ts';
 import { buzz, closeSheet, ic, showSheet, srSay, toast } from './ui.ts';
-/* Forme · menu.ts (v0.10.311) : deux fonctions de repas de Forme+.
+/* Stedy · menu.ts (v0.10.311) : deux fonctions de repas de Stedy+.
    A. « Que manger maintenant ? » (lf-) : des idées qui tombent juste dans les calories et les protéines qu'il reste aujourd'hui.
-      Sans Forme+ : la première idée, entière et ajoutable ; les autres par leur nom.
+      Sans Stedy+ : la première idée, entière et ajoutable ; les autres par leur nom.
    B. « Menu de la semaine » (wm-) : 7 jours de repas selon l'objectif, le régime et les allergies ; un dîner sur deux est cuisiné pour le lendemain midi.
-      Sans Forme+ : la journée d'aujourd'hui, entière et ajoutable. Un menu déjà fait reste lisible et utilisable après l'arrêt.
+      Sans Stedy+ : la journée d'aujourd'hui, entière et ajoutable. Un menu déjà fait reste lisible et utilisable après l'arrêt.
    Règles, sur tous les chemins : `wmFits` est la seule porte d'entrée d'une recette (régime, allergies, grossesse, moins de 18 ans) ; le contenu d'un plat
    perso qu'on ne connaît pas n'est jamais proposé à qui a un régime ou une allergie ; `wmGoal` ne descend jamais sous le plancher ; aucun texte ne dit de ne pas manger.
    S.menu = { s : premier jour, g : date de création, at : dernier changement (fusion), d : { jour : { P | D | C | S : [recette, portions] } }, sh : les repas déjà partis dans la liste de courses, même forme que d }.
@@ -178,7 +178,7 @@ const porkCold = (r: Rec) => r.ing.some(([n]) => /Jambon|Chipolata|Lardons|Sauci
 interface Cand { id: string; r: Rec; v: { k: number; p: number; c: number; f: number }; fam: string; min: number; g: number; far: number }
 /** Les poudres protéinées ne s'achètent pas exprès : seulement chez qui en prend déjà. */
 const hasPowder = () => Array.from({ length: 60 }, (_, i) => mealsOf(addDays(dk(), -i))).some((L) => L.some((m) => POWDER.test(fold(m.name))));
-/** Les recettes possibles pour un repas : celles de Forme, les repas simples et les siennes. Tofu, tempeh et seitan : à qui ne mange pas de viande, comme dans « Ajouter un repas ». */
+/** Les recettes possibles pour un repas : celles de Stedy, les repas simples et les siennes. Tofu, tempeh et seitan : à qui ne mange pas de viande, comme dans « Ajouter un repas ». */
 export function wmPool(code: Code): Cand[] {
   const mine = mineRecs().filter((r) => { const v = perPortion(r); return code === 'D' || code === 'S' ? v.k >= 300 && v.k <= 1000 : code === 'C' && v.k >= 80 && v.k <= 280; });
   const half = new Set(RECIPES.slice(Math.ceil(RECIPES.length / 2)).map((r) => r.id));   // les plus courantes sont en tête du fichier : elles passent un peu devant
@@ -382,11 +382,11 @@ export function wmHeal(M: WeekMenu): WeekMenu {
   }
   return N;
 }
-/** Le menu à montrer : celui qui est gardé, sinon un aperçu du jour (gardé seulement avec Forme+). */
+/** Le menu à montrer : celui qui est gardé, sinon un aperçu du jour (gardé seulement avec Stedy+). */
 export function wmShown(): WeekMenu | null {
   const L = wmLive();
   if (L) { const H = wmHeal(L); if (H !== L) { S.menu = H; save(); } return H; }
-  // v0.10.315 : la journée qu'on vient de voir en aperçu reste celle d'aujourd'hui quand on active Forme+ (il y a d'un coup plus de recettes à choisir)
+  // v0.10.315 : la journée qu'on vient de voir en aperçu reste celle d'aujourd'hui quand on active Stedy+ (il y a d'un coup plus de recettes à choisir)
   const M = wmMake(dk()); if (M && plusOn()) { if (UI.wmPrev?.k === dk() && UI.wmPrev.x) M.d[dk()] = UI.wmPrev.x; UI.wmPrev = null; const H = wmHeal(M); S.menu = H; save(); return H; } if (M) UI.wmPrev = { k: dk(), x: M.d[dk()] }; return M;
 }
 const isIt = (m, r: Rec) => norm(m.name) === norm(nameOf(r)) || norm(m.name) === norm(r.name), eatenToday = (r: Rec) => mealsOf(dk()).some((m) => isIt(m, r));
@@ -404,14 +404,14 @@ export function wmNeed(M: WeekMenu): Map<string, number> {
 }
 /** Les repas du menu réglés aux courses, à garder avec lui. */
 const wmSent = (M: WeekMenu): WeekMenu['d'] => Object.fromEntries(daysOf(M).map((day): [string, WeekMenu['d'][string]] => [day, Object.fromEntries(CODES.filter((c) => M.d[day][c] && ahead(M.d[day][c], day, c)).map((c) => [c, M.d[day][c]]))]).filter(([, x]) => Object.keys(x).length));
-const free = () => !S.menu || !wmLive();   // aperçu : seul aujourd'hui s'ouvre sans Forme+
+const free = () => !S.menu || !wmLive();   // aperçu : seul aujourd'hui s'ouvre sans Stedy+
 function mealRow(M: WeekMenu, day: string, c: Code) {
   const x = entry(M.d[day][c]); if (!x) return '';
   const name = nameOf(x.r), left = isLeft(M, day, c), two = cooksTwo(M, day, c), done = day === dk() && eatenToday(x.r);
   return `<div class="wm-row"><button class="wm-meal" data-action="rc-view" data-id="${esc(x.id)}" data-q="${x.q}" data-s="${SLOT[c]}"><small>${tr(SLOT[c])}${x.r.min && !left ? ` · ${x.r.min} min` : ''}</small><b>${esc(name)}</b><span class="small muted">${nb(`${qTxt(x.q)} · ${nf(Math.round(x.v.k * x.q))} kcal · ${tr('{n} g prot.', { n: Math.round(x.v.p * x.q) })}`)}</span>${left || two ? `<span class="wm-two">${ic(left ? 'check' : 'copy')}<span>${tr(left ? 'Déjà cuisiné la veille' : 'Cuisine le double : au frais, c\'est ton déjeuner de demain')}</span></span>` : ''}</button>
     <span class="wm-acts">${day < dk() ? '' : `<button class="icon" data-action="wm-swap" data-d="${day}" data-s="${c}" aria-label="${esc(tr('Remplacer {x}', { x: name }))}">${ic('swap')}</button>`}${day === dk() ? `<button class="icon food-plus ${done ? 'done' : ''}" data-action="wm-add" data-s="${c}" data-d="${day}" data-id="${esc(x.id)}" data-q="${x.q}" ${done ? 'disabled' : ''} aria-label="${esc(done ? tr('{x} : déjà dans ta journée', { x: name }) : tr('Ajouter {x}', { x: name }))}">${ic(done ? 'check' : 'plus')}</button>` : ''}</span></div>`;
 }
-/** v0.10.319 · Le menu tel qu'il s'ouvrirait, pour l'aperçu de Forme+ : les 7 jours, ceux déjà ouverts sans abonnement, et les plats d'un jour. Rien n'est gardé. Enceinte : seulement les plats sans précaution à lire. */
+/** v0.10.319 · Le menu tel qu'il s'ouvrirait, pour l'aperçu de Stedy+ : les 7 jours, ceux déjà ouverts sans abonnement, et les plats d'un jour. Rien n'est gardé. Enceinte : seulement les plats sans précaution à lire. */
 export function wmPeek(day = dk()) {
   if (!contentOk) return null; const L = wmLive(), M = L ? wmHeal(L) : wmShown(); if (!M?.d[day]) return null;
   const rows = CODES.map((c) => ({ c, x: entry(M.d[day][c]) })).filter((o) => o.x && !(pregInfo() && recPreg(o.x.r).length)).map(({ c, x }) => ({ c, slot: SLOT[c], name: nameOf(x.r), min: x.r.min || 0, k: Math.round(x.v.k * x.q), p: Math.round(x.v.p * x.q) }));
@@ -422,7 +422,7 @@ function wmHTML(M: WeekMenu, day: string) {
   const d = S.settings.diet && S.settings.diet !== 'all' ? tr(DIETS[S.settings.diet]?.name || '') : '', av = (S.settings.avoid || []).map((a) => tr(AVOID[a] || '')).filter(Boolean), notes = pregInfo() ? [...new Set(CODES.flatMap((c) => { const x = entry(M.d[day][c]); return x ? recPreg(x.r) : []; }))] : [];
   const label = day === dk() ? tr('Aujourd\'hui') : day === addDays(dk(), 1) ? tr('Demain') : fmtDate(day, { weekday: 'long', day: 'numeric', month: 'long' });
   return `<p class="small muted wm-for">${nb(tr(G.s ? 'Aujourd\'hui, sport compris : {k} kcal et {p} g de protéines' : 'Pour {k} kcal et {p} g de protéines par jour', { k: nf(G.k), p: nf(G.p) }))}${d || av.length ? `<br>${[d, ...av].filter(Boolean).join(' · ')}` : ''}</p>
-    <div class="chips days wm-days" role="group" aria-label="${tr('Les jours du menu')}">${daysOf(M).map((x) => { const lock = prev && !on && x !== dk(); return `<button class="chip ${x === day ? 'on' : ''} ${lock ? 'lock' : ''}" data-action="wm-day" data-d="${x}" aria-pressed="${x === day}" aria-label="${fmtDate(x, { weekday: 'long', day: 'numeric', month: 'long' })}${lock ? ', Forme+' : ''}"><small>${fmtDate(x, { weekday: 'short' }).replace('.', '')}</small><b>${fromKey(x).getDate()}</b></button>`; }).join('')}</div>
+    <div class="chips days wm-days" role="group" aria-label="${tr('Les jours du menu')}">${daysOf(M).map((x) => { const lock = prev && !on && x !== dk(); return `<button class="chip ${x === day ? 'on' : ''} ${lock ? 'lock' : ''}" data-action="wm-day" data-d="${x}" aria-pressed="${x === day}" aria-label="${fmtDate(x, { weekday: 'long', day: 'numeric', month: 'long' })}${lock ? ', Stedy+' : ''}"><small>${fmtDate(x, { weekday: 'short' }).replace('.', '')}</small><b>${fromKey(x).getDate()}</b></button>`; }).join('')}</div>
     <div class="wm-head"><b>${esc(label)}</b><span class="small muted">${nf(Math.round(T.k))} kcal · ${tr('{n} g de protéines', { n: Math.round(T.p) })}</span></div>
     ${sickOn() ? `<p class="note info">${tr('Malade, ne te force pas : mange ce qui passe, en petites quantités, et bois souvent.')}</p>` : ''}
     <div class="wm-list">${CODES.map((c) => (M.d[day][c] ? mealRow(M, day, c) : '')).join('')}</div>

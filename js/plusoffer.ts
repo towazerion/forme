@@ -18,8 +18,8 @@ import { REC_FREE, forme, recOk } from './recipes.ts';
 import { monthDeep, reviewMonth } from './review.ts';
 import { coachNext, confettiHTML, dayItems, e1rm, lastFor, loadTxt, todayLoad } from './session.ts';
 import { buzz, ic, showSheet } from './ui.ts';
-/* Forme · plusoffer.ts (v0.10.319) : les écrans de Forme+. La logique (qui l'a, quand un écran vient de lui-même, ce que le coach a fait) est dans plus.ts.
-   - `openOffer` : la page d'offre, en plein écran. Un titre pour cette personne, puis SON app deux fois : la même séance, les mêmes repas, la même courbe, en gratuit et avec Forme+ (`viewHTML`), que l'on bascule du doigt.
+/* Stedy · plusoffer.ts (v0.10.319) : les écrans de Stedy+. La logique (qui l'a, quand un écran vient de lui-même, ce que le coach a fait) est dans plus.ts.
+   - `openOffer` : la page d'offre, en plein écran. Un titre pour cette personne, puis SON app deux fois : la même séance, les mêmes repas, la même courbe, en gratuit et avec Stedy+ (`viewHTML`), que l'on bascule du doigt.
      Le prix est dans le pied, toujours visible. Puis les différences, la plus grosse pour son objectif d'abord ; le détail, ce qui reste gratuit, trois questions.
    - `openAsk` : la petite feuille d'une fonction fermée. `openHi` : fin de l'inscription. `openMonthEnd` : fin des jours offerts. `openNow` : ce qui vient de s'ouvrir. `openPlusTrial`, `openPlusMine`, `openPlusStop`.
    Règles : la croix et le bouton sont là dès le début ; « Pas maintenant » est neutre ; ni compte à rebours, ni avis, ni prix barré, ni chiffre de résultat ; rien sur le corps ni le poids.
@@ -51,16 +51,16 @@ const nm = (n: string) => tr(n).replace(/ \((secondes|seconds)[^)]*\)/, '');
 const amount = (r: Ready, v: { w: number | null; reps: number }) => glue(r.k === 'w' ? loadTxt(v.w, r.bw) : `${v.reps} ${timed(r.name) ? 's' : tr('reps')}`);
 /** « Presse à cuisses : 100 kg, réussi 3 fois de suite. Le coach passerait à 105 kg. » */
 const sayOf = (r: Ready, real: boolean) => { const o = { x: esc(nm(r.name)), a: amount(r, r), b: amount(r, r.to), n: r.n }; return !real ? tr('{x} : {a}, toutes les séries réussies. Le coach passe à {b}.', o) : r.n > 1 ? tr('{x} : {a}, réussi {n} fois de suite. Le coach passerait à {b}.', o) : tr('{x} : {a}, réussi la dernière fois. Le coach passerait à {b}.', o); };
-/** L'exemple : ce que l'app redemande sans Forme+, et ce que le coach demanderait. Tiré des séances ; sinon inventé, et c'est écrit. */
+/** L'exemple : ce que l'app redemande sans Stedy+, et ce que le coach demanderait. Tiré des séances ; sinon inventé, et c'est écrit. */
 function caseHTML() {
   const L = coachReady(), r = L[0] || coachDemo(); if (!r) return '';
   const real = L.length > 0, a = amount(r, r), b = amount(r, r.to), more = real ? L.filter((x) => x.k === 'w').length - +(r.k === 'w') : 0;
   return `<section class="po-case">${label(real ? tr('Avec ta dernière séance') : tr('Exemple'))}<p>${sayOf(r, real)}</p>
-    <div class="po-next" aria-hidden="true"><span><small>${tr('Gratuit')}</small><b>${a}</b><em>${tr('comme avant')}</em></span>${ic('chevR')}<span class="on"><small>Forme+</small><b>${b}</b><em>${tr('le coach monte')}</em></span></div>
+    <div class="po-next" aria-hidden="true"><span><small>${tr('Gratuit')}</small><b>${a}</b><em>${tr('comme avant')}</em></span>${ic('chevR')}<span class="on"><small>Stedy+</small><b>${b}</b><em>${tr('le coach monte')}</em></span></div>
     ${more > 0 ? `<p class="po-more">${tr(more > 1 ? '{n} autres exercices sont prêts à monter aussi.' : 'Un autre exercice est prêt à monter aussi.', { n: more })}</p>` : ''}</section>`;
 }
 
-/* ---------- Son app, deux fois : en gratuit, avec Forme+ ----------
+/* ---------- Son app, deux fois : en gratuit, avec Stedy+ ----------
    Les écrans sont redessinés avec les vrais composants (charge, « Dernière fois », menu, courbe) et ses vraies données ; un exemple inventé porte « Exemple ». Les deux versions sont dans la page, l'une sur l'autre :
    basculer ne change que des attributs (`data-on`, `data-s`), rien ne saute. Aucun chiffre de calories « ajusté » : l'app ne le connaît qu'avec les pesées, et sans plancher affiché ce serait risqué. */
 type Scr = { k: 'train' | 'food' | 'look'; i: string; t: string; n: string; y: string; html: string };
@@ -125,7 +125,7 @@ function viewHTML(g = '', from?: Nudge) {
   const L = order.split(' ').map((k) => (k === 'train' ? scrTrain() : k === 'food' ? scrFood() : scrLook())).filter(Boolean) as Scr[]; if (!L.length) return '';
   const btn = (d: string, on: boolean, h: string) => `<button data-action="po-view" ${d} aria-pressed="${on}">${h}</button>`;
   return `<div class="pv" data-on="1" data-s="${L[0].k}">
-    <div class="pv-tog" role="group" aria-label="${tr('Comparer les deux versions')}">${btn('data-on="0"', false, tr('Gratuit'))}${btn('data-on="1"', true, 'Forme+')}</div>
+    <div class="pv-tog" role="group" aria-label="${tr('Comparer les deux versions')}">${btn('data-on="0"', false, tr('Gratuit'))}${btn('data-on="1"', true, 'Stedy+')}</div>
     <div class="pv-say"><div class="grow">${L.map((x) => `<p class="pv-c" data-s="${x.k}">${two(tr(x.n), tr(x.y))}</p>`).join('')}</div>${two(lumi('happy', 58), lumi('cheer', 58), 'pv-lumi')}</div>
     <div class="pv-phone"><div class="pv-in">${L.map((x) => `<section class="pv-s" data-s="${x.k}">${x.html}</section>`).join('')}</div>
       ${L.length > 1 ? `<div class="pv-tabs" role="group" aria-label="${tr('Les écrans')}">${L.map((x, i) => btn(`data-s="${x.k}"`, !i, `${ic(x.i)}<span>${tr(x.t)}</span>`)).join('')}</div>` : ''}</div></div>`;
@@ -136,7 +136,7 @@ export function poView(d: { on?: string; s?: string }, hand = false) {
   if (d.on != null) b.dataset.on = d.on; if (d.s) b.dataset.s = d.s;
   b.querySelectorAll('[data-action="po-view"]').forEach((x: any) => x.setAttribute('aria-pressed', String(x.dataset.on ? x.dataset.on === b.dataset.on : x.dataset.s === b.dataset.s)));
 }
-/** À l'ouverture : la version gratuite, puis Forme+, une seule fois ; on voit ce qui change, et que ça se touche. Animations réduites : Forme+ tout de suite. */
+/** À l'ouverture : la version gratuite, puis Stedy+, une seule fois ; on voit ce qui change, et que ça se touche. Animations réduites : Stedy+ tout de suite. */
 function poPlay() {
   const b: any = $('.pv'); if (!b?.dataset || (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
   poView({ on: '0' }); setTimeout(() => { if (b.isConnected && !b.dataset.hand) poView({ on: '1' }); }, 1300);
@@ -158,7 +158,7 @@ function seeIt(k: string): string {
 }
 const yes = () => `<span class="po-yes">${ic('check')}<span class="sr-only">${tr('Oui')}</span></span>`, no = () => `<span class="po-dash">${ic('minus')}</span><span class="sr-only">${tr('Non')}</span>`;
 type Row = [string, string | boolean, string | boolean, string?];
-/** Les deux colonnes : ce que Forme+ ajoute, la plus grosse différence pour SON objectif d'abord (cinq au plus ; les repas quand ses charges sont tenues), puis trois lignes pareilles des deux côtés. Une ligne où les deux se vaudraient (peu de recettes pour ce régime) n'y est pas. */
+/** Les deux colonnes : ce que Stedy+ ajoute, la plus grosse différence pour SON objectif d'abord (cinq au plus ; les repas quand ses charges sont tenues), puis trois lignes pareilles des deux côtés. Une ligne où les deux se vaudraient (peu de recettes pour ce régime) n'y est pas. */
 export function plusRows(): Row[] {
   const r = plusTxt('{r}'), f = plusTxt('{f}'), c = plusTxt('{c}'), R: Record<string, Row | false> = {
     load: !mamaMode() && ['Qui monte tes charges', tr('Toi'), tr('Le coach'), 'up'], kcal: !kid() && !mamaMode() && ['Objectif de calories', tr('De départ'), tr('Ajusté'), 'scale'], menu: ['Menu et courses', tr('1 jour'), tr('7 jours'), 'calendar'], recipes: r !== f && ['Recettes', f, r, 'food'],
@@ -166,7 +166,7 @@ export function plusRows(): Row[] {
   const by: Record<string, string> = { muscle: 'load session menu kcal programs', strength: 'load curves session programs menu', fat: 'kcal menu load recipes session', fit: 'load session circuits programs menu' }, first = plusHealth() || (fragile() && !kid()) ? 'menu recipes session programs' : by[goalNow()] || by.muscle;
   return [...([...new Set([...first.split(' '), ...Object.keys(R)])].map((k) => R[k]).filter(Boolean) as Row[]).slice(0, 5), ['Séances guidées', true, true], ['Tout ton historique', true, true], ['Santé et sécurité', true, true]];
 }
-/** v0.10.326 · tout le reste, sous le tableau : aucune fonction de Forme+ n'est passée sous silence (un test le vérifie). Une fonction dont ce n'est pas le moment n'y est pas. */
+/** v0.10.326 · tout le reste, sous le tableau : aucune fonction de Stedy+ n'est passée sous silence (un test le vérifie). Une fonction dont ce n'est pas le moment n'y est pas. */
 export function moreRows(): Row[] {
   const L = plusList(), no = [...notNowK(), ...(fragile() ? ['kcal', 'spend'] : [])], top = plusRows().map((r) => r[0]), c = plusTxt('{c}'), r = plusTxt('{r}'), f = plusTxt('{f}');
   const R: [PlusKey, Row][] = [['coach', ['Qui monte tes charges', tr('Toi'), tr('Le coach')]], ['unblock', ['Exercice qui bloque', tr('Signalé'), true]], ['focus', ['Tes priorités', false, true]], ['level', ['Passer au niveau suivant', false, true]],
@@ -177,9 +177,9 @@ export function moreRows(): Row[] {
   return R.filter(([k, x]) => L.some((p) => p.k === k) && !no.includes(k) && !top.includes(x[0]) && !(k === 'recipes' && r === f)).map(([k, x]) => [x[0], x[1], x[2], L.find((p) => p.k === k)!.ic]);
 }
 const cell = (v: string | boolean) => (v === true ? yes() : v === false ? no() : v), row = ([t, a, b, i]: Row) => `<tr><th scope="row"><span class="po-rt">${i ? ic(i) : ''}<span>${tr(t)}</span></span></th><td>${cell(a)}</td><td>${typeof b === 'string' ? `<b>${b}</b>` : cell(b)}</td></tr>`;
-const moreFold = () => { const L = moreRows(); return L.length ? `<div class="po-folds po-more">${fold(tr('Toutes les autres différences'), `<table class="po-vs"><thead><tr><th scope="col"><span class="sr-only">${tr('Fonction')}</span></th><th scope="col">${tr('Gratuit')}</th><th scope="col"><span class="po-pill">Forme+</span></th></tr></thead><tbody>${L.map(row).join('')}</tbody></table>`)}</div>` : ''; };
+const moreFold = () => { const L = moreRows(); return L.length ? `<div class="po-folds po-more">${fold(tr('Toutes les autres différences'), `<table class="po-vs"><thead><tr><th scope="col"><span class="sr-only">${tr('Fonction')}</span></th><th scope="col">${tr('Gratuit')}</th><th scope="col"><span class="po-pill">Stedy+</span></th></tr></thead><tbody>${L.map(row).join('')}</tbody></table>`)}</div>` : ''; };
 const colsHTML = () => { const L = plusRows(), n = L.findIndex((r) => r[1] === r[2]);
-  return `<table class="po-vs"><thead><tr><th scope="col"><span class="sr-only">${tr('Fonction')}</span></th><th scope="col">${tr('Gratuit')}</th><th scope="col"><span class="po-pill">Forme+</span></th></tr></thead>
+  return `<table class="po-vs"><thead><tr><th scope="col"><span class="sr-only">${tr('Fonction')}</span></th><th scope="col">${tr('Gratuit')}</th><th scope="col"><span class="po-pill">Stedy+</span></th></tr></thead>
     <tbody>${L.slice(0, n).map(row).join('')}</tbody><tbody class="same"><tr><th scope="rowgroup" colspan="2">${tr('Pareil dans les deux')}</th><td></td></tr>${L.slice(n).map(row).join('')}</tbody></table>`; };
 /** Les deux formules : même taille, même contraste ; l'année choisie d'avance. */
 export const plans = (v: string) => { const y = plusYearly(); return `<div class="plus-plans" role="group" aria-label="${tr('Choisir une formule')}">
@@ -189,7 +189,7 @@ const saveTxt = () => `<p class="po-save">${tr('À l\'année : −{p} par rappor
 const testNote = (on = false) => `<p class="note info plus-test">${ic('info')}<span><b>${tr('Rien n\'est encore en vente.')}</b> ${tr(on ? 'Aucun paiement, aucune carte. Tu l\'arrêtes quand tu veux.' : 'Aucun paiement, aucune carte. Un appui l\'active, et tu l\'arrêtes quand tu veux.')}</span></p>`;
 const pick = () => `<div id="plus-plans">${plans(UI.plusPlan || 'year')}</div>`;
 /** Le prix, en clair. Sur la page d'offre, les deux formules sont dans le pied (toujours visibles) : ici, seulement ce qu'il faut savoir. */
-const priceHTML = (foot = false) => `${foot ? `${label(tr('Le prix'))}${testNote()}${saveTxt()}` : `${label(tr('Choisir une formule'))}${pick()}${saveTxt()}${testNote()}`}<p class="small muted plus-legal">${tr('Si tu arrêtes, rien de ce que tu as fait ne s\'efface. Quand Forme+ sera vraiment en vente, rien ne sera payé sans ton accord.')}</p>
+const priceHTML = (foot = false) => `${foot ? `${label(tr('Le prix'))}${testNote()}${saveTxt()}` : `${label(tr('Choisir une formule'))}${pick()}${saveTxt()}${testNote()}`}<p class="small muted plus-legal">${tr('Si tu arrêtes, rien de ce que tu as fait ne s\'efface. Quand Stedy+ sera vraiment en vente, rien ne sera payé sans ton accord.')}</p>
     ${kid() ? `<p class="small muted plus-legal">${tr('Tu as moins de 18 ans : regarde ça avec un parent.')}</p>` : ''}`;
 /** L'accord d'un parent est dans le bouton : avant 18 ans, et quand l'âge n'est pas connu (il reste visible sans faire défiler). */
 const goBtn = (t: string) => `<button class="primary block plus-go po-go" data-action="plus-start"><span>${tr(kid() ? 'Un parent est d\'accord : activer' : t)}</span><small>${tr('0 € pour l\'instant, sans carte')}${!kid() && ageAsk() ? `<br>${tr('Moins de 18 ans : avec un parent')}` : ''}</small></button>`;
@@ -197,22 +197,22 @@ const notNow = (t = 'Pas maintenant') => `<button class="plain block po-no" data
 const fold = (t: string, html: string, cls = '') => `<details class="feel-more po-fold ${cls}"><summary><span>${t}</span>${ic('chevR', 'chev')}</summary>${html}</details>`;
 const ticks = (L: string[], i = 'check') => `<ul class="po-list">${L.map((x) => `<li>${ic(i)}<span>${x}</span></li>`).join('')}</ul>`;
 const freeFold = () => fold(tr('Ce qui reste toujours gratuit'), ticks(PLUS_FREE.map((x) => tr(x))), 'plus-free');
-/** Un sujet : ce que fait Forme+, et ce que Forme fait gratuitement. */
+/** Un sujet : ce que fait Stedy+, et ce que Stedy fait gratuitement. */
 const vsRow = ([i, t, more, free]: any) => `<li class="plus-vs"><span class="learn-ic">${ic(i)}</span><span class="grow"><b>${tr(t)}</b><span class="pv-more">${plusTxt(more)}</span><small>${tr('Gratuit : {x}', { x: plusTxt(free) })}</small></span></li>`;
 const vsList = () => `<ul class="plus-list">${PLUS_VS.filter((x) => x[0] !== 'scale' || !kid()).map(vsRow).join('')}</ul>`;
 const toolRow = (f: (typeof PLUS)[number]) => `<button class="food-row" data-action="${f.a[0]}"${Object.entries(f.a[1] || {}).map(([a, v]) => ` data-${a}="${v}"`).join('')}><span class="learn-ic">${ic(f.ic)}</span><span class="grow"><b>${tr(f.t)}</b><small>${plusTxt(f.s)}</small></span>${ic('chevR', 'chev')}</button>`;
 const tabNow = () => (GROUPS.some(([g]) => g === UI.poTab) ? UI.poTab : notNowK().includes('coach') ? 'food' : 'coach');   // charges tenues : le coach n'est pas mis en avant
 const tabBody = () => (tabNow() === 'style' ? skinsHTML() : `<div class="plus-mine">${plusList().filter((x) => x.g === tabNow()).map(toolRow).join('')}</div>`);
 /** v0.10.326 · les outils, un onglet par sujet : vingt lignes à la suite, on ne s'y retrouvait pas. */
-const toolTabs = () => `<div class="po-tabbed"><div class="ptabs po-tabs" role="tablist" aria-label="${tr('Tout ce que fait Forme+')}">${GROUPS.map(([g, t]) => `<button role="tab" aria-selected="${g === tabNow()}" class="${g === tabNow() ? 'on' : ''}" data-action="po-tab" data-v="${g}">${tr(t)}</button>`).join('')}</div><div class="po-tab" role="tabpanel">${tabBody()}</div></div>`;
+const toolTabs = () => `<div class="po-tabbed"><div class="ptabs po-tabs" role="tablist" aria-label="${tr('Tout ce que fait Stedy+')}">${GROUPS.map(([g, t]) => `<button role="tab" aria-selected="${g === tabNow()}" class="${g === tabNow() ? 'on' : ''}" data-action="po-tab" data-v="${g}">${tr(t)}</button>`).join('')}</div><div class="po-tab" role="tabpanel">${tabBody()}</div></div>`;
 export function poTab(v: string) { UI.poTab = v; const h = document.querySelector('.po-tabs'), b = document.querySelector('.po-tab'); if (!h || !b) return; h.querySelectorAll<HTMLElement>('button').forEach((x) => { const on = x.dataset.v === v; x.classList.toggle('on', on); x.setAttribute('aria-selected', String(on)); }); b.innerHTML = tabBody(); skinWire(); }
-/** Tout ce que Forme+ fait, par thème : replié, à lire si on veut. */
+/** Tout ce que Stedy+ fait, par thème : replié, à lire si on veut. */
 const themes = () => GROUPS.map(([g, t]) => { const L = plusList().filter((x) => x.g === g); return fold(`${tr(t)}<small>${tr(L.length > 1 ? '{n} outils' : 'Un outil', { n: L.length })}</small>`, `<ul class="po-tools">${L.map((f) => `<li><span class="learn-ic">${ic(f.ic)}</span><span class="grow"><b>${tr(f.t)}</b><small>${plusTxt(f.d)}</small></span></li>`).join('')}</ul>`); }).join('');
 /** Des faits comptés dans l'app, à la place des avis. */
 const facts = () => { const L = [[plusTxt('{n}'), 'programmes'], [plusTxt('{r}'), 'recettes'], [plusTxt('{c}'), 'circuits']]; return `<div class="po-nums">${L.map(([n, t]) => `<span><b>${n}</b><small>${tr(t)}</small></span>`).join('')}</div>`; };
 const faq = () => ([['Comment le coach décide ?', 'Avec ce que tu notes en séance : tes séries, tes répétitions et ton ressenti. Tout est réussi en haut de la fourchette, il monte d\'un cran. Deux échecs de suite, il allège : ça, c\'est gratuit aussi. Tout se calcule sur ton téléphone.'],
   ['Et si j\'arrête ?', 'Tu repasses en gratuit tout de suite. Tes séances, ton programme, tes menus et tes photos restent. C\'est toi qui montes tes charges.'],
-  ['Est-ce que je vais payer ?', 'Non. Forme+ n\'est pas encore en vente et l\'app ne demande aucune carte. Le jour où il le sera, il te faudra dire oui.']]).map(([q, a]) => fold(tr(q), `<p>${tr(a)}</p>`)).join('');
+  ['Est-ce que je vais payer ?', 'Non. Stedy+ n\'est pas encore en vente et l\'app ne demande aucune carte. Le jour où il le sera, il te faudra dire oui.']]).map(([q, a]) => fold(tr(q), `<p>${tr(a)}</p>`)).join('');
 const put = (title: string, html: string, full = false) => { $('#sheet-title').textContent = title; $('#sheet-body').innerHTML = full ? `<div class="po-full">${html}</div>` : html; showSheet(); skinWire(); };
 /** Le bas de l'écran, toujours visible : hors de .po-full, collé par .go-stick. */
 const stick = (title: string, html: string, foot: string, full = true) => { $('#sheet-title').textContent = title; $('#sheet-body').innerHTML = `<div class="po${full ? ' po-full' : ''}">${html}</div><div class="go-stick po-foot">${foot}</div>`; showSheet(); skinWire(); };
@@ -221,9 +221,9 @@ const stick = (title: string, html: string, foot: string, full = true) => { $('#
 
 /** Le titre : l'endroit d'où elle vient, sinon son objectif. */
 function headFor(k: string, from?: Nudge): [string, string] {
-  const f = PLUS.find((x) => x.k === k), goal = mamaMode() ? '' : goalNow(), rest = tr(mamaMode() ? 'Forme te guide. Forme+ ajoute des séances sur mesure, des menus et des bilans.' : 'Forme te guide. Forme+ décide pour toi : quand monter, quoi manger, quoi changer.');
-  if (from === 'record') { const r = [...S.sessions].reverse().find((s) => s.date === dk() && s.results?.some((x) => x?.record && !neckEx(x.name)))?.results.find((x) => x?.record && !neckEx(x.name)); return [tr('Nouveau record !'), r ? tr('{x} : {w}. Avec Forme+, le coach décide de la suite : quand monter, et de combien.', { x: nm(r.name), w: glue(loadTxt(topW(r), !!catalogOf(r.name)?.bw)) }) : rest]; }
-  if (from === 'month') { const n = monthDeep(UI.bmM || reviewMonth()).up.length; return [tr('Un bon mois'), tr(n > 1 ? '{n} exercices ont avancé. Avec Forme+, le coach décide de la suite : quand monter, et de combien.' : 'Un exercice a avancé. Avec Forme+, le coach décide de la suite : quand monter, et de combien.', { n })]; }
+  const f = PLUS.find((x) => x.k === k), goal = mamaMode() ? '' : goalNow(), rest = tr(mamaMode() ? 'Stedy te guide. Stedy+ ajoute des séances sur mesure, des menus et des bilans.' : 'Stedy te guide. Stedy+ décide pour toi : quand monter, quoi manger, quoi changer.');
+  if (from === 'record') { const r = [...S.sessions].reverse().find((s) => s.date === dk() && s.results?.some((x) => x?.record && !neckEx(x.name)))?.results.find((x) => x?.record && !neckEx(x.name)); return [tr('Nouveau record !'), r ? tr('{x} : {w}. Avec Stedy+, le coach décide de la suite : quand monter, et de combien.', { x: nm(r.name), w: glue(loadTxt(topW(r), !!catalogOf(r.name)?.bw)) }) : rest]; }
+  if (from === 'month') { const n = monthDeep(UI.bmM || reviewMonth()).up.length; return [tr('Un bon mois'), tr(n > 1 ? '{n} exercices ont avancé. Avec Stedy+, le coach décide de la suite : quand monter, et de combien.' : 'Un exercice a avancé. Avec Stedy+, le coach décide de la suite : quand monter, et de combien.', { n })]; }
   const h = f?.g === 'food' ? 'Tes repas, réglés sur ton objectif' : f?.g === 'look' ? 'Tout ton chemin, depuis le début' : ({ muscle: 'Ton coach pour prendre du muscle', strength: 'Ton coach pour gagner en force', fat: 'Ton coach pour tenir ton objectif', fit: 'Ton coach pour garder la forme' } as Record<string, string>)[goal] || 'Ton coach complet';
   return [tr(h), f ? plusTxt(f.d) : rest];
 }
@@ -232,37 +232,37 @@ export function openOffer(k: PlusKey | '' = '', from?: Nudge) {
   const [h, p] = headFor(k, from), f = PLUS.find((x) => x.k === k), V = viewHTML(f?.g, from);
   // l'aperçu montre déjà la fonction : la phrase d'à côté suffit
   const said = V && !from && !mamaMode() && (!f || ['coach', 'kcal', 'menu', 'curves'].includes(k));
-  stick('Forme+', `${hero(V ? '' : from ? 'cheer' : 'wink', h, said ? '' : p)}
+  stick('Stedy+', `${hero(V ? '' : from ? 'cheer' : 'wink', h, said ? '' : p)}
     ${freeTry() ? `<button class="tinted block plus-back" data-action="plus-back">${tr('Reprendre mes jours offerts')}</button>` : ''}
     ${V}${f && k !== 'coach' ? seeIt(k) : ''}
     ${label(tr('Ce qui change pour toi'))}${colsHTML()}${moreFold()}
     ${k === 'session' ? '' : madeHTML()}
     ${priceHTML(true)}
-    ${label(tr('Tout ce que fait Forme+'))}${facts()}<div class="po-folds">${themes()}</div>
+    ${label(tr('Tout ce que fait Stedy+'))}${facts()}<div class="po-folds">${themes()}</div>
     <div class="po-folds">${freeFold()}</div>
-    ${label(tr('Trois questions'))}<div class="po-folds">${faq()}</div>`, `<p class="po-soon">${tr('Prix prévus. Rien n\'est encore en vente.')}</p>${pick()}${goBtn('Activer Forme+')}${notNow()}`);
+    ${label(tr('Trois questions'))}<div class="po-folds">${faq()}</div>`, `<p class="po-soon">${tr('Prix prévus. Rien n\'est encore en vente.')}</p>${pick()}${goBtn('Activer Stedy+')}${notNow()}`);
   fillDemos($('#sheet-body')); poPlay();
 }
 /** Une fonction fermée vient d'être touchée : elle, et rien d'autre. « Tout voir » mène à la page. */
 export function openAsk(k: PlusKey) {
   const f = PLUS.find((x) => x.k === k)!, back = freeTry();
-  stick('Forme+', `<div class="po-one"><span class="po-ic">${ic(f.ic)}</span><h3 class="po-h">${tr(f.t)}</h3><p class="po-p">${plusTxt(f.d)}</p></div>
+  stick('Stedy+', `<div class="po-one"><span class="po-ic">${ic(f.ic)}</span><h3 class="po-h">${tr(f.t)}</h3><p class="po-p">${plusTxt(f.d)}</p></div>
     ${seeIt(k)}
     <p class="po-price">${kid() ? tr('Tu as moins de 18 ans : regarde ça avec un parent.') : tr('Rien n\'est encore en vente. Plus tard : {y} par an, ou {m} par mois.', { y: eur(PLUS_PRICE.year), m: eur(PLUS_PRICE.month) })}</p>`,
-  `${back ? `<button class="tinted block plus-back" data-action="plus-back">${tr('Reprendre mes jours offerts')}</button>` : ''}${goBtn('Activer Forme+')}<button class="plain block po-no" data-action="plus-all">${tr('Tout voir')}</button>`, false);
+  `${back ? `<button class="tinted block plus-back" data-action="plus-back">${tr('Reprendre mes jours offerts')}</button>` : ''}${goBtn('Activer Stedy+')}<button class="plain block po-no" data-action="plus-all">${tr('Tout voir')}</button>`, false);
 }
 /** Fin de l'inscription, une fois : ce qui est offert, et quand ça s'arrête. On ne demande rien. Chaque étape est vraie pour tous : pas de date pour « Ta vraie dépense », simulée sur 30 personnes par profil,
     elle arrive entre le jour 25 et le jour 31 chez les hommes, et après le jour 34, donc après l'essai, chez les femmes (l'eau du cycle élargit la marge). */
 export function openHi() {
   const end = addDays(S.settings.plus?.trial || dk(), TRIAL_DAYS), step = (cls: string, i: string, t: string, d: string) => `<li class="${cls}"><span class="po-pin">${ic(i)}</span><span class="grow"><b>${t}</b><small>${d}</small></span></li>`;
-  stick(tr('Ton mois offert'), `${hero('cheer', tr('Tout est ouvert pendant {n} jours', { n: TRIAL_DAYS }), tr('Forme+ t\'est offert, sans carte. Voilà comment ça se passe.'))}
+  stick(tr('Ton mois offert'), `${hero('cheer', tr('Tout est ouvert pendant {n} jours', { n: TRIAL_DAYS }), tr('Stedy+ t\'est offert, sans carte. Voilà comment ça se passe.'))}
     <ol class="po-line">
       ${step('done', 'check', tr('Ton programme est prêt'), S.settings.name ? tr('Bienvenue, {x}.', { x: S.settings.name.replace(/[<>&"]/g, '') }) : tr('Ta première séance t\'attend sur l\'accueil.'))}
       ${step('now', 'zap', tr('Aujourd\'hui'), plusTxt('Le coach décide de tes charges. Les {n} programmes et les {r} recettes sont à toi.'))}
       ${kid() ? '' : step('', 'scale', tr('À partir du jour {n}', { n: 15 }), tr('Le coach peut ajuster tes calories, si tu notes tes repas et te pèses deux ou trois fois par semaine.'))}
       ${step('end', 'flag', fmtDate(end, { day: 'numeric', month: 'long' }), tr('Retour au gratuit, tout seul. 0 €, et rien ne s\'efface.'))}
     </ol>
-    <p class="po-told">${tr('Les jours qui restent sont écrits dans Profil › Forme+.').replace(' › ', '\u00a0›\u00a0')}</p>`, `<button class="primary block po-go" data-action="plus-no">${tr('C\'est parti')}</button>`);
+    <p class="po-told">${tr('Les jours qui restent sont écrits dans Profil › Stedy+.').replace(' › ', '\u00a0›\u00a0')}</p>`, `<button class="primary block po-go" data-action="plus-no">${tr('C\'est parti')}</button>`);
 }
 /** Les vrais comptes du coach, en tuiles. Un zéro ne s'affiche pas : ce n'est pas un reproche. */
 const didTiles = (d: ReturnType<typeof coachDid>) => { const L = ([[d.ups, d.ups > 1 ? 'hausses décidées' : 'hausse décidée'], [d.ex.length, d.ex.length > 1 ? 'exercices en hausse' : 'exercice en hausse'], [d.runs, d.runs > 1 ? 'séances de cardio' : 'séance de cardio'], [d.meals, d.meals > 1 ? 'repas notés' : 'repas noté']] as [number, string][]).filter(([n]) => n > 0); return L.length ? `<div class="po-nums n${L.length}">${L.map(([n, t]) => `<span><b>${nf(n)}</b><small>${tr(t)}</small></span>`).join('')}</div>` : ''; };
@@ -276,17 +276,17 @@ export function openMonthEnd() {
   const [h, p] = d.ups > 1 ? [tr('Le coach a décidé {n} hausses pour toi', { n: nf(d.ups) }), tr('Tes {n} jours offerts sont finis. Tu continues gratuitement, et tout ce que tu as fait reste.', { n: TRIAL_DAYS })]
     : d.sessions ? [tr('Tes {n} jours offerts sont finis', { n: TRIAL_DAYS }), d.ups ? tr('Le coach a décidé une hausse pour toi. Tu continues gratuitement, et tout ce que tu as fait reste.') : d.ex.length ? tr('Tu as monté tes charges toi-même, et ça continue gratuitement. Tout ce que tu as fait reste.') : tr('Le coach n\'a rien fait monter ce mois-ci. Ça arrive, et tes séances comptent quand même.')]
       : [tr('Tes {n} jours offerts sont finis', { n: TRIAL_DAYS }), d.runs ? tr(d.runs > 1 ? 'Tu as fait {n} séances de cardio. Ton parcours en cours et les sorties restent gratuits, et tout ce que tu as fait reste.' : 'Tu as fait une séance de cardio. Ton parcours en cours et les sorties restent gratuits, et tout ce que tu as fait reste.', { n: nf(d.runs) }) : tr('Ton programme t\'attend, gratuitement. Reprends quand tu veux.')];
-  stick(tr('Ton mois avec Forme+'), `${hero(d.ups ? 'cheer' : 'happy', h, p)}${didTiles(d)}${didList(d)}${stopStay()}
-    <p class="small muted plus-legal">${tr('Garder Forme+ : 0 € pour l\'instant, sans carte. Rien ne sera payé sans ton accord.')}</p>
+  stick(tr('Ton mois avec Stedy+'), `${hero(d.ups ? 'cheer' : 'happy', h, p)}${didTiles(d)}${didList(d)}${stopStay()}
+    <p class="small muted plus-legal">${tr('Garder Stedy+ : 0 € pour l\'instant, sans carte. Rien ne sera payé sans ton accord.')}</p>
     <button class="plain block po-det" data-action="plus-all">${tr('Voir le détail et les prix')}</button>`,
-  `<div class="po-pair"><button class="primary po-go" data-action="plus-start">${tr('Garder Forme+')}</button><button class="tinted" data-action="plus-no">${tr('Continuer en gratuit')}</button></div>`);
+  `<div class="po-pair"><button class="primary po-go" data-action="plus-start">${tr('Garder Stedy+')}</button><button class="tinted" data-action="plus-no">${tr('Continuer en gratuit')}</button></div>`);
 }
 /** Juste après l'activation : par quoi commencer. */
 export function openNow() {
-  stick('Forme+', `${hero('cheer', tr('Forme+ est actif'), tr(trialLeft() > 0 ? 'Aucun paiement, aucune carte. Tu gardes tout, même après tes jours offerts.' : 'Aucun paiement, aucune carte. Voilà ce qui vient de s\'ouvrir.'))}
+  stick('Stedy+', `${hero('cheer', tr('Stedy+ est actif'), tr(trialLeft() > 0 ? 'Aucun paiement, aucune carte. Tu gardes tout, même après tes jours offerts.' : 'Aucun paiement, aucune carte. Voilà ce qui vient de s\'ouvrir.'))}
     ${label(tr('Pour commencer'))}<div class="plus-mine po-start">${plusBest(4).map(toolRow).join('')}</div>
-    <div class="po-folds">${fold(tr('Tout ce que fait Forme+'), toolTabs())}</div>
-    <p class="small muted plus-legal">${tr('Pour changer de formule ou arrêter : Profil › Forme+.')}</p>`, `<button class="primary block po-go" data-action="plus-no">${tr('C\'est parti')}</button>`);
+    <div class="po-folds">${fold(tr('Tout ce que fait Stedy+'), toolTabs())}</div>
+    <p class="small muted plus-legal">${tr('Pour changer de formule ou arrêter : Profil › Stedy+.')}</p>`, `<button class="primary block po-go" data-action="plus-no">${tr('C\'est parti')}</button>`);
 }
 /** Confettis à la première activation, jamais deux fois ; rien si la personne a réduit les animations. */
 export function plusBurst() {
@@ -301,12 +301,12 @@ export function plusUntried(n = 3) {
   const order = [...plusBest(9).map((x) => x.k as string), 'session', 'menu', 'cycle', 'away', 'circuits'];
   return [...new Set(order)].filter((k) => k in done && !done[k] && !no.includes(k) && (k !== 'cycle' || lifts())).map((k) => plusList().find((x) => x.k === k)).filter(Boolean).slice(0, n) as typeof PLUS;
 }
-/** Pendant l'essai offert : ce que le coach a déjà fait, ce qui reste à essayer, ce qui changera ensuite, puis comment garder Forme+. */
+/** Pendant l'essai offert : ce que le coach a déjà fait, ce qui reste à essayer, ce qui changera ensuite, puis comment garder Stedy+. */
 export function openPlusTrial() {
   const left = trialLeft(), n = left || TRIAL_DAYS, t = S.settings.plus?.trial, day = TRIAL_DAYS - n + 1, d = t ? coachDid(t) : null, un = plusUntried(), got = d ? didTiles(d) + didList(d) : '';
   // rien à dire de vrai sur les charges quand elles sont tenues : pas de phrase
   const none = d?.ups || plusHealth() ? '' : tr(d?.sessions ? 'Le coach n\'a encore rien fait monter. Il monte quand tes séries sont réussies en entier.' : d?.runs ? 'Le coach monte les charges de musculation, dès ta première séance. Ton parcours de cardio avance tout seul, et reste gratuit.' : 'Le coach commence après ta prochaine séance.');
-  const html = `<div class="plus-top">${lumi('cheer', 74)}<div><b>${tr('Forme+ t\'est offert')}${tr(' :')} ${leftTxt(n)}</b><p>${tr('Sans carte. Ensuite, tu repasses tout seul en gratuit, et tout ce que tu as fait reste.')}</p></div></div>
+  const html = `<div class="plus-top">${lumi('cheer', 74)}<div><b>${tr('Stedy+ t\'est offert')}${tr(' :')} ${leftTxt(n)}</b><p>${tr('Sans carte. Ensuite, tu repasses tout seul en gratuit, et tout ce que tu as fait reste.')}</p></div></div>
     ${left ? `<div class="po-bar" role="img" aria-label="${tr('Jour {a} sur {b}', { a: day, b: TRIAL_DAYS })}"><i style="width:${Math.round((day / TRIAL_DAYS) * 100)}%"></i></div><p class="po-day">${tr('Jour {a} sur {b}', { a: day, b: TRIAL_DAYS })}</p>` : ''}
     ${got || none ? label(tr('Ton mois avec le coach')) : ''}${got}${none ? `<p class="po-none">${none}</p>` : ''}
     ${un.length ? `${label(tr('Pas encore essayé'))}<div class="plus-mine">${un.map(toolRow).join('')}</div>` : ''}
@@ -314,23 +314,23 @@ export function openPlusTrial() {
     <div class="po-folds">${fold(tr('Ce qui changera après l\'essai'), vsList(), 'plus-then')}${freeFold()}</div>
     ${left ? `<button class="plain block plus-try" data-action="plus-free">${tr('Essayer la version gratuite')}</button>` : ''}
     ${kid() ? '' : priceHTML()}`;
-  if (kid()) put('Forme+', html); else stick('Forme+', html, goBtn('Garder Forme+'), false);
+  if (kid()) put('Stedy+', html); else stick('Stedy+', html, goBtn('Garder Stedy+'), false);
 }
 /** Abonnée : ce qu'on a, changer de formule, arrêter. */
 export function openPlusMine() {
   const p: any = S.settings.plus || {}, d = p.since ? coachDid(p.since) : null, got = d ? didTiles(d) + didList(d) : '';
-  put('Forme+', `<div class="plus-top">${lumi('cheer', 74)}<div><b>${tr('Forme+ est actif')}</b><p>${p.since ? `${tr('Depuis le {d}', { d: fmtDate(p.since, { day: 'numeric', month: 'long', year: 'numeric' }) })}<br>` : ''}${tr(p.plan === 'month' ? 'Formule au mois' : 'Formule à l\'année')}</p></div></div>
+  put('Stedy+', `<div class="plus-top">${lumi('cheer', 74)}<div><b>${tr('Stedy+ est actif')}</b><p>${p.since ? `${tr('Depuis le {d}', { d: fmtDate(p.since, { day: 'numeric', month: 'long', year: 'numeric' }) })}<br>` : ''}${tr(p.plan === 'month' ? 'Formule au mois' : 'Formule à l\'année')}</p></div></div>
     ${toolTabs()}
-    ${got ? label(tr('Depuis que tu as Forme+')) + got : ''}
+    ${got ? label(tr('Depuis que tu as Stedy+')) + got : ''}
     ${label(tr('Ma formule'))}
     ${testNote(true)}
     <div id="plus-plans">${plans(p.plan === 'month' ? 'month' : 'year')}</div>${saveTxt()}
-    <button class="plain block" data-action="plus-stop">${tr('Arrêter Forme+')}</button>`);
+    <button class="plain block" data-action="plus-stop">${tr('Arrêter Stedy+')}</button>`);
 }
 /** Avant d'arrêter : ce qui s'arrête, ce qui reste. Un seul écran, aucun détour, deux boutons de même taille. */
 export function openPlusStop() {
   const left = trialLeft() > 0;
-  stick(tr('Arrêter Forme+ ?'), `${left ? `<p class="po-p">${tr('Tout ce que tu as déjà fait reste : tes séances, ton programme, ton cycle en cours, tes menus et tes photos.')}</p>` : ''}
+  stick(tr('Arrêter Stedy+ ?'), `${left ? `<p class="po-p">${tr('Tout ce que tu as déjà fait reste : tes séances, ton programme, ton cycle en cours, tes menus et tes photos.')}</p>` : ''}
     <p class="po-p">${tr(left ? 'Il te reste tes jours offerts : le coach continue jusque-là. Ensuite, c\'est toi qui montes tes charges.' : 'Tu repasses en gratuit tout de suite. Tu peux le réactiver quand tu veux.')}</p>
-    ${left ? '' : stopStay()}`, `<div class="po-pair"><button class="primary" data-action="plus-stop-ok">${tr('Arrêter Forme+')}</button><button class="tinted" data-action="plus-open">${tr('Le garder')}</button></div>`, false);
+    ${left ? '' : stopStay()}`, `<div class="po-pair"><button class="primary" data-action="plus-stop-ok">${tr('Arrêter Stedy+')}</button><button class="tinted" data-action="plus-open">${tr('Le garder')}</button></div>`, false);
 }

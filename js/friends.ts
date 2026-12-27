@@ -23,7 +23,7 @@ import { CH_TYPES, activeDuel, addChallenge, appUrl, chGoal, chName, chPeriodTxt
 import { BACKUP_MAX, backupNow, backupShare, backupSoon, clearBase, forgetVault, hasSecret, healthOk, healthToAsk, moTxt, onlyHere, phoneHasMore, phoneIsEmpty, photoSync, restoreBackup, setOnSynced, slimMeals, syncAfterSignIn, unlockVault, photoKnown } from './sync.ts';
 import { buzz, closeSheet, ic, openChoices, showSheet, toast, setModal } from './ui.ts';
 
-/* Forme · friends.ts : le social en ligne (compte facultatif).
+/* Stedy · friends.ts : le social en ligne (compte facultatif).
    · Connexion par code e-mail, pseudo, sauvegarde automatique (sync.ts).
    · Amis : invitation par lien ou QR, code à 8 caractères ; accepter, retirer, bloquer.
    · Activité des amis : nom de la séance, durée, séries, records. Jamais les charges, le poids, les repas, le cycle.
@@ -239,7 +239,7 @@ export function duelHTML(c, me, label = true, d = activeDuel()) {
 export function recruitHTML(c) {
   const n = +(c?.invited || 0), left = Math.max(0, RECRUIT - n);
   return `<div class="section-label">${tr('Grâce à toi')}</div>
-    <div class="card recruit"><span class="recruit-n">${n}</span><span class="grow"><b>${n ? tr(n > 1 ? 'personnes ont rejoint Forme avec ton lien' : 'personne a rejoint Forme avec ton lien') : tr('Invite tes amis sur Forme')}</b>
+    <div class="card recruit"><span class="recruit-n">${n}</span><span class="grow"><b>${n ? tr(n > 1 ? 'personnes ont rejoint Stedy avec ton lien' : 'personne a rejoint Stedy avec ton lien') : tr('Invite tes amis sur Stedy')}</b>
       <small>${left ? tr('Encore {n} pour le badge Recruteur', { n: left }) : tr('Badge Recruteur gagné, merci !')}</small></span>
       <button class="tinted mini with-ic" data-action="fr-invite">${ic('share')}${tr('Inviter')}</button></div>`;
 }
@@ -307,7 +307,7 @@ export function gateHTML() {
   const ways = signInWays();
   const old = ways.email && g.step === 'old', back = !!S.owner && (old || !ways.email), lost = back && !!cloudState().lost;
   const pv = invitePreviewName();
-  const title = lost ? tr('Tu as été déconnecté') : old || back ? tr('Content de te revoir') : legacy ? tr(CLOUD.required ? 'Forme passe aux comptes' : 'Ton compte') : pv != null ? (pv ? tr('Rejoins {x}', { x: pv }) : tr('Crée ton compte')) : tr('Salut, moi c\'est Lumi');
+  const title = lost ? tr('Tu as été déconnecté') : old || back ? tr('Content de te revoir') : legacy ? tr(CLOUD.required ? 'Stedy passe aux comptes' : 'Ton compte') : pv != null ? (pv ? tr('Rejoins {x}', { x: pv }) : tr('Crée ton compte')) : tr('Salut, moi c\'est Lumi');
   const text = back && legacy ? tr('Tes données sont toujours sur ce téléphone. Reconnecte-toi avec la même adresse : la sauvegarde reprend.')
     : old ? tr('Entre ton e-mail : un code arrive, et tes données reviennent sur ce téléphone.')
     : legacy ? tr(CLOUD.required ? 'Crée ton compte pour continuer : {x}, et tu peux t\'entraîner avec tes amis.' : 'Avec un compte, {x}, et tu peux t\'entraîner avec tes amis.', { x: n ? tr(pl(n) ? 'tes {n} séances sont sauvegardées' : 'ta séance est sauvegardée', { n }) : tr('tes données sont sauvegardées') })
@@ -319,7 +319,7 @@ export function gateHTML() {
       <p class="ob-text">${esc(text)}</p>
       <div class="gate-google" id="g-btn"></div>
       ${gateSkipHTML()}${gateLangHTML()}
-      <p class="small muted gate-fine">${tr('Forme ne reçoit de Google que ton prénom et ton adresse e-mail.')} ${tr('Tes charges, ton poids, tes repas et ton cycle ne sont jamais montrés à tes amis.')} <a href="confidentialite.html" target="_blank" rel="noopener">${tr('Confidentialité')}</a></p>`;
+      <p class="small muted gate-fine">${tr('Stedy ne reçoit de Google que ton prénom et ton adresse e-mail.')} ${tr('Tes charges, ton poids, tes repas et ton cycle ne sont jamais montrés à tes amis.')} <a href="confidentialite.html" target="_blank" rel="noopener">${tr('Confidentialité')}</a></p>`;
   }
   return `<h2 class="ob-title" id="gate-title">${title}</h2>
     <p class="ob-text">${esc(text)}</p>
@@ -397,7 +397,7 @@ export function invitePreviewHTML() {
   if (!P.done) return `<div class="inv-prev wait"><div class="inv-avs"><span class="am-av"></span></div><small>${tr('Invitation…')}</small></div>`;
   if (k.kind === 'f') {
     if (!P.r?.name) return '';
-    return box(avatar(`f-${k.code}`, P.r.name), tr('{x} t\'invite sur Forme', { x: esc(P.r.name) }), tr('Entraînez-vous ensemble'), tr('Vous verrez vos séances, vous vous encouragerez, et vos semaines à deux commenceront.'));
+    return box(avatar(`f-${k.code}`, P.r.name), tr('{x} t\'invite sur Stedy', { x: esc(P.r.name) }), tr('Entraînez-vous ensemble'), tr('Vous verrez vos séances, vous vous encouragerez, et vos semaines à deux commenceront.'));
   }
   const g = P.r;
   if (!g?.name) return '';
@@ -501,7 +501,7 @@ export function claimPhone() { const id = cloudUser()?.id; if (id && S.owner !==
 export function openOtherPhone(b) {
   UI.otherBackup = b;
   $('#sheet-title').textContent = tr('Un autre compte');
-  $('#sheet-body').innerHTML = `<p class="small muted" style="margin:4px 0 12px">${tr('Ce téléphone contient les données d\'un autre compte Forme. Pour continuer avec le tien, elles seront retirées de ce téléphone (y compris ses photos). La sauvegarde en ligne de l\'autre compte ne bouge pas.')}</p>
+  $('#sheet-body').innerHTML = `<p class="small muted" style="margin:4px 0 12px">${tr('Ce téléphone contient les données d\'un autre compte Stedy. Pour continuer avec le tien, elles seront retirées de ce téléphone (y compris ses photos). La sauvegarde en ligne de l\'autre compte ne bouge pas.')}</p>
     <button class="primary block" data-action="gate-wipe">${b ? tr('Retirer et reprendre ma sauvegarde') : tr('Retirer et commencer')}</button>
     <button class="plain block" data-action="gate-cancel" style="margin-top:8px">${tr('Annuler')}</button>`;
   showSheet(); $('#sheet').classList.add('top');
@@ -700,7 +700,7 @@ export const ACTIONS_FRIENDS = {
   'fr-invite': () => {
     const code = cloudState().profile?.code;
     if (!code) { toast(tr('Code ami pas encore prêt')); return; }
-    openShareLink({ title: tr('Inviter un ami'), url: inviteLink(code), text: tr('{x} t\'invite à s\'entraîner ensemble sur Forme', { x: myShown() }),
+    openShareLink({ title: tr('Inviter un ami'), url: inviteLink(code), text: tr('{x} t\'invite à s\'entraîner ensemble sur Stedy', { x: myShown() }),
       note: tr('Ton ami ouvre le lien, crée son compte, et tu reçois sa demande. Tu peux aussi lui donner ton code : {c}.', { c: `<b class="mono">${esc(code)}</b>` }) });
   },
   'fr-mycode': () => {
@@ -736,12 +736,12 @@ export const ACTIONS_FRIENDS = {
     try { await cloudRemoveFriend(f.id); noAdd(f.id); closeSheet(); toast(tr('Ami retiré')); await onlineSync(true); render(); } catch (e) { toast(cloudMsg(e)); }
   },
   'fr-report-prof': async (el) => {
-    if (!confirm(tr('Signaler sa photo ou sa bio à l\'équipe de Forme ? Vous restez amis ; elle ou il ne saura pas que c\'est toi.'))) return;
+    if (!confirm(tr('Signaler sa photo ou sa bio à l\'équipe de Stedy ? Vous restez amis ; elle ou il ne saura pas que c\'est toi.'))) return;
     try { await reportItem('profile', null, el.dataset.id, 'photo ou bio (ami)'); toast(tr('Signalé, merci')); } catch (e) { toast(cloudMsg(e)); }
   },
   'fr-block': async (el) => {
     const f = cloudCache()?.friends.find((x) => x.id === el.dataset.id);
-    if (!f || !confirm(tr('Bloquer {x} ? Vous ne serez plus amis et aucune demande ne sera possible entre vous. Son pseudo sera signalé à l\'équipe de Forme.', { x: f.name }))) return;
+    if (!f || !confirm(tr('Bloquer {x} ? Vous ne serez plus amis et aucune demande ne sera possible entre vous. Son pseudo sera signalé à l\'équipe de Stedy.', { x: f.name }))) return;
     try { await cloudBlock(f.id); await cloudReport(f.id, null, 'bloqué depuis l\'app'); closeSheet(); toast(tr('Bloqué')); await onlineSync(true); render(); } catch (e) { toast(cloudMsg(e)); }
   },
   'fr-nudge': async (el) => {
@@ -808,7 +808,7 @@ export const ACTIONS_FRIENDS = {
   'acc-out': () => openSignOut(),
   'out-keep': (el) => signOutNow(el, false),
   'out-wipe': (el) => signOutNow(el, true),
-  // Supprimer le compte efface aussi ce téléphone : sans compte, Forme ne s'utilise pas.
+  // Supprimer le compte efface aussi ce téléphone : sans compte, Stedy ne s'utilise pas.
   'acc-del': async () => {
     if (!confirm(tr('Supprimer ton compte ? Ta sauvegarde en ligne, tes amis, ton activité et les données de ce téléphone seront effacés définitivement. Exporte-les avant (Compte et données › Exporter) si tu veux les garder.'))) return;
     try {

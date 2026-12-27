@@ -6,7 +6,7 @@ import { ageNow, noBench, CHAIR_ROW } from './plan.ts';
 import { HOWTO_SETUP, contentOk, loadContent } from './content.ts';
 import { LIB, MORE_ERRORS } from './library.ts';
 import { ic } from './ui.ts';
-/* Forme · howto.ts : « Bien faire » chaque exercice (v0.10.11).
+/* Stedy · howto.ts : « Bien faire » chaque exercice (v0.10.11).
    La fiche exercice avait déjà une démo animée (js/demo.ts) et une consigne d'une ligne (CUES, js/plan.ts).
    On y ajoute, repliés pour ne pas allonger la fiche :
    - « Bien se placer » : la mise en place, pour les gros exercices où elle compte le plus ;

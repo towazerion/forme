@@ -11,7 +11,7 @@ import { trialStart } from './plus.ts';
 import { PDB, PHOTOS, loadPhotos } from './progress.ts';
 import { LOC, tr } from './i18n.ts';
 
-/* Forme · sync.ts : avec un compte, les données vivent sur le compte ; chaque téléphone en garde une copie (ouverture
+/* Stedy · sync.ts : avec un compte, les données vivent sur le compte ; chaque téléphone en garde une copie (ouverture
    immédiate, hors ligne). Tout revient sur un nouveau téléphone, sans code, et plusieurs appareils restent d'accord.
    · Synchronisation dans les deux sens (syncNow) : à l'ouverture, au retour dans l'app, 20 s après une modification.
      Si le compte a changé depuis la dernière fois (autre appareil), on le relit et on réunit les deux versions
@@ -206,7 +206,7 @@ export function oneProgram(base, local, remote, merged) {
   if (st.profile) st.profile = take(st.profile, local.settings?.profile, ['days', 'minutes', 'cardio', 'cardioAct', 'cardioLv', 'cardioDays', 'renfoN', 'own', 'focus']);
   return { ...merged, templates: next, settings: st };
 }
-/** v0.10.311 · Forme+ ne s'efface pas, il s'arrête (on: false) : absent, c'est qu'un appareil resté en 0.10.310 a repris un fichier ou tout effacé sans le connaître. */
+/** v0.10.311 · Stedy+ ne s'efface pas, il s'arrête (on: false) : absent, c'est qu'un appareil resté en 0.10.310 a repris un fichier ou tout effacé sans le connaître. */
 export const keepPlus = (b, l, r, m) => {
   // v0.10.320 : pareil pour les pleins écrans déjà montrés (un appareil resté en arrière les oubliait : l'invitation revenait)
   const pop = m?.settings && popOf(m.settings.plusPop, popOf(l?.settings?.plusPop, r?.settings?.plusPop)); if (pop && JSON.stringify(pop) !== JSON.stringify(m.settings.plusPop)) m = { ...m, settings: { ...m.settings, plusPop: pop } };
@@ -407,7 +407,7 @@ export async function restoreBackup(b, code = cloudState().rc) {
   const plus: any = S.settings.plus, pop = S.settings.plusPop;
   setS(hydrate({ ...b.data, cycle: cycle || (mine && S.cycle?.on ? S.cycle : { on: false }), active: keepAct || null, care: S.care }));
   if (typeof health === 'boolean' && typeof S.settings.healthCloud !== 'boolean') S.settings.healthCloud = health;
-  if (mine && plus) { const a: any = S.settings.plus; S.settings.plus = a ? plusOf(undefined, a, a.trial ? { ...plus, trial: a.trial } : plus) : plus; }   // ce téléphone était vide : le premier jour offert est celui du compte, pas celui de qui s'en servait avant   // v0.10.311 : Forme+ activé juste avant de se connecter (fin de la présentation) reste actif ; v0.10.315 : l'essai, lui, garde le premier jour du compte
+  if (mine && plus) { const a: any = S.settings.plus; S.settings.plus = a ? plusOf(undefined, a, a.trial ? { ...plus, trial: a.trial } : plus) : plus; }   // ce téléphone était vide : le premier jour offert est celui du compte, pas celui de qui s'en servait avant   // v0.10.311 : Stedy+ activé juste avant de se connecter (fin de la présentation) reste actif ; v0.10.315 : l'essai, lui, garde le premier jour du compte
   if (mine && pop) S.settings.plusPop = popOf(S.settings.plusPop, pop);
   trialStart();
   o.restoring = false; o.vaultLocked = locked; if (locked) delete o.rc; else if (code) { o.rc = code; o.rcAck = true; }
@@ -610,7 +610,7 @@ export async function syncAfterSignIn() {
   const other = !!(S.owner && id && S.owner !== id && (!phoneIsEmpty() || phoneHasMore() || PHOTOS.length > 0));
   const b = await cloudBackup();
   if (other) return { other: true, backup: b };   // données d'un autre compte : on ne mélange pas
-  if (id && S.owner !== id) { forgetSync(); if (S.owner) { delete S.settings.plus; delete S.settings.plusFree; delete S.settings.plusSeen; delete S.settings.plusPop; delete S.settings.plusGift; delete S.settings.spendGift; delete S.settings.spendFrom; trialStart(); } S.owner = id; save(); }   // v0.10.315 : le Forme+ et l'essai d'un autre compte ne passent pas à celui-ci
+  if (id && S.owner !== id) { forgetSync(); if (S.owner) { delete S.settings.plus; delete S.settings.plusFree; delete S.settings.plusSeen; delete S.settings.plusPop; delete S.settings.plusGift; delete S.settings.spendGift; delete S.settings.spendFrom; trialStart(); } S.owner = id; save(); }   // v0.10.315 : le Stedy+ et l'essai d'un autre compte ne passent pas à celui-ci
   if (!b) { await backupNow(); return 'saved'; }
   if (phoneIsEmpty() && !phoneHasMore()) { const r = await restoreBackup(b); return r.locked ? 'restored-locked' : 'restored'; }
   // ce téléphone et le compte ont chacun des données : on les réunit (une copie de ce téléphone reste à part)

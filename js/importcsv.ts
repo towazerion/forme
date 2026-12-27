@@ -1,8 +1,8 @@
-/* Forme · importcsv.ts (v0.10.32) : reprendre son historique depuis Strong ou Hevy.
+/* Stedy · importcsv.ts (v0.10.32) : reprendre son historique depuis Strong ou Hevy.
    L'utilisateur exporte un CSV depuis l'autre app (Strong : Réglages › Exporter les données ; Hevy : Profil › Réglages ›
    Exporter les séances), puis le choisit ici. Tout se passe sur le téléphone : rien n'est envoyé, rien n'est remplacé.
    Les séances sont AJOUTÉES (jamais d'écrasement) ; chacune garde une étiquette « src » : réimporter le même fichier n'ajoute rien.
-   Les noms d'exercices reconnus prennent le nom du catalogue Forme (records et graphiques continus) ; les autres gardent leur nom.
+   Les noms d'exercices reconnus prennent le nom du catalogue Stedy (records et graphiques continus) ; les autres gardent leur nom.
    Échauffements et lignes de cardio (distance ou durée sans répétitions) sont ignorés ; v0.10.133 : planche/gainage en durée gardés (secondes). */
 import { redoRecords } from './histedit.ts';
 import { catalogOf, norm, $, CATALOG, S, U, dk, fmtDate, fold, fromKg, keepBefore, save } from './core.ts';
@@ -169,7 +169,7 @@ function names() {
   for (const [k, fr] of Object.entries(ALIAS)) if (all.includes(fr)) map.set(exKey(k), fr);
   return map;
 }
-/** Nom Forme pour un nom venu d'ailleurs (null si inconnu : on garde alors le nom d'origine). */
+/** Nom Stedy pour un nom venu d'ailleurs (null si inconnu : on garde alors le nom d'origine). */
 export function matchEx(name: string): string | null {
   const N = names(), k = exKey(name);
   if (N.has(k)) return N.get(k);
@@ -180,7 +180,7 @@ export function matchEx(name: string): string | null {
 /* ---------- Lecture d'un export ---------- */
 type Row = { key: string, title: string, when: Date, dur: number, ex: string, w: number | null, reps: number | null, sec?: boolean };
 export type Parsed = { app: 'strong' | 'hevy', rows: Row[], warm: number, cardio: number, unitKnown: boolean, unit: 'kg' | 'lb' };
-/** v0.10.133 · planche et gainage notés en durée (sans répétitions ni distance) : dans Forme, ces exercices « (secondes) » comptent les secondes à la place des répétitions. */
+/** v0.10.133 · planche et gainage notés en durée (sans répétitions ni distance) : dans Stedy, ces exercices « (secondes) » comptent les secondes à la place des répétitions. */
 const isTimed = (ex: string) => / \(secondes\)$/.test(matchEx((ex || '').trim()) || '');
 const timedReps = (ex: string, sec, dist) => (num(sec) > 0 && !(num(dist) > 0) && isTimed(ex) ? Math.min(600, Math.round(num(sec))) : 0);
 export function readExport(text: string): Parsed | null {
@@ -225,7 +225,7 @@ export function importId(src: string) {
   for (let i = 0; i < src.length; i++) { const c = src.charCodeAt(i); h1 = (h1 * 33) ^ c; h2 = (h2 * 31) ^ c; }
   return 'imp' + (h1 >>> 0).toString(36) + (h2 >>> 0).toString(36);
 }
-/** Lignes → séances Forme (poids convertis dans l'unité de l'app). Les séances déjà importées sont écartées. */
+/** Lignes → séances Stedy (poids convertis dans l'unité de l'app). Les séances déjà importées sont écartées. */
 export function toSessions(P: Parsed, unit: 'kg' | 'lb' = P.unit) {
   const have = new Set(S.sessions.map((s) => s.src).filter(Boolean));
   // v0.10.165 : même séance réimportée depuis un export dans une autre langue ou après un renommage : reconnue à son heure de début (à la minute)
@@ -247,7 +247,7 @@ export function toSessions(P: Parsed, unit: 'kg' | 'lb' = P.unit) {
       // v0.10.188 : une série au-delà de 500 kg (faute de frappe « 1000 » pour « 100,0 ») est écartée : sinon ce record faux ne serait jamais battu
       const ok = sets.filter((x) => !(x.w > 0 && (unit === 'lb' ? x.w * LB : x.w) > 500));
       if (!ok.length) return null;
-      const help = /assist/i.test(fr || '') ? -1 : 1;   // v0.10.215 : dans ces applis, la charge des tractions assistées est l'aide ; dans Forme elle est négative
+      const help = /assist/i.test(fr || '') ? -1 : 1;   // v0.10.215 : dans ces applis, la charge des tractions assistées est l'aide ; dans Stedy elle est négative
       const log = ok.map((x) => ({ w: conv(x.w) * help || 0, reps: Math.round(x.reps) }));
       const top = log.reduce((a, b) => (b.w > a.w || (b.w === a.w && b.reps > a.reps) ? b : a));
       return { name: fr || ex, sets: log.length, reps: top.reps, w: top.w || null, outcome: 'done', actual: null, next: null, record: false, log, bw: !top.w, imp: P.app };
@@ -259,7 +259,7 @@ export function toSessions(P: Parsed, unit: 'kg' | 'lb' = P.unit) {
   sessions.sort((a, b) => a.date.localeCompare(b.date) || a.end - b.end);
   return { sessions, dup, matched: matched.size, kept: kept.size };
 }
-/** v0.10.222 · Noms gardés tels quels par un ancien import et reconnus depuis : ancien nom → nom de Forme. */
+/** v0.10.222 · Noms gardés tels quels par un ancien import et reconnus depuis : ancien nom → nom de Stedy. */
 export function oldNames(): Map<string, string> {
   const m = new Map<string, string>();
   for (const s of S.sessions) for (const r of s.results || []) {

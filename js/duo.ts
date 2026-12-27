@@ -11,7 +11,7 @@ import { countedActDays, pauseOn } from './rank.ts';
 import { isDay, social, ordSfx } from './social.ts';
 import { ic } from './ui.ts';
 
-/* Forme · duo.ts (v0.10.263) : ce qu'on tient à deux, semaine après semaine.
+/* Stedy · duo.ts (v0.10.263) : ce qu'on tient à deux, semaine après semaine.
    · Série à deux : semaines d'affilée où chacun a fait ses séances prévues. Comme la série personnelle, une semaine manquée par mois
      (par l'un ou par l'autre) la garde sans l'allonger. Le compte est retenu (S.social.duos) : il ne s'arrête plus à 10 semaines.
    · Classement de la semaine : la part de SON programme. Au-delà de 100 %, rien ne compte : on n'encourage pas à sauter le repos.

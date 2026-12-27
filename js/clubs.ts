@@ -11,7 +11,7 @@ import { countedActDays } from './rank.ts';
 import { render } from './render.ts';
 import { appUrl, chGoal, chName, chTitleTr, chVal, challengeValue, feedNums, monthSpan, myName, openShareLink, pickChallenge, social, myShown } from './social.ts';
 import { buzz, closeSheet, ic, openChoices, showSheet, toast } from './ui.ts';
-/* Forme · clubs.ts : les clubs privés, sur invitation (onglet Amis › Clubs).
+/* Stedy · clubs.ts : les clubs privés, sur invitation (onglet Amis › Clubs).
    · Un club = ta bande (la salle, les collègues, la famille) : 30 membres au plus, 5 clubs par personne.
    · Un objectif commun chaque semaine, calculé tout seul : environ 8 séances sur 10 de celles que les membres ont prévues.
      La série du club compte les semaines d'affilée où l'objectif est atteint.
@@ -231,7 +231,7 @@ function openCreate() {
     <input id="club-name" aria-labelledby="club-name-lbl" class="cl-field" maxlength="30" placeholder="${tr('La team du soir')}" autocomplete="off">
     <div class="cl-lbl">${tr('Couleur')}</div>${swatches(UI.clubColor)}
     <div class="cl-lbl">${tr('Objectif de la semaine')}</div>
-    <div class="cl-auto"><b>${tr('Calculé tout seul')}</b><small>${tr('Chaque semaine, Forme additionne les séances prévues par chaque membre et fixe un objectif atteignable (environ 8 sur 10). Personne n\'a à le régler : il suit le club quand quelqu\'un arrive ou part.')}</small></div>
+    <div class="cl-auto"><b>${tr('Calculé tout seul')}</b><small>${tr('Chaque semaine, Stedy additionne les séances prévues par chaque membre et fixe un objectif atteignable (environ 8 sur 10). Personne n\'a à le régler : il suit le club quand quelqu\'un arrive ou part.')}</small></div>
     <button class="primary block big" data-action="club-create-go">${tr('Créer et inviter')}</button>
     <button class="plain block" data-action="sheet-close" style="margin-top:6px">${tr('Annuler')}</button>`;
   showSheet(); setTimeout(() => $('#club-name')?.focus(), 250);
@@ -271,8 +271,8 @@ export function openClubInvite(g) {
         : f.st === 'sent' ? `<span class="cl-sent">${ic('check')}${tr('Envoyé')}</span>` : ''}</div>`;
   $('#sheet-title').textContent = tr('Inviter dans le club');
   $('#sheet-body').innerHTML = `${list.length ? `<div class="section-label" style="margin-top:0">${tr('Tes amis')}</div><div class="card social-card cl-inv-list" style="margin:0">${list.map(row).join('')}</div>
-      <p class="small muted soc-note" style="margin:8px 2px 0">${tr('Ils reçoivent l\'invitation dans Forme et rejoignent d\'un geste.')}</p>`
-      : `<p class="small muted center" style="margin:4px 0 12px">${tr('Pas encore d\'amis dans Forme : envoie-leur un lien.')}</p>`}
+      <p class="small muted soc-note" style="margin:8px 2px 0">${tr('Ils reçoivent l\'invitation dans Stedy et rejoignent d\'un geste.')}</p>`
+      : `<p class="small muted center" style="margin:4px 0 12px">${tr('Pas encore d\'amis dans Stedy : envoie-leur un lien.')}</p>`}
     <div class="section-label">${tr('Quelqu\'un d\'autre')}</div>
     <button class="tinted block with-ic" data-action="club-link" data-id="${g.id}">${ic('share')}${tr('Envoyer un lien d\'invitation')}</button>`;
   showSheet();
@@ -351,7 +351,7 @@ export const ACTIONS_CLUBS = {
     try { const g = await cloudJoinGuild(code); closeSheet(); toast(tr('Bienvenue dans « {x} »', { x: g.name })); buzz([30, 40, 60]); await openClubAfterJoin(g); }
     catch (e) { toast(cloudMsg(e)); busy(el, false); }
   },
-  'club-ping': (el) => { const g = clubOf(el.dataset.id), n = g ? clubWaiting(g).length : 0; if (n) shareText(tr(n > 1 ? 'Une invitation pour « {c} » vous attend dans Forme, onglet Amis.' : 'Une invitation pour « {c} » t\'attend dans Forme, onglet Amis.', { c: g.name }), appUrl()); },
+  'club-ping': (el) => { const g = clubOf(el.dataset.id), n = g ? clubWaiting(g).length : 0; if (n) shareText(tr(n > 1 ? 'Une invitation pour « {c} » vous attend dans Stedy, onglet Amis.' : 'Une invitation pour « {c} » t\'attend dans Stedy, onglet Amis.', { c: g.name }), appUrl()); },
   'club-invite': (el) => { const g = clubOf(el.dataset.id); if (g) openClubInvite(g); },
   'club-inv-send': async (el) => {
     const g = clubOf(el.dataset.id), u = el.dataset.u; if (!g) return;
@@ -376,7 +376,7 @@ export const ACTIONS_CLUBS = {
   'club-inv-see': () => { UI.amisTab = 'clubs'; UI.club = null; goTo('friends'); },
   'club-link': (el) => {
     const g = clubOf(el.dataset.id); if (!g) return;
-    openShareLink({ title: tr('Inviter dans le club'), url: clubLink(g.code), text: tr('{x} t\'invite dans le club « {c} » sur Forme', { x: myShown(), c: g.name }),
+    openShareLink({ title: tr('Inviter dans le club'), url: clubLink(g.code), text: tr('{x} t\'invite dans le club « {c} » sur Stedy', { x: myShown(), c: g.name }),
       note: tr('La personne ouvre le lien, crée son compte si besoin, et rejoint le club. Tu peux aussi lui donner le code : {code}.', { code: `<b class="mono">${esc(g.code)}</b>` }) });
   },
   'club-code': (el) => {
@@ -436,7 +436,7 @@ export const ACTIONS_CLUBS = {
   },
   'club-report': async (el) => {
     const name = nameOf(el.dataset.u);
-    if (!confirm(tr('Signaler le pseudo de {x} à l\'équipe de Forme ?', { x: name }))) return;
+    if (!confirm(tr('Signaler le pseudo de {x} à l\'équipe de Stedy ?', { x: name }))) return;
     try { await cloudReport(el.dataset.u, el.dataset.id, 'signalé depuis un club'); toast(tr('Merci, c\'est signalé')); } catch (e) { toast(cloudMsg(e)); }
   },
   'club-leave': async (el) => {

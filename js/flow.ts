@@ -4,7 +4,7 @@ import { $, S, esc, fmtDur } from './core.ts';
 import { lumi } from './home.ts';
 import { focusSig } from './render.ts';
 import { beep, buzz, ic, keepAwake, setModal, sheetFrom, openChoices, closeSheet, toast } from './ui.ts';
-/* Forme · flow.ts (v0.10.206) : le lecteur plein écran à blocs minutés.
+/* Stedy · flow.ts (v0.10.206) : le lecteur plein écran à blocs minutés.
    Il sert aux routines de mobilité (js/mobility.ts), au minuteur d'intervalles et aux exercices tenus en séance (planche…).
    Il vit à part de la séance en cours (S.active) : on peut s'échauffer ou lancer un minuteur au milieu d'une séance.
    Rien n'est sauvegardé pendant la lecture ; c'est `done` qui note le résultat.

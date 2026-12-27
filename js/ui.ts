@@ -8,7 +8,7 @@ import { stopScan } from './nutrition.ts';
 
 import { focusAfter, focusSig, headsBefore, placeNow } from './render.ts';
 
-/* Forme · ui.ts : Son, vibrations, minuteur de repos, petits composants (icônes, feuilles, mascotte).
+/* Stedy · ui.ts : Son, vibrations, minuteur de repos, petits composants (icônes, feuilles, mascotte).
    Module ES : il importe ce qu'il utilise des autres fichiers de js/ (point d'entrée : js/app.ts). */
 
 /* =========================================================
@@ -190,7 +190,7 @@ let toastTimer = 0;
 /** v0.10.287 · « Annuler » qui défait ce qu'on vient de faire : « Undo » en anglais, alors que fermer une question se dit « Cancel ». */
 export const undoWord = () => (getLang() === 'en' ? 'Undo' : 'Annuler');
 /** v0.10.287 · en séance, le message se pose sous l'en-tête et le suit : il cachait le temps restant et « Mettre en petit » pendant 8 s. En-tête hors de l'écran : tout en haut, comme ailleurs.
-    v0.10.318 : sur un écran plein de Forme+ (.po-full), et pour le message de l'activation (.apart, toast), sous le titre de la feuille : sa croix était sous « Annuler », et la toucher défaisait tout sans le dire.
+    v0.10.318 : sur un écran plein de Stedy+ (.po-full), et pour le message de l'activation (.apart, toast), sous le titre de la feuille : sa croix était sous « Annuler », et la toucher défaisait tout sans le dire.
     Lu dans la mise en page (offset…), pas à l'écran : la feuille est encore en train de monter. */
 export function toastPlace(t = $('#toast')) {
   const s = $('#sheet'), open = !!s && !s.hidden && !s.classList.contains('closing'), h = document.querySelector('#flow, #restbig, #celebrate') || open ? null : document.querySelector('#view .session-head');

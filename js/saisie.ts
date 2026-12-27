@@ -1,4 +1,4 @@
-/* Forme · saisie.ts : ce qu'on tape dans une feuille, et par où on en revient (v0.10.295).
+/* Stedy · saisie.ts : ce qu'on tape dans une feuille, et par où on en revient (v0.10.295).
    Module ES : il importe ce qu'il utilise des autres fichiers de js/ (point d'entrée : js/app.ts).
    Une feuille fermée d'un appui à côté, tirée vers le bas ou quittée par Retour jetait ce qui était écrit, sans un mot (10 formulaires sur 11).
    Le contenu est gardé tel quel quelques secondes : « Modifications non enregistrées · Reprendre ». « Modifier la séance » a son propre brouillon (histedit.ts › edLeave).
@@ -123,7 +123,7 @@ if (typeof document !== 'undefined' && typeof document.addEventListener === 'fun
     // « Tous les circuits » en bas : la même chose que la flèche, à la même place dans la liste
     if (b.matches('button.plain') && BACK.includes(a) && stack.at(-1)?.by?.a === a) { e.stopPropagation(); buzz(6); popSheet(); return; }
     if (BACK.includes(a) && !OPENS.includes(a) || b.matches('button.plain') && BACK.includes(a)) { const back = takeDraft(); if (back) setTimeout(() => offer(back), 0); return; }
-    // v0.10.311 : un bouton marqué « Forme+ » ouvre l'offre par-dessus : Retour rend la feuille d'où l'on vient
+    // v0.10.311 : un bouton marqué « Stedy+ » ouvre l'offre par-dessus : Retour rend la feuille d'où l'on vient
     if (OPENS.includes(a) || b.querySelector('.plus-tag') || (a === 'meal-pick' && !UI.tray) || (body.querySelector('#find-q') && a !== 'sheet-close')) next = { title: titleNow(), nodes: [...body.childNodes], y: body.scrollTop, top: $('#sheet').classList.contains('top'), from: b, at: Date.now(), by, v: DATA_V, ctx: ctxNow(), view: UI.feel?.view, inner: [...body.querySelectorAll('[id]')].filter((e) => e.scrollTop > 0 || e.scrollLeft > 0).map((e): [string, number, number] => [e.id, e.scrollTop, e.scrollLeft]) };
   }, true);
   // recherche : la feuille ne rétrécit plus à chaque lettre

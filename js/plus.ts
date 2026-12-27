@@ -23,17 +23,17 @@ import { sheetBack } from './saisie.ts';
 import { coachNext, dayEase, doneLast, easedDay, todayLoad } from './session.ts';
 import { accountRead, whenRead } from './sync.ts';
 import { buzz, closeSheet, toast } from './ui.ts';
-/* Forme · plus.ts (v0.10.311, partage revu en 0.10.315) : Forme+, l'abonnement.
-   Forme (gratuit) = un bon carnet guidé : la séance, la dernière fois, les repas, l'historique. Forme+ = le coach qui décide : quand monter, de combien, quoi manger, quoi changer.
+/* Stedy · plus.ts (v0.10.311, partage revu en 0.10.315) : Stedy+, l'abonnement.
+   Stedy (gratuit) = un bon carnet guidé : la séance, la dernière fois, les repas, l'historique. Stedy+ = le coach qui décide : quand monter, de combien, quoi manger, quoi changer.
    Pour l'instant c'est un essai de l'app : un appui l'active, un autre l'arrête, aucun paiement n'existe et c'est écrit à l'écran.
    - 30 jours offerts à tous (0.10.316 ; 14 avant : les calories ajustées et « Ta vraie dépense » arrivaient après la fin) (`trialStart`), sans carte, puis retour tout seul au gratuit.
-   - `plusOn()` est le SEUL endroit qui dit si la personne a Forme+ (abonnée ou en essai) : un vrai paiement (magasins d'apps, serveur) se branchera ici. `paid()` : abonnée.
-   - `plusAsk(clé, faire)` se pose sur l'action FINALE d'une fonction Forme+ (jamais sur l'ouverture : on peut toujours regarder).
+   - `plusOn()` est le SEUL endroit qui dit si la personne a Stedy+ (abonnée ou en essai) : un vrai paiement (magasins d'apps, serveur) se branchera ici. `paid()` : abonnée.
+   - `plusAsk(clé, faire)` se pose sur l'action FINALE d'une fonction Stedy+ (jamais sur l'ouverture : on peut toujours regarder).
    - Les hausses de charge passent toutes par `nextPrescription` (session.ts) : un seul verrou.
-   - Ce qui est commencé continue sans Forme+ (programme pris, cycle lancé, menu fait) : rien n'est effacé ni caché, seuls les nouveaux départs demandent Forme+.
-   - Jamais dans Forme+ : la santé et la sécurité (alléger, reprendre, ménager, alertes de poids et de repas), le social, le niveau, la série, l'historique, les données et leur export.
-   - Les écrans sont dans plusoffer.ts. On les ouvre en touchant une fonction Forme+ (`plusAsk` : une petite feuille sur elle seule), une ligne ou le Profil (`openPlus` : la page entière).
-   - Plein écran venu de lui-même (0.10.320) : `plusNudge` est la SEULE porte, `plusMay` la règle. « Ton mois offert » une fois, « Ton mois avec Forme+ » une fois, puis une invitation par mois au plus,
+   - Ce qui est commencé continue sans Stedy+ (programme pris, cycle lancé, menu fait) : rien n'est effacé ni caché, seuls les nouveaux départs demandent Stedy+.
+   - Jamais dans Stedy+ : la santé et la sécurité (alléger, reprendre, ménager, alertes de poids et de repas), le social, le niveau, la série, l'historique, les données et leur export.
+   - Les écrans sont dans plusoffer.ts. On les ouvre en touchant une fonction Stedy+ (`plusAsk` : une petite feuille sur elle seule), une ligne ou le Profil (`openPlus` : la page entière).
+   - Plein écran venu de lui-même (0.10.320) : `plusNudge` est la SEULE porte, `plusMay` la règle. « Ton mois offert » une fois, « Ton mois avec Stedy+ » une fois, puis une invitation par mois au plus,
      après un bon moment (record, bilan d'un bon mois) ; deux invitations sans suite : plus jamais. Jamais en séance, avant 18 ans (ni à un âge inconnu, sauf « Ton mois offert », qui ne propose rien), enceinte ou après
      une naissance, malade ou en convalescence, une zone à ménager, une alerte de repas ou du cycle, pendant un autre message, ni le même jour qu'un autre ou que l'offre ouverte par la personne.
      Avec un compte, il attend que le compte soit relu : l'autre téléphone l'a peut-être déjà montré. Rien n'est envoyé : les jours sont dans S.settings.plusPop.
@@ -73,7 +73,7 @@ export const PLUS: { k: PlusKey; g: 'coach' | 'train' | 'food' | 'look' | 'style
 ];
 /** Avant 18 ans, « Ta vraie dépense » ne donne jamais de chiffre (spend.ts) et les conseils de calories sont gratuits (nutritionAdvice) : on ne les promet pas. */
 export const plusList = () => PLUS.filter((x) => (!['spend', 'kcal'].includes(x.k) || !isMinor(profileOf())) && (x.k !== 'level' || !!levelUpState()));   // plus de niveau au-dessus : on ne le promet pas
-/** L'offre, sujet par sujet : ce que fait Forme+, puis ce que fait Forme. [icône, sujet, Forme+, gratuit] */
+/** L'offre, sujet par sujet : ce que fait Stedy+, puis ce que fait Stedy. [icône, sujet, Stedy+, gratuit] */
 export const PLUS_VS: [string, string, string, string][] = [
   ['up', 'Tes charges', 'Le coach décide quand monter, de combien, et te dit pourquoi', 'celles de la dernière fois, c\'est toi qui montes'],
   ['dumbbell', 'Ton programme', 'Il grandit avec toi. Séance sur mesure, cycles, {n} programmes tout prêts', 'un programme sur mesure, 3 tout prêts'],
@@ -88,7 +88,7 @@ export const PLUS_VS: [string, string, string, string][] = [
   ['plus', 'Ce que tu crées', 'Exercices et recettes sans limite, 5 objectifs de charge', '3 exercices, 5 recettes, 2 objectifs à la fois'],
   ['palette', 'Les couleurs', 'Treize thèmes, et le tien', 'les couleurs d\'origine, clair ou sombre'],
 ];
-/** Ce que Forme garde gratuit, dit en clair sur l'écran de l'offre. */
+/** Ce que Stedy garde gratuit, dit en clair sur l'écran de l'offre. */
 export const PLUS_FREE = [
   'Ton programme, tes séances guidées, les remplacements',
   'Alléger quand il faut : reprise, fatigue, blessure, maladie, semaine légère',
@@ -138,11 +138,11 @@ export const ageAsk = () => profileOf().age == null;
 
 
 let after: null | (() => any) = null;
-/** À poser sur l'action finale. Abonné ou en essai : on fait. Sinon : une petite feuille s'ouvre sur cette fonction, et l'action part toute seule si la personne active Forme+.
+/** À poser sur l'action finale. Abonné ou en essai : on fait. Sinon : une petite feuille s'ouvre sur cette fonction, et l'action part toute seule si la personne active Stedy+.
     En pleine séance, aucune offre : un mot, et la séance continue. */
 export function plusAsk(k: PlusKey, go: () => any) {
   if (plusOn()) { go(); return true; }
-  if (inSess()) { toast(tr('Forme+ : à voir après ta séance')); return false; }
+  if (inSess()) { toast(tr('Stedy+ : à voir après ta séance')); return false; }
   after = go; UI.plusFrom = k; UI.plusPlan = UI.plusPlan || 'year'; herself(); openAsk(k); return false;
 }
 /** « encore 9 jours », « dernier jour » : aujourd'hui compris. */
@@ -162,7 +162,7 @@ export function openPlus(k: PlusKey | '' = '', go: null | (() => any) = null) {
 
 /* ---------- Le coach, avec ses vraies séances ---------- */
 
-/** Un exercice prêt à monter. w, reps : ce que le programme redemande sans Forme+ ; n : réussites de suite à cette charge ; to : ce que le coach demanderait. */
+/** Un exercice prêt à monter. w, reps : ce que le programme redemande sans Stedy+ ; n : réussites de suite à cette charge ; to : ce que le coach demanderait. */
 export type Ready = { name: string; bw: boolean; w: number | null; reps: number; n: number; to: { w: number | null; reps: number }; k: 'w' | 'r'; rg?: string };
 const UPS = ['weight', 'reps', 'range'];
 /** Aujourd'hui, le coach ne ferait rien monter : on ne montre aucune hausse, même en exemple (tout ce qui allège ou retient une séance, une pause, un cycle lancé). */
@@ -245,7 +245,7 @@ export type Nudge = 'hi' | 'end' | 'record' | 'month';
 const GAP = 30;
 /** Un bon mois : au moins un exercice a monté dans le bilan qu'on vient de lire, et rien à ménager. */
 const goodMonth = (today: string) => { const M = monthDeep(UI.bmM || reviewMonth(today), today); return !M.quiet && M.up.length > 0; };
-/** LA règle de tous les pleins écrans de Forme+ qui viennent d'eux-mêmes. hi : fin de l'inscription ; end : fin des jours offerts ; record, month : une invitation après un bon moment. Ne lit que les données ; `plusNudge` regarde l'écran.
+/** LA règle de tous les pleins écrans de Stedy+ qui viennent d'eux-mêmes. hi : fin de l'inscription ; end : fin des jours offerts ; record, month : une invitation après un bon moment. Ne lit que les données ; `plusNudge` regarde l'écran.
     Un jour noté dans le futur (horloge remise à l'heure) fait taire : dans le doute, on se tait. */
 export function plusMay(kind: Nudge, today = dk()) {
   const p: any = S.settings.plus, t = p?.trial, P = S.settings.plusPop || {}, up = P.up || [], all = [P.hi, P.end, ...up].filter(Boolean) as string[];
@@ -295,22 +295,22 @@ function setFree(free: boolean) { if (free) S.settings.plusFree = dk(); else del
 export function trialCard(today = dk()) {
   const t = S.settings.plus?.trial, n = trialLeft(today), seen = S.settings.plusSeen; if (!t || paid() || freeFrom(today) || !S.onboarded || plusQuiet() || foodLow(today)) return '';
   const end = n === 0, kid = isMinor(profileOf()), card = (mood: string, b: string, p: string, see: boolean) => `<div class="card soft plus-end">${lumi(mood, 48)}<span class="grow"><b>${b}</b><small>${p}</small>
-    <span class="pe-b">${see ? `<button class="tinted" data-action="plus-see" data-seen="1">${tr('Voir Forme+')}</button>` : ''}<button class="plain" data-action="plus-seen">${tr('D\'accord')}</button></span></span></div>`;
+    <span class="pe-b">${see ? `<button class="tinted" data-action="plus-see" data-seen="1">${tr('Voir Stedy+')}</button>` : ''}<button class="plain" data-action="plus-seen">${tr('D\'accord')}</button></span></span></div>`;
   if (kid || (end && ageAsk())) return !end || seen === 'end' || daysBetween(t, today) > TRIAL_DAYS + 30 ? '' : card('happy', tr('Tes charges, c\'est toi qui les montes'), tr('Elles ne montent plus toutes seules. Tout ce que tu as fait reste.'), false);
   if (end || n > 3 || seen) return '';
   const d = coachDid(t, today).ups;
-  return card('wink', `${tr('Forme+ offert')}${tr(' :')} ${leftTxt(n)}`, `${d > 1 ? `${tr('Ce mois-ci, le coach a décidé {n} hausses pour toi.', { n: d })} ` : ''}${tr('Ensuite, tu repasses en gratuit : c\'est toi qui monteras tes charges. Rien ne s\'efface.')}`, true);
+  return card('wink', `${tr('Stedy+ offert')}${tr(' :')} ${leftTxt(n)}`, `${d > 1 ? `${tr('Ce mois-ci, le coach a décidé {n} hausses pour toi.', { n: d })} ` : ''}${tr('Ensuite, tu repasses en gratuit : c\'est toi qui monteras tes charges. Rien ne s\'efface.')}`, true);
 }
 
 export const ACTIONS_PLUS: Record<string, (el: any) => any> = {
   'plus-open': () => openPlus((UI.plusFrom = '')),
-  // « Tout voir », depuis la petite feuille, « Ton mois offert » ou « Ton mois avec Forme+ » : la page entière, et la fonction demandée s'ouvrira quand même après
+  // « Tout voir », depuis la petite feuille, « Ton mois offert » ou « Ton mois avec Stedy+ » : la page entière, et la fonction demandée s'ouvrira quand même après
   'plus-all': () => stray() ? undefined : openPlus((UI.plusFrom || '') as PlusKey, after),
   // « Pas maintenant », « Continuer en gratuit », « C'est parti » : la feuille d'où l'on vient, sinon l'écran
   'plus-no': () => { if (stray()) return; after = null; buzz(6); const back = sheetBack(); if (back) back(); else closeSheet(); },
-  // une ligne « Forme+ » dans un écran (k : la fonction), ou l'annonce de fin d'essai (seen : elle ne revient pas)
+  // une ligne « Stedy+ » dans un écran (k : la fonction), ou l'annonce de fin d'essai (seen : elle ne revient pas)
   'plus-see': (el) => { if (el.dataset.seen) { seenIt(); render(); } openPlus((el.dataset.k || '') as PlusKey, ['unblock', 'kcal', 'level'].includes(el.dataset.k) ? () => {} : null); },   // activé d'ici : on retrouve l'écran, déjà redessiné
-  'po-view': (el) => poView(el.dataset, true),   // l'aperçu de la page d'offre : Gratuit ou Forme+, séance, repas ou progrès
+  'po-view': (el) => poView(el.dataset, true),   // l'aperçu de la page d'offre : Gratuit ou Stedy+, séance, repas ou progrès
   'po-tab': (el) => { buzz(6); poTab(el.dataset.v); },
   'plus-seen': () => { seenIt(); buzz(6); render(); },
   'plus-plan': (el) => {
@@ -321,13 +321,13 @@ export const ACTIONS_PLUS: Record<string, (el: any) => any> = {
   'plus-start': () => {
     if (paid() || stray()) return; const go = after, first = !S.settings.plus?.since, say = coachStart(); after = null;
     setPlus(true, UI.plusPlan); buzz(20); closeSheet(); if (!inSess()) render();
-    say(go ? tr('Forme+ est actif. Aucun paiement.') : '');   // et ce que le coach vient de faire monter, avec « Annuler » ; sans fonction demandée, l'écran qui s'ouvre le dit déjà
+    say(go ? tr('Stedy+ est actif. Aucun paiement.') : '');   // et ce que le coach vient de faire monter, avec « Annuler » ; sans fonction demandée, l'écran qui s'ouvre le dit déjà
     if (go) { if (first) plusBurst(); setTimeout(go, 260); }   // la feuille se ferme d'abord : la fonction demandée s'ouvre toute seule
     else setTimeout(() => { openNow(); if (first) plusBurst(); }, 260);
   },
   // pendant les jours offerts : voir la version gratuite, puis revenir (et ouvrir la fonction demandée, s'il y en avait une)
-  'plus-free': () => { if (!trialOn() || !trialLeft()) return; setFree(true); buzz(10); closeSheet(); if (!inSess()) render(); toast(tr('Version gratuite. Pour revenir : Profil › Forme+'), () => { setFree(false); if (!inSess()) render(); }); },
-  'plus-back': () => { if (!freeTry()) return; const go = after, say = coachStart(); after = null; setFree(false); buzz(10); closeSheet(); if (!inSess()) render(); say(`${tr('Forme+ t\'est offert')}${tr(' :')} ${leftTxt()}.`); if (go) setTimeout(go, 260); },
+  'plus-free': () => { if (!trialOn() || !trialLeft()) return; setFree(true); buzz(10); closeSheet(); if (!inSess()) render(); toast(tr('Version gratuite. Pour revenir : Profil › Stedy+'), () => { setFree(false); if (!inSess()) render(); }); },
+  'plus-back': () => { if (!freeTry()) return; const go = after, say = coachStart(); after = null; setFree(false); buzz(10); closeSheet(); if (!inSess()) render(); say(`${tr('Stedy+ t\'est offert')}${tr(' :')} ${leftTxt()}.`); if (go) setTimeout(go, 260); },
   'plus-stop': () => openPlusStop(),
-  'plus-stop-ok': () => { if (!trialLeft()) S.settings.plusSeen = 'end'; setPlus(false); UI.plusPlan = S.settings.plus.plan; buzz(10); closeSheet(); if (!inSess()) render(); toast(tr(trialOn() ? 'Forme+ est arrêté. Il te reste tes jours offerts.' : 'Forme+ est arrêté. Tout ce que tu as fait reste.'), () => { setPlus(true); if (!inSess()) render(); }); },
+  'plus-stop-ok': () => { if (!trialLeft()) S.settings.plusSeen = 'end'; setPlus(false); UI.plusPlan = S.settings.plus.plan; buzz(10); closeSheet(); if (!inSess()) render(); toast(tr(trialOn() ? 'Stedy+ est arrêté. Il te reste tes jours offerts.' : 'Stedy+ est arrêté. Tout ce que tu as fait reste.'), () => { setPlus(true); if (!inSess()) render(); }); },
 };

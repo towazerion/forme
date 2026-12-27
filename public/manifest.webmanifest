@@ -1,6 +1,6 @@
 {
-  "name": "Forme : coach de salle",
-  "short_name": "Forme",
+  "name": "Stedy : coach de salle",
+  "short_name": "Stedy",
   "description": "Ton coach de salle : il te dit quoi faire, tu valides.",
   "lang": "fr",
   "start_url": "./",

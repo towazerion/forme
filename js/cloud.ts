@@ -11,7 +11,7 @@ import { photoWipe } from './sync.ts';
 import { toast } from './ui.ts';
 import type { CloudOpts } from './types.ts';
 
-/* Forme · cloud.ts : comptes et social en ligne (Supabase) : la connexion au serveur. Les écrans sont dans friends.ts, la sauvegarde dans sync.ts.
+/* Stedy · cloud.ts : comptes et social en ligne (Supabase) : la connexion au serveur. Les écrans sont dans friends.ts, la sauvegarde dans sync.ts.
    Tant que CLOUD.url et CLOUD.key sont vides, rien ne part du téléphone : l'app reste 100 % locale.
    Pas de bibliothèque : on parle directement aux API de Supabase (Auth et REST) avec fetch. Ça marche pareil
    dans le navigateur et, plus tard, dans l'app emballée par Capacitor.

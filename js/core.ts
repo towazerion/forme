@@ -18,18 +18,18 @@ import { IMPORT_ALIAS } from './importcsv.ts';
 import { LIB, MORE } from './library.ts';
 import type { State, UiState } from './types.ts';
 
-/* Forme · core.ts : Données, programme de départ, calculs (progression, échauffement, disques, repas).
+/* Stedy · core.ts : Données, programme de départ, calculs (progression, échauffement, disques, repas).
    Module ES : il importe ce qu'il utilise des autres fichiers de js/ (point d'entrée : js/app.ts). */
 
 /* =========================================================
-   Forme : ton coach de salle. Il te dit quoi faire, tu valides.
+   Stedy : ton coach de salle. Il te dit quoi faire, tu valides.
    Les données sont dans le téléphone (localStorage) ; avec un compte, elles sont aussi sur le compte et se
    synchronisent entre appareils (sync.ts, merge.ts).
    ========================================================= */
 
 export const KEY = 'forme.v3';
 /** Version de l'app, affichée en bas du Profil : majeure.mineure.correctif (à monter à chaque mise en ligne ; la construction en tire la VERSION du service worker). */
-export const APP_VERSION = '0.10.328';
+export const APP_VERSION = '0.10.329';
 export const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 
 /** Premier élément qui correspond (typé comme un champ : value, checked, dataset… sont disponibles). */
@@ -298,7 +298,7 @@ export const PULLBAR = new Set<string>(['Tractions', 'Tractions prise neutre', '
 export const hasBench = (p) => (!p?.equip || p.equip === 'gym' ? true : p.bench != null ? !!p.bench : p.equip === 'home');
 /** Un exercice est-il faisable avec ce matériel ? allow : la chaîne d'equipSet (« k » = banc). */
 export const fits = (allow, name, equip) => (allow.includes(equip) || (PULLBAR.has(name) && allow.includes('t'))) && (!BENCH.has(name) || allow.includes('k'));
-/** v0.10.205 · Ce que Forme peut choisir toute seule (programme, remplacement d'office) : les exercices de base. Ceux de js/library.ts
+/** v0.10.205 · Ce que Stedy peut choisir toute seule (programme, remplacement d'office) : les exercices de base. Ceux de js/library.ts
     se choisissent à la main ; exception : les kettlebells quand on n'a pas d'haltères. */
 const SOLO = new Set<string>([...MORE['Avant-bras'], ...MORE['Cou']].map((c) => c[0]));   // v0.10.318 : ces deux muscles n'ont que des exercices de js/library.ts, et aucun créneau du programme d'origine
 export const autoPick = (c, allow) => !LIB[c[0]] || SOLO.has(c[0]) || (c[5] === 'c' && !allow.includes('d'))
@@ -711,7 +711,7 @@ function stagnationN(name, all) {
   if (res[res.length - 1].next === 'weight' || res.slice(-4).some((r) => r.pz)) return null;
   // v0.10.309 : l'app vient d'alléger (16 → 13 reps) et chaque séance remonte d'une rep : « Tu stagnes » sous « une rep de plus aujourd'hui » se contredisait. Au prochain raté, la carte revient
   const lst = res[res.length - 1]; if (!all && (lst.next === 'deload' || (['reps', 'own'].includes(lst.next) && lst.outcome !== 'fail' && res.slice(-4).some((r) => r.next === 'deload')))) return null;
-  // v0.10.315 : charge tenue par la personne (sans Forme+, ou progression manuelle) et réussie : personne n'a essayé plus lourd, ce n'est pas un blocage. Deux ratés sur quatre, si
+  // v0.10.315 : charge tenue par la personne (sans Stedy+, ou progression manuelle) et réussie : personne n'a essayé plus lourd, ce n'est pas un blocage. Deux ratés sur quatre, si
   const mine4 = res.slice(-4).filter((r) => r.outcome !== 'fail'); if (mine4.length > 2 && (res.slice(-8).some((r) => r.next === 'own') || mine4.every((r) => r.next === 'manual' || r.next === 'hold'))) return null;
   // assistance (charge négative, ex. tractions assistées) : moins d'assistance = mieux, et plus de reps = mieux aussi
   // v0.10.234 : dès qu'il y a eu de l'assistance, la même échelle jusqu'à zéro (sinon « tu stagnes » le jour où on s'en passe enfin)
@@ -1134,7 +1134,7 @@ export function saveFlush() {
 }
 /** Donnée près de la limite du navigateur (environ 5 Mo) : prévenu une fois par jour, avant qu'elle soit pleine. */
 const STORE_WARN = 3.5e6;
-/* v0.10.107 · deux fenêtres de Forme ouvertes (l'app installée en arrière-plan + un onglet) : celle restée derrière
+/* v0.10.107 · deux fenêtres de Stedy ouvertes (l'app installée en arrière-plan + un onglet) : celle restée derrière
    écrasait, à sa prochaine sauvegarde, ce que l'autre avait noté. Quand une autre fenêtre enregistre, celle-ci se sait
    périmée : elle n'écrit plus, et se recharge avec les données à jour dès qu'on y revient ou qu'on la touche
    (le geste est alors à refaire, sur des données justes). */
@@ -1218,7 +1218,7 @@ function writeNow() {
     SAVE_STATS.bytes = json.length;
     if (json.length > STORE_WARN && localStorage.getItem(KEY + '.warn') !== dk() && typeof toast === 'function') {
       try { localStorage.setItem(KEY + '.warn', dk()); } catch (e) { /* plein : l'enregistrement principal passe avant (v0.10.107) */ }
-      toast(tr('Mémoire du téléphone presque pleine pour Forme : exporte une sauvegarde dans Profil'));
+      toast(tr('Mémoire du téléphone presque pleine pour Stedy : exporte une sauvegarde dans Profil'));
     }
     try { localStorage.setItem(KEY, json); }
     // v0.10.169 : la base de synchro aussi (copie entière ; sans elle, la synchro suivante réunit au lieu d'écraser)
@@ -1663,7 +1663,7 @@ export function nutritionAdvice(base = nutritionAdviceBase) {
   // cycle (js/cycle.ts) : plus de règles depuis 3 mois = jamais de déficit proposé ; rétention d'eau = on ne juge pas la balance
   if (typeof cycleRedFlag === 'function' && cycleRedFlag()) {
     const A: any = advisedNutrition(), k = A?.red ? A.kcal : 0, up = k > S.settings.kcal + 25;   // v0.10.275 : le déficit en cours est remis en question, pas seulement le suivant
-    return { tone: 'warn', text: tr('Pas de règles depuis plus de 3 mois : parles-en à un médecin. Manger trop peu pour ce que l\'on dépense est une cause fréquente chez les sportives. Forme ne te proposera pas de baisser tes calories.') + (up ? ` ${tr('En attendant, manger à hauteur de ce que tu dépenses est le plus sûr.')}` : ''),
+    return { tone: 'warn', text: tr('Pas de règles depuis plus de 3 mois : parles-en à un médecin. Manger trop peu pour ce que l\'on dépense est une cause fréquente chez les sportives. Stedy ne te proposera pas de baisser tes calories.') + (up ? ` ${tr('En attendant, manger à hauteur de ce que tu dépenses est le plus sûr.')}` : ''),
       ...(up ? { action: 'kcal-up', kcal: k, label: tr('Revenir à {k} kcal (poids stable)', { k: nf(k) }) } : { action: 'cycle-open', label: tr('Voir mon cycle') }) };
   }
   // grossesse, début du post-partum, allaitement : calories fixées par js/mama.ts, pas de conseil fondé sur la balance
@@ -1680,10 +1680,10 @@ export function nutritionAdvice(base = nutritionAdviceBase) {
   if (W1 && (adv.action === 'kcal-down' || (adv.ask && W1.dir >= 0 && W1.gap > 0) || (W1.dir < 0 && W1.behind && !cycleLate())) && typeof cycleWater === 'function' && cycleWater()) return { ...(adv.ask ? { ask: 1 } : {}), tone: 'info', text: tr('Tu es dans les jours de rétention d\'eau (avant et au début des règles) : le poids peut monter sans que ce soit du gras. On refait le point après tes règles.') };
   // v0.10.315 : maigre, ou malade, on ne propose jamais de manger moins
   if ((adv?.action === 'kcal-down' || adv?.less) && (sickOn() || noDeficit(profileOf(), weightStatus().now))) return null;
-  // v0.10.315 · changer l'objectif d'après la balance, c'est le coach (Forme+). Seules les branches marquées adj ; tout le reste (santé, régularité, butées) est pour tous
+  // v0.10.315 · changer l'objectif d'après la balance, c'est le coach (Stedy+). Seules les branches marquées adj ; tout le reste (santé, régularité, butées) est pour tous
   return adv?.adj && !plusOn() ? { lock: 1, tone: 'info', text: ownAdvice(adv.adj), action: 'plan-go', label: tr('Revoir mon objectif') } : adv;
 }
-/** Sans Forme+ : ce qui se passe et quoi faire, sans nouveau chiffre. Jamais « mange moins » à qui veut perdre : sans plancher affiché, ce serait risqué. */
+/** Sans Stedy+ : ce qui se passe et quoi faire, sans nouveau chiffre. Jamais « mange moins » à qui veut perdre : sans plancher affiché, ce serait risqué. */
 const sore = () => careZones().some((z) => ['lowback', 'hip', 'knee', 'ankle'].includes(z.z)), frail = () => profileOf().age >= 70 || !!mamaMode() || !!cutOf() || afterLeft() > 0, noWalk = () => sore() || frail();   // dos, hanche, genou, cheville à ménager : pas « marche plus »
 const ownAdvice = (k: string) => (k === 'fast' && frail() ? tr('Ton poids monte plus vite que prévu. Garde tes repas et tes protéines, et allonge plutôt la durée de ton objectif.')
   : (k === 'loss' || k === 'up') && noWalk() ? tr(k === 'loss' ? 'Ton poids ne descend pas comme prévu, alors que tu tiens tes calories. Le calcul de départ est une estimation : allonge plutôt la durée de ton objectif.' : sore() ? 'Ton poids monte doucement ces dernières semaines. Tu pourras bouger un peu plus quand ta douleur sera passée.' : 'Ton poids monte doucement ces dernières semaines. Garde tes habitudes : on refait le point dans deux semaines.')
@@ -1715,7 +1715,7 @@ export function nutritionAdviceBase() {
   const upTo = Math.min(st.kcal + 200, hi), downTo = Math.max(st.kcal - 150, Math.ceil(lo / 50) * 50);
   const up = upTo > st.kcal ? { action: 'kcal-up', label: tr('Passer à {k} kcal', { k: K(upTo) }), kcal: upTo } : {}, down = downTo < st.kcal ? { action: 'kcal-down', label: tr('Passer à {k} kcal', { k: K(downTo) }), kcal: downTo } : {};
   const atFloor = !('action' in down), atTop = !('action' in up);
-  // v0.10.315 · un ajustement d'après la balance (Forme+). Avant 18 ans, ou poids sous le bas de la zone santé : le conseil et son bouton restent pour tous
+  // v0.10.315 · un ajustement d'après la balance (Stedy+). Avant 18 ans, ou poids sous le bas de la zone santé : le conseil et son bouton restent pour tous
   const P0 = profileOf(), adj = (k: string) => (isMinor(P0) || noDeficit(P0, W.now) ? {} : { adj: k });
   // v0.10.283 : moins de 4 jours connus sur 14 (repas notés, ou Atteint / Presque / Non) : on demande, on ne change rien (2 150, 2 350, 2 550, 2 750 proposées à qui n'avait jamais rien noté). « Tu perds plus vite que prévu » reste. ask : l'accueil n'en parle pas
   const known = [...Array(14)].map((_, i) => addDays(dk(), -i)).filter((d) => S.food[d] || foodNoted(d)), blind = known.length < 4;
@@ -1739,7 +1739,7 @@ export function nutritionAdviceBase() {
     if (W.ahead && settled && !atFloor) return { tone: 'info', text: tr('Tu prends du poids un peu vite, ce qui ajoute surtout du gras : passe à {k} kcal.', { k: K(downTo) }), ...down, ...adj('fast') };
   } else if (W.dir < 0) {   // le poids doit descendre
     // v0.10.231 : déjà au bas de la zone santé (ancien objectif, ou 70 ans passés entre-temps) : on propose le maintien, pas de bouger plus
-    if (A?.under) return { tone: 'info', text: tr(A.minor && A.bmi >= 18.5 ? 'Avant 18 ans, pas besoin de descendre plus : ton corps grandit encore. Passe en maintien.' : profileOf().age >= 70 ? 'Ton poids est déjà bas pour ta taille et ton âge : Forme ne propose pas de descendre plus. Passe en maintien.' : 'Ton poids est déjà bas pour ta taille : Forme ne propose pas de descendre plus. Passe en maintien.'), action: 'goal-set', label: tr('Passer en maintien'), g: 'fit' };
+    if (A?.under) return { tone: 'info', text: tr(A.minor && A.bmi >= 18.5 ? 'Avant 18 ans, pas besoin de descendre plus : ton corps grandit encore. Passe en maintien.' : profileOf().age >= 70 ? 'Ton poids est déjà bas pour ta taille et ton âge : Stedy ne propose pas de descendre plus. Passe en maintien.' : 'Ton poids est déjà bas pour ta taille : Stedy ne propose pas de descendre plus. Passe en maintien.'), action: 'goal-set', label: tr('Passer en maintien'), g: 'fit' };
     if (W.behind && (W.onPace || !settled || sickOn())) return null;   // v0.10.255 : 14 jours, pas 7 (0,3 kg attendus en 9 jours se perdent dans les variations)
     if (W.behind && blind) return askPlan;
     if (W.behind && loose && F.logged < 4) return { tone: 'warn', text: tr(pl(okIn) ? 'Le poids ne descend pas comme prévu, mais tu n\'as tenu tes {k} kcal que {n} jours sur les {m} notés. Avant de baisser, vise la régularité.' : 'Le poids ne descend pas comme prévu, mais tu n\'as tenu tes {k} kcal que {n} jour sur les {m} notés. Avant de baisser, vise la régularité.', N) };

@@ -11,7 +11,7 @@ import { plusAsk, plusOn, trialLeft, trialOn } from './plus.ts';
 import { chart, render } from './render.ts';
 import { buzz, closeSheet, ic, showSheet } from './ui.ts';
 
-/* Forme · spend.ts (v0.10.311) : « Ta vraie dépense » (Forme+, clé 'spend').
+/* Stedy · spend.ts (v0.10.311) : « Ta vraie dépense » (Stedy+, clé 'spend').
    Ce que la personne dépense par jour, déduit de ses repas notés et de sa balance, sans formule :
      poids(t) = poids de départ + (tout ce qui a été mangé jusqu'à t − dépense × t) / 7 700
    Une droite de régression sur « poids − énergie mangée cumulée / 7 700 » donne donc la dépense : une grosse semaine au milieu ne fausse rien,
@@ -181,16 +181,16 @@ export function spendState(today = dk(), min = ''): SpendState {
     for (let i = 2; b && !r && i <= SP.OLD; i++) { const d = addDays(today, -i); r = spendAt(d, b, gather(d, b, min)); if (r?.odd) r = null; }
     if (!r) return { k: 'need', D, need };
   }
-  // mangé moins que le plancher de Forme, semaine après semaine : même réponse que « trop peu mangé », jamais un chiffre
+  // mangé moins que le plancher de Stedy, semaine après semaine : même réponse que « trop peu mangé », jamais un chiffre
   if (r.mean < kcalFloor() * 0.97) return { k: 'block', why: 'low' };
   return { k: r.odd ? 'odd' : 'ready', r, D, need };
 }
 /* ---------- Le premier résultat, offert (v0.10.321) ----------
    Avec un cycle, l'eau retenue cache la tendance du poids : il faut environ cinq semaines de notes, donc plus que les jours offerts. Chez une femme de moins de 55 ans,
-   le premier résultat est offert, une seule fois. Il ne bouge plus et reste visible quatre semaines (SP.OLD) ; Forme+ le tient à jour.
-   settings.spendGift : le jour où il a été ouvert, ou « seen » s'il a déjà été vu avec Forme+. */
+   le premier résultat est offert, une seule fois. Il ne bouge plus et reste visible quatre semaines (SP.OLD) ; Stedy+ le tient à jour.
+   settings.spendGift : le jour où il a été ouvert, ou « seen » s'il a déjà été vu avec Stedy+. */
 const slow = () => { const p = profileOf(); return p.age < 55 && (cycleKg() > 0 || p.sex === 'f'); };
-/** '' : rien d'offert (Forme+, jours offerts en cours, déjà eu). 'new' : pas encore ouvert. Une date : ouvert ce jour-là, encore visible. */
+/** '' : rien d'offert (Stedy+, jours offerts en cours, déjà eu). 'new' : pas encore ouvert. Une date : ouvert ce jour-là, encore visible. */
 export function spendGift(today = dk()): string {
   if (plusOn(today) || trialLeft(today) > 0) return '';
   const g = S.settings.spendGift, n = g && g !== 'seen' ? daysBetween(g, today) : 0;
@@ -214,7 +214,7 @@ const K = (n: number) => nf(n), sNeed = (n: NonNullable<SpendState['need']>) => 
   return c ? tr('Encore {a} et {b}', { a, b: c }) : tr('Encore {a}', { a });
 };
 const day = (d: string) => fmtDate(d, { day: 'numeric', month: 'long' }).replace(/ /g, '\u00a0');   // « 14 » et « décembre » ne se séparent pas en fin de ligne
-/** L'estimation de Forme, sports notés compris, sur la même période : c'est elle qu'on compare. */
+/** L'estimation de Stedy, sports notés compris, sur la même période : c'est elle qu'on compare. */
 function against(r: Spend) {
   const A: any = advisedNutrition(), n = daysBetween(r.from, r.end) + 1; let act = 0; for (let i = 0; i < n; i++) act += actKcalOf(addDays(r.from, i)); act /= n;
   return { A, act, est: A ? A.tdee + act : 0, aim: S.settings.kcal + act };
@@ -295,7 +295,7 @@ function drawCurve(W: ReturnType<typeof spendWeeks>, est: number) {
   const i = W.findIndex((x) => x.e != null), L = W.slice(Math.max(0, i));
   setTimeout(() => { if ($('#ch-spend')) chart('ch-spend', { title: tr('Ta dépense par jour'), unit: 'kcal', labels: L.map((x) => fmtDate(x.d, { day: 'numeric', month: 'numeric' })), series: [...(est ? [{ data: L.map(() => r50(est)), color: '--faint', dash: true, dots: false, width: 1.5 }] : []), { data: L.map((x) => x.e), color: '--brand', width: 2.6 }] }); }, 60);
 }
-/** Le résultat (Forme+). */
+/** Le résultat (Stedy+). */
 function resultHTML(r: Spend, old = '', more = '') {
   const { est } = against(r), e = r50(r.e), g = e - r50(est), M = spendMeans(r), m = Math.round(r.mean / 10) * 10, s = Math.round((r.e - r.mean) / 10) * 10;
   const cmp = !est ? '' : Math.abs(g) < 100 ? tr('C\'est proche de l\'estimation de départ : elle te va bien.')
@@ -313,7 +313,7 @@ function resultHTML(r: Spend, old = '', more = '') {
     <p class="small muted sp-sub">${tr('Du {a} au {b} : {n} jours complets, {w} pesées.', { a: day(r.from), b: day(r.end), n: r.n, w: r.w })}</p>
     ${more}${how(mine)}`;
 }
-/** Le contenu de la feuille. Sans Forme+, ni le chiffre, ni la marge, ni la courbe n'y sont : pas même cachés. */
+/** Le contenu de la feuille. Sans Stedy+, ni le chiffre, ni la marge, ni la courbe n'y sont : pas même cachés. */
 export function spendHTML() {
   const { st, open, gift, day: at } = spendView(), b = base(), today = dk(), intro = `<p class="muted sp-intro">${tr('Ce que tu dépenses par jour, sport compris, d\'après tes repas notés et ta balance.')}</p>`;
   const D = st.D, late = D?.why && D.from > addDays(today, -SP.MIN) ? tr(LATE[D.why], { d: day(D.from) }) : '';
@@ -322,12 +322,12 @@ export function spendHTML() {
   else if (st.k === 'me') H = `${intro}${note('info', '', tr('Il manque ton âge et ta taille : ils servent à vérifier que le résultat tient debout.'))}<button class="primary block" data-action="pf-edit">${tr('Indiquer mon âge et ma taille')}</button>${how()}`;
   else if (st.k === 'odd') H = `${intro}${note('info', tr('Tes notes et ta balance ne vont pas ensemble.'), tr(st.r!.odd === 'low' ? 'D\'après elles, tu dépenserais à peine plus qu\'en restant au lit. Il manque sans doute des repas, des boissons ou de l\'huile dans tes notes.' : 'D\'après elles, tu dépenserais plus qu\'un sportif de haut niveau. Tes notes sont sans doute incomplètes, ou des portions comptées trop grandes.'), 'warn')}<p class="small muted sp-sub">${tr('Pas de chiffre plutôt qu\'un chiffre faux : note tout pendant une à deux semaines, il viendra.')}</p>${strip(b)}${todo()}${how()}`;
   else if (st.k === 'need') {
-    H = `${intro}${note('clock', st.need ? sNeed(st.need) : tr('Note tes repas et pèse-toi trois fois par semaine'), st.need ? `<small>${tr('Si tu notes tout d\'ici là, ton résultat arrive vers le {d}.', { d: day(st.need.at) })}${trialOn() && trialLeft() > 0 && trialLeft(st.need.at) === 0 ? ` ${tr(slow() && S.settings.spendGift !== 'seen' ? 'Ce sera après tes jours offerts, mais ce premier résultat est offert.' : 'Ce sera après tes jours offerts : pour le voir, il faudra Forme+.')}` : gift === 'new' ? ` ${tr('Ton premier résultat est offert.')}` : ''}</small>` : '')}${late ? `<p class="small muted sp-sub">${late}</p>` : ''}${strip(b)}
+    H = `${intro}${note('clock', st.need ? sNeed(st.need) : tr('Note tes repas et pèse-toi trois fois par semaine'), st.need ? `<small>${tr('Si tu notes tout d\'ici là, ton résultat arrive vers le {d}.', { d: day(st.need.at) })}${trialOn() && trialLeft() > 0 && trialLeft(st.need.at) === 0 ? ` ${tr(slow() && S.settings.spendGift !== 'seen' ? 'Ce sera après tes jours offerts, mais ce premier résultat est offert.' : 'Ce sera après tes jours offerts : pour le voir, il faudra Stedy+.')}` : gift === 'new' ? ` ${tr('Ton premier résultat est offert.')}` : ''}</small>` : '')}${late ? `<p class="small muted sp-sub">${late}</p>` : ''}${strip(b)}
       <p class="small muted sp-sub">${tr('Un jour complet : tous tes repas notés, avec au moins le déjeuner et le dîner.')}</p>${todo()}${how()}`;
   } else if (!open) H = `${intro}<div class="sp-done">${ic('check')}<span><b>${tr('Ton résultat est prêt')}</b><small>${tr('Calculé du {a} au {b}', { a: day(st.r!.from), b: day(st.r!.end) })}</small></span></div>${spendMeans(st.r!, today).low ? note('heart', '', tr('Ton objectif est nettement sous ce que tu dépenses. Mange un peu plus : tu gardes ton muscle et ton énergie.'), 'warn') : ''}
       <button class="primary block" data-action="sp-see">${tr('Voir ma dépense')}${plusTag('on-btn')}</button>${strip(b, st.r)}${how()}`;
   else if (gift) { const g = gift === 'new' ? today : gift;
-    H = resultHTML(st.r!, note('check', tr('Ton premier résultat, offert.'), tr('Il s\'arrête au {d} et reste ici jusqu\'au {x}. Avec Forme+, il suit tes repas et ton poids chaque jour.', { d: day(st.r!.end), x: day(addDays(g, SP.OLD)) })),
+    H = resultHTML(st.r!, note('check', tr('Ton premier résultat, offert.'), tr('Il s\'arrête au {d} et reste ici jusqu\'au {x}. Avec Stedy+, il suit tes repas et ton poids chaque jour.', { d: day(st.r!.end), x: day(addDays(g, SP.OLD)) })),
       plusCalm() ? '' : `<button class="plus-line" data-action="sp-see"><span class="grow">${tr('Suivre ma dépense chaque jour')}</span>${plusTag()}${ic('chevR', 'chev')}</button>`); W = spendWeeks(at, b); est = against(st.r!).est; }
   else { H = resultHTML(st.r!, st.need ? `${note('clock', '', `${tr('Ce chiffre s\'arrête au {d}. Le prochain arrive vers le {x}, si tu notes tout.', { d: day(st.r!.end), x: day(st.need.at) })}${late ? `<small>${late}</small>` : ''}`)}` : ''); W = spendWeeks(today, b); est = against(st.r!).est; }
   return { H, W, est };

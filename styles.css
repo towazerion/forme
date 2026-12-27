@@ -2,7 +2,7 @@
 @font-face { font-family: 'Inter'; font-style: normal; font-weight: 400 800; font-display: swap;
   src: url(/fonts/inter-latin.woff2) format('woff2'); }
 /* =========================================================
-   Forme : thème clair « verre liquide », blanc et gris
+   Stedy : thème clair « verre liquide », blanc et gris
    ========================================================= */
 :root {
   --bg: #eef0f4;
@@ -4202,7 +4202,7 @@ body:not(.fx-on) .streak-hero.on .flame-b { animation: none; }
 .mama-bar { margin-bottom: 12px; }
 .feel-card .feel-q { margin-top: 12px; }
 
-/* v0.10.247 : chercher dans Forme */
+/* v0.10.247 : chercher dans Stedy */
 .topbar.has-me .find-btn { right: 72px; }
 .topbar.has-me .find-btn.two { right: 128px; }
 .topbar:not(.has-me) .find-btn.two { right: 72px; }
@@ -4435,7 +4435,7 @@ span > span.mac { display: inline-block; white-space: nowrap; margin: 0 4px; fon
 /* v0.10.306 · « Quoi de neuf » : lignes resserrées, on en voit plus d'un coup. */
 .news .food-row .grow { line-height: 1.35; }
 
-/* ---------- v0.10.311 · Forme+ ---------- */
+/* ---------- v0.10.311 · Stedy+ ---------- */
 .plus-tag { display: inline-flex; align-items: center; gap: 4px; flex: none; margin-left: 3px; padding: 2px 8px; border-radius: 99px; background: var(--fp-soft); color: var(--fp-ink); font-size: 0.6875rem; font-weight: 750; line-height: 1.45; letter-spacing: 0; white-space: nowrap; vertical-align: 1px; text-transform: none; } .plus-tag .ic { width: 1em; height: 1em; margin: 0; stroke-width: 2.8; }
 button.primary > .plus-tag.on-btn { background: color-mix(in srgb, var(--ink-on) 20%, transparent); color: inherit; }
 .mv-span.portion-mode button { position: relative; flex-direction: row; justify-content: center; gap: 0; white-space: nowrap; } .plus-dot { position: absolute; top: 5px; right: 6px; width: 6px; height: 6px; border-radius: 50%; background: var(--fp-ink); } .plus-dot.free { position: static; flex: none; display: inline-block; margin-left: 0.25em; width: 0.6875rem; height: 0.6875rem; border-radius: 0; background: none; color: var(--fp-ink); vertical-align: -0.06em; } .plus-dot .ic { display: block; width: 100%; height: 100%; margin: 0; stroke-width: 2.8; } @media (max-width: 22.49em) { .mv-span.portion-mode button { padding-inline: 5px; font-size: 0.75rem; } }
@@ -4457,7 +4457,7 @@ button.plus-plan.on { border-color: var(--ink); background: color-mix(in srgb, v
 .note.plus-test { text-align: left; display: flex; align-items: flex-start; gap: 10px; margin: 14px 0; font-size: 0.875rem; } .plus-test .ic { flex: none; width: 18px; height: 18px; margin: 1px 0 0; }
 button.primary.plus-go { display: grid; justify-items: center; align-content: center; gap: 1px; min-height: 58px; padding-block: 8px; line-height: 1.25; } .plus-go small { font-size: 0.8125rem; font-weight: 550; opacity: .92; }
 .plus-legal { margin: 10px 0 0; text-align: center; text-wrap: balance; }
-/* v0.10.315 · une fonction Forme+ là où le gratuit s'arrête : une ligne, jamais une carte */
+/* v0.10.315 · une fonction Stedy+ là où le gratuit s'arrête : une ligne, jamais une carte */
 button.plus-line { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; margin: 10px 0 0; padding: 6px 12px; border-radius: 14px; background: var(--fill); box-shadow: none; color: var(--text); font-size: 0.875rem; font-weight: 600; line-height: 1.3; text-align: left; } .plus-line .grow { min-width: 0; text-wrap: balance; } .plus-line .plus-tag { margin: 0; } .plus-line .chev { flex: none; width: 15px; height: 15px; margin: 0; opacity: .45; }
 .plus-vs { display: flex; align-items: flex-start; gap: 12px; padding: 10px 0; } .plus-vs + .plus-vs { border-top: 1px solid var(--hair); } .plus-vs .grow { display: grid; gap: 1px; min-width: 0; } .plus-vs b { font-size: 0.8125rem; font-weight: 650; color: var(--muted); } .pv-more { font-size: 0.9375rem; font-weight: 650; line-height: 1.35; text-wrap: pretty; } .plus-vs small { margin-top: 1px; font-size: 0.8125rem; line-height: 1.4; color: var(--muted); text-wrap: pretty; }
 .card.plus-end { display: flex; align-items: flex-start; gap: 12px; } .plus-end > .lumi { flex: none; } .plus-end > .grow { display: grid; gap: 3px; min-width: 0; } .plus-end b { font-size: 1rem; font-weight: 700; line-height: 1.3; text-wrap: balance; } .plus-end small { font-size: 0.875rem; line-height: 1.4; color: var(--muted); }
@@ -4610,11 +4610,11 @@ button.plain.pc-eye { display: flex; align-items: center; margin: 4px auto 0; mi
 .off-log { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 8px; padding: 8px 0; border-top: 1px solid var(--hair); } .off-log b { font-size: 0.9375rem; } .off-log small { grid-column: 1 / -1; font-size: 0.8125rem; line-height: 1.4; color: var(--muted); overflow-wrap: break-word; } .off-acts { grid-row: 1; grid-column: 2; display: flex; margin-right: -10px; } .off-log .off-acts button { width: auto; min-height: 42px; margin: 0; padding: 0 10px; font-size: 0.875rem; }
 #off-ask .ob-limit { margin: 0 0 10px; } .ob-limit.off-ex { margin: 12px 0 0; background: var(--fill); text-align: left; } .off-ex > span { flex: 1; }
 
-/* v0.10.320 · La teinte réservée à Forme+ : rien d'autre dans l'app ne la porte. Toujours avec un mot ou une icône, jamais la couleur seule. */
+/* v0.10.320 · La teinte réservée à Stedy+ : rien d'autre dans l'app ne la porte. Toujours avec un mot ou une icône, jamais la couleur seule. */
 :root { --fp1: #6d4dff; --fp2: #c13fe0; --fp3: #ff6f91; --fp-grad: linear-gradient(120deg, var(--fp1), var(--fp2) 58%, var(--fp3)); --fp-ink: #6a35d9; --fp-soft: color-mix(in srgb, #8a4dff 11%, transparent); }
 html.dark { --fp1: #8b74ff; --fp2: #d36bef; --fp3: #ff8ba6; --fp-ink: #cdb4ff; --fp-soft: color-mix(in srgb, #9d7bff 18%, transparent); }
 
-/* v0.10.320 · Les écrans de Forme+ (js/plusoffer.ts). La feuille habituelle devient un plein écran dès qu'elle contient .po-full. Le bouton porte la teinte de Forme+, assombrie : texte blanc à 4,7:1 au moins. */
+/* v0.10.320 · Les écrans de Stedy+ (js/plusoffer.ts). La feuille habituelle devient un plein écran dès qu'elle contient .po-full. Le bouton porte la teinte de Stedy+, assombrie : texte blanc à 4,7:1 au moins. */
 :root { --fp-btn: linear-gradient(100deg, #5b3df0, #9b2fc9 58%, #bf3577); }
 .sheet-panel:has(.po-full) { height: 100vh; height: 100dvh; max-height: 100vh; max-height: 100dvh; border-radius: 0; padding-top: calc(env(safe-area-inset-top) + 8px); padding-bottom: calc(env(safe-area-inset-bottom) + 10px);
   background: radial-gradient(150px 130px at 50% calc(env(safe-area-inset-top) + 92px), color-mix(in srgb, var(--fp2) 22%, transparent), transparent), radial-gradient(130% 340px at 50% -60px, color-mix(in srgb, var(--fp1) 20%, transparent), color-mix(in srgb, var(--fp1) 8%, transparent) 60%, transparent 100%), #f6f5fa; }
@@ -4685,7 +4685,7 @@ button.plain.po-no { min-height: 44px; margin: 4px 0 0; font-size: 0.9375rem; fo
 .po-bar { height: 8px; margin: 14px 0 0; border-radius: 99px; background: var(--fill); overflow: hidden; } .po-bar i { display: block; height: 100%; border-radius: 99px; background: var(--fp-btn); } .po-day { margin: 6px 0 0; text-align: center; font-size: 0.8125rem; font-weight: 600; color: var(--muted); } .po-nums.n4 { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .po-none { margin: 10px 4px 0; font-size: 0.9375rem; line-height: 1.45; color: var(--muted); }
 .po-burst { z-index: 94; }
-/* L'app en gratuit et avec Forme+ : une bascule, un écran. Les deux versions sont l'une sur l'autre (.n gratuit, .y Forme+) : on en montre une, rien ne change de taille. */
+/* L'app en gratuit et avec Stedy+ : une bascule, un écran. Les deux versions sont l'une sur l'autre (.n gratuit, .y Stedy+) : on en montre une, rien ne change de taille. */
 .pv { margin: -4px 0 4px; } .pv-2 { display: inline-grid; vertical-align: top; } .pv-2 > * { grid-area: 1 / 1; min-width: 0; }
 .pv .n, .pv .y { transition: opacity .32s ease, transform .5s var(--ease), visibility 0s; } .pv[data-on="0"] .y, .pv[data-on="1"] .n { visibility: hidden; opacity: 0; transition: opacity .2s ease, transform .5s var(--ease), visibility 0s .2s; } .pv[data-on="0"] .y { transform: translateY(8px); } .pv[data-on="1"] .n { transform: translateY(-8px); }
 .pv[data-s="train"] :is(.pv-s, .pv-c):not([data-s="train"]), .pv[data-s="food"] :is(.pv-s, .pv-c):not([data-s="food"]), .pv[data-s="look"] :is(.pv-s, .pv-c):not([data-s="look"]) { visibility: hidden; opacity: 0; } .pv-s { transition: opacity .25s ease; }
@@ -4730,7 +4730,7 @@ button.plain.po-no { min-height: 44px; margin: 4px 0 0; font-size: 0.9375rem; fo
 /* Texte agrandi, ou écran étroit */
 @media (max-width: 22.4em) { .po-vs th:first-child { width: 44%; } .po-vs th, .po-vs td { font-size: 0.8125rem; } .po-next b { font-size: 1.1875rem; } .po-h { font-size: min(1.5rem, 11vw); } }
 @media (max-width: 17em) { .po-pair, .po-next { grid-template-columns: minmax(0, 1fr); } .po-next > .ic { transform: rotate(90deg); justify-self: center; } .po-nums { grid-auto-flow: row; } .po-ups li { flex-wrap: wrap; } }
-/* ---------- v0.10.318 · gratuit ou Forme+ : la différence se voit (js/plusui.ts) ----------
+/* ---------- v0.10.318 · gratuit ou Stedy+ : la différence se voit (js/plusui.ts) ----------
    --fp-deep : la même teinte, assez foncée pour un texte blanc (5,5:1 au moins, clair et sombre). */
 :root { --fp-deep: linear-gradient(120deg, #4a2bd6, #8f23b8 58%, #b52f63); }
 /* v0.10.324 · le signe de version : collé sous la photo du haut, dans son bouton. Centré ; un grand texte s'étend vers la gauche, jamais hors de l'écran. */
@@ -4802,7 +4802,7 @@ button.card.plus-card.fp-member { background: var(--fp-deep); color: #fff; } .fp
 .neck-ask { list-style: none; margin: 10px 0 16px; padding: 0; display: grid; gap: 10px; } .neck-ask li { display: flex; gap: 10px; align-items: flex-start; line-height: 1.4; } .neck-ask .ic { flex: none; width: 18px; height: 18px; margin: 2px 0 0; color: #0a84ff; }
 .seg.portion-mode.fo-side { display: flex; width: fit-content; margin: 12px auto 10px; } #sheet-body .sm-fine { display: flex; width: fit-content; margin: 6px auto 10px; min-height: 42px; } .seg.fo-side button { min-height: 42px; min-width: 88px; } .cp-row.fo-dn .ic { transform: rotate(180deg); } .fo-goal small, .fo-say { text-wrap: pretty; }
 .legend.center:has(.fo-k1, .fo-k2) { gap: 4px 16px; }
-/* v0.10.326 · onglets de Forme+ et thèmes de couleurs */
+/* v0.10.326 · onglets de Stedy+ et thèmes de couleurs */
 .po-tabs.ptabs, .po-tabs.ptabs.gliding { position: relative; top: auto; z-index: 0; grid-auto-columns: auto; margin: 14px 0 6px; background: var(--fill); box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
 .po-tabs.ptabs button { padding: 0 4px; font-size: min(.875rem, 3.7vw); white-space: nowrap; }
 .po-more .po-vs { margin: 0 0 6px; width: 100%; } .po-more .po-fold > .po-vs { padding: 0 6px; }

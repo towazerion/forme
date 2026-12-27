@@ -13,7 +13,7 @@ import type { Routine } from './mobdata.ts';
 import { profileOf } from './plan.ts';
 import { render } from './render.ts';
 import { buzz, closeSheet, ic, showSheet, srSay } from './ui.ts';
-/* Forme · mobility.ts (v0.10.206) : mobilité et étirements guidés, minuteur d'intervalles.
+/* Stedy · mobility.ts (v0.10.206) : mobilité et étirements guidés, minuteur d'intervalles.
    Une routine terminée est notée dans S.mob (par jour) ; elle ne compte pas comme une séance (série, rang et objectif de la
    semaine ne changent pas) et n'ajoute pas de calories.
    Grossesse, zone ménagée : les mouvements qui ne conviennent pas sont retirés, et la fiche le dit.

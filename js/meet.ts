@@ -14,7 +14,7 @@ import { startSession } from './session.ts';
 import { appUrl, cleanStr, social } from './social.ts';
 import { buzz, closeSheet, ic, showSheet, toast } from './ui.ts';
 
-/* Forme · meet.ts (v0.10.265) : se donner rendez-vous pour s'entraîner.
+/* Stedy · meet.ts (v0.10.265) : se donner rendez-vous pour s'entraîner.
    Le serveur ne garde que le nom de la séance et ses exercices : le jour et l'heure s'écrivent donc dans le nom, sous une forme fixe et
    toujours en français (« Haut du corps · mar. 29 déc. 18 h »). Une ancienne version de l'app l'affiche telle quelle, lisible.
    Accepter, c'est renvoyer la même proposition. Pas de champ pour le lieu, exprès : l'app est ouverte dès 15 ans, ça se dit par message. */
@@ -105,7 +105,7 @@ async function send(el, id: string, data: { n: string; ex: string[] }) {
 export function meetIcs(m: { u: string; name: string; at: number }, now = new Date(), who = nameOf(m.u)) {
   const z = (n) => String(n).padStart(2, '0'), f = (d: Date) => `${d.getFullYear()}${z(d.getMonth() + 1)}${z(d.getDate())}T${z(d.getHours())}${z(d.getMinutes())}00`, c = (s) => String(s).replace(/([,;\\])/g, '\\$1').replace(/[\r\n]/g, ' ');
   const t = c(tr('{s} avec {x}', { s: tr(m.name), x: who }));
-  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Forme//Rendez-vous//FR', 'CALSCALE:GREGORIAN', 'BEGIN:VEVENT', `UID:rdv-${m.at}-${m.u.slice(0, 8)}@forme`, `DTSTAMP:${now.toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '')}`,
+  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Stedy//Rendez-vous//FR', 'CALSCALE:GREGORIAN', 'BEGIN:VEVENT', `UID:rdv-${m.at}-${m.u.slice(0, 8)}@forme`, `DTSTAMP:${now.toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '')}`,
     `DTSTART:${f(new Date(m.at))}`, 'DURATION:PT75M', `SUMMARY:${t}`, 'BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${t}`, 'TRIGGER:-PT1H', 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'].map((l) => (l.length > 60 ? l.match(/.{1,60}/gu).join('\r\n ') : l)).join('\r\n') + '\r\n';
 }
 /** Je lui ai déjà envoyé une proposition depuis moins de 20 h : le serveur refuserait ma réponse, elle passe par un message. */
@@ -151,7 +151,7 @@ export const ACTIONS_MEET: Record<string, (el: any) => any> = {
     if (t.exercises?.length && !d.ex.length) { toast(tr('Cette séance ne se partage pas. Choisis-en une autre.')); return; }   // v0.10.314 : une invitation sans aucun exercice
     if (!(await send(el, M.id, { n, ex: d.ex }))) return;
     closeSheet(); render();
-    toast(tr('Proposé à {x}. Ça l\'attend dans Forme.', { x }), () => shareText(at ? tr('{s} {w}, tu viens ?', { s: tr(d.n), w: whenTxt(at) }) : tr('On fait « {s} » ensemble ?', { s: tr(d.n) }), appUrl()), tr('Prévenir'));
+    toast(tr('Proposé à {x}. Ça l\'attend dans Stedy.', { x }), () => shareText(at ? tr('{s} {w}, tu viens ?', { s: tr(d.n), w: whenTxt(at) }) : tr('On fait « {s} » ensemble ?', { s: tr(d.n) }), appUrl()), tr('Prévenir'));
   },
   'meet-yes': async (el) => {
     const m = byId(el.dataset.id); if (!m) return;
@@ -176,6 +176,6 @@ export const ACTIONS_MEET: Record<string, (el: any) => any> = {
     if (mine) { startSession(mine.id); go('home'); } else if (startNamed(m.name, m.ex)) go('home'); },
 };
 function ics(m) {
-  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([meetIcs(m)], { type: 'text/calendar;charset=utf-8' })); a.download = 'forme-rendez-vous.ics'; a.click();
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([meetIcs(m)], { type: 'text/calendar;charset=utf-8' })); a.download = 'stedy-rendez-vous.ics'; a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 2000); toast(tr('Ouvre le fichier : ton agenda ajoute le rendez-vous'));
 }
