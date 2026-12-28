@@ -2,6 +2,7 @@
 
 La plus récente en haut. Le fonctionnement de l'app est décrit dans le [README](README.md).
 
+- **Qui t'a dit bravo (v0.10.345)** : Sous une séance, les noms de ceux qui ont dit bravo se lisent en entier ; un appui ouvre la liste, tes amis d'abord. En bas de l'accueil, la ligne des amis n'a plus un fond dans un autre.
 - **Le mannequin 3D dans tous les exercices (v0.10.344)** : Le choix d'un exercice montre des images 3D, et chaque fiche rejoue le mouvement en 3D : de face, de profil, de dos ou au ralenti, même hors séance.
 - **Une séance se règle avec − et + (v0.10.343)** : Une séance tient dans une seule liste, et chaque exercice se règle avec − et +. Le choix d'un exercice se fait par muscle, en images. Le fil des amis est plus court. Depuis la fiche d'un exercice, un appui mène à sa séance.
 - **Profil en trois parties (v0.10.342)** : Moi, Objectif, Réglages : ta carte ne change pas, et chaque réglage a sa page avec « Retour ». Le programme et le matériel sont dans Entraînement. « Retour » ramène là d'où l'on vient.

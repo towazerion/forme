@@ -178,7 +178,7 @@ export function momentCard(e, c, me) {
   const txt = e.kind === 'rank' ? (lv != null ? (mine ? tr('Tu passes {l} en force', { l }) : tr('{x} passe {l} en force', { x: who, l })) : (mine ? tr('Tu passes {l}', { l }) : tr('{x} passe {l}', { x: who, l })))
     : mine ? tr('Tu enchaînes {n} semaines d\'affilée', { n }) : tr('{x} enchaîne {n} semaines d\'affilée', { x: who, n });
   // v0.9.83 : une ligne, un petit Bravo
-  return `<article class="card am-post am-moment" id="post-${e.id}"><div class="am-mo">${art}<span class="grow"><b>${txt}</b><small>${agoTxt(e.created_at)}</small></span>${mine ? visChip(e) : ''}${bravoBtn(e, cheers, me, true, c)}</div>
+  return `<article class="card am-post am-moment" id="post-${e.id}"><div class="am-mo">${art}<span class="grow"><b>${txt}</b><small>${agoTxt(e.created_at)}</small></span>${mine ? visChip(e) : ''}${bravoBtn(e, cheers, me, true, c)}</div>${cheers.some((x) => x.from_user !== me) ? bravoWho(e, cheers, c, me) : ''}
     ${commentsHTML(e, c, me)}</article>`;
 }
 
@@ -193,24 +193,42 @@ export function bravoBtn(e, cheers, me, small = false, c = cloudCache()) {
   return `<button class="am-bravo${my ? ' on' : ''}${small ? ' sm' : ''}" data-action="fr-cheer" data-id="${e.id}" data-k="${my || 'bravo'}" aria-pressed="${!!my}"
     aria-label="${bravoLabel(e, my, me, c)}${n ? ` ${tr(pl(n) ? '({n} bravos)' : '({n} bravo)', { n })}` : ''}">${ic('thumb')}${small && n ? n : tr('Bravo')}</button>`;
 }
-/** Qui a dit bravo, moi d'abord : trois ronds au plus. */
+/** Qui a dit bravo, dans l'ordre de la liste : trois ronds au plus. */
 export function bravoStack(cheers, c, me) {
-  const ids = [...new Set<any>([...cheers.filter((x) => x.from_user === me), ...cheers.filter((x) => x.from_user !== me)].map((x) => x.from_user))].slice(0, 3);
+  const ids = bravoOrder(cheers, c, me).map((x) => x.from_user).slice(0, 3);
   return ids.length ? `<span class="am-stack" aria-hidden="true">${ids.map((id) => avatar(id, nameOf(id, c), id === me)).join('')}</span>` : '';
 }
 /** « Toi, Tom et Samir », « Léa t'a dit bravo », « Félicite Tom en premier ». */
 export function bravoTxt(cheers, c, me, owner) {
-  const others = [...new Set<any>(cheers.filter((x) => x.from_user !== me).map((x) => nameOf(x.from_user, c)))], mine = cheers.some((x) => x.from_user === me);
+  const others = [...new Set<any>(bravoOrder(cheers, c, me).filter((x) => x.from_user !== me).map((x) => nameOf(x.from_user, c)))], mine = cheers.some((x) => x.from_user === me);
   const cut = (l) => (l.length > 3 ? [l[0], l[1], tr('{n} autres', { n: l.length - 2 })] : l);
   const join = (l) => (l.length > 1 ? tr('{a} et {b}', { a: l.slice(0, -1).join(', '), b: l[l.length - 1] }) : l[0] || '');
   if (owner === me && !mine) return others.length ? tr(others.length > 1 ? '{x} t\'ont dit bravo' : '{x} t\'a dit bravo', { x: esc(join(cut(others))) }) : '';
   const l = [...(mine ? [tr('Toi')] : []), ...others];
   return l.length ? esc(join(cut(l))) : tr('Félicite {x} en premier', { x: esc(nameOf(owner, c)) });
 }
+/** v0.10.345 · qui a dit bravo : sa propre ligne, noms entiers (à côté du bouton, ils étaient coupés) ; elle ouvre la liste. */
+const bravoWho = (e, cheers, c, me) => `<button class="am-who" data-action="bravo-list" data-id="${e.id}">${bravoStack(cheers, c, me)}<span class="grow">${bravoTxt(cheers, c, me, e.user_id)}</span>${ic('chevR', 'chev')}</button>`;
+/** Moi, puis mes amis, puis les autres ; dans chaque groupe, du premier bravo au dernier. Une personne, une ligne. */
+export function bravoOrder(cheers, c, me): any[] {
+  const am = new Set<any>(friendsOnly(c).map((f) => f.id)), rk = (x) => (x.from_user === me ? 0 : am.has(x.from_user) ? 1 : 2), seen = new Set<any>();
+  return [...cheers].sort((x, y) => rk(x) - rk(y) || Date.parse(x.created_at) - Date.parse(y.created_at)).filter((x) => !seen.has(x.from_user) && seen.add(x.from_user));
+}
+export const BRAVO_MAX = 10;
+export function bravoListHTML(e, c, me) {
+  const all = bravoOrder(cheersOf(e.id, c), c, me), am = new Set<any>(friendsOnly(c).map((f) => f.id)), rest = all.length - BRAVO_MAX;
+  return `<div class="card bw-list">${all.slice(0, BRAVO_MAX).map((x) => { const n = nameOf(x.from_user, c), mine = x.from_user === me, ami = am.has(x.from_user), in_ = `${avatar(x.from_user, n, mine)}<span class="grow"><b>${esc(n)}</b><small>${ami ? `${tr('Ami')} · ` : ''}${agoTxt(x.created_at)}</small></span>`;
+    return ami ? `<button class="bw-row" data-action="fr-open" data-id="${esc(x.from_user)}">${in_}${ic('chevR', 'chev')}</button>` : `<div class="bw-row">${in_}</div>`; }).join('')}</div>${rest > 0 ? `<p class="small muted center">${tr(pl(rest) ? 'et {n} autres' : 'et {n} autre', { n: rest })}</p>` : ''}`;
+}
+function openBravos(id) {
+  const f = findPost(id), me = cloudUser()?.id, n = f ? bravoOrder(cheersOf(id, f.c), f.c, me).length : 0; if (!n || !me) return;
+  $('#sheet-title').textContent = tr(pl(n) ? '{n} bravos' : '{n} bravo', { n });
+  $('#sheet-body').innerHTML = bravoListHTML(f.e, f.c, me); showSheet();
+}
 /** Pied d'une séance : Bravo, qui l'a dit, commentaires. */
 export function reactBar(e, c, me) {
   const cheers = cheersOf(e.id, c), n = cmCount(e.id, c), txt = !cheers.length && (UI.allBravo || Date.now() - Date.parse(e.created_at) > 864e5) ? '' : bravoTxt(cheers, c, me, e.user_id);   // « Félicite Julie en premier » : le jour même, pas six jours après, ni sous un « Bravo à tous »
-  return `<div class="am-foot">${bravoBtn(e, cheers, me, false, c)}${bravoStack(cheers, c, me)}<span class="am-said">${txt}</span>
+  return `${cheers.length ? bravoWho(e, cheers, c, me) : txt ? `<p class="am-said">${txt}</p>` : ''}<div class="am-foot">${bravoBtn(e, cheers, me, false, c)}
     <button class="am-cm${UI.cmOpen === e.id ? ' on' : ''}" data-action="cm-open" data-id="${e.id}" aria-label="${n ? tr(pl(n) ? '{n} commentaires, commenter' : '{n} commentaire, commenter', { n }) : tr('Commenter')}">${ic('chat')}<span>${n ? tr(pl(n) ? '{n} commentaires' : '{n} commentaire', { n }) : tr('Commenter')}</span></button></div>`;
 }
 
@@ -258,7 +276,7 @@ export function postDetailHTML(e, c, me, pub = null) {
     ${cardio ? '' : `<p class="small muted pd-note">${tr('Les charges ne sont jamais partagées.')}</p>`}
     ${!mine && e.kind === 'session' && ex.length ? `<button class="primary block with-ic" data-action="post-do" data-id="${e.id}">${ic('play')}${tr('Faire cette séance, avec mes charges')}</button>` : ''}
     <div class="section-label">${n ? tr(pl(n) ? '{n} bravos' : '{n} bravo', { n }) : tr('Bravos')}</div>
-    <div class="card pd-bravo">${bravoStack(cheers, c, me)}<span class="grow">${bravoTxt(cheers, c, me, e.user_id) || tr('Pas encore de bravo')}</span>${bravoBtn(e, cheers, me, false, c)}</div>
+    <div class="card pd-bravo">${n ? bravoWho(e, cheers, c, me) : `<span class="grow">${bravoTxt(cheers, c, me, e.user_id) || tr('Pas encore de bravo')}</span>`}${bravoBtn(e, cheers, me, false, c)}</div>
     <div class="section-label">${tr('Commentaires')}</div>
     <div class="card pd-cm">${commentsHTML(e, c, me, true)}</div>
     ${mine && d.u ? `<button class="plain block" data-action="fr-unpost" data-id="${esc(d.u)}">${tr('Retirer du fil')}</button>` : ''}
@@ -454,6 +472,7 @@ export const ACTIONS_FEEDLIFE = {
   'post-open': (el) => openPost(+el.dataset.id),
   // v0.10.269 : la séance s'ouvre sur les commentaires, champ prêt ; un niveau, une série ou un défi réussi n'a pas de fiche : sa carte dans le fil, champ ouvert
   'post-reply': (el) => { if (!openPost(+el.dataset.id)) { UI.feedSrc = 'all'; ACTIONS_FEEDLIFE['nt-post'](el); setTimeout(() => (document.querySelector(`.cm-form[data-cm="${+el.dataset.id}"] .cm-in`) as any)?.focus({ preventScroll: true }), 450); return; } setTimeout(() => { document.querySelector('#sheet-body .pd-cm')?.scrollIntoView({ block: 'center' }); (document.querySelector('#sheet-body .cm-in') as any)?.focus({ preventScroll: true }); }, 320); },
+  'bravo-list': (el) => openBravos(+el.dataset.id),
   'post-menu': (el) => openPostMenu(+el.dataset.id),
   'post-photo-del': async (el) => {
     const p = findPost(+el.dataset.id), u = p?.e.data?.u; if (!u) return;

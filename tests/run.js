@@ -3242,6 +3242,14 @@ test('fiche d\'un exercice (v0.10.344) : le mannequin 3D partout, le dessin seul
   try { const see = (n) => { T.openExPeek(n); return box['#sheet-body'].innerHTML; };
   expect([/data-d3=/.test(see('Tirage prise serrée')), /data-d3=/.test(see('Boxe assise')), /ex-demo/.test(see('Boxe assise'))], [true, false, true]); } finally { globalThis.document = doc; }
 });
+test('Bravos (v0.10.345) : la liste met moi, mes amis puis les autres, dans l\'ordre des appuis, dix au plus, sans doublon', () => {
+  const at = (n) => new Date(Date.parse('2026-12-13T10:00:00Z') + n * 6e4).toISOString(), ch = (u, n) => ({ event_id: 8, from_user: u, to_user: 'u2', kind: 'bravo', created_at: at(n) }), fr = ['f1', 'f2'].map((id) => ({ id, name: id, status: 'friend' }));
+  const c = { friends: [...fr, { id: 'x0', name: 'x0', status: 'sent' }], names: { f1: 'Al<i', f2: 'Bea' }, comments: [], cheers: [ch('x0', 1), ch('f2', 5), ch('x0', 9), ch('me', 8), ch('f1', 3)] };
+  expect(T.bravoOrder(c.cheers, c, 'me').map((x) => x.from_user), ['me', 'f1', 'f2', 'x0']);
+  c.cheers.push(...Array.from({ length: 9 }, (_, i) => ch(`y${i}`, 20 + i))); const h = T.bravoListHTML({ id: 8, user_id: 'u2' }, c, 'me');
+  expect([(h.match(/class="bw-row"/g) || []).length, (h.match(/data-action="fr-open"/g) || []).length, h.includes('et 3 autres'), h.includes('Al<i')], [10, 2, true, false], 'seul un ami ouvre sa fiche :');
+  const p = T.reactBar({ id: 8, user_id: 'u2', created_at: at(0) }, c, 'me'); expect([p.indexOf('bravo-list') > 0, p.indexOf('am-who') < p.indexOf('am-foot')], [true, true], 'les noms au-dessus des boutons, jamais à côté');
+});
 test('Social (v0.9.83) : un seul Bravo, qui l\'a dit, et ses textes', () => {
   const c = lifeCache(), me = 'u1';
   const mineCard = T.postCard(c.feed[0], c, me), his = T.postCard(c.feed[1], c, me);

@@ -5016,7 +5016,7 @@ button.card.s3-next { display: flex; align-items: center; gap: 12px; width: 100%
 .tip-card button.plain.hero-tips { display: block; width: 100%; min-height: 44px; padding: 0 12px; font-size: 0.8438rem; font-weight: 640; color: var(--muted); }
 .week.big .dot { display: grid; place-items: center; } .week.big .dot .ic { width: 15px; height: 15px; margin: 0; color: #fff; } html.dark .week.big .dot .ic { color: #0b0a10; }
 .streak-card { container-type: inline-size; } .streak-card.lit .flame-b .ic { fill: rgba(255, 255, 255, .35); } .streak-card.lit .streak-sub { color: var(--green-ink); font-weight: 640; }
-.card.soc-card { padding: 4px 14px; } .soc-card > .soc-line { margin: 0; border-top: 0; }
+.card.soc-card { padding: 4px 14px; } .soc-card > .ch-line { margin: 0; border-top: 0; padding: 6px 0; background: none; box-shadow: none; } .soc-card > .ch-line .grow { white-space: normal; line-height: 1.3; }
 /* Entraînement */
 .tr-list, .tr-set { padding-top: 4px; padding-bottom: 4px; }
 .tr-row { display: flex; align-items: center; gap: 10px; } .tr-row + .tr-row, .tr-list > * + .tr-line, .tr-list > .lr-more, .lr-more > .tr-row, .tr-set > * + * { border-top: 1px solid var(--hair); }
@@ -5039,7 +5039,11 @@ button.card.tile { display: grid; justify-items: center; align-content: start; g
 .tr-chips { margin: 10px -4px 12px; }
 @media (max-width: 18em) { .tiles { grid-template-columns: minmax(0, 1fr); } .racc b { font-size: 0.75rem; } }
 @media (prefers-reduced-motion: reduce) { .o3.live > canvas.in { animation: none; } }
-.soc-card > button.soc-line { background: none; box-shadow: none; padding-inline: 0; }
+/* qui a dit bravo */
+button.am-who { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 42px; margin: 8px 0 -4px; padding: 4px 0; border: 0; border-radius: 0; background: none; box-shadow: none; color: var(--muted); font-size: 0.875rem; font-weight: 560; line-height: 1.3; text-align: left; }
+.am-who .grow { min-width: 0; overflow-wrap: anywhere; } .am-who .chev { flex: none; width: 15px; height: 15px; margin: 0; } p.am-said { margin: 12px 0 0; font-size: 0.875rem; line-height: 1.3; } .pd-bravo > .am-who { flex: 1; width: auto; min-width: 0; margin: 0; }
+.bw-list { padding: 2px 16px; } .bw-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 58px; margin: 0; padding: 7px 0; border: 0; border-radius: 0; background: none; box-shadow: none; color: var(--text); text-align: left; } .bw-row + .bw-row { border-top: 1px solid var(--hair); }
+.bw-row .grow { min-width: 0; } .bw-row b { display: block; font-size: 1rem; font-weight: 650; overflow-wrap: anywhere; } .bw-row small { display: block; margin-top: 1px; font-size: 0.8438rem; color: var(--muted); } .bw-row .chev { flex: none; width: 16px; height: 16px; margin: 0; color: var(--faint); }
 .tr-set > .stage-fold { margin: 0; } .tr-set > .stage-fold > summary { min-height: 56px; padding: 0; border-radius: 0; background: none; gap: 12px; } .tr-set > .stage-fold > summary .ic:first-child { width: 20px; height: 20px; }
 .tr-two > button { font-size: 0.9375rem; }
 .jour > .rec-note, .jour > .soft-offer, .jour > .note, .jour > .hero-cardio, .jour > [class*="note"] { text-align: left; } .jour > .hero-muscles ~ .rec-note, .jour > .hero-muscles ~ .soft-offer, .jour > .hero-muscles ~ .note { margin-top: 12px; }
