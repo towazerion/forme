@@ -2,6 +2,7 @@
 
 La plus récente en haut. Le fonctionnement de l'app est décrit dans le [README](README.md).
 
+- **Crans du poids (v0.10.347)** : à partir de 40 kg à prendre ou à perdre, un cran vaut 2 kg.
 - **Un accueil plus court (v0.10.346)** : la séance, les calories, la pesée, le poids et la semaine tiennent dans une seule carte ; le poids avance d'un cran par kilo jusqu'à l'objectif ; les conseils, la semaine passée et les amis se lisent en une ligne chacun.
 - **Qui t'a dit bravo (v0.10.345)** : Sous une séance, les noms de ceux qui ont dit bravo se lisent en entier ; un appui ouvre la liste, tes amis d'abord. En bas de l'accueil, la ligne des amis n'a plus un fond dans un autre.
 - **Le mannequin 3D dans tous les exercices (v0.10.344)** : Le choix d'un exercice montre des images 3D, et chaque fiche rejoue le mouvement en 3D : de face, de profil, de dos ou au ralenti, même hors séance.

@@ -13885,10 +13885,11 @@ test('accueil (v0.10.346) : le poids dans la carte du jour, « dans les temps »
   T.S.settings.plan = [{ date: T.addDays(T.dk(), -40), kg: 66 }, { date: T.addDays(T.dk(), 40), kg: 74 }]; T.S.weights = [{ date: T.addDays(T.dk(), -40), kg: 66 }, { date: T.dk(), kg: 70 }]; const c = row();
   expect([/dans les temps/.test(c), /\+4 kg/.test(c), (c.match(/--f:100%/g) || []).length, (c.match(/--f:0%/g) || []).length], [true, true, 4, 4]);
 });
-test('crans du poids (v0.10.346) : un par kilo jusqu\'à 40, plus petits ou plus gros au-delà ; perdre compte pareil, dans le mauvais sens rien ne se remplit', () => {
+test('crans du poids (v0.10.346) : un par kilo sous 40, un pour 2 kg dès 40 ; perdre compte pareil, dans le mauvais sens rien ne se remplit', () => {
   const u = T.S.settings.bwUnit, sum = (L) => Math.round(L.reduce((t, x) => t + x.f * x.w, 0) * 10) / 10, k = (d, g) => { const L = T.kgCuts(d, g); return [L.length, sum(L)]; };
   try { T.S.settings.bwUnit = 'kg'; expect([k(4.4, 8), k(-12.4, -35), k(-2, 8), k(20, 8), k(1, 2), k(30, 60), k(0, 0), k(1, 5.5)], [[8, 4.4], [35, 12.4], [8, 0], [8, 8], [4, 2], [30, 15], [0, 0], [6, 1]]);
-  for (const g of [0.1, 0.4, 3.9, 7.2, 40, 41, 95, 400]) { const L = T.kgCuts(g, g); if (!L.length || L.length > 41 || L.some((x) => x.f !== 1)) throw new Error(`${g} : ${L.length}`); }
+  expect([k(39, 39)[0], k(39.9, 39.9)[0], k(10, 40), k(-25, -80), k(0, 120)[0]], [39, 40, [20, 5], [40, 12.5], 60], 'le passage à 2 kg :');
+  for (const g of [0.1, 0.4, 3.9, 7.2, 40, 41, 95, 400]) { const L = T.kgCuts(g, g); if (!L.length || L.length > 61 || L.some((x) => x.f !== 1)) throw new Error(`${g} : ${L.length}`); }
   expect(T.kgCuts(0.3, 0.3), [{ w: 1, f: 1 }], 'un seul cran, toute la largeur :'); T.S.settings.bwUnit = 'lb'; expect(T.kgCuts(1, 4).length, 9, 'en livres : un par livre'); } finally { T.S.settings.bwUnit = u; }
 });
 

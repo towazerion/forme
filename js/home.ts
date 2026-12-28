@@ -73,11 +73,11 @@ const doors = () => `<nav class="card racc" aria-label="${tr('Entraînement')}">
 /** Une ligne de la carte des messages, et un conseil replié derrière la sienne (UI[k] : ouvert). */
 const lineBtn = (icon: string, txt: string, attrs: string) => `<button class="hd-line" ${attrs}>${ic(icon)}<span class="grow">${txt}</span>${ic('chevR', 'chev')}</button>`;
 const tipFold = (k: 'tipGoal' | 'tipEase', icon: string, txt: string, html: string) => `${lineBtn(icon, txt, `data-action="more" data-k="${k}" aria-expanded="${!!UI[k]}"`)}${UI[k] ? html : ''}`;
-/** v0.10.346 · Les crans du poids : un par kilo (ou par livre), du départ à l'objectif. Moins de 4 à faire : un par demi ; plus de 40 : un pour 2, 5 ou 10.
+/** v0.10.346 · Les crans du poids : un par kilo (ou par livre), du départ à l'objectif. Moins de 4 à faire : un par demi ; dès 40 (v0.10.347) : un pour 2 ; au-delà de 120, un pour 5 ou plus.
     done, goal en kg, signés (perdre : négatifs). Rend la part remplie de chaque cran et sa largeur (le dernier peut être plus court). */
 export function kgCuts(done: number, goal: number): { w: number; f: number }[] {
   const k = BU() === 'lb' ? LB : 1, all = Math.round(Math.abs(goal) * k * 10) / 10, got = Math.max(0, Math.min(all, Math.round(done * Math.sign(goal) * k * 10) / 10)); if (!(all > 0)) return [];
-  const step = all < 4 ? 0.5 : [1, 2, 5, 10].find((x) => all / x <= 40) || Math.ceil(all / 40), n = Math.max(1, Math.floor(all / step + 1e-6)), rest = all - n * step, W = Array(n).fill(step);
+  const step = all < 4 ? 0.5 : all < 40 ? 1 : all <= 120 ? 2 : all <= 300 ? 5 : Math.ceil(all / 60), n = Math.max(1, Math.floor(all / step + 1e-6)), rest = all - n * step, W = Array(n).fill(step);
   if (rest > step * 0.3) W.push(rest); else W[n - 1] += rest;
   let at = 0; return W.map((x) => { const f = Math.max(0, Math.min(1, (got - at) / x)); at += x; return { w: W.length === 1 ? 1 : Math.round((x / step) * 100) / 100, f: Math.round(f * 100) / 100 }; });
 }
