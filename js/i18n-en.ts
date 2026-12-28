@@ -51,7 +51,6 @@ export default {
   'atteintes': 'reached',
   'Pesée': 'Weigh-in',
   'Mon niveau de force': 'My strength level',
-  'Niveau': 'Level',
   'Pas encore de niveau': 'No level yet',
   'Bronze': 'Bronze',
   'Argent': 'Silver',
@@ -66,7 +65,6 @@ export default {
   'Objectif': 'Goal',
   '{a} sur {b}': '{a} of {b}',
   '{a} depuis le départ': '{a} since you started',
-  'pas encore de pesée': 'no weigh-in yet',
   'Bravo ! Et maintenant ?': 'Well done! What\'s next?',
   'Un conseil nutrition t\'attend': 'A nutrition tip is waiting for you',
   'stable': 'steady',
@@ -1678,6 +1676,10 @@ export default {
   'Ton coach de salle': 'Your gym coach',
   '{n} semaines d\'affilée': '{n} weeks in a row',
   'exercices': 'exercises',
+  // Accueil (0.10.346)
+  '{n} sem.': '{n} wk',
+  'Viser {n} séances par semaine ?': 'Aim for {n} workouts a week?',
+  'Faire une semaine légère ?': 'Take a deload week?',
   // Mannequin (0.10.344)
   'Ralenti': 'Slow',
   // Mannequin (0.10.344)
@@ -3460,7 +3462,6 @@ export default {
   // accueil au repos (0.10.275)
   '{n} séances cette semaine': '{n} workouts this week',
   '{n} séance cette semaine': '{n} workout this week',
-  'aucun compte à tenir': 'no count to keep',
   // santé (0.10.275, fin)
   'Autour de 50 ans, des règles qui s\'espacent puis s\'arrêtent annoncent le plus souvent la ménopause (51 ans en moyenne). {g}Bouffées de chaleur, sommeil haché, saignements qui reprennent : parles-en à ton médecin, il y a des solutions.': 'Around 50, periods that space out and then stop usually mean menopause (age 51 on average). {g}Hot flashes, broken sleep, bleeding that starts again: talk to your doctor, there are solutions.',
   'Une grossesse reste possible : un test lève le doute. ': 'Pregnancy is still possible: a test settles it. ',
@@ -3941,8 +3942,6 @@ export default {
   'Sons, voix et notification': 'Sounds, voice and notification',
   'Régler mon objectif à la main': 'Set my goal by hand',
   // v0.10.262
-  'Voir {n} autres conseils': 'Show {n} more tips',
-  'Voir {n} autre conseil': 'Show {n} more tip',
   // v0.10.261 bis
   // v0.10.261
   'Mes exercices': 'My exercises',

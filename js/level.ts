@@ -245,12 +245,6 @@ const famRow = (f: FamState) => `<div class="lv-row">${emblem(f.t, 40)}<span cla
   ${f.top ? `<small>${tr('Tout en haut')}</small>` : `<span class="bar"><i style="width:${Math.round(f.pct * 100)}%"></i></span><small>${tr('{a} : {b}', { a: tr(LV_NAMES[f.t + 1]), b: esc(f.next) })}</small>`}</span>
   <span class="lv-pill">${tr(LV_NAMES[f.t])}</span></div>`;
 
-/** Petite pastille de l'accueil. */
-export function levelChip() {
-  const L = levelState();
-  return L.t >= 0 ? `<button class="rank-chip" data-action="rank-open" aria-label="${tr('Mon niveau de force')}${tr(' :')} ${levelName(L.t)}">${emblem(L.t, 30)}<b>${levelName(L.t)}</b></button>`
-    : `<button class="rank-chip lv-none" data-action="rank-open" aria-label="${tr('Mon niveau de force')}">${emblem(0, 30, 'off')}<b>${tr('Niveau')}</b></button>`;
-}
 /** Carte de l'onglet Progrès › Force. */
 export function levelLine() {
   const L = levelState(), cur = L.t, lag = lagOf(L), warn = levelWarn(L);

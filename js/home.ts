@@ -10,8 +10,8 @@ import { CARDIO, cardioGroups, cdSoft, cdSub, stageRows, stageTxt, timelineHTML,
 import { bedHero, careHeroNote, sickOn, recovLeft } from './care.ts';
 import { LOC, getLang, pl, tr, nf } from './i18n.ts';
 import { cloudState, cloudUser, cloudOn } from './cloud.ts';
-import { avg7, $, BU, S, SPARE_ON, U, UI, addDays, bwN, daysBetween, dk, esc, fday, fmtDate, fold, foodStatus, fromKey, groupOf, kcalGoalOf, kcalToday, kg, mealsOf, muscleBadge, nextTemplate, norm, nutritionAdvice, round1, save, weekStart, weightStatus, weightTxt, NOSTORE } from './core.ts';
-import { cycleCard, cycleLead, cycleOn, cycleRough, cycleStrip } from './cycle.ts';
+import { avg7, $, BU, LB, S, SPARE_ON, U, UI, addDays, bwN, daysBetween, dk, esc, fday, fmtDate, fold, foodStatus, fromKey, groupOf, kcalGoalOf, kcalToday, kg, mealsOf, muscleBadge, nextTemplate, norm, nutritionAdvice, round1, save, weekStart, weightStatus, weightTxt, NOSTORE } from './core.ts';
+import { cycleCard, cycleLead, cycleOn, cycleRedFlag, cycleRough, cycleStrip } from './cycle.ts';
 import { BASE, EN_FOOD_WORDS } from './foods.ts';
 import { RECIPES, WORDS, contentOk, loadContent } from './content.ts';
 import { mealTextHTML, tableRow, usualRow } from './mealtext.ts';
@@ -19,7 +19,6 @@ import { lfLineHTML } from './menu.ts';
 import { plusSoon, trialCard } from './plus.ts';
 import { forme, mineRecs, recOk, recOpen, recRow } from './recipes.ts';
 import { onlineHomeInvite } from './friends.ts';
-import { levelChip } from './level.ts';
 import { mamaOn, mamaRestHero, mamaWeightCard, pregInfo, mamaAlertHero, mamaNoGoal, postWeightCard, mamaHold, mamaQuiet, mamaAlert } from './mama.ts';
 import { periodAt, periodHero } from './period.ts';
 import { pauseOn, perWeekOf, weekLog } from './rank.ts';
@@ -27,7 +26,7 @@ import { skillHomeCard } from './skills.ts';
 import { backNote } from './comeback.ts';
 import { dayEase, catchUp, catchUpTxt, comeback, cutOf, deloadDue, deloadEnd, deloadOn, deloadWhy, groupsTxt, recState, recovery, streak, trainWeeks, todayGain, todayItems } from './session.ts';
 import { obj3, objetOf } from './objets.ts';
-import { bar, ic } from './ui.ts';
+import { ic } from './ui.ts';
 
 /* Stedy · home.ts : Écran d'accueil et liste d'aliments à ajouter.
    Module ES : il importe ce qu'il utilise des autres fichiers de js/ (point d'entrée : js/app.ts). */
@@ -71,6 +70,19 @@ export function weekDots(today = dk()) {
 /** Les trois portes d'Entraînement (train.ts), sous la séance du jour. */
 const doors = () => `<nav class="card racc" aria-label="${tr('Entraînement')}">${[['banc', 'Programme', 0], ['course', 'Autre séance', 1], ['halteres', 'Exercices', 2]].map(([o, t, v]) => `<button data-action="${v === 1 ? 'other-session' : 'train-go'}" data-v="${v}">${obj3(o as string)}<b>${tr(t as string)}</b></button>`).join('')}</nav>`;
 
+/** Une ligne de la carte des messages, et un conseil replié derrière la sienne (UI[k] : ouvert). */
+const lineBtn = (icon: string, txt: string, attrs: string) => `<button class="hd-line" ${attrs}>${ic(icon)}<span class="grow">${txt}</span>${ic('chevR', 'chev')}</button>`;
+const tipFold = (k: 'tipGoal' | 'tipEase', icon: string, txt: string, html: string) => `${lineBtn(icon, txt, `data-action="more" data-k="${k}" aria-expanded="${!!UI[k]}"`)}${UI[k] ? html : ''}`;
+/** v0.10.346 · Les crans du poids : un par kilo (ou par livre), du départ à l'objectif. Moins de 4 à faire : un par demi ; plus de 40 : un pour 2, 5 ou 10.
+    done, goal en kg, signés (perdre : négatifs). Rend la part remplie de chaque cran et sa largeur (le dernier peut être plus court). */
+export function kgCuts(done: number, goal: number): { w: number; f: number }[] {
+  const k = BU() === 'lb' ? LB : 1, all = Math.round(Math.abs(goal) * k * 10) / 10, got = Math.max(0, Math.min(all, Math.round(done * Math.sign(goal) * k * 10) / 10)); if (!(all > 0)) return [];
+  const step = all < 4 ? 0.5 : [1, 2, 5, 10].find((x) => all / x <= 40) || Math.ceil(all / 40), n = Math.max(1, Math.floor(all / step + 1e-6)), rest = all - n * step, W = Array(n).fill(step);
+  if (rest > step * 0.3) W.push(rest); else W[n - 1] += rest;
+  let at = 0; return W.map((x) => { const f = Math.max(0, Math.min(1, (got - at) / x)); at += x; return { w: W.length === 1 ? 1 : Math.round((x / step) * 100) / 100, f: Math.round(f * 100) / 100 }; });
+}
+const kgSteps = (done: number, goal: number) => { const L = kgCuts(done, goal); return `<span class="hd-steps${L.length > 16 ? ' fine' : ''}" aria-hidden="true">${L.map((x) => `<i style="flex-grow:${x.w};--f:${x.f * 100}%"></i>`).join('')}</span>`; };
+
 VIEWS.home = () => {
   const today = dk();
   const nx = nextTemplate();
@@ -81,6 +93,7 @@ VIEWS.home = () => {
   const P = dayPlan(today), off = P?.k === 'rest' || bed;   // v0.10.236 : séance ou repos (js/day.ts)
   const W = weightStatus();
   const st = streak();
+  const noAim = !!pregInfo() || mamaNoGoal(today);   // enceinte, après une naissance : le poids garde sa carte, sans rien à viser
   const sessionToday = done.has(today), foodToday = foodStatus(today), weighed = !!W.today;
 
   // 1. Aujourd'hui : la série sur une ligne, les 3 choses du jour en anneaux, la semaine
@@ -95,24 +108,16 @@ VIEWS.home = () => {
   // v0.10.281 : sans compte, une seule invitation sur l'accueil ; elle parle de la sauvegarde un jour sur deux (deux portes ouvraient la même fenêtre)
   const urgent = backupUrgent(), invite = urgent ? '' : onlineHomeInvite(), social = homeSocial(() => invite), covered = !!invite && social === invite && !S.owner && !S.lastBackup;
   const left = quiet ? null : weekLeft1(today);
-  // v0.10.336 : les trois choses du jour, seules ; la semaine et la série ont leur carte, plus bas ; la ligne des amis, la sienne
-  const ringsCard = `<div class="card today-card ${st.todayOn ? 'lit' : ''}">
-    <div class="tks">
+  // v0.10.346 : les trois choses du jour, le poids et la semaine dans une seule carte
+  const tasks = `<div class="tks">
       ${task(sessionToday, restH ? 'steps' : off ? 'moon' : 'dumbbell', tr(restH || (off && !sessionToday) ? 'Repos' : 'Séance'), tr(sessionToday ? 'faite' : restH ? 'actif' : off ? (P?.why === 'week' && !bed ? 'semaine faite' : 'aujourd\'hui') : S.templates.length ? 'à faire' : 'à créer'), sessionToday ? '' : 'hero-open', 't-sess', off && !restH ? 100 : 0)}
       ${task(foodToday === 'ok', 'food', tr('Calories'), foodToday === 'ok' ? tr('atteintes') : `${kcalToday()} / ${kGoal}`, 'meal-add', 't-food', kPct)}
-      ${task(weighed, 'scale', tr('Pesée'), weighed ? `${bwN(W.today.kg)} ${BU()}` : lastW ? (daysBetween(lastW, today) === 1 ? tr('hier') : tr('il y a {n} j', { n: daysBetween(lastW, today) })) : tr('à faire'), 'weigh', 't-weigh', 0)}
-    </div>
-  </div>`;
-  // la série et le niveau sur une ligne, les sept jours dessous
-  const weekSect = `<div class="card streak-card ${st.todayOn ? 'lit' : ''}">
-    <div class="streak-hero ${st.n || st.todayOn ? 'on' : ''}">
-      <span class="flame-b">${ic('flame')}</span>
-      <span class="grow"><span class="streak-n">${st.n ? `${st.n}<small> ${tr(pl(st.n) ? 'semaines d\'affilée' : 'semaine d\'affilée')}</small>` : quiet ? tr('À ton rythme') : `${nWeek}/${goalW}<small> ${tr('cette semaine')}</small>`}</span>
-        <span class="streak-sub">${st.todayOn ? tr('Semaine complète') : pauseOn() ? tr('Série en pause') : quiet ? (st.n ? tr('À ton rythme') : nWeek ? tr(pl(nWeek) ? '{n} séances cette semaine' : '{n} séance cette semaine', { n: nWeek }) : tr('aucun compte à tenir')) : left.t || (st.n ? tr('{a}/{b} cette semaine', { a: nWeek, b: goalW }) : left.n === goalW - nWeek ? '' : leftN(left.n))}</span></span>
-      ${levelChip()}
-    </div>
-    ${weekDots(today)}
-  </div>${social ? `<div class="card soc-card">${social}</div>` : ''}`;
+      ${task(weighed, 'scale', tr('Pesée'), weighed ? (noAim ? `${bwN(W.today.kg)} ${BU()}` : tr('faite')) : lastW ? (daysBetween(lastW, today) === 1 ? tr('hier') : tr('il y a {n} j', { n: daysBetween(lastW, today) })) : tr('à faire'), 'weigh', 't-weigh', 0)}
+    </div>`;
+  // la semaine sur une ligne : les semaines d'affilée quand il y en a, sinon le compte ; les sept jours à côté
+  const wkTxt = st.todayOn ? tr('Semaine complète') : pauseOn() ? tr('Série en pause') : quiet ? (nWeek ? tr(pl(nWeek) ? '{n} séances' : '{n} séance', { n: nWeek }) : '') : tr('{a}/{b} cette semaine', { a: nWeek, b: goalW });
+  const wkSay = st.todayOn || pauseOn() || quiet ? '' : left.t || (left.n === goalW - nWeek ? '' : leftN(left.n));
+  const weekRow = `<div class="hd-week ${st.todayOn ? 'lit' : ''}"><div class="hd-n">${st.n ? `<b class="hd-fl">${ic('flame')}${tr('{n} sem.', { n: st.n })}<span class="sr-only"> ${tr(pl(st.n) ? 'semaines d\'affilée' : 'semaine d\'affilée')}</span></b><small>${wkTxt}</small>` : quiet ? `<b class="hd-q">${tr('À ton rythme')}</b><small>${wkTxt}</small>` : `<b>${nWeek}/${goalW}</b><small>${st.todayOn || pauseOn() ? wkTxt : tr('cette semaine')}</small>`}</div>${weekDots(today)}${wkSay ? `<p>${wkSay}</p>` : ''}</div>`;
 
   // 2. Prochaine séance : repliée (nom, durée, muscles, Démarrer), dépliable pour voir les exercices
   // séance cardio : le parcours, le palier et son ruban à la place des muscles
@@ -133,13 +138,12 @@ VIEWS.home = () => {
     !cd && !bed && !mamaHold() && !(comeback() && !recovLeft() && !sessionToday) && !deloadOn(today) && catchUp([{ exercises: todayX }]) ? `<div class="rec-note catch-note">${ic('up')}<span>${catchUpTxt(catchUp([{ exercises: todayX }]))}</span></div>` : '',
     !bed && busy.length && !off && !sessionToday ? `<div class="rec-note tired">${ic('history')}<span>${cd ? tr('Jambes encore fatiguées : garde une allure facile aujourd\'hui, ou choisis une autre séance.') : tr('{g} travaillés il y a peu : vas-y plus doucement, ou choisis une autre séance.', { g: groupsTxt(busy) })}</span></div>` : ''].filter(Boolean);
   const tips = !nx ? [] : [
-    !bed && !cb && !cutOf() ? goalFitHTML(goalFit(today)) : '',   // v0.10.276
+    !bed && !cb && !cutOf() && goalFit(today) ? tipFold('tipGoal', 'target', tr('Viser {n} séances par semaine ?', { n: goalFit(today)!.n }), goalFitHTML(goalFit(today))) : '',   // v0.10.276
     !cd ? periodHero(today) : '',
-    !cd && !sessionToday && !off && P?.why !== 'pause' && deloadDue(today) ? `<div class="soft-offer">${ic('history')}<span class="grow">${deloadWhy(today).k === 'stall' ? tr('{n} exercices stagnent depuis 4 séances : une semaine plus légère relance souvent la progression.', { n: deloadWhy(today).n }) : tr('{n} semaines d\'entraînement sans semaine légère : en faire une aide le corps à récupérer et relance la progression.', { n: trainWeeks(today) })}</span><span class="so-btns"><button class="tinted" data-action="deload-start">${tr('Semaine légère')}</button><button class="plain mini" data-action="deload-later">${tr('Plus tard')}</button></span></div>` : ''].filter(Boolean);
+    !cd && !sessionToday && !off && P?.why !== 'pause' && deloadDue(today) ? tipFold('tipEase', 'history', tr('Faire une semaine légère ?'), `<div class="soft-offer">${ic('history')}<span class="grow">${deloadWhy(today).k === 'stall' ? tr('{n} exercices stagnent depuis 4 séances : une semaine plus légère relance souvent la progression.', { n: deloadWhy(today).n }) : tr('{n} semaines d\'entraînement sans semaine légère : en faire une aide le corps à récupérer et relance la progression.', { n: trainWeeks(today) })}</span><span class="so-btns"><button class="tinted" data-action="deload-start">${tr('Semaine légère')}</button><button class="plain mini" data-action="deload-later">${tr('Plus tard')}</button></span></div>`) : ''].filter(Boolean);
   const coach = nx && !cd && !bed && !restH ? coachCard(nx, sessionToday || off) : '';   // la place du coach, en gratuit (plusui.ts)
   const gainToday = !cd && !sessionToday && !off && !must.length && !tips.length ? todayGain(nx) : ''; if (gainToday) tips.push(gainToday);   // v0.10.276 : ce qu'on va gagner aujourd'hui, si rien de plus utile n'occupe la place
-  const tipN = UI.heroTips ? tips.length : Math.max(0, 1 - must.length), more = Math.max(0, tips.length - tipN);
-  const tipCard = !nx || S.active || restH || bed ? '' : tips.slice(0, tipN).join('') + (more ? `<button class="plain mini hero-tips" data-action="more" data-k="heroTips">${tr(pl(more) ? 'Voir {n} autres conseils' : 'Voir {n} autre conseil', { n: more })}</button>` : '');   // v0.10.336 : sous les portes d'Entraînement ; la carte ne garde que ce qui touche la santé et les charges du jour
+  const tipRows = !nx || S.active || restH || bed ? '' : tips.filter((t, i) => !t.includes('data-k="tip') || i === tips.findIndex((y) => y.includes('data-k="tip'))).join('');   // v0.10.346 : une ligne, plus bas ; une seule question à la fois, la suivante vient après la réponse ; la carte de séance ne garde que ce qui touche la santé et les charges du jour
   const hero = S.active ? `${mamaAlertHero(today)}${miniHero()}` : restH || (bed ? bedHero(tr(P?.k === 'done' ? 'Séance du jour faite' : 'Aujourd\'hui'), must.join(''), today) : nx ? `
     <div class="card hero jour fold ${open ? 'open' : ''} ${must.length ? 'noted' : ''}" id="hero">
       ${obj3(off ? 'gourde' : walk ? 'course' : objetOf(nx), 'live')}
@@ -165,28 +169,21 @@ VIEWS.home = () => {
   // 3. Poids : une ligne, la barre, l'écart ; un geste ouvre Progrès › Corps
   const gained = W.now != null && W.start ? W.now - W.start.kg : 0;
   const toGo = W.final && W.start ? W.final.kg - W.start.kg : 0;
-  // v0.9.94 · cycle et poids dans une seule 3e carte : ce qui compte aujourd'hui en grand, l'autre en une ligne en bas
-  // v0.10.194 : la carte n'est plus un bouton qui en contient d'autres (conseil nutrition, bandeau cycle : injoignables au lecteur d'écran) ; le haut est le bouton vers la courbe
-  const noKg = W.now == null;   // v0.10.301 : jamais pesé = une phrase et la pesée au bout du doigt, plus « – kg » ni « 0 kg sur +4 »
-  const weightCard = (foot = '') => noKg ? `<div class="card weight-card"><button class="wc-main row between nowrap" data-action="weigh"><span><span class="sub">${tr('Poids')}</span><b class="wc-none">${tr('Pas encore de pesée')}</b><small class="muted">${tr('Touche pour noter la première')}</small></span>
-      ${W.final ? `<span class="wc-goal"><span class="sub">${tr('Objectif')}</span><span class="metric dim">${bwN(W.final.kg)}<small>${BU()}</small></span></span>` : ic('chevR', 'chev')}</button>
-${foot}
-  </div>` : `<div class="card weight-card"><button class="wc-main" data-action="goto" data-tab="progress" data-p="body">
-    <span class="wc-top"><span><span class="metric">${bwN(W.now!)}<small>${BU()}</small></span><span class="sub">${tr(S.weights.length > 1 && avg7(today) != null ? 'Poids · moyenne 7 jours' : 'Poids')}</span></span>
-      <span class="wc-aim"><b style="color:${{ good: 'var(--green-ink)', warn: 'var(--orange-ink)' }[weightTxt(W).tone] || 'inherit'}">${weightTxt(W).text || (toGo ? '' : tr('{a} depuis le départ', { a: `${round1(gained) > 0 ? '+' : ''}${bwN(gained)} ${BU()}` }))}</b>${W.final ? `<span class="sub">${tr('Objectif')} ${bwN(W.final.kg)} ${BU()}</span>` : ''}</span></span>
-    ${toGo ? bar(gained, toGo) : ''}</button>
-    ${(() => { const a: any = nutritionAdvice(); return !a || a.ask || a.lock ? '' : a.goal === 'reached' ? `<span class="note good home-goal" role="button" tabindex="0" data-action="goto" data-tab="food">${ic('trophy')}<span class="grow">${tr('Bravo ! Et maintenant ?')}</span>${ic("chevR")}</span>` : `<span class="note info home-goal" role="button" tabindex="0" data-action="goto" data-tab="food">${ic('bulb')}<span class="grow">${tr('Un conseil nutrition t\'attend')}</span>${ic('chevR')}</span>`; })()}
-${foot}
-  </div>`;
-  const weightFoot = `<button class="duo-strip" ${noKg ? 'data-action="weigh"' : 'data-action="goto" data-tab="progress" data-p="body"'}><span class="duo-dot" style="background:var(--blue)"></span>
-    <span class="grow"><b>${tr('Poids')} · ${W.now != null ? `${bwN(W.now)} ${BU()}` : tr('pas encore de pesée')}</b><small>${noKg ? tr('Touche pour noter la première') : toGo ? tr('{a} sur {b}', { a: `${round1(gained) > 0 ? '+' : ''}${bwN(gained)} ${BU()}`, b: `${toGo > 0 ? '+' : ''}${bwN(toGo)}` }) : ''}${toGo && !noKg && weightTxt(W).text ? ' · ' : ''}${noKg ? '' : weightTxt(W).text}</small></span>${ic('chevR', 'chev')}</button>`;
-  const duo = pregInfo() ? `${cycleCard()}${mamaWeightCard()}`
-    : cycleOn() && !mamaOn() ? (cycleLead() ? cycleCard(mamaNoGoal(today) ? '' : weightFoot) + (mamaNoGoal(today) ? postWeightCard() : '') : mamaNoGoal(today) ? postWeightCard(cycleStrip()) : weightCard(cycleStrip()))
-    : mamaNoGoal(today) ? `${cycleCard()}${postWeightCard()}` : `${cycleCard()}${weightCard()}`;
+  // v0.10.346 · le poids dans la carte du jour : le chiffre, ce qui est gagné, où on en est, et un cran par kilo jusqu'à l'objectif
+  // règles absentes en perte de poids : le poids seul, ni kilos perdus fêtés, ni crans, ni objectif
+  const wt = weightTxt(W), hush = W.dir < 0 && cycleRedFlag(), plus = (v) => `${round1(v) > 0 ? '+' : ''}${bwN(v)} ${BU()}`;
+  const weightRow = noAim ? '' : W.now == null ? `<button class="hd-kg wc-main none" data-action="weigh"><span class="grow"><b>${tr('Pas encore de pesée')}</b><small>${tr('Touche pour noter la première')}</small></span>${ic('chevR', 'chev')}</button>`   // v0.10.301 : jamais pesé = une phrase et la pesée au bout du doigt
+    : `<button class="hd-kg wc-main" data-action="goto" data-tab="progress" data-p="body"><span class="hd-kt"><span><b>${bwN(W.now)} ${BU()}</b>${toGo && round1(gained) && !hush ? `<i class="${gained * toGo > 0 ? 'up' : ''}">${plus(gained)}</i>` : ''}<small>${tr(S.weights.length > 1 && avg7(today) != null ? 'Poids · moyenne 7 jours' : 'Poids')}</small></span>
+      <span class="hd-aim"><b class="${wt.tone}">${wt.text || (toGo || !W.start ? '' : tr('{a} depuis le départ', { a: plus(gained) }))}</b>${W.final && !hush ? `<small>${tr('Objectif')} ${bwN(W.final.kg)} ${BU()}</small>` : ''}</span></span>${toGo && !hush ? kgSteps(gained, toGo) : ''}</button>`;
+  const dayCard = `<div class="card today-card ${st.todayOn ? 'lit' : ''}">${tasks}${weightRow}${weekRow}</div>`;
+  const adv: any = noAim || W.now == null ? null : nutritionAdvice(), advRow = !adv || adv.ask || adv.lock ? '' : adv.goal === 'reached' ? lineBtn('trophy', tr('Bravo ! Et maintenant ?'), 'data-action="goto" data-tab="food"') : lineBtn('bulb', tr('Un conseil nutrition t\'attend'), 'data-action="goto" data-tab="food"');
+  // le cycle : sa carte les jours où il compte, une ligne les jours calmes
+  const calmCy = cycleOn() && !mamaOn() && !cycleLead(), cyRow = calmCy ? cycleStrip() : '';
+  const body = pregInfo() ? `${cycleCard()}${mamaWeightCard()}` : `${calmCy ? '' : cycleCard()}${noAim ? postWeightCard() : ''}`;
   const tc = storeCard() || urgent ? '' : trialCard(today);   // jamais à côté de la carte de sauvegarde
-  return `${storeCard() || (urgent ? backupCard() : '')}${hero}${restH ? '' : doors()}${tipCard ? `<div class="card tip-card">${tipCard}</div>` : ''}${tc ? '' : coach}${skillHomeCard()}${ringsCard}${homeNews(today, tc)}
-  ${duo}
-  ${weekSect}
+  const news = homeNews(today, tc), wkLine = news.startsWith('<button class="card week-line"') ? news.replace('card week-line', 'week-line') : '';
+  const rows = tipRows + cyRow + advRow + wkLine + social;   // une seule carte pour tout ce qui se lit en une ligne
+  return `${storeCard() || (urgent ? backupCard() : '')}${hero}${restH ? '' : doors()}${tc ? '' : coach}${skillHomeCard()}${dayCard}${body}${rows ? `<div class="card hd-list">${rows}</div>` : ''}${wkLine ? '' : news}
   ${backupDue() && !urgent && !covered && !NOSTORE && !tc ? backupCard() : ''}`;
 };
 /** v0.10.289 · rien ne tient plus sur ce téléphone (mémoire pleine, ou refusée par le navigateur) : dit en haut de l'accueil tant que ça dure.

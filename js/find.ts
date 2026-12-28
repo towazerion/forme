@@ -66,7 +66,7 @@ export const SPOTS: Go[] = [
   ['trophy', 'Records et charges', 'Progrès › Force', 'goto', { tab: 'progress', p: 'strength' }, 'force 1rm rm max record strength'],
   ['activity', 'Récupération et séries par muscle', 'Progrès', 'goto', { tab: 'progress', p: 'muscles' }, 'fatigue repos courbature volume recovery sets muscle'],
   ['target', 'Objectifs de charge', 'Fiche d\'un exercice', 'ex-browse', {}, 'but viser goal'],
-  ['trophy', 'Niveau de force', 'Accueil', 'rank-open', {}, 'rang bronze argent or platine diamant elite level rank'],
+  ['trophy', 'Niveau de force', 'Progrès › Force', 'rank-open', {}, 'rang bronze argent or platine diamant elite level rank'],
   ['scale', 'Calculer mon max', 'Progrès › Force', 'mx-open', {}, '1rm rm calculer calculateur calculator charge maximale'],
   ['activity', 'Cycle de progression', 'Entraînement › Programme', 'period-open', {}, 'bloc periodisation progression block periodization'],
   ['sliders', 'Mon âge et ma taille', 'Profil › Objectif', 'pf-edit', {}, 'niveau age height level'],

@@ -559,10 +559,10 @@ test('accueil (v0.9.94) : cycle et poids dans une seule carte ; le cycle devant 
   const c0 = T.S.cycle;
   T.S.cycle = { on: true, mode: 'natural', periods: [{ s: day(30), e: day(26) }, { s: day(2), open: true }] };
   let h = T.VIEWS.home();
-  expect([h.includes('cycle-card'), h.includes('weight-card'), h.includes('Poids ·')], [true, false, true], 'règles :');
+  expect([h.includes('cycle-card'), h.includes('hd-kg'), h.includes('duo-strip')], [true, true, false], 'règles :');
   T.S.cycle = { on: true, mode: 'natural', periods: [{ s: day(36), e: day(32) }, { s: day(8), e: day(4) }] };
   h = T.VIEWS.home();
-  expect([h.includes('cycle-card'), h.includes('weight-card'), h.includes('Cycle · jour')], [false, true, true], 'jour calme :');
+  expect([h.includes('cycle-card'), h.includes('hd-kg'), h.includes('Cycle · jour')], [false, true, true], 'jour calme :');
   T.S.cycle = { on: false };
   h = T.VIEWS.home();
   expect([h.includes('cycle-card'), h.includes('duo-strip')], [false, false], 'sans cycle :');
@@ -5667,8 +5667,8 @@ test('accessibilité (v0.10.193) : choix maison annoncés, menus pas en bascule,
 
 test('accessibilité (v0.10.194) : carte Poids de l\'accueil sans bouton dans un bouton, bandeau cycle et conseil nutrition joignables', () => {
   const hm = fs.readFileSync(path.join(root, 'js/home.ts'), 'utf8'), cy = fs.readFileSync(path.join(root, 'js/cycle.ts'), 'utf8');
-  if (!/const weightCard = \(foot = ''\) => noKg \? `<div class="card weight-card"><button class="wc-main[^`]*?<\/button>\s*\$\{foot\}\s*<\/div>` : `<div class="card weight-card"><button class="wc-main"/.test(hm.replace(/`<span class="wc-goal">.*?<\/span><\/span>`/, ''))) throw new Error('carte bouton');
-  if ((hm.match(/home-goal" role="button" tabindex="0"/g) || []).length !== 2) throw new Error('conseil nutrition');
+  { const h = T.VIEWS.home(); let d = 0; for (const x of h.match(/<button\b|<\/button>/g) || []) { d += x[1] === 'b' ? 1 : -1; if (d > 1) throw new Error('bouton dans un bouton'); } }
+  if ((hm.match(/lineBtn\('(?:trophy|bulb)'/g) || []).length !== 2) throw new Error('conseil nutrition');
   if (!/class="duo-strip" role="button" tabindex="0" data-action="cycle-open"/.test(cy)) throw new Error('bandeau cycle');
 });
 
@@ -7611,12 +7611,12 @@ test('accueil et Profil plus simples (v0.10.262) : un seul conseil à la fois, M
   try {
     T.S.sessions = [...Array(40)].map((_, i) => mkS(T.addDays(today, -2 - 3 * i), [{ name: 'Développé couché haltères', w: 20, reps: 10, sets: 3, outcome: 'done' }])).reverse();
     T.S.templates = [{ id: 'a', name: 'A', rotation: true, exercises: [{ name: 'Développé couché haltères', w: 20, sets: 3, reps: '10', rest: 90 }] }];
-    T.S.settings.profile = { ...T.S.settings.profile, level: 'mid' }; T.S.settings.deload = null; T.S.care = { zones: [{ z: 'shoulder', s: today, e: null }], sick: null, after: 0 }; T.UI.heroTips = false;
+    T.S.settings.profile = { ...T.S.settings.profile, level: 'mid' }; T.S.settings.deload = null; T.S.care = { zones: [{ z: 'shoulder', s: today, e: null }], sick: null, after: 0 }; T.UI.tipEase = false;
     const n = (h) => (h.match(/class="soft-offer|rec-note tired/g) || []).length;
-    const shut = T.VIEWS.home(); expect([/care/.test(shut), n(shut), /hero-tips/.test(shut)], [true, 0, true], 'la zone ménagée reste, le reste d\'un geste');
-    T.UI.heroTips = true; expect(n(T.VIEWS.home()) > 0, true, 'déplié'); T.UI.heroTips = false;
-    T.S.care = { zones: [], sick: null, after: 0 }; const one = T.VIEWS.home(); expect(n(one), 1, 'un seul conseil');
-  } finally { T.setS(JSON.parse(keep)); T.UI.heroTips = false; }
+    const shut = T.VIEWS.home(); expect([/care/.test(shut), n(shut), /data-k="tipEase" aria-expanded="false"/.test(shut)], [true, 0, true], 'la zone ménagée reste, le reste d\'un geste');
+    T.UI.tipEase = true; expect(n(T.VIEWS.home()) > 0, true, 'déplié'); T.UI.tipEase = false;
+    T.S.care = { zones: [], sick: null, after: 0 }; const one = T.VIEWS.home(); expect([n(one), (one.match(/data-k="tip/g) || []).length], [0, 1], 'une seule question à la fois, sur une ligne');
+  } finally { T.setS(JSON.parse(keep)); T.UI.tipEase = false; }
   const shut = profil('goal'), open = profil('hand');
   expect([shut.includes('data-setting="kcal"'), open.includes('data-setting="kcal"'), open.includes('data-setting="perWeek"')], [false, true, false], 'le rythme a son écran (v0.10.282) :');
   const set = profil;
@@ -8270,7 +8270,7 @@ test('fuites ou pesanteur (v0.10.275) : ni sauts ni course tant que ce n\'est pa
 });
 test('règles absentes (v0.10.275) : le signal survit au mode « Pas de règles », et change de sens vers 50 ans', () => {
   const per = { periods: [{ s: day(150), e: day(146) }, { s: day(122), e: day(118) }] };
-  femme({ goal: 'fat', age: 25 }); T.S.settings.kcal = 1450; cyc0('natural', per); expect(T.cycleRedFlag(), true); let a = T.nutritionAdvice(); expect([a.action, a.kcal > 1700, T.weightTxt(T.weightStatus()).text], ['kcal-up', true, '']);
+  femme({ goal: 'fat', age: 25 }); T.S.settings.kcal = 1450; cyc0('natural', per); expect(T.cycleRedFlag(), true); let a = T.nutritionAdvice(); expect([a.action, a.kcal > 1700, T.weightTxt(T.weightStatus()).text], ['kcal-up', true, '']); { const r = /<button class="hd-kg wc-main"[^]*?<\/button>/, m = T.VIEWS.home().match(r)[0], c = T.S.cycle; expect(/hd-steps|Objectif|<i /.test(m), false, 'règles absentes : le poids seul :'); T.S.cycle = { on: false }; expect(/hd-steps/.test(T.VIEWS.home().match(r)[0]), true, 'sinon, les crans :'); T.S.cycle = c; }
   T.ACTIONS['kcal-up'](); expect(T.S.settings.kcal > 1700, true); a = T.nutritionAdvice(); expect(a.action, 'cycle-open', 'déjà à l\'entretien :');
   T.S.settings.kcal = 1450; cyc0('pause', per); expect([T.cycleRedFlag(), /cy-why/.test(T.cycleCard())], [false, true]);
   T.ACTIONS['cy-why']({ dataset: { v: 'unknown' } }); expect([T.cycleRedFlag(), T.nutritionAdvice().action, /médecin/.test(T.cycleCard())], [true, 'kcal-up', true]);
@@ -8455,7 +8455,7 @@ test('aujourd\'hui (relecture v0.10.276) : un exercice remplacé pour la séance
 test('accueil (relecture v0.10.276) : ce qu\'on va gagner ne s\'ajoute pas à un autre conseil', () => {
   T.S.care = undefined; T.S.cycle = { on: false }; T.S.active = null; T.S.settings.perWeek = 3; T.S.settings.perWeekLog = []; T.S.settings.remind = { picked: true, days: [0, 1, 2, 3, 4, 5, 6], time: '18:00', weigh: '' }; const ws = T.weekStart(today), P = 'Presse à cuisses';
   T.S.templates = [{ id: 'a', name: 'A', rotation: true, exercises: [{ name: P, w: 60, sets: 3, reps: 11, min: 8, max: 12, inc: 2.5 }] }]; T.S.sessions = [-17, -10, -3].map((n, i) => ({ id: `s${i}`, tplId: 'a', name: 'A', date: T.addDays(ws, n), end: +new Date(`${T.addDays(ws, n)}T18:00:00`), duration: 2400, results: [R276(P, 60, [[10], [10], [10]])] }));
-  const h = T.VIEWS.home(); expect([!!T.todayGain(T.S.templates[0]), h.includes('data-action="goal-fit"'), /autres? conseils?/.test(h)], [true, true, false]);
+  const h = T.VIEWS.home(); expect([!!T.todayGain(T.S.templates[0]), h.includes('data-k="tipGoal"'), /plus de reps que la dernière fois/.test(h)], [true, true, false]);
   T.S.settings.goalAsk = today; expect([/plus de reps que la dernière fois/.test(T.VIEWS.home()), /fp-coach/.test(T.VIEWS.home())], [true, false], 'avec Stedy+, dit par la séance, sans carte du coach (v0.10.322) :'); T.S.settings.plus = { on: false, trial: T.addDays(today, -60) }; expect(/plus de reps que la dernière fois/.test(T.VIEWS.home()), true, 'sans Stedy+ :');
 });
 test('objectif à sa taille (relecture v0.10.276) : rien pendant un duel, jamais moins que la semaine en cours', () => {
@@ -9494,7 +9494,7 @@ test('anglais (v0.10.287) : « Undo » pour défaire, « Cancel » pour fermer ;
     expect([seen(() => T.toast('x', () => {})), seen(() => T.toast('x', () => {}, 'Oui')), T.tr('Annuler'), T.tr('reste {t}', { t: '13:28' })], [['Undo'], ['Oui'], 'Cancel', '13:28 left']);
     expect(Object.values(T.DICT_EN).filter((v) => /\b(?:set|rep|day)s? less\b|\bShall\b|workout date|You keep up/i.test(v)), []);
     T.S.settings.profile = prof({ sex: 'f' }); T.S.cycle = { on: true, asked: true, mode: 'natural', periods: [{ s: today }], log: {}, undo: { at: Date.now(), k: today, periods: [], flow: 0 } }; const h = T.cycleCard(); expect([/period-undo/.test(h), />Undo</.test(h), />Cancel</.test(h)], [true, true, false], 'règles notées par erreur :');
-    T.S.cycle = { on: false }; T.S.settings.profile = prof(); T.S.weights = [{ date: today, kg: 75 }]; T.S.sessions = ['Squat barre', 'Développé couché barre', 'Soulevé de terre'].map((n, i) => mkSet(day(2 + i), n, 100, 8)); expect((/aria-label="([^"]*):/.exec(T.levelChip()) || [])[1], 'My strength level', 'pas d\'espace avant « : » :');
+    T.S.cycle = { on: false }; T.S.settings.profile = prof(); T.S.weights = [{ date: today, kg: 75 }]; T.S.sessions = ['Squat barre', 'Développé couché barre', 'Soulevé de terre'].map((n, i) => mkSet(day(2 + i), n, 100, 8));
   } finally { T.setLang('fr'); T.S.cycle = { on: false }; }
   box278((b) => { T.openFlow({ title: 'x', keep: true, blocks: [{ l: 'a', s: 1200, k: 'work' }, { l: 'b', s: 60, k: 'work' }], done: () => {} }); T.FL.t0 = Date.now() - 540e3; T.ACTIONS['flow-quit'](); const h = b['#sheet-body'].innerHTML; expect([/flow-go-on/.test(h), /sheet-close/.test(h)], [true, false], 'arrêt d\'un circuit : « Continuer » suffit :'); T.closeFlow(); });
 });
@@ -13878,10 +13878,18 @@ test('séance (relecture v0.10.330) : pendant le repos, « Ça fait mal ? » et 
   T.stopTimer(); T.S.active = null; const st = T.strayTap; expect(['timer-stop', 'rest-small', 'felt-ok', 'rir-quick', 'sess-sets'].map((a) => [st(a, '0', 'set-done|0|||', 200), st(a, '0', 'set-done|0|||', 900)]), Array(5).fill([true, false]));
   expect(['hold-go', 'outcome', 'w-adj', 'set-done'].map((a) => [st(a, '0', 'timer-stop|||', 200, 200), st(a, '0', 'timer-stop|||', 900, 900)]), Array(4).fill([true, false]));
 });
-test('accueil (v0.10.339) : la carte du poids dit tout sur deux lignes ; sans objectif de poids, ni barre ni objectif vide', () => {
-  prog278(); T.S.weights = [{ date: T.dk(), kg: 70 }]; const card = () => T.VIEWS.home().match(/<div class="card weight-card">[^]*?<\/button>/)[0], a = card();
-  expect([/wc-main[^>]*data-tab="progress"/.test(a), /70/.test(a), /undefined|NaN|–/.test(a)], [true, true, false]);
-  T.S.settings.weights = null; const b = card(); expect([/class="bar"/.test(b), /Objectif/.test(b), /undefined|NaN|–/.test(b)], [false, false, false], 'sans objectif :');
+test('accueil (v0.10.346) : le poids dans la carte du jour, « dans les temps » compris ; sans objectif, ni crans ni objectif vide', () => {
+  prog278(); T.S.weights = [{ date: T.dk(), kg: 70 }]; const row = () => T.VIEWS.home().match(/<button class="hd-kg wc-main"[^]*?<\/button>/)[0], a = row();
+  expect([/data-tab="progress"/.test(a), /70/.test(a), /undefined|NaN|–/.test(a)], [true, true, false]);
+  T.S.settings.weights = null; const b = row(); expect([/hd-steps/.test(b), /Objectif/.test(b), /undefined|NaN|–/.test(b)], [false, false, false], 'sans objectif :');
+  T.S.settings.plan = [{ date: T.addDays(T.dk(), -40), kg: 66 }, { date: T.addDays(T.dk(), 40), kg: 74 }]; T.S.weights = [{ date: T.addDays(T.dk(), -40), kg: 66 }, { date: T.dk(), kg: 70 }]; const c = row();
+  expect([/dans les temps/.test(c), /\+4 kg/.test(c), (c.match(/--f:100%/g) || []).length, (c.match(/--f:0%/g) || []).length], [true, true, 4, 4]);
+});
+test('crans du poids (v0.10.346) : un par kilo jusqu\'à 40, plus petits ou plus gros au-delà ; perdre compte pareil, dans le mauvais sens rien ne se remplit', () => {
+  const u = T.S.settings.bwUnit, sum = (L) => Math.round(L.reduce((t, x) => t + x.f * x.w, 0) * 10) / 10, k = (d, g) => { const L = T.kgCuts(d, g); return [L.length, sum(L)]; };
+  try { T.S.settings.bwUnit = 'kg'; expect([k(4.4, 8), k(-12.4, -35), k(-2, 8), k(20, 8), k(1, 2), k(30, 60), k(0, 0), k(1, 5.5)], [[8, 4.4], [35, 12.4], [8, 0], [8, 8], [4, 2], [30, 15], [0, 0], [6, 1]]);
+  for (const g of [0.1, 0.4, 3.9, 7.2, 40, 41, 95, 400]) { const L = T.kgCuts(g, g); if (!L.length || L.length > 41 || L.some((x) => x.f !== 1)) throw new Error(`${g} : ${L.length}`); }
+  expect(T.kgCuts(0.3, 0.3), [{ w: 1, f: 1 }], 'un seul cran, toute la largeur :'); T.S.settings.bwUnit = 'lb'; expect(T.kgCuts(1, 4).length, 9, 'en livres : un par livre'); } finally { T.S.settings.bwUnit = u; }
 });
 
 (async () => {
