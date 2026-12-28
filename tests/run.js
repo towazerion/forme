@@ -13885,6 +13885,10 @@ test('accueil (v0.10.346) : le poids dans la carte du jour, « dans les temps »
   T.S.settings.plan = [{ date: T.addDays(T.dk(), -40), kg: 66 }, { date: T.addDays(T.dk(), 40), kg: 74 }]; T.S.weights = [{ date: T.addDays(T.dk(), -40), kg: 66 }, { date: T.dk(), kg: 70 }]; const c = row();
   expect([/dans les temps/.test(c), /\+4 kg/.test(c), (c.match(/--f:100%/g) || []).length, (c.match(/--f:0%/g) || []).length], [true, true, 4, 4]);
 });
+test('carte de séance (v0.10.348) : « Séance faite » en deux lignes courtes, jamais au-dessus du titre', () => {
+  expect([T.planSub({ k: 'done', next: T.addDays(T.dk(), 1) }), T.planSub({ k: 'done' })], ['Séance faite · prochaine demain', 'Séance du jour faite']);
+  if (/\.jour-top \{[^}]*wrap-reverse/.test(fs.readFileSync(path.join(root, 'styles.css'), 'utf8'))) throw new Error('au-dessus du titre');
+});
 test('crans du poids (v0.10.346) : un par kilo sous 40, un pour 2 kg dès 40 ; perdre compte pareil, dans le mauvais sens rien ne se remplit', () => {
   const u = T.S.settings.bwUnit, sum = (L) => Math.round(L.reduce((t, x) => t + x.f * x.w, 0) * 10) / 10, k = (d, g) => { const L = T.kgCuts(d, g); return [L.length, sum(L)]; };
   try { T.S.settings.bwUnit = 'kg'; expect([k(4.4, 8), k(-12.4, -35), k(-2, 8), k(20, 8), k(1, 2), k(30, 60), k(0, 0), k(1, 5.5)], [[8, 4.4], [35, 12.4], [8, 0], [8, 8], [4, 2], [30, 15], [0, 0], [6, 1]]);

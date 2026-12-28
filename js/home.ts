@@ -150,7 +150,7 @@ VIEWS.home = () => {
       <div class="jour-top"><button class="fold-head" data-action="hero-toggle" aria-expanded="${open}">
         <span class="hero-title ${heroName.length > 13 ? 'long' : ''}">${esc(tr(heroName))}</span>
         <span class="hero-meta">${walk ? tr('Une marche à la place') : cd ? `${cdSub(heroName, cd)} · ${mins} min` : !todayX.length ? tr('Rien qui te convienne aujourd\'hui : prends une autre séance') : tr(pl(todayX.length) ? '{n} exercices · ~{min} min' : '{n} exercice · ~{min} min', { n: todayX.length, min: mins })}<span class="fold-chev">${ic('chevR')}</span></span>
-      </button><span class="sub">${planSub(P)}</span></div>
+      </button><span class="sub">${planSub(P).replace(' · ', '<br>')}</span></div>
       ${walk ? '' : cd ? `<div class="hero-cardio"><span class="cd-ic">${ic(CARDIO[T.act].icon)}</span><span class="grow"><b>${esc(stageTxt(cd.track, cd.stage))}</b>${timelineHTML(trackBlocks(cd.track, cd.stage))}</span></div>`
         : !groups.length ? '' : `<button class="hero-muscles" data-action="goto" data-tab="progress" data-p="muscles" aria-label="${tr('Récupération de tes muscles')}">${groups.map((g) => `<span class="mrec ${recState(rec, g)}">${muscleBadge(g, 30)}</span>`).join('')}</button>`}
       <div class="fold-body" ${open ? '' : 'inert'}><div>

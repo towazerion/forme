@@ -83,7 +83,7 @@ export const dayName = (k, today = dk()) => (k === addDays(today, 1) ? tr('demai
 export function planSub(P: DayPlan | null) {
   if (!P) return tr('Prochaine séance');
   const d = P.next ? dayName(P.next) : '';
-  if (P.k === 'done') return d ? tr('Séance du jour faite · prochaine {d}', { d }) : tr('Séance du jour faite · prochaine');
+  if (P.k === 'done') return d ? tr('Séance faite · prochaine {d}', { d }) : tr('Séance du jour faite');
   if (P.why === 'pause') return tr('Série en pause');
   if (P.k === 'rest') return d ? tr('Repos · séance {d}', { d }) : tr('Repos aujourd\'hui');
   const n = S.sessions.length + 1;   // v0.10.276 : le seul compteur qui ne redescend jamais

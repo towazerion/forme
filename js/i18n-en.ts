@@ -13,7 +13,6 @@ export default {
   'Retour': 'Back',
   // Carte « Prochaine séance »
   'Prochaine séance': 'Next workout',
-  'Séance du jour faite · prochaine': 'Today\'s workout done · next',
   '{n} exercices · ~{min} min': '{n} exercises · ~{min} min',
   'Démarrer': 'Start',
   'Aucune séance dans ton programme.': 'No workouts in your program.',
@@ -1676,6 +1675,8 @@ export default {
   'Ton coach de salle': 'Your gym coach',
   '{n} semaines d\'affilée': '{n} weeks in a row',
   'exercices': 'exercises',
+  // Accueil (0.10.348)
+  'Séance faite · prochaine {d}': 'Workout done · next {d}',
   // Accueil (0.10.346)
   '{n} sem.': '{n} wk',
   'Viser {n} séances par semaine ?': 'Aim for {n} workouts a week?',
@@ -4645,7 +4646,6 @@ export default {
   // mes jours (v0.10.236)
   // séance ou repos, bilan de la semaine (v0.10.236)
   'demain': 'tomorrow',
-  'Séance du jour faite · prochaine {d}': 'Today\'s workout done · next {d}',
   'Repos · séance {d}': 'Rest · workout {d}',
   'Repos aujourd\'hui': 'Rest today',
   'Séance décalée à aujourd\'hui': 'Workout moved to today',
