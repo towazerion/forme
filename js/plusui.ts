@@ -1,19 +1,14 @@
-import { obj3 } from './objets.ts';
-import { $, S, UI, addDays, catalogOf, daysBetween, dk, esc, fmtDate, kg, nextTemplate, norm, repsAt, round2, save, timed, topW, weekStart, DATA_V, once, neckEx } from './core.ts';
+import { $, S, UI, addDays, catalogOf, daysBetween, dk, esc, fmtDate, kg, nextTemplate, norm, repsAt, round2, save, timed, topW, weekStart, once, neckEx } from './core.ts';
 import { careZones, sickOn } from './care.ts';
-import { RECIPES, contentOk } from './content.ts';
 import { dayPlan } from './day.ts';
 import { foodLow } from './foodlog.ts';
-import { SLOT_CODE, slotNow } from './home.ts';
-import { getLang, nf, pl, tr } from './i18n.ts';
+import { nf, pl, tr } from './i18n.ts';
 import { mamaAdjust, mamaHold, mamaQuiet } from './mama.ts';
-import { lfIdeas, lfNow, wmLive } from './menu.ts';
 import { inSess } from './pace.ts';
 import { periodAt } from './period.ts';
 import { COMPOUND, isMinor, profileOf } from './plan.ts';
 import { FREE_MAX, madeN, roomPass, TRIAL_DAYS, coachDid, freeTry, openPlus, paid, plusOn, plusQuiet, trialLeft, waits } from './plus.ts';
 import type { PlusKey } from './plus.ts';
-import { recOf } from './recipes.ts';
 import { render } from './render.ts';
 import { coachNext, cutOf, dayEase, doneLast, lastFor, loadTxt, todayLoad, upLoad } from './session.ts';
 import { spendState, spendView } from './spend.ts';
@@ -253,28 +248,17 @@ export function weekCoach(res: any[]) {
 /** La courbe s'arrête à trois mois : à gauche, la place du reste, vide et nommée. Jamais de flou sur les données de la personne. */
 export const curveBox = (canvas: string, cut: boolean, name = '') => (!cut || plusCalm() ? canvas : `<div class="crv-box"><button class="crv-past" data-action="crv-all" data-name="${esc(name)}">${ic('lock')}<b>${tr('Depuis le début, avec Stedy+')}</b><small>${tr('Tes données sont gardées.')}</small></button>${canvas}</div>`);
 
-/* ---------- Nutrition : une rangée, sous le bloc du jour ---------- */
-let idea = { k: '', v: '' };
-/** La première idée de « Que manger maintenant », la même qu'à l'ouverture. Refaite seulement quand la journée change. */
-function ideaNow() {
-  if (!contentOk) return '';
-  const s = new Date().getHours() < 4 ? 'Collation' : slotNow(dk()), st = S.settings, k = [dk(), s, DATA_V, st.kcal, st.diet, st.avoid, getLang(), RECIPES.length, plusOn()].join('|');   // DATA_V : un repas, un sport, une recette, les protéines : toute donnée enregistrée
-  if (idea.k !== k) idea = { k, v: lfNow(s).mode === 'light' ? tr('Ta journée est bien remplie') : lfIdeas(s)[0]?.name || '' };
-  return idea.v;
-}
-/** Le repas du menu qui vient. */
-const menuNow = () => { const e = contentOk && wmLive() ? S.menu?.d?.[dk()]?.[SLOT_CODE[slotNow(dk())]] : null, r = e && recOf(e[0]); return r ? (r.mine ? r.name : tr(r.name)) : ''; };
+/* ---------- Nutrition : une ligne sous les repas, sa suite dans « Que manger maintenant » ---------- */
 function spendNow(on: boolean) {
   const { st: s, open, gift } = spendView(); if (s.k === 'block') return null;
   return s.k === 'ready' ? (open && gift !== 'new' ? `${nf(Math.round(s.r!.e / 50) * 50)} kcal` : tr('Ton résultat est prêt')) : on && s.need?.at && s.need.at > dk() ? N(daysBetween(dk(), s.need.at), 'Prête dans {n} jour', 'Prête dans {n} jours') : tr('Avec tes repas et ta balance');
 }
-export function foodRow(day: string) {
-  if (day !== dk()) return '';   // un autre jour : les mêmes portes, en tête des recettes (foodDoors)
-  const on = plusOn(), calm = !on && plusCalm(), sp = calm && spendState().k !== 'block' ? tr('Avec tes repas et ta balance') : spendNow(on), meal = on ? ideaNow() : '', menu = menuNow();   // un menu déjà fait se lit et se rouvre toujours
-  // d : le contenu du jour (Stedy+), ou ce que la fonction fait ; v0.10.349 : trois objets, une rangée
-  const L: [string, string, string, string, boolean][] = [['lf-open', 'cloche', 'Que manger ?', meal || tr('Avec ce qu\'il te reste'), !!meal], ['wm-open', 'menu', 'Menu', menu || tr('Et les courses'), on && !!menu], ...(sp ? [['sp-open', 'flamme', 'Ta dépense', sp, on && /\d/.test(sp)] as [string, string, string, string, boolean]] : [])];
-  return `<div class="card fp-food ${on ? 'on' : 'shut'}${calm ? ' calm' : ''}"><div class="fc-head"><h2>${tr('Pour manger juste')}</h2>${plusTag()}</div>
-    <div class="fp-three n${L.length}">${L.map(([a, o, t, d, live]) => `<button class="${live ? 'live' : ''}" data-action="${a}">${obj3(o)}<b>${tr(t)}</b><small>${esc(d)}</small></button>`).join('')}</div></div>`;
+/** v0.10.350 : une ligne, comme les autres (le bloc à trois objets en faisait trop). Un autre jour : les mêmes portes, en tête des recettes (foodDoors). */
+export const foodRow = (day: string) => (day !== dk() ? '' : `<button class="cp-lk fp-food" data-action="lf-open">${ic('bulb')}<b>${tr('Que manger ?')}</b>${plusTag()}${ic('chevR', 'chev')}</button>`);
+/** En bas de « Que manger maintenant » : la dépense réelle. */
+export function spendLink() {
+  const on = plusOn(), t = !on && plusCalm() && spendState().k !== 'block' ? tr('Avec tes repas et ta balance') : spendNow(on);
+  return t ? `<button class="snack-btn" data-action="sp-open">${ic('progress')}<span class="grow">${tr('Ta dépense')}<br><small class="muted">${esc(t)}</small></span>${ic('chevR', 'chev')}</button>` : '';
 }
 
 /** Un autre jour qu'aujourd'hui, la rangée n'est pas sous le journal : ses deux portes sont en tête des recettes. */

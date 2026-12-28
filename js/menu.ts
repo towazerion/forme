@@ -1,11 +1,12 @@
-import { plusTag } from './plusui.ts';
+import { plusTag, spendLink } from './plusui.ts';
 import { sickOn } from './care.ts';
 import { $, S, UI, actKcalOf, addDays, dk, esc, fday, fmtDate, fold, foodStatus, fromKey, kcalBaseAt, kcalGoalOf, kcalOf, mealsOf, norm, protOf, round1, save, weightStatus } from './core.ts';
 import { RECIPES, contentOk, loadContent, withContent } from './content.ts';
 import { cycleRedFlag } from './cycle.ts';
 import { foodLow, mealSets, trayAdd, trayStart } from './foodlog.ts';
-import { foodObj, foodTile } from './foodobj.ts';
-import { obj3, placeObjets } from './objets.ts';
+import { foodTile } from './foodobj.ts';
+import { plateHTML } from './plate.ts';
+import { placeObjets } from './objets.ts';
 import { BASE } from './foods.ts';
 import { AVOID, DIETS, DIET_TAGS, FOODS, SLOTS, SLOT_CODE, SNACKS, eats, mealListHTML, recentMeals, slotNow } from './home.ts';
 import { nf, own, pl, tr } from './i18n.ts';
@@ -14,7 +15,7 @@ import { merge3 } from './merge.ts';
 import { addMeals, fmtQ, openMealSheet, openPortion } from './nutrition.ts';
 import { GOALS, advisedNutrition, isMinor, kcalFloor, noDeficit, profileOf } from './plan.ts';
 import { plusAsk, plusOn } from './plus.ts';
-import { forme, mineRecs, openShop, perPortion, recOf, recOpen, recPreg, shopMove, type Rec } from './recipes.ts';
+import { forme, mineRecs, openShop, perPortion, recOf, recOpen, recPlate, recPreg, shopMove, type Rec } from './recipes.ts';
 import { render } from './render.ts';
 import { buzz, closeSheet, ic, showSheet, srSay, toast } from './ui.ts';
 /* Stedy · menu.ts (v0.10.311) : deux fonctions de repas de Stedy+.
@@ -148,8 +149,12 @@ export function wmFits(r: Rec): boolean {
   return !(pregInfo() && recPreg(r).some((s) => /^(Pas de|Remplace|Jambon|Thon|Œufs)/.test(s)));
 }
 /** Un aliment ou un plat noté par la personne : convient-il ? Le café d'un repas type passe ; seul, il n'est pas une idée (NEVER). */
-const foodFits = (name: string) => { const t = wmTags(name); return !ALCOHOL.test(fold(name)) && (t == null ? !strict() : eats(t)) && okNames([name]) && !(vegan() && !!t?.includes('h')); };
+export const foodFits = (name: string) => { const t = wmTags(name); return !ALCOHOL.test(fold(name)) && (t == null ? !strict() : eats(t)) && okNames([name]) && !(vegan() && !!t?.includes('h')); };
 
+/** v0.10.350 · Refaire son propre repas : un aliment que l'app ne connaît pas passe, le reste suit la même règle que les idées. */
+export const againFits = (name: string) => (wmTags(name) == null && !PREG_CARE.test(name) ? okNames([name]) : foodFits(name) && !(pregInfo() && PREG_CARE.test(name)));
+/** Enceinte : bon seulement sous condition (crevettes à cuire soi-même, lait pasteurisé), donc jamais proposé sans explication. */
+export const PREG_CARE = /^(Crevettes|Feta|Mozzarella|Camembert|Fromage de chèvre|Fromage râpé)/;
 /** Enceinte : ce qu'il faut savoir d'un aliment noté tel quel (fromage au lait pasteurisé, bœuf bien cuit), comme sur une recette. */
 const foodNote = (names: string[]) => (pregInfo() ? recPreg({ id: '', name: '', n: 1, steps: [], ing: names.map((n) => [n]) }).map((x) => tr(x)).join(' ') : '');
 
@@ -266,22 +271,24 @@ function lfHead(slot: string) {
 const lfSub = (x: Idea) => nb(`${x.t === 'rec' && x.q !== 1 ? `${qTxt(x.q)} · ` : ''}${nf(x.k)} kcal${x.p ? ` · ${tr('{n} g prot.', { n: x.p })}` : ''}`);
 /** Ouvre la fiche : la recette, ou la quantité d'un aliment. Un repas type n'a pas de fiche. */
 const lfSee = (x: Idea, i: number) => (x.t === 'rec' ? `data-action="rc-view" data-id="${esc(x.id)}" data-q="${x.q}"` : x.t === 'food' ? `data-action="lf-see" data-i="${i}"` : `data-action="lf-add" data-i="${i}"`);
+/** L'image d'une idée : l'assiette de la recette ou du repas gardé, ou l'aliment. */
+const ideaPic = (x: Idea) => { const r = x.t === 'rec' ? recOf(x.id) : null; return r ? recPlate(r) : plateHTML(x.items?.length ? x.items.map((i: any) => ({ n: i.name, g: i.g, q: i.q })) : [{ n: x.name }], '', true); };
 function lfHTML() {
   const { slot, list, more } = LF(), [a, ...rest] = list, on = plusOn();
   if (!a) return `<p class="empty">${tr('Rien trouvé pour ton régime. Regarde les recettes, ou ajoute la tienne.')}</p><button class="tinted block" data-action="rc-open">${tr('Voir les recettes')}</button>`;
   return `<div class="chips lf-slots" role="group" aria-label="${tr('Moment')}">${SLOTS.map((s) => `<button class="chip ${s === slot ? 'on' : ''}" aria-pressed="${s === slot}" data-action="lf-slot" data-s="${s}">${tr(s)}</button>`).join('')}</div>
     ${lfHead(slot)}
-    <div class="card soft lf-top">${obj3(foodObj(a.name, slot))}<span class="lf-why">${ic(a.t === 'rec' ? 'check' : 'history')}<span>${esc(nb(a.why))}</span></span><b class="lf-name">${esc(a.name)}</b>
+    <div class="card soft lf-top">${ideaPic(a)}<span class="lf-why">${ic(a.t === 'rec' ? 'check' : 'history')}<span>${esc(nb(a.why))}</span></span><b class="lf-name">${esc(a.name)}</b>
       <span class="small muted">${a.t === 'set' ? `${esc(a.items.map((i) => tr(i.name)).join(' + '))}<br>` : ''}${a.t === 'rec' ? `${qTxt(a.q)}${a.min ? ` · ${a.min} min` : ''} · ` : ''}${tr('{n} g de protéines', { n: a.p })}</span>
       ${a.note ? `<span class="small lf-note">${ic('heart')}<span>${esc(a.note)}</span></span>` : ''}
       <button class="primary block" data-action="lf-add" data-i="0">${tr('Ajouter · {k} kcal', { k: nf(a.k) })}</button>
       ${a.t === 'rec' ? `<button class="plain block" ${lfSee(a, 0)}>${tr('Voir la recette')}</button>` : ''}</div>
     <div class="section-label lf-lbl">${tr('Autres idées')}${plusTag()}</div>
-    ${rest.map((x, i) => (on ? `<div class="food-split"><button class="food-row" ${lfSee(x, i + 1)}>${obj3(foodObj(x.name, slot))}<span class="grow"><b>${esc(x.name)}</b><br><span class="small muted">${lfSub(x)}</span><br><span class="small lf-r">${esc(x.why)}</span>${x.note && x.t !== 'rec' ? `<br><span class="small muted">${esc(x.note)}</span>` : ''}</span></button><button class="icon food-plus" data-action="lf-add" data-i="${i + 1}" aria-label="${esc(tr('Ajouter {x}', { x: x.name }))}">${ic('plus')}</button></div>`
+    ${rest.map((x, i) => (on ? `<div class="food-split"><button class="food-row" ${lfSee(x, i + 1)}>${ideaPic(x)}<span class="grow"><b>${esc(x.name)}</b><br><span class="small muted">${lfSub(x)}</span><br><span class="small lf-r">${esc(x.why)}</span>${x.note && x.t !== 'rec' ? `<br><span class="small muted">${esc(x.note)}</span>` : ''}</span></button><button class="icon food-plus" data-action="lf-add" data-i="${i + 1}" aria-label="${esc(tr('Ajouter {x}', { x: x.name }))}">${ic('plus')}</button></div>`
       : `<button class="food-row" data-action="lf-more"><span class="grow"><b>${esc(x.name)}</b></span>${ic('chevR', 'chev')}</button>`)).join('')}
     ${(S.settings.avoid || []).length ? `<p class="small muted wm-lbl">${tr('Vérifie toujours l\'étiquette : un plat peut contenir des traces.')}</p>` : ''}
     ${on && more ? `<button class="tinted block with-ic lf-again" data-action="lf-again">${ic('swap')}${tr('D\'autres idées')}</button>` : ''}
-    <button class="snack-btn" data-action="wm-open">${ic('calendar')}<span class="grow">${tr('Menu de la semaine')}</span>${ic('chevR', 'chev')}</button>`;
+    <button class="snack-btn" data-action="wm-open">${ic('calendar')}<span class="grow">${tr('Menu de la semaine')}</span>${ic('chevR', 'chev')}</button>${spendLink()}`;
 }
 export function openLeft(slot = '', n = 0) {
   if (!contentOk) return withContent(() => openLeft(slot, n));
@@ -305,14 +312,14 @@ export const lfTabOn = () => (UI.tray?.day || fday()) === dk();
 /** Le repas prévu au menu, s'il n'est pas déjà mangé. */
 export function wmTileHTML(slot: string) {
   if (!lfTabOn()) return ''; const c = SLOT_CODE[slot], e = contentOk ? S.menu?.d?.[dk()]?.[c] : null, r = e && recOf(e[0]), v = r && perPortion(r); if (!r || !wmFits(r) || eatenToday(r)) return '';
-  return foodTile({ name: esc(nameOf(r)), sub: nb(`${tr('Au menu')} · ${qTxt(e[1])} · ${nf(Math.round(v.k * e[1]))} kcal`), obj: foodObj(r.name, slot), tap: `data-action="wm-tray" data-s="${c}"`, plus: `data-action="wm-tray" data-s="${c}" aria-label="${esc(tr('Ajouter {x}', { x: nameOf(r) }))}"`, mark: nameOf(r) });
+  return foodTile({ name: esc(nameOf(r)), sub: nb(`${tr('Au menu')} · ${qTxt(e[1])} · ${nf(Math.round(v.k * e[1]))} kcal`), pic: recPlate(r), tap: `data-action="wm-tray" data-s="${c}"`, plus: `data-action="wm-tray" data-s="${c}" aria-label="${esc(tr('Ajouter {x}', { x: nameOf(r) }))}"`, mark: nameOf(r) });
 }
 /** Les mêmes idées que « Que manger maintenant ? », en tuiles : la première est pour tous, les autres avec Stedy+. */
 export function lfTilesHTML(slot: string, n = 0) {
   if (!contentOk) { loadContent().then(() => { const l = $('#meal-list'); if (l && UI.mealTab === 'idea') { l.innerHTML = mealListHTML($('#meal-q')?.value || ''); placeObjets(); } }).catch(() => {}); return `<p class="empty">${tr('Chargement…')}</p>`; }
   if (n || LF()?.slot !== slot || LF().day !== dk() || !UI.lfTab) lfMake(slot, n); UI.lfTab = true;
   const { list, more } = LF(), on = plusOn(), m = lfNow(slot).mode; if (!list.length) return `<p class="empty">${tr('Rien trouvé pour ton régime. Regarde les recettes, ou ajoute la tienne.')}</p>`;
-  return `${['sick', 'light', 'full'].includes(m) ? lfHead(slot) : ''}${list.map((x, i) => `${i ? i === 1 ? `</div><div class="section-label lf-lbl">${tr('Autres idées')}${plusTag()}</div><div class="tiles nu-tiles">` : '' : '<div class="tiles nu-tiles">'}${foodTile({ name: esc(x.name), sub: i && !on ? '' : lfSub(x), obj: foodObj(x.name, slot), wide: !i, lock: !!i && !on, mark: x.name, tap: i && !on ? `data-action="lf-tray" data-i="${i}"` : x.t === 'set' ? `data-action="lf-tray" data-i="${i}"` : lfSee(x, i), plus: `data-action="lf-tray" data-i="${i}" aria-label="${esc(tr('Ajouter {x}', { x: x.name }))}"`, extra: x.note && (on || !i) ? `<small class="lf-note">${ic('heart')}<span>${esc(x.note)}</span></small>` : '' })}`).join('')}</div>
+  return `${['sick', 'light', 'full'].includes(m) ? lfHead(slot) : ''}${list.map((x, i) => `${i ? i === 1 ? `</div><div class="section-label lf-lbl">${tr('Autres idées')}${plusTag()}</div><div class="tiles nu-tiles">` : '' : '<div class="tiles nu-tiles">'}${foodTile({ name: esc(x.name), sub: i && !on ? '' : lfSub(x), pic: ideaPic(x), wide: !i, lock: !!i && !on, mark: x.name, tap: i && !on ? `data-action="lf-tray" data-i="${i}"` : x.t === 'set' ? `data-action="lf-tray" data-i="${i}"` : lfSee(x, i), plus: `data-action="lf-tray" data-i="${i}" aria-label="${esc(tr('Ajouter {x}', { x: x.name }))}"`, extra: x.note && (on || !i) ? `<small class="lf-note">${ic('heart')}<span>${esc(x.note)}</span></small>` : '' })}`).join('')}</div>
     ${(S.settings.avoid || []).length ? `<p class="small muted wm-lbl">${tr('Vérifie toujours l\'étiquette : un plat peut contenir des traces.')}</p>` : ''}
     ${on && more ? `<button class="tinted block with-ic lf-again" data-action="lf-again" data-t="1">${ic('swap')}${tr('D\'autres idées')}</button>` : ''}`;
 }

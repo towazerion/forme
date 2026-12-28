@@ -1,7 +1,7 @@
 import { plusDot } from './plusui.ts';
-import { foodObj } from './foodobj.ts';
+import { foodPic, picOf } from './plate.ts';
+import { FAMILIES, cruOf, pieceOf, setShown, shownGrams, sizesHTML, stageHTML } from './compose.ts';
 import { lfTabOn } from './menu.ts';
-import { obj3 } from './objets.ts';
 import { customHTML, eveHTML, keepScan, openKnown, scanLinks, scanOf, trayHTML } from './foodlog.ts';
 import { nf, pl, tr } from './i18n.ts';
 import { cloudPushScores, cloudPushSummary, cloudUser } from './cloud.ts';
@@ -176,13 +176,14 @@ export const mealTitle = (slot: string) => `<button class="nu-when" data-action=
 export function openMealSheet() {
   stopScan();
   const slot = (UI.mealSlot ||= slotNow()), T = $('#sheet-title'), chip = (on, a, t, s = '') => `<button class="chip ${on ? 'on' : ''}" ${on == null ? '' : `aria-pressed="${on}" `}data-action="${a}"${s}>${t}</button>`;
-  T.textContent = tr('Ajouter un repas'); T.innerHTML = mealTitle(slot);   // v0.10.349 : le titre est le moment ; le toucher le change (saisie.ts › titleNow : la feuille reste la même)
+  UI.cpAll = null; T.textContent = tr('Ajouter un repas'); T.innerHTML = mealTitle(slot);   // v0.10.349 : le titre est le moment ; le toucher le change (saisie.ts › titleNow : la feuille reste la même)
   $('#sheet-body').innerHTML = `
     <div class="chips nu-slots" id="meal-slots" role="group" aria-label="${tr('Moment')}" hidden>${SLOTS.map((s) => chip(s === slot, 'meal-slot', tr(s), ` data-s="${s}"`)).join('')}</div>
     <div id="meal-eve">${eveHTML()}</div>
+    <div id="cp-top">${stageHTML()}</div>
     <div class="row nowrap nu-find"><input id="meal-q" enterkeyhint="search" aria-label="${tr('Rechercher un aliment')}" class="grow" type="search" placeholder="${tr(plusOn() ? 'Poulet, 200 g de riz…' : 'Poulet ou 200 g de riz…')}" autocomplete="off">
       <button class="icon scan-btn" data-action="scan" aria-label="${tr('Scanner un code-barres')}">${ic('barcode')}</button></div>
-    <div class="nu-tabs">${chip(UI.mealTab !== 'idea', 'meal-tab', tr('Habitudes'), ' data-v=""')}${lfTabOn() ? chip(UI.mealTab === 'idea', 'meal-tab', `${tr('Idées')}${plusDot()}`, ' data-v="idea"') : ''}${chip(null, 'rc-open', tr('Recettes'))}${chip(null, 'meal-custom-open', tr('Repas perso'))}</div>
+    <div class="nu-tabs">${chip(!UI.mealTab, 'meal-tab', tr('Habitudes'), ' data-v=""')}${FAMILIES.map(([k, t]) => chip(UI.mealTab === k, 'meal-tab', tr(t), ` data-v="${k}"`)).join('')}${lfTabOn() ? chip(UI.mealTab === 'idea', 'meal-tab', `${tr('Idées')}${plusDot()}`, ' data-v="idea"') : ''}${chip(null, 'rc-open', tr('Recettes'))}${chip(null, 'meal-custom-open', tr('J\'ai l\'étiquette'))}</div>
     <div class="meal-wrap"><div id="meal-tray" class="meal-tray" role="status" ${trayHTML() ? '' : 'hidden'}>${trayHTML()}</div>
     <div id="meal-list" class="food-list meals">${mealListHTML()}</div></div>`;
   showSheet();
@@ -236,40 +237,43 @@ export const macroLine = ({ pr, cc, ff }) => (cc == null ? tr('{n} g de protéin
   : `<span class="mac"><i class="mdot p"></i>${tr('{n} g prot.', { n: pr })}</span> <span class="mac"><i class="mdot c"></i>${tr('{n} g gluc.', { n: cc })}</span> <span class="mac"><i class="mdot f"></i>${tr('{n} g lip.', { n: ff })}</span>`);
 export function portionHTML() {
   const P = UI.portion, N = portionNums(), { kc } = N, u = P.unit || 'g', byG = P.mode === 'g' && P.g;
-  const per100 = P.g ? Math.round((P.kcal / P.g) * 100) : 0;
+  const Z = sizesHTML(P), pc = pieceOf(P.name) === P.g && P.g > 0, per100 = P.g ? Math.round((P.kcal / P.g) * 100) : 0;
   // repères rapides : en grammes, des quantités rondes autour d'une portion
   const gChips = P.g ? [...new Set<any>([0.5, 1, 1.5, 2].map((f) => Math.max(5, Math.round((P.g * f) / (P.g >= 100 ? 50 : 10)) * (P.g >= 100 ? 50 : 10))))] : [];
   return `<div class="portion">
     <div class="portion-name">${esc(tr(P.name))}</div>
     <div class="portion-val"><b id="pv-k">${kc}</b><small>kcal</small><span id="pv-p">${P.pu && N.cc == null ? tr('protéines inconnues') : macroLine(N)}</span></div>
-    ${P.g ? `<div class="seg mini portion-mode" role="group" aria-label="${tr('Quantité')}">
+    ${Z}
+    ${P.g && !Z ? `<div class="seg mini portion-mode" role="group" aria-label="${tr('Quantité')}">
       <button class="${byG ? '' : 'on'}" data-action="portion-mode" data-m="q">${tr('Portions')}</button>
       <button class="${byG ? 'on' : ''}" data-action="portion-mode" data-m="g">${tr(u === 'ml' ? 'Millilitres' : 'Grammes')}</button></div>` : ''}
     ${byG ? `
     <div class="stepper-row">
       <button class="step-btn" data-action="portion-g" data-d="-10" aria-label="${tr('Moins 10')}">${ic('minus')}</button>
-      <label class="portion-q grams"><input id="portion-g" type="number" inputmode="numeric" min="1" max="3000" value="${portionGrams(P)}" aria-label="${tr('Quantité en {u}', { u })}"><small>${u} · ${tr('touche pour taper')}</small></label>
+      <label class="portion-q grams"><input id="portion-g" type="number" inputmode="numeric" min="1" max="3000" value="${shownGrams(P)}" aria-label="${tr('Quantité en {u}', { u })}"><small>${u}${P.cru && cruOf(P) ? ` ${tr('cru')}` : ''} · ${tr('touche pour taper')}</small></label>
       <button class="step-btn" data-action="portion-g" data-d="10" aria-label="${tr('Plus 10')}">${ic('plus')}</button>
     </div>
-    <div class="chips center">${gChips.map((g) => `<button class="chip ${portionGrams(P) === g ? 'on' : ''}" data-action="portion-gset" data-g="${g}">${g} ${u}</button>`).join('')}</div>
+    <div class="chips center"${Z ? ' hidden' : ''}>${gChips.map((g) => `<button class="chip ${portionGrams(P) === g ? 'on' : ''}" data-action="portion-gset" data-g="${g}">${g} ${u}</button>`).join('')}</div>
     <p class="small muted center" style="margin-top:8px">100 ${u} = ${per100} kcal</p>` : `
     <div class="stepper-row">
       <button class="step-btn" data-action="portion-step" data-d="-0.5" aria-label="${tr('Moins')}">${ic('minus')}</button>
-      <div class="portion-q"><b>${fmtQ(P.q)}</b><small>${tr(P.q > 1 ? 'portions' : 'portion')}${P.g ? ` · ${portionGrams(P)} ${u}` : ''}</small></div>
+      <div class="portion-q"><b>${fmtQ(P.q)}</b><small>${pc ? tr(P.q > 1 ? 'pièces' : 'pièce') : tr(P.q > 1 ? 'portions' : 'portion')}${P.g ? ` · ${portionGrams(P)} ${u}` : ''}</small></div>
       <button class="step-btn" data-action="portion-step" data-d="0.5" aria-label="${tr('Plus')}">${ic('plus')}</button>
     </div>
-    <div class="chips center">${[0.5, 1, 1.5, 2, 3].map((q) => `<button class="chip ${P.q === q ? 'on' : ''}" data-action="portion-q" data-q="${q}">${fmtQ(q)}</button>`).join('')}</div>
-    <p class="small muted center" style="margin-top:8px">${tr('1 portion')} = ${P.g ? `${P.g} ${u} · ` : ''}${P.kcal} kcal</p>`}
+    <div class="chips center"${Z ? ' hidden' : ''}>${[0.5, 1, 1.5, 2, 3].map((q) => `<button class="chip ${P.q === q ? 'on' : ''}" data-action="portion-q" data-q="${q}">${fmtQ(q)}</button>`).join('')}</div>
+    <p class="small muted center" style="margin-top:8px">${tr('1 portion')} = ${P.g ? `${P.g} ${u} · ` : ''}${P.kcal} kcal</p>`}${Z ? `<button class="linkish cp-by" data-action="portion-mode" data-m="${byG ? 'q' : 'g'}">${tr(byG ? 'Compter en portions' : 'Régler en grammes')}</button>` : ''}
     ${P.id ? `<div class="portion-slots"><span class="small muted">${tr('Moment')}</span><div class="chips">${SLOTS.map((s) => `<button class="chip ${(P.slot || '') === s ? 'on' : ''}" data-action="portion-slot" data-s="${s}">${tr(s)}</button>`).join('')}</div></div>` : ''}
     ${scanLinks(P)}
     <button class="primary block big" data-action="portion-ok" style="margin-top:10px">${P.id ? tr('Enregistrer') : tr('Ajouter · {k} kcal', { k: kc })}</button>
-    ${P.id ? `<button class="plain block danger-text" data-action="portion-del" style="margin-top:6px">${tr('Supprimer ce repas')}</button>` : !UI.tray ? '' : `<button class="plain block" data-action="meal-back" style="margin-top:6px">${tr('Retour à la liste')}</button>`}
+    ${P.id ? `<button class="plain block danger-text" data-action="portion-del" style="margin-top:6px">${tr(UI.tray ? 'Retirer' : 'Supprimer ce repas')}</button>` : ''}
+    ${!UI.tray ? '' : `<button class="plain block" data-action="meal-back" style="margin-top:6px">${tr('Retour à la liste')}</button>`}
   </div>`;
 }
 export function openPortion(P) {
   stopScan();
   UI.portion = { q: 1, day: UI.tray?.day || fday(), ...P };   // v0.10.146 : le jour affiché à l'ouverture (ajout validé après minuit)
   if (!UI.portion.g) UI.portion.mode = 'q';
+  else if (pieceOf(P.name) === P.g && Number.isInteger((UI.portion.q || 1) * 2)) UI.portion.mode = 'q';   // v0.10.350 : des œufs, une banane : ça se compte
   else if (!UI.portion.mode) UI.portion.mode = 'g'; // un aliment qui se pèse : en grammes d'abord
   $('#sheet-title').textContent = tr(P.id ? 'Modifier la quantité' : 'Quelle quantité ?');
   $('#sheet-body').innerHTML = portionHTML();
@@ -279,7 +283,7 @@ export const refreshPortion = () => { $('#sheet-body').innerHTML = portionHTML()
 /** Pendant la saisie au clavier : on met à jour les chiffres sans redessiner (le clavier reste ouvert). */
 export function typePortionGrams(v) {
   const P = UI.portion, g = Math.min(3000, Math.max(0, num(v) || 0));
-  P.q = g / P.g;
+  P.typed = true; setShown(P, g);
   const N = portionNums(), { kc } = N;
   $('#pv-k').textContent = kc; $('#pv-p').innerHTML = P.pu && N.cc == null ? tr('protéines inconnues') : macroLine(N);
   const ok = $('[data-action="portion-ok"]'); if (ok && !P.id) ok.textContent = tr('Ajouter · {k} kcal', { k: kc });
@@ -378,7 +382,7 @@ export function snacksCard(v) {
   const pick = [...Array(4)].map((_, i) => list[(seed * 3 + i) % L]).filter((x, i, a) => x && a.indexOf(x) === i);
   return `<div class="snacks">
     <p class="small muted center" style="margin:4px 0 6px">${tr(need ? 'Une de ces collations avant de dormir suffit souvent.' : 'Des collations faciles, qui calent peu. Elles changent chaque jour.')}</p>
-    ${pick.map((s) => `<div class="list-item snack">${obj3(foodObj(s.n, 'Collation'))}<span class="grow"><b>${esc(tr(s.n))}</b><br><span class="small muted">${esc(tr(s.d))}</span></span>
+    ${pick.map((s) => `<div class="list-item snack">${foodPic(picOf(s.n), 'class="cp-ri"')}<span class="grow"><b>${esc(tr(s.n))}</b><br><span class="small muted">${esc(tr(s.d))}</span></span>
       <span class="snack-kcal"><b>${s.kcal}</b><small>kcal</small><small>${tr('{n} g prot.', { n: s.p })}</small></span>
       <button class="icon add-snack" data-action="meal-pick" data-name="${esc(s.n)}" data-kcal="${s.kcal}" data-p="${s.p}" data-c="${s.c}" data-f="${s.f}" aria-label="${tr('Ajouter {x}', { x: esc(tr(s.n)) })}">${ic('plus')}</button></div>`).join('')}
   </div>`;

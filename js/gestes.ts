@@ -29,7 +29,7 @@ export function inHScroll(el) {
   return false;
 }
 /** v0.10.312 · Les rangées qui défilent en largeur (toutes celles de styles.css : un test le vérifie). */
-export const ROWS = '.nu-tabs, .ex-filt, .cy-foods, .am-fs, .pub-chips, .pub-people, .medals, .by-track, .pc-strip';
+export const ROWS = '.nu-tabs, .cp-l, .cp-rl, .ex-filt, .cy-foods, .am-fs, .pub-chips, .pub-people, .medals, .by-track, .pc-strip';
 /** Déjà au bout du côté où va le doigt ? (dx > 0 : vers la droite, donc au début.) */
 export const atRowEnd = (n, dx: number) => !!n && (dx > 0 ? n.scrollLeft <= 0 : n.scrollLeft >= n.scrollWidth - n.clientWidth - 1);
 /** Où mène un balayage (dir 1 : vers la gauche, donc la suite). Une barre de parties à l'écran (Progrès, Amis) passe d'abord d'une partie à l'autre ;

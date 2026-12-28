@@ -12,7 +12,8 @@ import { ACTIONS_3D, slot3d } from './demo3d.ts';
 import { ACTIONS_SHEET, shutsSheet } from './sessheet.ts';
 import { enterNext, keepTyping, sheetBack } from './saisie.ts';
 import { ACTIONS_PACE, backToEx, inSess, quitExtra, dropSession, markPace, toOpenEx } from './pace.ts';
-import { ACTIONS_FOODLOG, keepScan, readCustom, scanOf, trayAdd, trayStart } from './foodlog.ts';
+import { ACTIONS_COMPOSE, setShown, shownGrams, stageDraw } from './compose.ts';
+import { ACTIONS_FOODLOG, keepScan, readCustom, scanOf, trayAdd, trayDraw, trayStart } from './foodlog.ts';
 import { ACTIONS_DAY, askAdapt, remindSet, remindTime } from './day.ts';
 import { merge3 } from './merge.ts';
 import { ACTIONS_STEPS, stepInput, stepsAsk } from './steps.ts';
@@ -36,7 +37,7 @@ import { ambient, mountLumi } from './fx.ts';
 import { SLOTS, foundTxt, lumi, mealListHTML, slotNow } from './home.ts';
 import { keepOldRank, levelKeep, oldRankBadge, onlineLevel } from './level.ts';
 import { ACTIONS_MAMA, mamaChange, mamaFlag, mamaEnter, mamaBoot, mamaFresh, mamaHold, mamaLeave, mamaSetDate, postOf, pregOf, mamaAlertHero, mamaRestHero, mamaNoGoal, mamaSoft, setNursing } from './mama.ts';
-import { actKcal, addMeal, addMeals, lookupBarcode, openActivity, openCustomMeal, openMealSheet, openPortion, openScanner, openSnacks, mealTitle, portionGrams, refreshActDay, refreshActivity, refreshPortion, saveActivity, typePortionGrams, portionNums } from './nutrition.ts';
+import { actKcal, addMeal, addMeals, lookupBarcode, openActivity, openCustomMeal, openMealSheet, openPortion, openScanner, openSnacks, mealTitle, refreshActDay, refreshActivity, refreshPortion, saveActivity, typePortionGrams, portionNums } from './nutrition.ts';
 import { ACTIONS_PERIOD } from './period.ts';
 import { swapRank, DAILY, EQUIPS, GOALS, LEVELS, advisedNutrition, applyPlan, cueOf, kcalWhy, nutritionFor, profileOf, recompChoiceHTML, setBands, setEquip, tplMinutes, weightGoalFor, noteOf, minHealthyKg, kcalFloor, myOwn } from './plan.ts';
 import { ACTIONS_OBPLAN, floorTxt, goalFloor, goalMonths, goalReset, mineConvert, mineHTML, mineOk, minePick, mineRead, mineTemplates, obExRows, obSteps, obTemplates, readTarget } from './obplan.ts';
@@ -550,7 +551,7 @@ function delMeal(k, id) {
   const list = mealsOf(k), i = list.findIndex((m) => m.id === id); if (i < 0) return;
   const gone = list[i];
   S.meals[k] = list.filter((m) => m.id !== id); save(); render();
-  toast(tr('Repas supprimé'), () => { const now = mealsOf(k); if (now.some((m) => m.id === id)) return; now.splice(Math.min(i, now.length), 0, gone); S.meals[k] = now; save(); render(); });
+  toast(tr('Repas supprimé'), () => { const now = mealsOf(k); if (now.some((m) => m.id === id)) return; now.splice(Math.min(i, now.length), 0, gone); S.meals[k] = now; save(); render(); if (UI.tray) trayDraw(); });
 }
 /** v0.10.117 · enchaînements (ss = « enchaîné au suivant ») après un retrait ou un déplacement : les paires touchées par
     l'échange (lo) sont défaites plutôt que d'enchaîner deux exercices que personne n'a choisis ; le dernier n'enchaîne rien. */
@@ -1389,12 +1390,12 @@ export const ACTIONS = {
   'celeb-close': () => closeCeleb(),
   'celeb-share': () => { const sh = CELEB[0]?.share; closeCeleb(); if (sh) openCard('moment', sh, tr(sh.kind === 'rank' ? 'Partager ton niveau' : 'Partager ta série')); },
   'meal-add': (el) => { if (UI.tab !== 'food') UI.foodDay = null; UI.mealSlot = el?.dataset?.s || slotNow(); trayStart(); openMealSheet(); },
-  'food-day': (el) => { const d = el.dataset.d; if (!d || d > dk()) return; UI.foodDay = d === dk() ? null : d; buzz(10); render(false, d < (UI.lastFoodDay || dk()) ? 'back' : 'fwd'); UI.lastFoodDay = d; },
+  'food-day': (el) => { const d = el.dataset.d; if (!d || d > dk()) return; if (el.closest?.('#sheet')) closeSheet(); UI.foodDay = d === dk() ? null : d; buzz(10); render(false, d < (UI.lastFoodDay || dk()) ? 'back' : 'fwd'); UI.lastFoodDay = d; },
   'meal-slot': (el) => {
     UI.mealSlot = el.dataset.s; buzz(10);
     const T = $('#sheet-title'), row = $('#meal-slots'); document.querySelectorAll<HTMLInputElement>('[data-action="meal-slot"]').forEach((c) => { c.classList.toggle('on', c.dataset.s === UI.mealSlot); c.setAttribute?.('aria-pressed', String(c.dataset.s === UI.mealSlot)); });
     if (T?.querySelector?.('.nu-when')) { T.innerHTML = mealTitle(UI.mealSlot); T.querySelector('.nu-when')?.focus?.({ preventScroll: true }); } if (row) row.hidden = true;
-    const l = $('#meal-list'); if (l) { l.innerHTML = mealListHTML($('#meal-q')?.value || ''); l.scrollTop = 0; l.classList.remove('swap'); void l.offsetWidth; l.classList.add('swap'); placeObjets(); }
+    const l = $('#meal-list'); if (l) { l.innerHTML = mealListHTML($('#meal-q')?.value || ''); l.scrollTop = 0; l.classList.remove('swap'); void l.offsetWidth; l.classList.add('swap'); placeObjets(); } stageDraw();
   },
   'meal-pick': (el) => openPortion({ name: el.dataset.name, kcal: +el.dataset.kcal, p: +el.dataset.p, c: el.dataset.c != null ? +el.dataset.c : undefined, f: el.dataset.f != null ? +el.dataset.f : undefined, g: +el.dataset.g || 0, unit: el.dataset.u, ...(el.dataset.q ? { q: +el.dataset.q } : {}), ...(el.dataset.m ? { mode: el.dataset.m } : {}), ...(el.dataset.pu ? { pu: 1 } : {}) }),   // v0.9.90 : la quantité de la dernière fois
   'meal-back': () => openMealSheet(),
@@ -1404,9 +1405,9 @@ export const ACTIONS = {
   'meal-slot-open': (el) => openSlot(el.dataset.s || ''),
   'meal-edit': (el) => {
     // v0.10.183 : depuis la feuille d'un moment ouverte avant minuit, le jour de la feuille (sinon le repas n'était plus trouvé)
-    const day = el.closest('#sheet') && UI.slotDay ? UI.slotDay : fday();
+    const day = UI.tray ? UI.tray.day : el.closest('#sheet') && UI.slotDay ? UI.slotDay : fday();
     const m = mealsOf(day).find((x) => x.id === el.dataset.id); if (!m) return;
-    UI.slotBack = el.closest('#sheet') ? (SLOTS.includes(m.slot) ? m.slot : '') : null;   // v0.9.93 : ouvert depuis un moment, on y revient après
+    UI.slotBack = UI.tray ? null : el.closest('#sheet') ? (SLOTS.includes(m.slot) ? m.slot : '') : null;   // v0.9.93 : ouvert depuis un moment, on y revient après
     openPortion({ id: m.id, name: m.name, kcal: m.bk ?? m.kcal, p: m.bp ?? m.p, c: m.bc, f: m.bf, q: m.q || 1, g: m.g || 0, unit: m.u, mode: m.m, slot: m.slot || '', pu: m.pu, day });   // v0.10.110 : le jour du repas, pour un enregistrement après minuit
   },
   'portion-slot': (el) => { UI.portion.slot = el.dataset.s; document.querySelectorAll<HTMLElement>('[data-action="portion-slot"]').forEach((c) => c.classList.toggle('on', c === el)); buzz(6); },   // v0.9.99 : déplacer vers un autre moment
@@ -1418,7 +1419,7 @@ export const ACTIONS = {
     if (P.mode === 'q') P.q = Math.max(0.5, Math.round(P.q * 2) / 2); // retour aux portions : la demi-portion la plus proche
     buzz(10); refreshPortion();
   },
-  'portion-g': (el) => { const P = UI.portion; if (!(P?.g > 0)) return; const g = Math.max(5, Math.min(3000, Math.round((portionGrams(P) + +el.dataset.d) / 5) * 5)); P.q = g / P.g; buzz(10); refreshPortion(); srSay(`${g} ${P.unit || 'g'} · ${portionNums().kc} kcal`); },
+  'portion-g': (el) => { const P = UI.portion; if (!(P?.g > 0)) return; const g = Math.max(5, Math.min(3000, Math.round((shownGrams(P) + +el.dataset.d) / 5) * 5)); P.typed = true; setShown(P, g); buzz(10); refreshPortion(); srSay(`${g} ${P.unit || 'g'} · ${portionNums().kc} kcal`); },
   'portion-gset': (el) => { if (!(UI.portion?.g > 0)) return; UI.portion.q = +el.dataset.g / UI.portion.g; buzz(10); refreshPortion(); },
   'portion-ok': () => {
     const P = UI.portion;
@@ -1427,7 +1428,7 @@ export const ACTIONS = {
     if (!P.id && P.code) { const s = scanOf(P.code); if (s) keepScan(P.code, { ...s, q: P.q, m: P.mode }); }   // v0.10.237 : la quantité de ce produit, pour la prochaine fois
     // v0.10.237 : venu de « Ajouter un repas », on y revient, l'aliment dans l'assiette
     if (!P.id && UI.tray) { trayAdd([{ name: P.name, kcal: P.kcal, p: P.p, q: P.q, ...extra, c: P.c, f: P.f, ...(P.pu ? { pu: 1 } : {}) }], P.day); openMealSheet(); return; }
-    closeSheet();
+    const T = P.id ? UI.tray : null; if (!T) closeSheet();   // v0.10.350 : réglé depuis l'assiette, on y revient
     if (!P.id) return addMeal(P.name, P.kcal, P.p, P.q, { ...extra, c: P.c, f: P.f, ...(P.pu ? { pu: 1 } : {}) }, P.day);   // v0.10.123 : protéines inconnues, toujours
     const k = P.day || fday(), m = mealsOf(k).find((x) => x.id === P.id); if (!m) return;
     const sBefore = streak().n, wasOk = foodStatus(k) === 'ok';
@@ -1436,10 +1437,11 @@ export const ACTIONS = {
     Object.assign(m, { bk: P.kcal, bp: P.p, q: P.q, kcal: Math.round(P.kcal * P.q), p: Math.round(P.p * P.q), ...extra,
       ...(P.c != null ? { bc: P.c, bf: P.f, c: Math.round(P.c * P.q), f: Math.round(P.f * P.q) } : {}) });
     save(); render(); toast(moved != null ? tr('{x} : déplacé vers {s}', { x: tr(m.name), s: tr(moved || 'Autre') }) : tr('{x} : {k} kcal', { x: tr(m.name), k: nf(m.kcal) }));
+    if (T) return openMealSheet();
     if (foodStatus(k) === 'ok' && !wasOk) streakAfter(sBefore);
     else slotReturn();
   },
-  'portion-del': () => { const id = UI.portion.id, k = UI.portion.day || fday(); closeSheet(); delMeal(k, id); slotReturn(); },
+  'portion-del': () => { const id = UI.portion.id, k = UI.portion.day || fday(); if (UI.tray) { delMeal(k, id); openMealSheet(); return; } closeSheet(); delMeal(k, id); slotReturn(); },
   // v0.9.99 · copier toute une journée : un jour passé vers aujourd'hui, ou hier vers aujourd'hui
   'day-copy': (el) => {
     const from = el.dataset.y ? addDays(dk(), -1) : el.dataset.d, list = mealsOf(from);   // v0.10.111 : « Même menu qu'hier » touché après minuit : la veille du nouveau jour
@@ -1460,12 +1462,12 @@ export const ACTIONS = {
   },  'meal-custom': () => {
     const x = readCustom(); if (!x) return;   // v0.10.237 : par portion ou pour 100 g, macros facultatives (js/foodlog.ts)
     if (UI.cmFix) {
-      const { id, day, q: q0 } = UI.cmFix, L = mealsOf(day), i = L.findIndex((y) => y.id === id), o = L[i]; UI.cmFix = null; closeSheet(); if (!o) return;
+      const { id, day, q: q0 } = UI.cmFix, L = mealsOf(day), i = L.findIndex((y) => y.id === id), o = L[i]; UI.cmFix = null; const T = UI.tray; if (!T) closeSheet(); if (!o) return void (T && openMealSheet());
       const q = (q0 || o.q || 1) * (x.q || 1), rd = (v) => Math.round(v * q), next: any = { ...o, name: x.n, q, bk: Math.round(x.k), bp: x.p, kcal: rd(x.k), p: rd(x.p) };
       for (const k of ['bc', 'bf', 'c', 'f', 'pu']) delete next[k];
       if (x.c != null) Object.assign(next, { bc: x.c, bf: x.f || 0, c: rd(x.c), f: rd(x.f || 0) }); if (x.pu) next.pu = 1; if (x.g) { next.g = x.g; next.u ||= 'g'; next.m = x.q ? 'g' : next.m || 'q'; } else { delete next.g; delete next.u; delete next.m; }
-      S.meals[day] = L.map((y) => (y.id === id ? next : y)); save(); buzz(10); render();
-      toast(tr('Repas corrigé : {k} kcal', { k: nf(next.kcal) }), () => { S.meals[day] = mealsOf(day).map((y) => (y.id === id ? o : y)); save(); render(); }); return;
+      S.meals[day] = L.map((y) => (y.id === id ? next : y)); save(); buzz(10); render(); if (T) openMealSheet();
+      toast(tr('Repas corrigé : {k} kcal', { k: nf(next.kcal) }), () => { S.meals[day] = mealsOf(day).map((y) => (y.id === id ? o : y)); save(); render(); if (UI.tray) trayDraw(); }); return;
     }
     if (UI.cmCode) keepScan(UI.cmCode, { ...x, u: 'g', own: true });
     const m = { name: x.n, kcal: x.k, p: x.p, c: x.c, f: x.f, q: x.q || 1, ...(x.g ? { g: x.g, u: 'g', m: x.m || 'q' } : {}), ...(x.pu ? { pu: 1 } : {}) };
@@ -1672,10 +1674,10 @@ export function boot() {
   oldRankBadge();
   mamaBoot();   // v0.10.231 : supplément d'allaitement après un an (js/mama.ts)
   // défis, liens (social.ts) ; amis en ligne, compte (friends.ts) ; onglet Amis (amis.ts)
-  Object.assign(ACTIONS, ACTIONS_WARM, ACTIONS_FIND, ACTIONS_TRAIN, ACTIONS_COMEBACK, ACTIONS_OFF, ACTIONS_RHYTHM, ACTIONS_PLUS, ACTIONS_THEME, ACTIONS_MADE, ACTIONS_MOVES, ACTIONS_MEET, ACTIONS_AWAY, ACTIONS_PACE, ACTIONS_REST, ACTIONS_3D, ACTIONS_SHEET, ACTIONS_STEPS, ACTIONS_CYCLE, ACTIONS_MAMA, ACTIONS_OBPLAN, ACTIONS_FLOW, ACTIONS_BACK, ACTIONS_MOB, ACTIONS_PROG, ACTIONS_HIST, ACTIONS_REC, ACTIONS_WATER, ACTIONS_FOODDAY, ACTIONS_TOOLS, ACTIONS_LEARN, ACTIONS_CIRC, ACTIONS_SKILL, ACTIONS_LIFTS, ACTIONS_OUT, ACTIONS_NEWS, ACTIONS_MT, ACTIONS_DAY, ACTIONS_FOODLOG, ACTIONS_MENU, ACTIONS_SPEND, ACTIONS_REVIEW, ACTIONS_COMPARE, ACTIONS_PLUSUI, ACTIONS_FOCUS, ACTIONS_MVPRIO, ACTIONS_NECK);
+  Object.assign(ACTIONS, ACTIONS_COMPOSE, ACTIONS_WARM, ACTIONS_FIND, ACTIONS_TRAIN, ACTIONS_COMEBACK, ACTIONS_OFF, ACTIONS_RHYTHM, ACTIONS_PLUS, ACTIONS_THEME, ACTIONS_MADE, ACTIONS_MOVES, ACTIONS_MEET, ACTIONS_AWAY, ACTIONS_PACE, ACTIONS_REST, ACTIONS_3D, ACTIONS_SHEET, ACTIONS_STEPS, ACTIONS_CYCLE, ACTIONS_MAMA, ACTIONS_OBPLAN, ACTIONS_FLOW, ACTIONS_BACK, ACTIONS_MOB, ACTIONS_PROG, ACTIONS_HIST, ACTIONS_REC, ACTIONS_WATER, ACTIONS_FOODDAY, ACTIONS_TOOLS, ACTIONS_LEARN, ACTIONS_CIRC, ACTIONS_SKILL, ACTIONS_LIFTS, ACTIONS_OUT, ACTIONS_NEWS, ACTIONS_MT, ACTIONS_DAY, ACTIONS_FOODLOG, ACTIONS_MENU, ACTIONS_SPEND, ACTIONS_REVIEW, ACTIONS_COMPARE, ACTIONS_PLUSUI, ACTIONS_FOCUS, ACTIONS_MVPRIO, ACTIONS_NECK);
   ACTIONS['scan-refresh'] = () => { const c = UI.portion?.code; if (c) lookupBarcode(c, true); };
   const CSV_MAX = 20e6, BACKUP_MAX = 100e6;   // historique CSV : 20 Mo ; sauvegarde (photos comprises, une par mois pendant des années) : 100 Mo
-  const ONCE = new Set(['ob-end', 'ob-skip', 'set-done', 'celeb-close', 'finish', 'meal-copy', 'day-copy', 'meal-custom', 'act-add', 'x-pick', 'portion-ok', 'sheet-ok', 'amrap-ok', 'meal-add', 'mt-add', 'mt-one', 'finish-light', 'share-send', 'food', 'cd-skip', 'cd-pause', 'plus-start', 'plus-stop-ok', 'ob-next', 'ob-back', 'set-undo', 'meal-quick', 'set-add', 'sx-del', 'lf-add', 'lf-tray', 'wm-add', 'wm-tray', 'wm-shop', 'wm-new', 'off-save', 'back-keep', 'back-ease', 'plus-no', 'fo-go', 'fo-add']);   // v0.10.109 : finish-light aussi (double toucher)
+  const ONCE = new Set(['ob-end', 'ob-skip', 'set-done', 'celeb-close', 'finish', 'meal-copy', 'day-copy', 'meal-custom', 'act-add', 'x-pick', 'portion-ok', 'sheet-ok', 'amrap-ok', 'meal-add', 'mt-add', 'mt-one', 'finish-light', 'share-send', 'food', 'cd-skip', 'cd-pause', 'plus-start', 'plus-stop-ok', 'ob-next', 'ob-back', 'set-undo', 'meal-quick', 'set-add', 'sx-del', 'lf-add', 'lf-tray', 'wm-add', 'wm-tray', 'wm-shop', 'wm-new', 'off-save', 'back-keep', 'back-ease', 'plus-no', 'fo-go', 'fo-add', 'cp-add', 'cp-keep', 'cp-again', 'cp-fat-ok']);   // v0.10.109 : finish-light aussi (double toucher)
   let lastTap = { key: '', at: 0 }, foundT: any = 0;
   document.addEventListener('click', (ev: Ev) => {
     const el = ev.target.closest<HTMLInputElement>('[data-action]');
@@ -1684,7 +1686,7 @@ export function boot() {
     if (el.closest('#sheet.closing, .celebrate.closing, #onboard.closing')) { ev.preventDefault(); return; }
     // v0.10.183 : feuille remplacée il y a moins de 400 ms : toucher ignoré (« Valider ce qui est fait » touché deux fois tombait sur « Garder les charges et arrêter »)
     // v0.10.196 : seulement si le 2e toucher vise une autre action (« + » touché deux fois vite dans une feuille qui se redessine compte deux fois) ; data-v distingue les choix d'une même action
-    const key = `${el.dataset.action}|${el.dataset.i ?? ''}|${el.dataset.k ?? ''}|${el.dataset.v ?? ''}|${el.dataset.action === 'set-add' ? el.dataset.id : el.dataset.action === 'x-pick' ? el.dataset.name : el.dataset.action === 'meal-quick' ? el.closest('.food-split')?.querySelector<HTMLElement>('[data-name]')?.dataset.name : ''}`;
+    const key = `${el.dataset.action}|${el.dataset.i ?? ''}|${el.dataset.k ?? ''}|${el.dataset.v ?? ''}|${el.dataset.action === 'set-add' ? el.dataset.id : el.dataset.action === 'x-pick' || el.dataset.action === 'cp-add' ? el.dataset.name : el.dataset.action === 'meal-quick' ? el.closest('.food-split')?.querySelector<HTMLElement>('[data-name]')?.dataset.name : ''}`;
     if (el.closest('#sheet') && key !== lastTap.key && Date.now() - +($('#sheet').dataset.swap || 0) < 400) { ev.preventDefault(); return; }
     // et les gestes qui ajoutent ou valident ne comptent qu'une fois en cas de double appui
     if (ONCE.has(el.dataset.action) && key === lastTap.key && Date.now() - lastTap.at < 400) { ev.preventDefault(); return; }

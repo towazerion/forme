@@ -13,7 +13,7 @@ export interface UiState {
   rcF?: string; rcN?: { id: string; n: number } | null; rcE?: any;   // v0.10.209 : recettes (filtre, portions affichées, saisie)
   hE?: any; noteFor?: string | null; histQ?: string;   // v0.10.208 : séance de l'historique en cours de saisie, note, recherche
   ciId?: string | null; ciSoft?: boolean;   // v0.10.213 : circuit ouvert, version douce
-  tray?: { day: string; ids: string[]; adds: { name: string; ids: string[] }[]; ok: boolean; eve?: boolean } | null; cmPer?: string; cmCode?: string; cmSure?: string;   // v0.10.237 (js/foodlog.ts)
+  tray?: { day: string; ids: string[]; adds: { name: string; ids: string[] }[]; ok: boolean; eve?: boolean; noFat?: string[] } | null; cpFat?: { k: string; i: number } | null; cpKeep?: { day: string; slot: string } | null; keepNo?: string[]; cpAll?: { s: string; all: boolean } | null; cmPer?: string; cmCode?: string; cmSure?: string;   // v0.10.237 (js/foodlog.ts)
   fo?: any;   // v0.10.318 : « Mes priorités », ce qui est choisi et pas encore appliqué (js/focus.ts)
   sm?: any;   // v0.10.311 : « Séance sur mesure », ce qui est choisi (js/made.ts)
   away?: { tpl: string; at: any } | null;   // v0.10.241 : feuille « La même séance, ailleurs »

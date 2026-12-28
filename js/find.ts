@@ -53,6 +53,7 @@ export const SPOTS: Go[] = [
   ['sliders', 'Régler mon objectif à la main', 'Profil › Objectif', 'plan-go', { h: '1' }, 'date poids vise calories proteines manuel manual goal'],
   ['bulb', 'Les mots de la salle', 'Comprendre', 'learn', { id: 'mots' }, 'vocabulaire lexique glossaire definition rep serie repetition vocabulary glossary terms jargon'],
   ['food', 'Ajouter un repas', 'Nutrition', 'meal-add', {}, 'manger aliment calories noter food meal log'],
+  ['heart', 'Tes repas', 'Nutrition', 'cp-all', {}, 'refaire repas garde gardes enregistre favoris reprendre composer assiette saved meals again plate'],
   ['camera', 'Scanner un produit', 'Nutrition › Ajouter un repas', 'meal-add', {}, 'code barres barcode scan'],
   ['food', 'Recettes et courses', 'Nutrition', 'rc-open', {}, 'cuisine liste ingredients recipe groceries shopping'],
   ['drop', 'Eau', 'Nutrition', 'water-open', {}, 'boire verre hydratation water drink'],

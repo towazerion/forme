@@ -1,4 +1,5 @@
-import { foodObj, foodTile } from './foodobj.ts';
+import { foodTile } from './foodobj.ts';
+import { plateHTML } from './plate.ts';
 import { placeObjets } from './objets.ts';
 import { roomTag, plusTag, plusCount, plusGroup, foodDoors } from './plusui.ts';
 import { usualRow } from './mealtext.ts';
@@ -32,6 +33,9 @@ const RAW: Record<string, [string, number]> = {
 };
 /** Aliments qui se comptent : poids d'une pièce. */
 const PIECE: Record<string, number> = { 'Œuf entier': 55, 'Banane': 120, 'Tortilla (wrap)': 60, 'Pomme': 150, 'Kiwi': 80, 'Avocat': 150 };
+/** v0.10.350 · Pesé cru : combien de grammes crus donnent un gramme cuit. Féculents et légumes secs : l'eau n'apporte rien, c'est le rapport des calories des deux lignes de la table Ciqual ; viandes et poissons : la perte à la cuisson, comme pour les courses. */
+const RAW_DRY: Record<string, number> = { 'Riz blanc cuit': 155 / 350, 'Riz basmati cuit': 148 / 350, 'Riz complet cuit': 187 / 350, 'Pâtes cuites': 167 / 364, 'Pâtes complètes cuites': 179 / 364, 'Semoule cuite': 164 / 350, 'Quinoa cuit': 149 / 358, 'Boulgour cuit': 131 / 347, 'Lentilles cuites': 125 / 327, 'Pois chiches cuits': 148 / 350, 'Haricots rouges cuits': 116 / 314 };
+export const rawRatio = (name: string): number => (Object.hasOwn(RAW_DRY, name) ? RAW_DRY[name]! : Object.hasOwn(RAW, name) && !/^(Pommes|Patate)/.test(name) ? RAW[name]![1] : 0);
 const r5 = (g: number) => (g >= 50 ? Math.round(g / 5) * 5 : Math.round(g));
 /** Nom et quantité à acheter ou à préparer (cru quand la valeur est donnée pour un aliment cuit). */
 export function rawOf(name: string, g: number): [string, number] { const r = RAW[name]; return r ? [r[0], r5(g * r[1])] : [name, r5(g)]; }
@@ -87,7 +91,9 @@ const FILT: [string, string][] = [['', 'Toutes'], ['P', 'Petit-déj'], ['DS', 'R
 const okF = (r: Rec, f: string, v) => (!f ? true : f === 'fast' ? r.min <= 15 : f === 'prot' ? v.p >= 30 : f === 'vege' ? !/[mkf]/.test(r.tags || '') : [...f].some((c) => (r.slots || '').includes(c)));
 export const recRow = (r: Rec, tag = true) => { const v = perPortion(r); return `<button class="food-row mob-row" data-action="rc-view" data-id="${esc(r.id)}"><span class="grow"><b>${esc(tr(r.name))}${tag && !recOpen(r) ? plusTag() : ''}</b><br><span class="small muted">${r.min ? `${r.min} min · ` : ''}${v.k} kcal · ${tr('{n} g prot.', { n: v.p })}</span></span>${ic('chevR', 'chev')}</button>`; };
 /** v0.10.349 · les recettes en tuiles : l'image, le temps, les calories. */
-const recTile = (r: Rec, tag = true) => { const v = perPortion(r); return foodTile({ name: esc(r.mine ? r.name : tr(r.name)), sub: `${r.min ? `${r.min} min · ` : ''}${v.k} kcal`, obj: foodObj(r.name, /^P/.test(r.slots || '') ? 'Petit-déj' : ''), tap: `data-action="rc-view" data-id="${esc(r.id)}"`, extra: tag && !recOpen(r) ? plusTag() : '' }); };
+/** L'assiette d'une recette : ses vrais ingrédients. */
+export const recPlate = (r: Rec) => plateHTML(r.ing.map(([n, g]) => ({ n, g: g / r.n })), '', true);
+const recTile = (r: Rec, tag = true) => { const v = perPortion(r); return foodTile({ name: esc(r.mine ? r.name : tr(r.name)), sub: `${r.min ? `${r.min} min · ` : ''}${v.k} kcal`, pic: recPlate(r), tap: `data-action="rc-view" data-id="${esc(r.id)}"`, extra: tag && !recOpen(r) ? plusTag() : '' }); };
 const tiles = (L: Rec[], tag = true) => `<div class="tiles nu-tiles">${L.map((x) => recTile(x, tag)).join('')}</div>`;
 export function recListHTML(q = '') {
   const f = fold(q).trim(), F = UI.rcF || '', hit = (r) => !f || fold(tr(r.name)).includes(f) || r.ing.some((x) => fold(tr(x[0])).includes(f));

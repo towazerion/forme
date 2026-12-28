@@ -4,7 +4,9 @@ import { homeSocial } from './moves.ts';
 import { GOALS } from './plan.ts';
 import { miniHero } from './pace.ts';
 import { mealSets, setKcal, setsHTML } from './foodlog.ts';
-import { foodObj, foodTile, markOf, slotObj } from './foodobj.ts';
+import { foodTile, markOf } from './foodobj.ts';
+import { bite, cpTile, famHTML } from './compose.ts';
+import { foodPic, picOf, plateHTML } from './plate.ts';
 import { softDay, dayPlan, myDays, planSub, restMoves, weekCard, weekLeft1, leftN, goalFit, goalFitHTML } from './day.ts';
 import { AFTER, VIEWS } from './consts.ts';
 import { CARDIO, cardioGroups, cdSoft, cdSub, stageRows, stageTxt, timelineHTML, tplDuration, trackBlocks, trackOf, cdBackTxt, cdPlan, mamaCdTxt, cdSwap, tplReady } from './cardio.ts';
@@ -316,14 +318,15 @@ export const slotNow = (day = fday()) => {
 
 export function mealListHTML(q = '') {
   if (!fold(q) && UI.mealTab === 'idea' && lfTabOn()) return lfTilesHTML(UI.mealSlot || slotNow());   // v0.10.349
+  if (!fold(q) && UI.mealTab) { const h = famHTML(UI.mealTab); if (h) return h; }   // v0.10.350 : une famille d'aliments
   const mt0 = UI.mt, f = fold(q), slot = UI.mealSlot || slotNow(), code = SLOT_CODE[slot] || '';
   // v0.10.237 : toucher le nom règle la quantité ; le + ajoute tout de suite (la dernière quantité), et la liste reste ouverte
   const pick = (x) => `data-action="meal-pick" data-name="${esc(x.n)}" data-kcal="${x.k}" data-p="${x.p}"${x.pu ? ' data-pu="1"' : ''}${x.c != null ? ` data-c="${x.c}" data-f="${x.f}"` : ''}${x.g ? ` data-g="${x.g}" data-u="${x.u || 'g'}"` : ''}${x.q && x.q !== 1 ? ` data-q="${x.q}"` : ''}${x.m ? ` data-m="${x.m}"` : ''}`, quick = (x) => `data-action="meal-quick" aria-label="${esc(tr('Ajouter {x}', { x: tr(x.n) }))}"`;
   const nums = (x) => `${x.g ? `${Math.round(x.g * (x.q || 1))} ${x.u || 'g'} · ` : x.q && x.q !== 1 ? `× ${nf(round1(x.q))} · ` : ''}${Math.round(x.k * (x.q || 1))} kcal · ${tr('{n} g prot.', { n: Math.round(x.p * (x.q || 1)) })}`;
   // v0.10.349 : les premiers en tuiles avec leur image, la suite en lignes
-  const tile = (x) => foodTile({ name: esc(tr(x.n)), sub: nums(x), obj: foodObj(x.n, slot), tap: pick(x), plus: quick(x), mark: tr(x.n) });
+  const tile = (x) => cpTile(x);
   const row = (x) => { const m = markOf(tr(x.n)); return `<div class="food-split${m.cls}"${m.attr}><button class="food-row" ${pick(x)}>
-    <span class="grow"><b>${esc(tr(x.n))}</b><br><span class="small muted">${nums(x)}</span></span></button><button class="icon food-plus" ${quick(x)}>${ic('plus')}</button>${m.html}</div>`; };
+    ${foodPic(picOf(x.n), 'class="cp-ri"')}<span class="grow"><b>${esc(tr(x.n))}</b><br><span class="small muted">${nums(x)}</span></span></button><button class="icon food-plus" ${quick(x)}>${ic('plus')}</button>${m.html}</div>`; };
   const fromMeal = (m) => ({ n: m.name, k: m.kcal, p: m.p, c: m.c, f: m.f, g: m.g, u: m.u, q: m.q, m: m.m, pu: m.pu });
   // v0.10.44 : en anglais, le nom traduit compte aussi (« chicken » trouve « Blanc de poulet »)
   // v0.10.223 : tous les mots tapés, dans n'importe quel ordre (« poulet riz » trouve « Assiette poulet-riz »)
@@ -362,13 +365,13 @@ export function mealListHTML(q = '') {
   const lower = tr(slot === 'Petit-déj' ? 'le petit-déj' : slot === 'Collation' ? 'la collation' : slot === 'Déjeuner' ? 'le déjeuner' : 'le dîner');
   // « Comme hier » : refaire le même repas qu'hier à ce moment, en un geste
   const on = UI.tray?.day || fday(), y = f ? [] : mealsOf(addDays(on, -1)).filter((m) => m.slot === slot);
-  const copy = y.length ? foodTile({ name: tr(on === dk() ? 'Comme hier' : 'Comme la veille'), sub: `${esc(y.map((m) => tr(m.name)).join(' + '))} · ${y.reduce((s, m) => s + m.kcal, 0)} kcal`, obj: y.length === 1 ? foodObj(y[0].name, slot) : slotObj(slot), tap: `data-action="meal-copy" data-s="${slot}"`, plus: `data-action="meal-copy" data-s="${slot}" aria-label="${tr(on === dk() ? 'Comme hier' : 'Comme la veille')}"` }) : '';
+  const copy = y.length ? foodTile({ name: tr(on === dk() ? 'Comme hier' : 'Comme la veille'), sub: `${esc(y.map((m) => tr(m.name)).join(' + '))} · ${y.reduce((s, m) => s + m.kcal, 0)} kcal`, pic: plateHTML(y.map(bite), '', true), tap: `data-action="meal-copy" data-s="${slot}"` }) : '';
   // v0.10.223 : un repas écrit en une phrase (js/mealtext.ts) ; les recettes qui portent ces mots
   if (f && !contentOk) loadContent().then(() => { const i = $('#meal-q'); if (i?.value?.trim?.()) i.dispatchEvent(new Event('input', { bubbles: true })); }).catch(() => {});
   const recs = f.length > 2 ? [...mineRecs(), ...RECIPES.map(forme)].filter((r) => match(r.name) && (r.mine || recOk(r))).sort((a, b) => +recOpen(b) - +recOpen(a)).slice(0, 5) : [];
   if (!f) {
     const sets = mealSets().filter((s) => s.slot === slot), menu = wmTileHTML(slot), main = [...rec.map(fromMeal), ...fit], n = Math.max(4, 8 - sets.length - +!!menu - +!!copy), more = main.slice(n);
-    return `<div class="tiles nu-tiles">${menu}${copy}${sets.map((s) => foodTile({ name: esc(s.name), sub: `${esc(s.items.map((x) => tr(x.n)).join(' + '))} · ${nf(setKcal(s))} kcal`, obj: slotObj(slot), tap: `data-action="set-add" data-id="${esc(s.id)}"`, plus: `data-action="set-add" data-id="${esc(s.id)}" aria-label="${esc(tr('Ajouter {x}', { x: s.name }))}"`, mark: s.name }).replace(/<\/div>$/, `<button class="icon nu-edit" data-action="mset-open" data-id="${esc(s.id)}" aria-label="${esc(tr('Modifier {x}', { x: s.name }))}">${ic('sliders')}</button></div>`)).join('')}${main.slice(0, n).map(tile).join('')}</div>${more.length || other.length ? `<div class="section-label">${tr('Autres idées')}</div>${[...more, ...other].map(row).join('')}` : ''}`;
+    return `<div class="tiles nu-tiles">${menu}${copy}${sets.map((s) => foodTile({ name: esc(s.name), sub: `${esc(s.items.map((x) => tr(x.n)).join(' + '))} · ${nf(setKcal(s))} kcal`, pic: plateHTML(s.items.map(bite), '', true), tap: `data-action="set-add" data-id="${esc(s.id)}"`, mark: s.name }).replace(/<\/div>$/, `<button class="icon nu-edit" data-action="mset-open" data-id="${esc(s.id)}" aria-label="${esc(tr('Modifier {x}', { x: s.name }))}">${ic('sliders')}</button></div>`)).join('')}${main.slice(0, n).map(tile).join('')}</div>${more.length || other.length ? `<div class="section-label">${tr('Autres idées')}</div>${[...more, ...other].map(row).join('')}` : ''}`;
   }
   const out = setsHTML(slot, q) + text + [
     rec.length ? `<div class="section-label">${tr('Tes repas')}</div>${rec.map((m) => row(fromMeal(m))).join('')}` : '',

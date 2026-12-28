@@ -16,7 +16,7 @@ import { buzz, hideToast, ic, showSheet, toast } from './ui.ts';
 /** Champs qui ne sont pas une saisie à garder : recherches, réglages à − et +, calculatrice, codes reçus, article à ajouter. */
 const NOT_KEPT = '[type="search"], [type="password"], [type="file"], [type="checkbox"], [type="radio"], [type="range"], [type="date"], [type="time"], [readonly], #step-val, #mx-w, #mx-r, #scan-code, #si-code, #rc-in, #fr-code, #club-code, #link-in, #shop-in';
 /** Boutons « Retour à la liste », « Tous les circuits »… : Retour et Échap les suivent. */
-export const BACK = ['meal-back', 'ci-list', 'mob-list', 'learn-list', 'sk-list', 'pl-list', 'ex-peek-back', 'ex-browse-back', 'rc-open', 'plus-open'];
+export const BACK = ['meal-back', 'ci-list', 'mob-list', 'learn-list', 'sk-list', 'pl-list', 'ex-peek-back', 'ex-browse-back', 'rc-open', 'plus-open', 'cp-all'];
 /** Boutons qui ouvrent une feuille de lecture ou une liste par-dessus une autre : Retour rend celle d'avant, à la même place. Depuis la loupe : tous.
     Jamais une feuille qui enregistre (série, charge, repas) : revenir dessus la validerait deux fois. */
 export const OPENS = ['plus-open', 'bravo-list', 'fr-open', 'period-open', 'ex-sheet', 'sess-list', 'sess-sets', 'ex-peek', 'learn', 'rc-view', 'rc-new', 'rc-edit', 'ci-open', 'mob-open', 'sk-open', 'pl-open', 'session-open', 'act-see', 'away-open', 'out-open', 'ci-list', 'mob-list', 'sk-list', 'learn-list', 'pl-list', 'rc-open', 'act-other', 'he-past', 'tm-open', 'mv-open', 'pub-profile', 'pub-follows', 'note-open', 'shop-open', 'days-open', 'feel-sick', 'feel-help', 'care-open', 'rc-eat', 'he-edit', 'sk-test', 'sk-start', 'sm-open', 'sm-start', 'sm-keep', 'lf-open', 'lf-see', 'lf-more', 'lf-tray', 'wm-open', 'wm-day', 'wm-week', 'wm-swap', 'wm-new', 'wm-shop', 'sp-open', 'bm-open', 'by-open', 'pc-open', 'year-card', 'mv-prio', 'plus-stop', 'off-open', 'off-edit', 'plus-all', 'fo-open', 'fo-own', 'fo-see', 'fo-t', 'sm-z'];
@@ -104,7 +104,7 @@ function drawBack() {
 }
 
 /** Entrée au dernier champ enregistre, pour ces boutons seulement : ce qui reste sur le téléphone et se corrige. Publier, inviter, créer un club, ajouter une séance passée : le bouton, exprès. */
-export const ENTER_SAVES = ['portion-ok', 'meal-custom', 'rc-save', 'measure-save', 'pf-save', 'lg-save', 'cx-save', 'act-ok', 'goal-set'];
+export const ENTER_SAVES = ['portion-ok', 'cp-keep', 'meal-custom', 'rc-save', 'measure-save', 'pf-save', 'lg-save', 'cx-save', 'act-ok', 'goal-set'];
 /** Entrée : le champ suivant, sinon le bouton qui enregistre, sinon le clavier se ferme. */
 export const nextField = <T>(list: T[], from: T): T | null => { const i = list.indexOf(from); return i < 0 ? null : list[i + 1] || null; };
 const goBtn = (body: Element) => [...body.querySelectorAll<HTMLButtonElement>('button.primary')].filter((b) => !b.disabled && ENTER_SAVES.includes(b.dataset.action) && b.getClientRects().length > 0).at(-1) || null;

@@ -20,6 +20,8 @@ import './home.ts';
 import './ean.ts';   // v0.10.201 : code-barres sans BarcodeDetector (iPhone)
 import './nutrition.ts';
 import './foodobj.ts';   // v0.10.349 : images et tuiles des aliments
+import './plate.ts';   // v0.10.350 : l'assiette en images
+import './compose.ts';   // v0.10.350 : composer son repas
 import './foodday.ts';   // v0.10.349 : l'écran Nutrition et ses feuilles
 import './recipes.ts';
 import './skills.ts';   // v0.10.230 : défis solo

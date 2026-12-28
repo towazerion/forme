@@ -51,10 +51,10 @@ export function trayMarks() {
     if (had) e.querySelector(n ? '.nu-less' : '.food-plus')?.focus?.({ preventScroll: true });
   });
 }
-export interface Tile { name: string; sub: string; obj: string; tap: string; plus?: string; mark?: string; wide?: boolean; extra?: string; lock?: boolean }
+export interface Tile { name: string; sub: string; obj?: string; pic?: string; tap: string; plus?: string; mark?: string; wide?: boolean; extra?: string; lock?: boolean }
 /** name et sub : déjà échappés. tap et plus : les attributs du bouton (data-action…). */
-export function foodTile({ name, sub, obj, tap, plus = '', mark = '', wide = false, extra = '', lock = false }: Tile) {
+export function foodTile({ name, sub, obj = '', pic = '', tap, plus = '', mark = '', wide = false, extra = '', lock = false }: Tile) {
   const m = mark ? markOf(mark) : { cls: '', attr: '', html: '' };
-  return `<div class="food-split nu-tile${wide ? ' wide' : ''}${m.cls}"${m.attr}><button class="nu-tap" ${tap}>${obj3(obj)}<b>${name}</b>${sub ? `<small>${sub.replace(/ (?=(g|kcal|prot)\b)/g, '\u00a0')}</small>` : ''}${extra}</button>${plus ? `<button class="icon food-plus" ${plus}>${ic(lock ? 'lock' : 'plus')}</button>` : ''}${m.html}</div>`;
+  return `<div class="food-split nu-tile${wide ? ' wide' : ''}${m.cls}"${m.attr}><button class="nu-tap" ${tap}>${pic || obj3(obj)}<b>${name}</b>${sub ? `<small>${sub.replace(/ (?=(g|kcal|prot)\b)/g, '\u00a0')}</small>` : ''}${extra}</button>${plus ? `<button class="icon food-plus" ${plus}>${ic(lock ? 'lock' : 'plus')}</button>` : ''}${m.html}</div>`;
 }
 export const slotObj = (slot: string) => SLOT_OBJ[slot] || 'dej';
