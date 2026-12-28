@@ -1,3 +1,4 @@
+import { placeObjets } from './objets.ts';
 import { eveSay } from './foodlog.ts';
 import { miniRest } from './pace.ts';
 import { restSaid, tickBig } from './restbig.ts';
@@ -342,6 +343,7 @@ export function showSheet() {
   if (s.hidden) { sheetFrom = document.activeElement; sheetSig = focusSig(sheetFrom); sheetNear = headsBefore(sheetFrom); sheetWhere = placeNow(); s.hidden = false; setModal(true); s.querySelector?.('.sheet-panel')?.focus?.({ preventScroll: true }); }
   // v0.10.164 : feuille remplacée pendant sa fermeture (le bouton touché a disparu) : le focus revient dans la feuille au lieu de tomber sur la page
   else if (!s.contains?.(document.activeElement)) s.querySelector?.('.sheet-panel')?.focus?.({ preventScroll: true });
+  placeObjets();   // v0.10.349 : les images de la feuille
   globalThis.dispatchEvent?.(new Event('forme:sheet'));   // v0.9.89 : la garde du bouton Retour suit l'ouverture (main.ts)
   const body = $('#sheet-body'); if (body) body.scrollTop = 0;   // un nouveau contenu commence en haut
   const f = body?.querySelector?.('[data-focus]') as HTMLInputElement | null; if (f?.focus && !f.disabled) { f.focus({ preventScroll: true }); if (f.value && f.setSelectionRange) try { f.setSelectionRange(f.value.length, f.value.length); } catch (e) { /* champ sans curseur */ } }   // v0.10.295 : une feuille faite pour écrire s'ouvre prête à écrire

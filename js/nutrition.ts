@@ -1,15 +1,13 @@
-import { plusLine, foodRow } from './plusui.ts';
-import { customHTML, eveHTML, keepScan, openKnown, scanLinks, scanOf, setKeepBtn, trayHTML, weekAvgHTML } from './foodlog.ts';
-import { waterRow } from './water.ts';
+import { plusDot } from './plusui.ts';
+import { foodObj } from './foodobj.ts';
+import { lfTabOn } from './menu.ts';
+import { obj3 } from './objets.ts';
+import { customHTML, eveHTML, keepScan, openKnown, scanLinks, scanOf, trayHTML } from './foodlog.ts';
 import { nf, pl, tr } from './i18n.ts';
-import { VIEWS } from './consts.ts';
 import { cloudPushScores, cloudPushSummary, cloudUser } from './cloud.ts';
-import { $, distT, INTENSITY, S, SPORT, SPORTS, UI, actKcalOf, actsOf, addDays, bwT, carbOf, daysBetween, dec, dk, esc, fatOf, fday, fmtDate, foodOver, foodStatus, foodWeek, kcalGoalOf, kcalOf, mealsOf, num, nutritionAdvice, protOf, round1, save, sportKcal, uid, weekStart, hm } from './core.ts';
-import { cycleFoodCard } from './cycle.ts';
+import { $, INTENSITY, S, SPORT, SPORTS, UI, actsOf, addDays, bwT, daysBetween, dec, dk, esc, fday, fmtDate, foodStatus, kcalGoalOf, mealsOf, num, round1, save, sportKcal, uid, hm } from './core.ts';
 import { ownDetector } from './ean.ts';
 import { SLOTS, SNACKS, dietOk, mealListHTML, slotNow } from './home.ts';
-import { mamaKcal } from './mama.ts';
-import { GOALS } from './plan.ts';
 import { plusOn } from './plus.ts';
 import { ACT_MIN, actAllCount, actSlotTaken, weekLog } from './rank.ts';
 import { render } from './render.ts';
@@ -173,18 +171,20 @@ function scanNew(code) {
   const m = $('#scan-msg'); if (!m || document.querySelector('#scan-new')) return;
   const b = document.createElement('button'); b.id = 'scan-new'; b.className = 'tinted block'; b.dataset.action = 'scan-new'; b.dataset.code = code; b.textContent = tr('Recopier l\'étiquette'); b.style.marginTop = '10px'; m.after(b);
 }
+/** Le titre de « Ajouter un repas » : le moment, à toucher pour en changer. */
+export const mealTitle = (slot: string) => `<button class="nu-when" data-action="meal-when" aria-expanded="false" aria-label="${esc(tr('Ajouter un repas'))}${tr(' :')} ${esc(tr(slot).toLowerCase())}. ${tr('Changer de moment')}">${esc(tr(slot))}${ic('chevR')}</button>`;
 export function openMealSheet() {
   stopScan();
-  UI.mealSlot = UI.mealSlot || slotNow();
-  $('#sheet-title').textContent = tr('Ajouter un repas');
+  const slot = (UI.mealSlot ||= slotNow()), T = $('#sheet-title'), chip = (on, a, t, s = '') => `<button class="chip ${on ? 'on' : ''}" ${on == null ? '' : `aria-pressed="${on}" `}data-action="${a}"${s}>${t}</button>`;
+  T.textContent = tr('Ajouter un repas'); T.innerHTML = mealTitle(slot);   // v0.10.349 : le titre est le moment ; le toucher le change (saisie.ts › titleNow : la feuille reste la même)
   $('#sheet-body').innerHTML = `
-    <div class="chips" style="margin-top:10px">${SLOTS.map((s) => `<button class="chip ${s === UI.mealSlot ? 'on' : ''}" data-action="meal-slot" data-s="${s}">${tr(s)}</button>`).join('')}</div>
+    <div class="chips nu-slots" id="meal-slots" role="group" aria-label="${tr('Moment')}" hidden>${SLOTS.map((s) => chip(s === slot, 'meal-slot', tr(s), ` data-s="${s}"`)).join('')}</div>
     <div id="meal-eve">${eveHTML()}</div>
-    <div class="row nowrap" style="gap:8px;margin-top:10px"><input id="meal-q" enterkeyhint="search" aria-label="${tr('Rechercher un aliment')}" class="grow" type="search" placeholder="${tr(plusOn() ? 'Poulet, 200 g de riz…' : 'Poulet ou 200 g de riz…')}" autocomplete="off">
+    <div class="row nowrap nu-find"><input id="meal-q" enterkeyhint="search" aria-label="${tr('Rechercher un aliment')}" class="grow" type="search" placeholder="${tr(plusOn() ? 'Poulet, 200 g de riz…' : 'Poulet ou 200 g de riz…')}" autocomplete="off">
       <button class="icon scan-btn" data-action="scan" aria-label="${tr('Scanner un code-barres')}">${ic('barcode')}</button></div>
+    <div class="nu-tabs">${chip(UI.mealTab !== 'idea', 'meal-tab', tr('Habitudes'), ' data-v=""')}${lfTabOn() ? chip(UI.mealTab === 'idea', 'meal-tab', `${tr('Idées')}${plusDot()}`, ' data-v="idea"') : ''}${chip(null, 'rc-open', tr('Recettes'))}${chip(null, 'meal-custom-open', tr('Repas perso'))}</div>
     <div class="meal-wrap"><div id="meal-tray" class="meal-tray" role="status" ${trayHTML() ? '' : 'hidden'}>${trayHTML()}</div>
-    <div id="meal-list" class="food-list meals">${mealListHTML()}</div></div>
-    <div class="grid2 meal-more"><button class="tinted with-ic" data-action="meal-custom-open">${ic('plus')}${tr('Repas perso')}</button><button class="tinted with-ic" data-action="rc-open">${ic('food')}${tr('Recettes')}</button></div>`;
+    <div id="meal-list" class="food-list meals">${mealListHTML()}</div></div>`;
   showSheet();
 }
 
@@ -370,16 +370,6 @@ export function saveActivity() {
   if (counted) setTimeout(() => streakAfter(before.n), 2600);   // laisse le temps de lire le premier message
   checkChallenges();   // v0.10.171 : un défi cardio atteint par un sport qui ne compte pas comme séance est fêté aussi   // laisse le temps de lire le premier message
 }
-/** Sport en plus du programme : une bande discrète sous les repas, « Ajouter un repas » reste le seul gros bouton. */
-export function activitiesBlock(day) {
-  const acts = actsOf(day);
-  const add = `<button class="act-add" data-action="act-add" aria-label="${tr('Ajouter une activité sportive en plus du programme')}">${ic('plus')}<span class="act-add-txt">${tr('Sport')}</span></button>`;
-  if (!acts.length) return `<div class="act-strip empty">${ic('activity')}<span class="grow small muted">${tr('Du sport en plus ?')}</span>${add}</div>`;
-  return `<div class="act-strip">${ic('activity')}<div class="grow">
-    ${acts.map((a) => `<button class="act-row" data-action="act-edit" data-id="${a.id}" aria-label="${esc(tr(a.name))}, ${a.kcal} kcal${tr(' :')} ${tr('modifier ou supprimer')}"><span class="grow"><b>${esc(tr(a.name))}</b><br><span class="small muted">${fmtActMin(a.min)}${a.km > 0 ? ` · ${distT(a.km)}` : ''} · ${a.out ? tr('sortie libre') : a.circ ? tr('circuit guidé') : a.own ? tr('chiffre de la montre') : tr(INTENSITY[a.int]?.name || 'Normal').toLowerCase()}</span></span>
-      <span class="act-kcal">+${a.kcal}<small>kcal</small></span></button>`).join('')}</div>${add}</div>`;
-}
-
 export function snacksCard(v) {
   const need = v === 'mid' || v === 'no';
   // 4 idées qui changent chaque jour
@@ -388,94 +378,10 @@ export function snacksCard(v) {
   const pick = [...Array(4)].map((_, i) => list[(seed * 3 + i) % L]).filter((x, i, a) => x && a.indexOf(x) === i);
   return `<div class="snacks">
     <p class="small muted center" style="margin:4px 0 6px">${tr(need ? 'Une de ces collations avant de dormir suffit souvent.' : 'Des collations faciles, qui calent peu. Elles changent chaque jour.')}</p>
-    ${pick.map((s) => `<div class="list-item snack"><span class="grow"><b>${esc(tr(s.n))}</b><br><span class="small muted">${esc(tr(s.d))}</span></span>
+    ${pick.map((s) => `<div class="list-item snack">${obj3(foodObj(s.n, 'Collation'))}<span class="grow"><b>${esc(tr(s.n))}</b><br><span class="small muted">${esc(tr(s.d))}</span></span>
       <span class="snack-kcal"><b>${s.kcal}</b><small>kcal</small><small>${tr('{n} g prot.', { n: s.p })}</small></span>
       <button class="icon add-snack" data-action="meal-pick" data-name="${esc(s.n)}" data-kcal="${s.kcal}" data-p="${s.p}" data-c="${s.c}" data-f="${s.f}" aria-label="${tr('Ajouter {x}', { x: esc(tr(s.n)) })}">${ic('plus')}</button></div>`).join('')}
   </div>`;
-}
-
-/* ---------- Nutrition : un seul geste par jour, et un conseil quand la courbe le justifie ---------- */
-VIEWS.food = () => {
-  const today = dk(), day = fday(), v = S.food[day], F = foodWeek(), adv = nutritionAdvice(), st = S.settings;
-  const opt = (key, label, icon) => `<button class="${v === key ? `on ${key}` : ''}" data-action="food" data-v="${key}">${ic(icon)}<span>${label}</span></button>`;
-  // 4 dernières semaines, du lundi au dimanche
-  const ws = addDays(weekStart(today), -21);
-  const month = [...Array(28)].map((_, i) => { const d = addDays(ws, i); return `<i class="${d > today ? 'future' : foodStatus(d) || ''} ${d === today ? 'today' : ''} ${d === day ? 'sel' : ''}" ${d <= today ? `data-action="food-day" data-d="${d}" role="button" tabindex="0" ${d === day ? 'aria-current="true" ' : ''}aria-label="${fmtDate(d, { day: 'numeric', month: 'long' })}${foodStatus(d) ? `${tr(' :')} ${tr(foodOver(d) ? 'dépassé' : { ok: 'objectif atteint', mid: 'presque', no: 'raté' }[foodStatus(d)] || '')}` : ''}"` : ''}></i>`; }).join('');
-  const last28 = [...Array(28)].map((_, i) => foodStatus(addDays(today, -i))).filter(Boolean);
-  const ok28 = last28.filter((x) => x === 'ok').length;
-  const meals = mealsOf(day), kc = kcalOf(day), pr = protOf(day), goal = kcalGoalOf(day), extra = actKcalOf(day);
-  const kPct = Math.min(100, Math.round((kc / goal) * 100)), pPct = Math.min(100, Math.round((pr / st.protein) * 100));
-  const R = 52, C = 2 * Math.PI * R;
-  const status = foodStatus(day), bulk = !foodOver(day) && mamaKcal(day) == null && kc > goal * 1.15, over = foodOver(day) || bulk;   // v0.10.245 : en prise de muscle aussi, un gros dépassement se voit
-  // v0.10.283 : en perte ou en maintien, dès 90 % la journée est réussie ; l'accueil le disait, cet écran demandait encore de manger. Un jour passé est fini : plus rien de « possible »
-  const fine = status === 'ok' && !over && kc >= goal * 0.9 && ['fat', 'fit'].includes(st.goal) && mamaKcal(day) == null, full = fine && (kc >= goal || day < today);
-  // valeurs affichées juste avant : l'anneau et les chiffres glissent de l'ancienne à la nouvelle
-  const pf = UI.prevFood?.day === day ? UI.prevFood : { kc: 0, kPct: 0 };
-  UI.prevFood = { day, kc, kPct };
-  const dayLabel = day === today ? tr('Aujourd\'hui') : day === addDays(today, -1) ? tr('Hier') : fmtDate(day, { weekday: 'long', day: 'numeric', month: 'long' });
-  return `
-  <div class="card">
-    <div class="day-nav"><button class="icon" data-action="food-day" data-d="${addDays(day, -1)}" aria-label="${tr('Jour précédent')}">${ic('chevL')}</button>
-      <b>${dayLabel}</b>
-      <button class="icon" data-action="food-day" data-d="${addDays(day, 1)}" ${day >= today ? 'disabled' : ''} aria-label="${tr('Jour suivant')}">${ic('chevR')}</button></div>
-    ${day !== today ? `<p class="small muted center" style="margin:-4px 0 10px">${tr('Tu complètes un jour passé. Le sport noté ici compte pour ta semaine.')}</p>` : ''}
-    <div class="row nowrap" style="gap:16px">
-      <div class="ring ${over ? 'over' : kc >= goal ? 'full' : ''}"><svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="${R}" class="ring-bg"/>
-        <circle cx="60" cy="60" r="${R}" class="ring-fg ${pf.kPct !== kPct ? 'anim' : ''}" style="stroke-dasharray:${C};stroke-dashoffset:${C * (1 - kPct / 100)};--from:${C * (1 - pf.kPct / 100)}"/></svg>
-        <div><b ${pf.kc !== kc ? `data-from="${pf.kc}"` : ''}>${kc}</b><small>/ ${goal} kcal</small>${extra ? `<small class="ring-act">${tr('dont {n} sport', { n: extra })}</small>` : ''}</div></div>
-      <div class="grow">
-        <div class="sub">${tr((v && !meals.length) || full ? 'Objectif du jour' : over ? 'Au-dessus de l\'objectif' : fine ? 'Dans l\'objectif · encore' : 'Reste à manger')}</div>
-        <div class="metric ${over ? 'over' : ''}">${full ? `<span>${tr('Atteint')}</span></div>` : v && !meals.length ? `<span>${tr({ ok: 'Atteint', mid: 'Presque', no: 'Non' }[v as string] || 'Atteint')}</span></div>` : `${over ? `<span>+${kc - goal}</span>` : `<span ${pf.kc !== kc ? `data-from="${Math.max(0, goal - pf.kc)}"` : ''}>${Math.max(0, goal - kc)}</span>`}<small>kcal${fine ? `<span class="kc-more"> ${tr('possibles')}</span>` : ''}</small></div>`}
-        <div class="small muted" style="margin-top:8px">${tr('Protéines :')} <b style="color:var(--text)">${pr}${meals.some((m) => m.pu) ? '+' : ''}</b>\u00a0/\u00a0${st.protein}\u00a0g</div>
-        ${meals.some((m) => m.pu) ? `<div class="small muted pu-note">${tr(pl(meals.filter((m) => m.pu).length) ? 'protéines inconnues pour {n} aliments' : 'protéines inconnues pour {n} aliment', { n: meals.filter((m) => m.pu).length })}</div>` : ''}
-        <div class="bar thin" style="margin-top:6px"><i style="width:${pPct}%;background:var(--blue)"></i></div>
-        ${meals.some((m) => m.c != null) ? `<div class="macro-line"><span><i class="mdot c"></i>${tr('Gluc.')} <b>${carbOf(day)}${meals.some((m) => m.c == null && m.kcal > 0) ? '+' : ''}</b> g</span><span><i class="mdot f"></i>${tr('Lip.')} <b>${fatOf(day)}${meals.some((m) => m.f == null && m.kcal > 0) ? '+' : ''}</b> g</span></div>` : ''}
-      </div>
-    </div>
-    <button class="primary big with-ic food-add" data-action="meal-add">${ic('plus')}${tr('Ajouter un repas')}</button>
-    ${meals.length ? `<div class="meal-groups">${[...SLOTS, ''].map((slot) => {
-      const ms = meals.filter((m) => (SLOTS.includes(m.slot) ? m.slot : '') === slot);
-      if (!ms.length) return '';
-      // v0.9.93 · un moment = une ligne (les aliments en résumé) ; toucher l'ouvre pour voir, modifier ou ajouter
-      const kc = ms.reduce((a, m) => a + m.kcal, 0), pr = ms.reduce((a, m) => a + (m.p || 0), 0), one = ms.length === 1;
-      return `<button class="meal-slot-row" data-action="${one ? 'meal-edit' : 'meal-slot-open'}" data-id="${ms[0].id}" data-s="${slot}" aria-label="${esc(tr(slot || 'Autre'))}, ${kc} kcal${tr(' :')} ${tr('voir ou modifier')}">
-        <span class="grow"><b>${esc(tr(slot || 'Autre'))}</b><span class="meal-slot-sum">${ms.map((m) => esc(tr(m.name))).join(', ')}</span>${pr ? `<span class="small muted">${tr('{n} g de protéines', { n: pr })}</span>` : ''}</span>
-        <span class="meal-kcal">${kc}<small>kcal</small></span>${ic('chevR', 'chev')}</button>`;
-    }).join('')}</div>` : ''}
-    ${dayCopyBtn(day, today, meals)}
-    ${waterRow(day)}
-    ${activitiesBlock(day)}
-    <div class="quick-rate"><span class="small muted">${tr('Sans tout noter, objectif du jour')}${!v && status ? ` <span class="nowrap-txt">(${tr('repas : {x}', { x: tr(foodOver(day) ? 'dépassé' : { ok: 'atteint', mid: 'presque', no: 'non atteint' }[status] || '') })})</span>` : ''}${tr(' :')}</span>
-      <div class="seg mini">${opt('ok', tr('Atteint'), 'check')}${opt('mid', tr('Presque'), 'minus')}${opt('no', tr('Non'), 'x')}</div></div>
-    <button class="snack-btn" data-action="rc-open">${ic('food')}<span class="grow">${tr('Recettes et courses')}</span>${ic('chevR', 'chev')}</button>
-    ${(GOALS[S.settings.goal] || GOALS.muscle).dir > 0 ? `<button class="snack-btn ${v === 'mid' || v === 'no' || status === 'mid' ? 'need' : ''}" data-action="snacks-open">${ic('bulb')}<span class="grow">${tr(v === 'mid' || v === 'no' || status === 'mid' ? 'Il te manque des calories ? Idées de collations' : status === 'ok' ? 'Idées de collations' : 'Idées de collations pour atteindre tes calories')}</span>${ic('chevR', 'chev')}</button>`
-      : S.settings.goal === 'fat' && mamaKcal(day) == null && pr >= st.protein ? '' : `<p class="small muted" style="margin-top:10px">${S.settings.goal === 'fat' && mamaKcal(day) == null ? tr('Vise d\'abord tes {n} g de protéines : elles calent et protègent le muscle.', { n: S.settings.protein }) : tr('Des repas réguliers et assez de protéines : le reste suit.')}</p>`}
-  </div>
-  ${foodRow(day)}
-  ${cycleFoodCard(day)}
-  ${adv?.goal ? goalCardHTML(adv) : adv ? `<div class="card"><h2 style="margin-bottom:4px">${tr('Conseil')}</h2><div class="note ${adv.tone}">${esc(adv.text)}</div>
-    ${adv.action ? `<button class="tinted block" style="margin-top:10px" data-action="${adv.action}"${adv.g ? ` data-g="${adv.g}"` : ''}>${esc(adv.label)}</button>` : ''}${adv.lock ? plusLine('kcal', tr('De combien changer ?')) : ''}</div>` : ''}
-  <div class="card">
-    <div class="row between" style="margin-bottom:4px"><h2>${tr('Tes calories')}</h2><span class="pill ${F.ok >= 6 ? 'green' : ''}">${tr(pl(F.ok) ? '{n} jours sur 7' : '{n} jour sur 7', { n: F.ok })}</span></div>
-    ${weekAvgHTML(today)}
-    <p class="small muted" style="margin-bottom:12px">${last28.length ? tr(last28.length === 1 ? 'Sur 4 semaines : objectif atteint {a} jour(s) sur {b} noté. Touche un jour pour le compléter.' : 'Sur 4 semaines : objectif atteint {a} jour(s) sur {b} notés. Touche un jour pour le compléter.', { a: ok28, b: last28.length }).replace('jour(s)', ok28 > 1 ? 'jours' : 'jour').replace('day(s)', ok28 === 1 ? 'day' : 'days') : tr('Aucune journée validée pour l\'instant. Touche un jour passé pour le compléter.')}</p>
-    <div class="food-month">${[...Array(7)].map((_, i) => `<span>${fmtDate(addDays(ws, i), { weekday: 'narrow' })}</span>`).join('')}${month}</div>
-    <div class="legend" style="margin-top:12px"><span><i style="background:var(--green)"></i>${tr('atteint')}</span><span><i style="background:var(--orange)"></i>${tr(['fat', 'fit'].includes(S.settings.goal) && mamaKcal() == null ? 'presque ou dépassé' : 'presque')}</span><span><i style="background:#aeaeb2"></i>${tr('non')}</span></div>
-  </div>`;
-};
-
-/** v0.9.93 · un moment de la journée (petit-déj, déjeuner…) : ses aliments, à modifier un par un, et « Ajouter ». */
-export function openSlot(slot) {
-  UI.slotDay = fday();   // v0.10.183 : le jour de la feuille, pour un toucher après minuit
-  const ms = mealsOf(UI.slotDay).filter((m) => (SLOTS.includes(m.slot) ? m.slot : '') === slot);
-  if (!ms.length) { closeSheet(); return; }
-  $('#sheet-title').textContent = tr(slot || 'Autre');
-  $('#sheet-body').innerHTML = `<p class="small muted center" style="margin:-4px 0 6px">${ms.reduce((a, m) => a + m.kcal, 0)} kcal · ${tr('{n} g de protéines', { n: ms.reduce((a, m) => a + (m.p || 0), 0) })}</p>
-    <div class="slot-list">${ms.map((m) => `<button class="meal-row" data-action="meal-edit" data-id="${m.id}" aria-label="${esc(tr(m.name))}, ${m.kcal} kcal${tr(' :')} ${tr('modifier ou supprimer')}"><span class="grow"><b>${esc(tr(m.name))}</b>${mealQty(m) ? ` <span class="pill">${mealQty(m)}</span>` : ''}${m.pu ? `<br><span class="small muted">${tr('protéines inconnues')}</span>` : m.p ? `<br><span class="small muted">${tr('{n} g de protéines', { n: m.p })}</span>` : ''}</span>
-      <span class="meal-kcal">${m.kcal}<small>kcal</small></span>${ic('chevR', 'chev')}</button>`).join('')}</div>
-    ${slot ? `<button class="tinted block with-ic" style="margin-top:12px" data-action="meal-add" data-s="${slot}">${ic('plus')}${tr('Ajouter : {x}', { x: esc(tr(slot).toLowerCase()) })}</button>` : ''}
-    ${setKeepBtn(slot, ms)}`;
-  showSheet();
 }
 
 /** Idées de collations dans une feuille du bas (au lieu d'une grande carte dans la page). */

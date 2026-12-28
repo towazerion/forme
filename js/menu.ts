@@ -1,15 +1,17 @@
 import { plusTag } from './plusui.ts';
 import { sickOn } from './care.ts';
 import { $, S, UI, actKcalOf, addDays, dk, esc, fday, fmtDate, fold, foodStatus, fromKey, kcalBaseAt, kcalGoalOf, kcalOf, mealsOf, norm, protOf, round1, save, weightStatus } from './core.ts';
-import { RECIPES, contentOk, withContent } from './content.ts';
+import { RECIPES, contentOk, loadContent, withContent } from './content.ts';
 import { cycleRedFlag } from './cycle.ts';
-import { foodLow, mealSets, trayAdd } from './foodlog.ts';
+import { foodLow, mealSets, trayAdd, trayStart } from './foodlog.ts';
+import { foodObj, foodTile } from './foodobj.ts';
+import { obj3, placeObjets } from './objets.ts';
 import { BASE } from './foods.ts';
-import { AVOID, DIETS, DIET_TAGS, FOODS, SLOTS, SLOT_CODE, SNACKS, eats, recentMeals, slotNow } from './home.ts';
+import { AVOID, DIETS, DIET_TAGS, FOODS, SLOTS, SLOT_CODE, SNACKS, eats, mealListHTML, recentMeals, slotNow } from './home.ts';
 import { nf, own, pl, tr } from './i18n.ts';
 import { mamaKcal, mamaMode, postInfo, pregInfo } from './mama.ts';
 import { merge3 } from './merge.ts';
-import { addMeals, fmtQ, openPortion } from './nutrition.ts';
+import { addMeals, fmtQ, openMealSheet, openPortion } from './nutrition.ts';
 import { GOALS, advisedNutrition, isMinor, kcalFloor, noDeficit, profileOf } from './plan.ts';
 import { plusAsk, plusOn } from './plus.ts';
 import { forme, mineRecs, openShop, perPortion, recOf, recOpen, recPreg, shopMove, type Rec } from './recipes.ts';
@@ -269,13 +271,13 @@ function lfHTML() {
   if (!a) return `<p class="empty">${tr('Rien trouvé pour ton régime. Regarde les recettes, ou ajoute la tienne.')}</p><button class="tinted block" data-action="rc-open">${tr('Voir les recettes')}</button>`;
   return `<div class="chips lf-slots" role="group" aria-label="${tr('Moment')}">${SLOTS.map((s) => `<button class="chip ${s === slot ? 'on' : ''}" aria-pressed="${s === slot}" data-action="lf-slot" data-s="${s}">${tr(s)}</button>`).join('')}</div>
     ${lfHead(slot)}
-    <div class="card soft lf-top"><span class="lf-why">${ic(a.t === 'rec' ? 'check' : 'history')}<span>${esc(nb(a.why))}</span></span><b class="lf-name">${esc(a.name)}</b>
+    <div class="card soft lf-top">${obj3(foodObj(a.name, slot))}<span class="lf-why">${ic(a.t === 'rec' ? 'check' : 'history')}<span>${esc(nb(a.why))}</span></span><b class="lf-name">${esc(a.name)}</b>
       <span class="small muted">${a.t === 'set' ? `${esc(a.items.map((i) => tr(i.name)).join(' + '))}<br>` : ''}${a.t === 'rec' ? `${qTxt(a.q)}${a.min ? ` · ${a.min} min` : ''} · ` : ''}${tr('{n} g de protéines', { n: a.p })}</span>
       ${a.note ? `<span class="small lf-note">${ic('heart')}<span>${esc(a.note)}</span></span>` : ''}
       <button class="primary block" data-action="lf-add" data-i="0">${tr('Ajouter · {k} kcal', { k: nf(a.k) })}</button>
       ${a.t === 'rec' ? `<button class="plain block" ${lfSee(a, 0)}>${tr('Voir la recette')}</button>` : ''}</div>
     <div class="section-label lf-lbl">${tr('Autres idées')}${plusTag()}</div>
-    ${rest.map((x, i) => (on ? `<div class="food-split"><button class="food-row" ${lfSee(x, i + 1)}><span class="grow"><b>${esc(x.name)}</b><br><span class="small muted">${lfSub(x)}</span><br><span class="small lf-r">${esc(x.why)}</span>${x.note && x.t !== 'rec' ? `<br><span class="small muted">${esc(x.note)}</span>` : ''}</span></button><button class="icon food-plus" data-action="lf-add" data-i="${i + 1}" aria-label="${esc(tr('Ajouter {x}', { x: x.name }))}">${ic('plus')}</button></div>`
+    ${rest.map((x, i) => (on ? `<div class="food-split"><button class="food-row" ${lfSee(x, i + 1)}>${obj3(foodObj(x.name, slot))}<span class="grow"><b>${esc(x.name)}</b><br><span class="small muted">${lfSub(x)}</span><br><span class="small lf-r">${esc(x.why)}</span>${x.note && x.t !== 'rec' ? `<br><span class="small muted">${esc(x.note)}</span>` : ''}</span></button><button class="icon food-plus" data-action="lf-add" data-i="${i + 1}" aria-label="${esc(tr('Ajouter {x}', { x: x.name }))}">${ic('plus')}</button></div>`
       : `<button class="food-row" data-action="lf-more"><span class="grow"><b>${esc(x.name)}</b></span>${ic('chevR', 'chev')}</button>`)).join('')}
     ${(S.settings.avoid || []).length ? `<p class="small muted wm-lbl">${tr('Vérifie toujours l\'étiquette : un plat peut contenir des traces.')}</p>` : ''}
     ${on && more ? `<button class="tinted block with-ic lf-again" data-action="lf-again">${ic('swap')}${tr('D\'autres idées')}</button>` : ''}
@@ -284,9 +286,13 @@ function lfHTML() {
 export function openLeft(slot = '', n = 0) {
   if (!contentOk) return withContent(() => openLeft(slot, n));
   const s = SLOTS.includes(slot) ? slot : new Date().getHours() < 4 ? 'Collation' : slotNow(dk());
+  lfMake(s, n); UI.lfTab = false;
+  $('#sheet-title').textContent = tr('Que manger maintenant ?'); $('#sheet-body').innerHTML = lfHTML(); showSheet();
+}
+/** La liste du moment, et celles d'avant (« D'autres idées » n'y revient pas). */
+function lfMake(s: string, n = 0) {
   const F = LF(), pages = n && F?.slot === s && F.day === dk() ? F.pages.slice(0, n) : [], list = lfIdeas(s, n, dk(), pages.slice(-3).flat()), ids = list.map((x) => x.id);
   UI.lf = { slot: s, n, day: dk(), list, pages: [...pages, ids], more: lfIdeas(s, n + 1, dk(), ids).some((x) => !ids.includes(x.id)) }; UI.mealSlot = s;   // une recette ouverte d'ici s'ajoute à ce moment-là
-  $('#sheet-title').textContent = tr('Que manger maintenant ?'); $('#sheet-body').innerHTML = lfHTML(); showSheet();
 }
 /** Le chemin de tous les ajouts d'ici : un repas ordinaire dans la journée, et « Annuler ». */
 function putMeal(items: any[], slot: string, name: string, day = dk(), after?: () => void) {
@@ -294,12 +300,21 @@ function putMeal(items: any[], slot: string, name: string, day = dk(), after?: (
   buzz(14); toast(!was && foodStatus(day) === 'ok' ? tr('Objectif calories atteint !') : tr('{x} : +{k} kcal', { x: name, k: nf(k) }), () => { S.meals[day] = mealsOf(day).filter((m) => !ids.includes(m.id)); save(); render(); after?.(); });
   return ids;
 }
-/** La ligne de « Ajouter un repas » (home.ts) : le repas prévu au menu s'il y en a un, puis « Que manger maintenant ? ». Rien pour un jour passé. */
-export function lfLineHTML() {
-  const slot = UI.mealSlot || slotNow(); if ((UI.tray?.day || fday()) !== dk()) return '';
-  const c = SLOT_CODE[slot], e = contentOk ? S.menu?.d?.[dk()]?.[c] : null, r = e && recOf(e[0]), v = r && perPortion(r);
-  return `${r && wmFits(r) && !eatenToday(r) ? `<button class="copy-meal" data-action="wm-tray" data-s="${c}">${ic('calendar')}<span class="grow"><b>${esc(nameOf(r))}</b><br><span class="small muted">${nb(`${tr('Au menu')} · ${qTxt(e[1])} · ${nf(Math.round(v.k * e[1]))} kcal`)}</span></span>${ic('plus')}</button>` : ''}
-    <button class="snack-btn lf-line" data-action="lf-open" data-s="${esc(slot)}">${ic('bulb')}<span class="grow">${tr('Que manger maintenant ?')}</span>${plusTag()}${ic('chevR', 'chev')}</button>`;
+/* Dans « Ajouter un repas » (v0.10.349) : le repas du menu en première tuile, et l'onglet « Idées ». Rien pour un jour passé. */
+export const lfTabOn = () => (UI.tray?.day || fday()) === dk();
+/** Le repas prévu au menu, s'il n'est pas déjà mangé. */
+export function wmTileHTML(slot: string) {
+  if (!lfTabOn()) return ''; const c = SLOT_CODE[slot], e = contentOk ? S.menu?.d?.[dk()]?.[c] : null, r = e && recOf(e[0]), v = r && perPortion(r); if (!r || !wmFits(r) || eatenToday(r)) return '';
+  return foodTile({ name: esc(nameOf(r)), sub: nb(`${tr('Au menu')} · ${qTxt(e[1])} · ${nf(Math.round(v.k * e[1]))} kcal`), obj: foodObj(r.name, slot), tap: `data-action="wm-tray" data-s="${c}"`, plus: `data-action="wm-tray" data-s="${c}" aria-label="${esc(tr('Ajouter {x}', { x: nameOf(r) }))}"`, mark: nameOf(r) });
+}
+/** Les mêmes idées que « Que manger maintenant ? », en tuiles : la première est pour tous, les autres avec Stedy+. */
+export function lfTilesHTML(slot: string, n = 0) {
+  if (!contentOk) { loadContent().then(() => { const l = $('#meal-list'); if (l && UI.mealTab === 'idea') { l.innerHTML = mealListHTML($('#meal-q')?.value || ''); placeObjets(); } }).catch(() => {}); return `<p class="empty">${tr('Chargement…')}</p>`; }
+  if (n || LF()?.slot !== slot || LF().day !== dk() || !UI.lfTab) lfMake(slot, n); UI.lfTab = true;
+  const { list, more } = LF(), on = plusOn(), m = lfNow(slot).mode; if (!list.length) return `<p class="empty">${tr('Rien trouvé pour ton régime. Regarde les recettes, ou ajoute la tienne.')}</p>`;
+  return `${['sick', 'light', 'full'].includes(m) ? lfHead(slot) : ''}${list.map((x, i) => `${i ? i === 1 ? `</div><div class="section-label lf-lbl">${tr('Autres idées')}${plusTag()}</div><div class="tiles nu-tiles">` : '' : '<div class="tiles nu-tiles">'}${foodTile({ name: esc(x.name), sub: i && !on ? '' : lfSub(x), obj: foodObj(x.name, slot), wide: !i, lock: !!i && !on, mark: x.name, tap: i && !on ? `data-action="lf-tray" data-i="${i}"` : x.t === 'set' ? `data-action="lf-tray" data-i="${i}"` : lfSee(x, i), plus: `data-action="lf-tray" data-i="${i}" aria-label="${esc(tr('Ajouter {x}', { x: x.name }))}"`, extra: x.note && (on || !i) ? `<small class="lf-note">${ic('heart')}<span>${esc(x.note)}</span></small>` : '' })}`).join('')}</div>
+    ${(S.settings.avoid || []).length ? `<p class="small muted wm-lbl">${tr('Vérifie toujours l\'étiquette : un plat peut contenir des traces.')}</p>` : ''}
+    ${on && more ? `<button class="tinted block with-ic lf-again" data-action="lf-again" data-t="1">${ic('swap')}${tr('D\'autres idées')}</button>` : ''}`;
 }
 
 /* =========================================================
@@ -460,7 +475,13 @@ export const ACTIONS_MENU: Record<string, (el: any) => any> = {
       $('#sheet-title').textContent = tr('Que manger maintenant ?'); $('#sheet-body').innerHTML = lfHTML(); showSheet();
     });
   },
-  'lf-again': () => { buzz(8); openLeft(LF().slot, LF().n + 1); srSay(LF().list.map((x) => x.name).join(', ')); },
+  // v0.10.349 : depuis l'onglet « Idées », tout va dans l'assiette et la feuille reste
+  'lf-tray': (el) => {
+    const F = LF(), i = +el.dataset.i, x = F?.list[i]; if (!x) return;
+    const go = () => { const back = !$('#meal-list'); if (!UI.tray) trayStart(); trayAdd(x.items.map((y) => ({ ...y, slot: F.slot })), F.day === dk() ? '' : F.day, x.name); UI.mealTab = 'idea'; UI.mealSlot = F.slot; if (back) openMealSheet(); };
+    if (i) plusAsk('left', go); else go();
+  },
+  'lf-again': (el) => { buzz(8); if (el?.dataset?.t) { const l = $('#meal-list'); if (l) { l.innerHTML = lfTilesHTML(LF().slot, LF().n + 1); $('#sheet-body').scrollTop = 0; l.querySelector?.('.nu-tap')?.focus?.({ preventScroll: true }); placeObjets(); } } else openLeft(LF().slot, LF().n + 1); srSay(LF().list.map((x) => x.name).join(', ')); },
   'lf-see': (el) => { const x = LF()?.list[+el.dataset.i]?.items[0]; if (!x) return; UI.mealSlot = LF().slot; openPortion({ name: x.name, kcal: x.kcal, p: x.p, c: x.c, f: x.f, q: x.q, g: x.g || 0, unit: x.u, ...(x.m ? { mode: x.m } : {}), ...(x.pu ? { pu: 1 } : {}), day: LF().day }); },
   'lf-add': (el) => {
     const F = LF(), i = +el.dataset.i, x = F?.list[i]; if (!x) return;
@@ -484,7 +505,7 @@ export const ACTIONS_MENU: Record<string, (el: any) => any> = {
     setMenu(was?.sh ? { ...M, sh: was.sh } : M); UI.wmSeen = {}; buzz(12); openMenu(); if (was) toast(tr('Nouveau menu pour 7 jours'), backTo(was));
   }),
   'wm-add': (el) => { const { s, d, id, q } = el.dataset, c = s as Code, x = entry(id ? [id, +q] : wmShown()?.d[dk()]?.[c]); if (!x) return; putMeal([{ name: nameOf(x.r), kcal: x.v.k, p: x.v.p, c: x.v.c, f: x.v.f, q: x.q }], SLOT[c], nameOf(x.r), d || dk(), () => { if (here()) wmAgain(); }); wmAgain(); },   // feuille restée ouverte après minuit : le plat et le jour affichés
-  'wm-tray': (el) => { const c = el.dataset.s as Code, x = entry(S.menu?.d?.[dk()]?.[c]); if (x) { trayAdd([{ name: nameOf(x.r), kcal: x.v.k, p: x.v.p, c: x.v.c, f: x.v.f, q: x.q, slot: SLOT[c] }]); el.remove?.(); } },
+  'wm-tray': (el) => { const c = el.dataset.s as Code, x = entry(S.menu?.d?.[dk()]?.[c]); if (x) { trayAdd([{ name: nameOf(x.r), kcal: x.v.k, p: x.v.p, c: x.v.c, f: x.v.f, q: x.q, slot: SLOT[c] }]); } },   // la tuile reste, avec son nombre et son « − »
   'wm-shop': () => {
     const go = () => {
       const M = wmShown(); if (!M) return; const need = wmNeed(M), first = !Object.keys(M.sh || {}).length; if (!need.size) return openShop();

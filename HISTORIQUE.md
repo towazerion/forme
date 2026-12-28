@@ -2,6 +2,7 @@
 
 La plus récente en haut. Le fonctionnement de l'app est décrit dans le [README](README.md).
 
+- **Nutrition : un chiffre, un bouton, et des images (v0.10.349)** : L'écran Nutrition montre ce qu'il te reste à manger, ton prochain repas et tes quatre moments en images. « Atteint, Presque, Non » valide la journée d'un appui. Les quantités se règlent avec − et +. Lumi garde toujours ses couleurs.
 - **Carte de séance (v0.10.348)** : « Séance faite » et la prochaine séance s'écrivent à droite du titre, plus au-dessus.
 - **Crans du poids (v0.10.347)** : à partir de 40 kg à prendre ou à perdre, un cran vaut 2 kg.
 - **Un accueil plus court (v0.10.346)** : la séance, les calories, la pesée, le poids et la semaine tiennent dans une seule carte ; le poids avance d'un cran par kilo jusqu'à l'objectif ; les conseils, la semaine passée et les amis se lisent en une ligne chacun.

@@ -1,3 +1,4 @@
+import { obj3 } from './objets.ts';
 import { $, S, UI, addDays, catalogOf, daysBetween, dk, esc, fmtDate, kg, nextTemplate, norm, repsAt, round2, save, timed, topW, weekStart, DATA_V, once, neckEx } from './core.ts';
 import { careZones, sickOn } from './care.ts';
 import { RECIPES, contentOk } from './content.ts';
@@ -265,15 +266,15 @@ function ideaNow() {
 const menuNow = () => { const e = contentOk && wmLive() ? S.menu?.d?.[dk()]?.[SLOT_CODE[slotNow(dk())]] : null, r = e && recOf(e[0]); return r ? (r.mine ? r.name : tr(r.name)) : ''; };
 function spendNow(on: boolean) {
   const { st: s, open, gift } = spendView(); if (s.k === 'block') return null;
-  return s.k === 'ready' ? (open && gift !== 'new' ? tr('{k} kcal par jour', { k: nf(Math.round(s.r!.e / 50) * 50) }) : tr('Ton résultat est prêt')) : on && s.need?.at && s.need.at > dk() ? N(daysBetween(dk(), s.need.at), 'Prête dans {n} jour', 'Prête dans {n} jours') : tr('Avec tes repas et ta balance');
+  return s.k === 'ready' ? (open && gift !== 'new' ? `${nf(Math.round(s.r!.e / 50) * 50)} kcal` : tr('Ton résultat est prêt')) : on && s.need?.at && s.need.at > dk() ? N(daysBetween(dk(), s.need.at), 'Prête dans {n} jour', 'Prête dans {n} jours') : tr('Avec tes repas et ta balance');
 }
 export function foodRow(day: string) {
   if (day !== dk()) return '';   // un autre jour : les mêmes portes, en tête des recettes (foodDoors)
   const on = plusOn(), calm = !on && plusCalm(), sp = calm && spendState().k !== 'block' ? tr('Avec tes repas et ta balance') : spendNow(on), meal = on ? ideaNow() : '', menu = menuNow();   // un menu déjà fait se lit et se rouvre toujours
-  // d : le contenu du jour (Stedy+), ou ce que la fonction fait
-  const L: [string, string, string, string, boolean][] = [['lf-open', 'bulb', 'Que manger maintenant', meal || tr('Avec ce qu\'il te reste'), !!meal], ['wm-open', 'calendar', 'Menu de la semaine', menu || tr('Avec la liste de courses'), on && !!menu], ...(sp ? [['sp-open', 'flame', 'Ta vraie dépense', sp, on && /\d/.test(sp)] as [string, string, string, string, boolean]] : [])];
-  return `<div class="card fp-food ${on ? 'on' : 'shut'}"><div class="fc-head"><h2>${tr('Pour manger juste')}</h2>${plusTag()}</div>
-    <div class="fp-three n${L.length}">${L.map(([a, i, t, d, live]) => `<button class="${live ? 'live' : ''}" data-action="${a}"><span class="fc-ic">${ic(i)}</span><b>${tr(t)}</b><small>${esc(d)}</small></button>`).join('')}</div></div>`;
+  // d : le contenu du jour (Stedy+), ou ce que la fonction fait ; v0.10.349 : trois objets, une rangée
+  const L: [string, string, string, string, boolean][] = [['lf-open', 'cloche', 'Que manger ?', meal || tr('Avec ce qu\'il te reste'), !!meal], ['wm-open', 'menu', 'Menu', menu || tr('Et les courses'), on && !!menu], ...(sp ? [['sp-open', 'flamme', 'Ta dépense', sp, on && /\d/.test(sp)] as [string, string, string, string, boolean]] : [])];
+  return `<div class="card fp-food ${on ? 'on' : 'shut'}${calm ? ' calm' : ''}"><div class="fc-head"><h2>${tr('Pour manger juste')}</h2>${plusTag()}</div>
+    <div class="fp-three n${L.length}">${L.map(([a, o, t, d, live]) => `<button class="${live ? 'live' : ''}" data-action="${a}">${obj3(o)}<b>${tr(t)}</b><small>${esc(d)}</small></button>`).join('')}</div></div>`;
 }
 
 /** Un autre jour qu'aujourd'hui, la rangée n'est pas sous le journal : ses deux portes sont en tête des recettes. */

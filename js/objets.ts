@@ -7,7 +7,7 @@ import { fxOn } from './fx.ts';
 import { ic } from './ui.ts';
 
 /** Objet → icône de secours. */
-export const OBJETS: Record<string, string> = { barre: 'dumbbell', banc: 'dumbbell', poulie: 'dumbbell', halteres: 'dumbbell', kettle: 'dumbbell', velo: 'bike', course: 'steps', tapisroulant: 'steps', mobilite: 'waves', barrefixe: 'target', maison: 'home', corde: 'zap', disques: 'dumbbell', chrono: 'clock', ballon: 'activity', gourde: 'moon' };
+export const OBJETS: Record<string, string> = { barre: 'dumbbell', banc: 'dumbbell', poulie: 'dumbbell', halteres: 'dumbbell', kettle: 'dumbbell', velo: 'bike', course: 'steps', tapisroulant: 'steps', mobilite: 'waves', barrefixe: 'target', maison: 'home', corde: 'zap', disques: 'dumbbell', chrono: 'clock', ballon: 'activity', gourde: 'moon', pdej: 'sun', dej: 'food', snack: 'heart', diner: 'moon', fini: 'check', marmite: 'food', courses: 'check', menu: 'calendar', cloche: 'bulb', flamme: 'flame', banane: 'food', yaourt: 'food', brique: 'food', oeufs: 'food', wrap: 'food', tasse: 'food', shaker: 'food', noix: 'food', pain: 'food', biscuit: 'food', fromage: 'food', pizza: 'food' };
 const FAM: Record<string, string[]> = { b: ['barre', 'disques'], d: ['banc', 'halteres'], m: ['poulie'], c: ['kettle'], w: ['barrefixe', 'mobilite'], g: ['barrefixe', 'mobilite'], e: ['maison'] };
 const ACT: Record<string, string> = { walk: 'course', run: 'course', bike: 'velo', ellip: 'velo', row: 'poulie', rope: 'corde' };
 /** Le matériel qui compte le plus dans une séance d'abord : ses deux premiers exercices pèsent double. */

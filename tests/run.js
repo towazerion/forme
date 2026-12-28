@@ -542,7 +542,7 @@ test('Progrès sans séance : un mot d\'accueil, pas un mur de zéros', () => {
 test('Nutrition : une ligne par repas, sans croix de suppression ; une seule carte de suivi', () => {
   T.S.meals = { [today]: [{ id: 'm1', name: 'Riz <b>', kcal: 260, p: 5, slot: 'Déjeuner' }] };
   const html = T.VIEWS.food();
-  if (!html.includes('class="meal-slot-row"') || html.includes('meal-del') || html.includes('7 derniers jours') || !html.includes('Riz &lt;b&gt;')) throw new Error('lignes de repas');
+  if (!/class="nu-meal"[^>]*data-s="Déjeuner"/.test(html) || html.includes('meal-del') || html.includes('7 derniers jours') || !html.includes('Riz &lt;b&gt;')) throw new Error('lignes de repas');
   if (!/\d jours? sur 7/.test(html)) throw new Error('suivi de la semaine absent');
 });
 test('fond animé (v0.9.95) : coupé d\'office si le téléphone est lent, le choix de Réglages l\'emporte', () => {
@@ -568,21 +568,22 @@ test('accueil (v0.9.94) : cycle et poids dans une seule carte ; le cycle devant 
   expect([h.includes('cycle-card'), h.includes('duo-strip')], [false, false], 'sans cycle :');
   T.S.cycle = c0;
 });
-test('Nutrition (v0.9.93) : un moment = une ligne ; plusieurs aliments s\'ouvrent dans une feuille, un seul se modifie directement', () => {
+test('Nutrition (v0.9.93) : un moment = une ligne, noté ou non (v0.10.349) ; noté, il ouvre sa feuille ; vide, il ouvre l\'ajout sur ce moment', () => {
   T.S.meals = { [today]: [{ id: 'a', name: 'Flocons', kcal: 290, p: 10, slot: 'Petit-déj' }, { id: 'b', name: 'Lait', kcal: 115, p: 8, slot: 'Petit-déj' }, { id: 'c', name: 'Skyr', kcal: 130, p: 22, slot: 'Collation' }] };
   const html = T.VIEWS.food();
-  expect((html.match(/class="meal-slot-row"/g) || []).length, 2);
-  expect([html.includes('data-action="meal-slot-open" data-id="a" data-s="Petit-déj"'), html.includes('Flocons, Lait'), html.includes('405<small>'), html.includes('data-action="meal-edit" data-id="c"')], [true, true, true, true]);
+  const row = (s) => (new RegExp(`class="nu-meal[^"]*" data-action="([\\w-]+)" data-s="${s}"`).exec(html) || [])[1];
+  expect(['Petit-déj', 'Déjeuner', 'Collation', 'Dîner'].map(row), ['meal-slot-open', 'meal-add', 'meal-slot-open', 'meal-add']);
+  expect([html.includes('Flocons, Lait'), html.includes('405<small>')], [true, true]);
 });
 test('Nutrition (v0.9.81) : « Ajouter un repas » seul en gros bouton, le sport en bande sous les repas', () => {
   T.S.meals = { [today]: [{ id: 'm1', name: 'Riz', kcal: 260, p: 5, slot: 'Déjeuner' }] };
   T.S.activities = {};
   let html = T.VIEWS.food();
-  if (html.includes('act-btn') || !html.includes('food-add') || !html.includes('act-strip empty') || html.includes('ring-act')) throw new Error('sans sport');
-  if (html.indexOf('food-add') > html.indexOf('meal-groups') || html.indexOf('act-strip') < html.indexOf('meal-groups')) throw new Error('ordre bouton / repas / sport');
+  if (html.includes('act-btn') || !html.includes('food-add') || !html.includes('data-action="act-add"') || html.includes('act-edit')) throw new Error('sans sport');
+  if (html.indexOf('food-add') > html.indexOf('nu-meals') || html.indexOf('act-add') < html.indexOf('nu-meals') || (html.match(/class="primary/g) || []).length !== 1) throw new Error('ordre bouton / repas / sport');
   T.S.activities = { [today]: [{ id: 'a1', sport: 'foot', name: 'Football <i>', min: 60, int: 'mid', kcal: 540 }] };
   html = T.VIEWS.food();
-  if (!html.includes('dont 540 sport') || !html.includes('data-action="act-edit"') || !html.includes('Football &lt;i&gt;') || html.includes('act-strip empty')) throw new Error('avec sport');
+  if (!html.includes('+540 kcal') || !html.includes('data-action="act-edit"') || !html.includes('Football &lt;i&gt;')) throw new Error('avec sport');
   T.S.activities = {};
 });
 test('Nutrition (v0.9.82) : la part des séances suit le programme en place et le nombre de séances par semaine', () => {
@@ -608,7 +609,7 @@ test('Nutrition (v0.9.82) : en sèche, manger bien plus que l\'objectif n\'est p
   T.S.meals = { [today]: [{ id: 'm1', name: 'Pizza', kcal: 2600, p: 80 }] };
   T.S.settings.goal = 'fat';
   expect([T.foodStatus(today), T.foodOver(today)], ['mid', true]);
-  { const h = T.VIEWS.food(); if (!h.includes('ring over') || !h.includes('+600') || h.includes('ring full')) throw new Error('anneau et chiffre du dépassement'); }
+  { const h = T.VIEWS.food(); if (!h.includes('nu-num over') || !h.includes('+600') || !h.includes('au-dessus de l\'objectif') || /nu-num word/.test(h) || h.includes('nu-quick')) throw new Error('anneau et chiffre du dépassement'); }
   T.S.meals[today][0].kcal = 2150;
   expect([T.foodStatus(today), T.foodOver(today)], ['ok', false]);   // jusqu'à +10 % : atteint
   T.S.meals[today][0].kcal = 2600;
@@ -1816,6 +1817,8 @@ test('poids du corps en livres (v0.9.99) : affiché en lb, toujours stocké en k
   expect(T.weighToast(today, null), 'Pesée enregistrée', 'une seule pesée :');
   T.S.settings = st0; T.S.weights = w0;
 });
+/** Le contenu d'une feuille, sans écran. */
+const sheet349 = (fn) => { let h = ''; box278((b) => { fn(); h = b['#sheet-body'].innerHTML; }); return h; };
 test('nutrition (v0.9.99) : protéines inconnues, déplacer un aliment, copier une journée', () => {
   const m0 = T.S.meals, fd0 = T.UI.foodDay;
   const kc0 = T.S.settings.kcal; T.S.settings.kcal = 1700;   // v0.10.255 : une journée bien trop basse ne se recopie pas
@@ -1827,7 +1830,7 @@ test('nutrition (v0.9.99) : protéines inconnues, déplacer un aliment, copier u
   const L = T.mealsOf(today);
   expect([L.length, L.map((m) => m.slot), L[1].pu], [2, ['Petit-déj', 'Dîner'], 1], 'copiée :');
   h = T.VIEWS.food();
-  expect([h.includes('12+</b>'), h.includes('protéines inconnues pour 1 aliment</div>'), h.includes('day-copy')], [true, true, false], 'protéines inconnues :');
+  expect([h.includes('12+</b>'), h.includes('day-copy')], [true, false], 'protéines inconnues :');   // la phrase est dans le détail (test v0.10.349)
   // déplacer le porridge en collation
   T.UI.portion = { id: L[0].id, name: 'Porridge', kcal: 300, p: 12, q: 1, g: 0, slot: 'Petit-déj' };
   T.ACTIONS['portion-slot']({ dataset: { s: 'Collation' } });
@@ -5537,13 +5540,13 @@ test('grand texte en anglais (v0.10.182) : lignes du plan, série, énergie du c
 
 test('double appui et minuit (v0.10.183) : feuille remplacée protégée 400 ms, « Annuler la série » une fois, 880 lb, jour de la feuille retenu', () => {
   const main = fs.readFileSync(path.join(root, 'js/main.ts'), 'utf8'), ui = fs.readFileSync(path.join(root, 'js/ui.ts'), 'utf8');
-  const nu = fs.readFileSync(path.join(root, 'js/nutrition.ts'), 'utf8'), pr = fs.readFileSync(path.join(root, 'js/progress.ts'), 'utf8');
+  const pr = fs.readFileSync(path.join(root, 'js/progress.ts'), 'utf8');
   if (!/if \(!s\.hidden\) s\.dataset\.swap = String\(Date\.now\(\)\);\s*s\.classList\.remove\('closing'\);/.test(ui)) throw new Error('heure du remplacement');
   if (!/if \(el\.closest\('#sheet'\) && key !== lastTap\.key && Date\.now\(\) - \+\(\$\('#sheet'\)\.dataset\.swap \|\| 0\) < 400\) \{ ev\.preventDefault\(\); return; \}/.test(main)) throw new Error('toucher sur feuille remplacée');
   if (!/const ONCE = new Set\(\[[^\]]*'set-undo'/.test(main)) throw new Error('set-undo hors ONCE');
   if (!/max: U\(\) === 'lb' \? 880 : 400/.test(main)) throw new Error('plafond en livres');
   if (!/'measure-del': \(\) => \{ const k = UI\.mDay \|\| dk\(\)/.test(main) || !/UI\.mDay = dk\(\);/.test(pr) || !/const mDay = UI\.mDay \|\| dk\(\), m = \{ date: mDay \}/.test(pr)) throw new Error('jour des mensurations');
-  if (!/UI\.slotDay = fday\(\);/.test(nu) || !/const day = el\.closest\('#sheet'\) && UI\.slotDay \? UI\.slotDay : fday\(\);/.test(main)) throw new Error('jour du moment');
+  if (!/openSlot\(slot, day = fday\(\)\) \{\s*UI\.slotDay = day;/.test(fs.readFileSync(path.join(root, 'js/foodday.ts'), 'utf8')) || !/const day = el\.closest\('#sheet'\) && UI\.slotDay \? UI\.slotDay : fday\(\);/.test(main)) throw new Error('jour du moment');
 });
 
 test('chargement (v0.10.184) : « full » des séances cardio gardé, journaux abîmés écartés, exercice sans reps, bibliothèque nulle', () => {
@@ -9105,9 +9108,9 @@ test('cycle (v0.10.283) : en retard, la date est passée ; au-delà de 60 jours,
 });
 test('Nutrition (v0.10.283) : à 90 % l\'objectif est tenu, la phrase des protéines s\'efface, la moyenne dit sur quels jours', () => {
   T.S.cycle = { on: false }; T.S.food = {}; T.UI.foodDay = null; Object.assign(T.S.settings, { kcal: 2000, protein: 120, kcalLog: [] }); T.S.activities = {};
-  const see = (goal, kcal, p) => { T.S.settings.goal = goal; T.S.meals = { [today]: [{ id: 'a', name: 'x', kcal, p, slot: 'Déjeuner' }] }; const h = T.VIEWS.food(); return [(/<div class="sub">([^<]*)/.exec(h) || [])[1], (/<div class="metric [^"]*">(<span[^>]*>[^<]*<\/span>(?:<small>.*?<\/small>)?)<\/div>/.exec(h) || ['', ''])[1].replace(/<small>/, ' ').replace(/<[^>]+>/g, ''), /Vise d'abord tes/.test(h)]; };
-  expect(see('fat', 1820, 90), ['Dans l\'objectif · encore', '180 kcal possibles', true]); expect(see('fit', 1820, 90)[0], 'Dans l\'objectif · encore'); expect(see('fat', 1780, 90), ['Reste à manger', '220 kcal', true]);
-  expect(see('fat', 2050, 121), ['Objectif du jour', 'Atteint', false]); expect(see('muscle', 1820, 90), ['Reste à manger', '180 kcal', false]); expect(see('fat', 2300, 121)[0], 'Au-dessus de l\'objectif');
+  const see = (goal, kcal, p) => { T.S.settings.goal = goal; T.S.meals = { [today]: [{ id: 'a', name: 'x', kcal, p, slot: 'Déjeuner' }] }; const h = T.VIEWS.food(); return [(/class="nu-met">([^<]*)/.exec(h) || [])[1], (/class="nu-num[^"]*">(.*?)<\/span><span class="nu-met/.exec(h) || ['', ''])[1].replace(/<small>/, ' ').replace(/<[^>]+>/g, ''), /Vise d'abord tes/.test(sheet349(T.openFoodDetail))]; };
+  const OK = 'encore possibles, objectif tenu'; expect(see('fat', 1820, 90), [OK, '180 kcal', true]); expect(see('fit', 1820, 90)[0], OK); expect(see('fat', 1780, 90), ['à manger', '220 kcal', true]);
+  expect(see('fat', 2050, 121), ['Ta journée est complète', 'Atteint', false]); expect(see('muscle', 1820, 90), ['à manger', '180 kcal', false]); expect(see('fat', 2300, 121)[0], 'au-dessus de l\'objectif');
   T.S.meals = {}; for (let i = 1; i <= 6; i++) T.S.meals[day(i)] = [{ id: `k${i}`, name: 'x', kcal: 1950, p: 100 }]; expect(/6 notés sur les 7 derniers jours/.test(T.weekAvgHTML(today)), true);
 });
 test('recherche (v0.10.283) : l\'aliment courant en premier, une vraie portion, une seule ligne par aliment', () => {
@@ -9181,8 +9184,8 @@ test('« Pour hier soir ? » (v0.10.283, relecture) : fermer dit où est le repa
   T.UI.tray = null; T.UI.tab = 'home';
 });
 test('Nutrition (v0.10.283, relecture) : une journée passée à 90 % est tenue, rien n\'est encore « possible »', () => {
-  T.S.cycle = { on: false }; T.S.food = {}; Object.assign(T.S.settings, { goal: 'fat', kcal: 2000, protein: 120, kcalLog: [] }); T.S.activities = {}; const y = day(1), see = () => { const h = T.VIEWS.food(); return [(/<div class="sub">([^<]*)/.exec(h) || [])[1], /possibles/.test(h)]; };
-  T.S.meals = { [y]: [{ id: 'a', name: 'x', kcal: 1840, p: 90, slot: 'Déjeuner' }], [today]: [{ id: 'b', name: 'x', kcal: 1840, p: 90, slot: 'Déjeuner' }] }; T.UI.foodDay = null; expect(see(), ['Dans l\'objectif · encore', true]); T.UI.foodDay = y; expect(see(), ['Objectif du jour', false]); T.UI.foodDay = null;
+  T.S.cycle = { on: false }; T.S.food = {}; Object.assign(T.S.settings, { goal: 'fat', kcal: 2000, protein: 120, kcalLog: [] }); T.S.activities = {}; const y = day(1), see = () => { const h = T.VIEWS.food(); return [(/class="nu-met">([^<]*)/.exec(h) || [])[1], /possibles/.test(h)]; };
+  T.S.meals = { [y]: [{ id: 'a', name: 'x', kcal: 1840, p: 90, slot: 'Déjeuner' }], [today]: [{ id: 'b', name: 'x', kcal: 1840, p: 90, slot: 'Déjeuner' }] }; T.UI.foodDay = null; expect(see(), ['encore possibles, objectif tenu', true]); T.UI.foodDay = y; expect(see(), ['Objectif du jour', false]); T.UI.foodDay = null;
 });
 test('repas en une phrase (v0.10.283, relecture) : le pain à côté d\'un plat n\'est pas perdu, « pâtes beurre » n\'est pas une pâte brisée, polenta sèche', () => {
   const P = 'Pain complet 60'; for (const [q, r] of Object.entries({ 'soupe pain': ['Soupe de légumes 300', P], 'quiche lorraine salade verte pain': ['Quiche lorraine 150', 'Salade verte 50', P], 'curry poulet riz naan': ['Poulet curry coco 300', 'Riz blanc cuit 200', 'Pain naan 90'], 'kebab naan': ['~Kebab 350'], 'pâtes beurre': ['Pâtes cuites 250', 'Beurre 10'] })) expect(lire283(q), r, q);
@@ -9505,7 +9508,7 @@ test('lecteur d\'écran (v0.10.287) : + et − Série ont un nom et disent le to
   const e = (u) => ({ id: 1, user_id: u, kind: 'session', created_at: new Date().toISOString(), data: { n: 'Push', min: 40, sets: 12, g: [], ex: [], es: [], u: 'x', v: 'f' } }), c = { feed: [], friends: [], names: { b: 'Lé"a' }, cheers: [], comments: [] }, labs = (u, x = c) => [...T.postCard(e(u), x, 'a').matchAll(/<button class="(?:am-menu|am-bravo)[^>]*aria-label="([^"]*)"/g)].map((m) => m[1]);
   expect([labs('b'), labs('b', { ...c, cheers: [{ event_id: 1, from_user: 'a', kind: 'bravo' }] })[1], labs('a')], [['Plus d\'options, séance de Lé&quot;a', 'Dire bravo à Lé&quot;a'], 'Retirer ton bravo à Lé&quot;a (1 bravo)', ['Plus d\'options, ta séance', 'Dire bravo']]);
   T.S.settings.profile = prof({ sex: 'f' }); T.S.cycle = { on: true, asked: true, mode: 'natural', periods: [{ s: day(20), e: day(16) }], log: {} }; const b = /data-action="period-start" aria-label="([^"]*)">.*?<\/svg>([^<]*)</.exec(T.cycleCard()); expect([!!b, b?.[1].startsWith(b?.[2])], [true, true], 'commande vocale :'); T.S.cycle = { on: false };
-  T.UI.tab = 'food'; T.UI.foodDay = day(1); expect((T.VIEWS.food().match(/data-d="([\d-]+)"[^>]*aria-current="true"/) || [])[1], day(1), 'jour choisi :'); T.UI.foodDay = null; T.UI.tab = 'home';
+  T.UI.tab = 'food'; T.UI.foodDay = day(1); expect((sheet349(() => { T.UI.nuDay = null; T.openFoodWeeks(); }).match(/data-d="([\d-]+)"[^>]*aria-current="true"/) || [])[1], day(1), 'jour choisi :'); T.UI.foodDay = null; T.UI.tab = 'home';
 });
 test('focus (v0.10.287) : même bouton, sinon son voisin s\'il est grisé, sinon l\'intertitre le plus proche ; en séance, la série suivante', () => {
   const N = (o = {}) => ({ disabled: false, dataset: {}, ...o }), same = N(), gris = N({ disabled: true, dataset: { action: 'tpl-turn' } }), twin = N(), main = N(), h1 = N({ textContent: ' Full body A ' }), h2 = N({ textContent: 'Muscles' });
@@ -10992,7 +10995,7 @@ test('que manger (v0.10.311) : ce que la personne mange d\'habitude est proposé
 
 test('que manger, menu (v0.10.311) : sans Stedy+, la première idée et le repas du jour s\'ajoutent, avec « Annuler » ; le reste mène à l\'offre et n\'ajoute rien', () => menu311({}, () => {
   const n = () => T.mealsOf(today).length, h = appui311('lf-open', { s: 'Dîner' }).h, L = T.UI.lf.list; expect([h.includes(T.esc(L[0].name)), h.includes(`${T.nf(L[0].k)} kcal`), h.includes(T.esc(L[1].name)), (h.match(/data-action="lf-add"/g) || []).length], [true, true, true, 1]);
-  appui311('lf-add', { i: '1' }); expect(n(), 0, 'deuxième idée sans Stedy+ :');
+  appui311('lf-add', { i: '1' }); expect(n(), 0, 'deuxième idée sans Stedy+ :'); appui311('lf-tray', { i: '1' }); expect(n(), 0, 'la même, en tuile (v0.10.349) :');
   const undo = annuler279(() => T.ACTIONS_MENU['lf-add']({ dataset: { i: '0' } })); expect([n(), T.mealsOf(today)[0].slot, T.kcalOf(today)], [1, 'Dîner', L[0].k]); undo(); expect(n(), 0);
   const w = appui311('wm-open').h; expect([/Voir toute la semaine/.test(w), T.S.menu], [true, undefined], 'l\'aperçu ne s\'enregistre pas :'); const next = T.addDays(today, 1);
   expect(/Stedy\+/.test(appui311('wm-day', { d: next }).t), true); expect(T.UI.wmDay, today); appui311('wm-swap', { d: today, s: 'S' }); appui311('wm-shop'); expect([T.S.menu, (T.S.shop || []).length], [undefined, 0]);
@@ -11543,6 +11546,45 @@ test('sélecteur de charge (v0.10.312) : le chiffre s\'ajuste une fois la feuill
   globalThis.document = new Proxy(stub, { get: (t, k) => (k === 'querySelector' ? (q) => (q === '#sheet' ? s : q === '#step-val' ? v : /^#sheet-(title|body)$/.test(q) ? box : null) : k === 'body' ? { children: [], dataset: {} } : k === 'activeElement' ? null : stub), set: () => true });
   try { T.openStepper({ title: 'x', value: 100, unit: 'kg', onOk: () => {} }); expect([s.hidden, v.style.fontSize], [false, '62px']); } finally { globalThis.document = doc; globalThis.getComputedStyle = gcs; }
   expect(/=== 'step-val'\) \{[^}]*fitStep\(\)/.test(fs.readFileSync(path.join(root, 'js/main.ts'), 'utf8')), true, 'en tapant :');
+});
+test('Nutrition (v0.10.349) : le gros bouton vise le prochain repas, la journée se note d\'un mot, le détail a ses quatre chiffres', () => {
+  const m0 = T.S.meals, f0 = T.S.food, s0 = { ...T.S.settings }; T.UI.foodDay = null; T.S.food = {}; Object.assign(T.S.settings, { kcal: 2000, protein: 120, goal: 'muscle', kcalLog: [] }); T.S.activities = {};
+  const M = (...L) => L.map((s, i) => ({ id: `q${i}`, name: 'Riz', kcal: 300, p: 5, c: 60, f: 1, q: 1, slot: s })), y = day(1);
+  T.S.meals = { [y]: M('Petit-déj', 'Déjeuner') }; expect([T.nextSlot(y), T.foodState(y).full], ['Dîner', false]);   // un jour passé : le premier repas principal encore vide
+  T.S.meals[y] = M('Petit-déj', 'Déjeuner', 'Dîner'); expect(T.nextSlot(y), '');
+  const now = T.slotNow(today), at = T.SLOTS.indexOf(now); T.S.meals = { [today]: [] }; expect(T.nextSlot(today), now); T.S.meals[today] = M(now); expect(T.nextSlot(today), T.SLOTS[at + 1] || '');
+  T.S.meals = { [today]: M(...T.SLOTS, 'Dîner', 'Dîner', 'Dîner') }; const h = T.VIEWS.food(); expect([T.foodState(today).full, /nu-num word">Atteint</.test(h), /class="tinted big[^"]*food-add"/.test(h)], [true, true, true], 'objectif atteint en prise de muscle :');
+  const d = sheet349(T.openFoodDetail); expect(['Calories', 'Protéines', 'Glucides', 'Lipides'].every((x) => d.includes(`<b>${x}</b>`)) && d.includes('<b>420</b>'), true);
+  T.S.meals[today][0].pu = 1; expect(sheet349(T.openFoodDetail).includes('protéines inconnues pour 1 aliment</p>'), true);
+  T.S.meals = {}; T.S.food = {}; const q = () => [...T.VIEWS.food().matchAll(/aria-pressed="(\w+)" data-action="food" data-v="(\w+)"/g)].map((x) => `${x[2]} ${x[1]}`); expect(q(), ['ok false', 'mid false', 'no false'], 'sans rien ouvrir :');
+  T.S.food = { [today]: 'mid' }; const r = T.VIEWS.food(); expect([/nu-num word">Presque</.test(r), r.includes('Journée notée sans les repas'), q()], [true, true, ['ok false', 'mid true', 'no false']]);
+  T.S.food = { [today]: 'no' }; T.S.meals = { [today]: M(...T.SLOTS, 'Dîner', 'Dîner', 'Dîner') }; expect([T.foodState(today).full, /nu-num word">Non</.test(T.VIEWS.food())], [false, true], 'sa réponse passe avant les repas :');
+  T.S.meals = { [today]: M('Petit-déj') }; T.S.food = { [today]: 'ok' }; expect(/nu-num word">Atteint</.test(T.VIEWS.food()), true, 'validé d\'un appui, avec un seul repas noté :');
+  T.S.meals = m0; T.S.food = f0; T.S.settings = s0;
+});
+test('Lumi (v0.10.349) : un seul dégradé, dans index.html et jamais caché (recopié, le corps était vide quand le premier dessin était caché)', () => {
+  const h = fs.readFileSync(path.join(root, 'index.html'), 'utf8'); expect([(h.match(/id="lmb"/g) || []).length, /<svg width="0" height="0" style="position:absolute"[^>]*><defs><linearGradient id="lmb"/.test(h), T.lumi().includes('id='), T.lumi().includes('url(#lmb) #')], [1, true, false, true]);
+});
+test('un moment (v0.10.349) : + et − règlent la quantité sans changer les valeurs d\'une portion ; à zéro, l\'aliment part et revient avec Annuler', () => {
+  const m0 = T.S.meals; T.UI.foodDay = null; T.UI.slotDay = today;
+  expect([T.stepQty({ q: 1 }, 1), T.stepQty({ q: 1 }, -1), T.stepQty({ q: 0.5 }, -1), T.stepQty({ q: 10 }, 1), Math.round(T.stepQty({ q: 1.5, g: 100, m: 'g' }, 1) * 100), Math.round(T.stepQty({ q: 1.54, g: 100, m: 'g' }, -1) * 100), Math.round(T.stepQty({ q: 0.1, g: 100, m: 'g' }, -1) * 100), T.stepQty({ q: 0.05, g: 100, m: 'g' }, -1)], [1.5, 0.5, 0, 10, 160, 150, 5, 0]);
+  T.S.meals = { [today]: [{ id: 'n1', name: 'Pâtes', kcal: 333, bk: 333, p: 11.5, bp: 11.5, bc: 60.5, bf: 2.5, c: 61, f: 3, q: 1, slot: 'Dîner' }, { id: 'n2', name: 'Skyr', kcal: 90, p: 15, q: 1, slot: 'Dîner' }] };
+  const go = (id, d) => T.ACTIONS_FOODDAY['nu-q']({ dataset: { id, d: String(d) } }), m = () => T.mealsOf(today)[0];
+  box278(() => { go('n1', 1); expect([m().q, m().kcal, m().p, m().c, m().bk, m().bp], [1.5, 500, 17, 91, 333, 11.5]); go('n1', -1); expect([m().q, m().kcal, m().bk], [1, 333, 333], 'retour au point de départ :'); go('n2', -1); });
+  const undo = annuler279(() => go('n2', -1)); expect(T.mealsOf(today).map((x) => x.id), ['n1']); undo(); expect(T.mealsOf(today).map((x) => x.id), ['n1', 'n2']);
+  T.S.meals = m0; T.UI.slotDay = null;
+});
+test('tuiles (v0.10.349) : l\'image vient du nom, un ajout se retire de sa tuile', () => {
+  expect([['Banane'], ['Porridge banane'], ['Pâtes bolognaise'], ['Skyr et fruits'], ['Café noir'], ['Pommes de terre'], ['Pomme'], ['Œufs au plat'], ['Pizza margherita'], ['Machin'], ['Machin', 'Petit-déj']].map((x) => T.foodObj(...x)), ['banane', 'pdej', 'diner', 'yaourt', 'tasse', 'dej', 'snack', 'oeufs', 'pizza', 'dej', 'pdej']);
+  const src = fs.readFileSync(path.join(root, 'corps/repas.js'), 'utf8') + fs.readFileSync(path.join(root, 'corps/objets.js'), 'utf8'); for (const k of Object.keys(T.OBJETS)) expect(new RegExp(`(^|[\\s,{])${k}:\\{`).test(src), true, `objet ${k} :`);
+  const m0 = T.S.meals; T.S.meals = { [today]: [] }; T.UI.foodDay = null; box278(() => {
+    T.trayStart(); T.trayAdd([{ name: 'Skyr', kcal: 90, p: 15, slot: 'Dîner' }]); T.trayAdd([{ name: 'Banane', kcal: 105, p: 1, slot: 'Dîner' }]); T.trayAdd([{ name: 'Skyr', kcal: 90, p: 15, slot: 'Dîner' }]);
+    expect([/nu-n"[^>]*>2</.test(T.markOf('Skyr').html), T.markOf('Riz').html], [true, '']); T.ACTIONS_FOODLOG['tray-less']({ dataset: { n: 'Skyr' } }); expect(T.mealsOf(today).map((m) => m.name), ['Skyr', 'Banane']); T.ACTIONS_FOODLOG['tray-less']({ dataset: { n: 'Riz' } }); expect(T.mealsOf(today).length, 2); });
+  const av = T.S.settings.avoid; T.S.meals = { [today]: [] }; T.trayStart(); T.UI.mealSlot = 'Dîner'; T.UI.mealTab = 'idea'; T.mealListHTML(); T.UI.lf.list[0].name = 'VIEUX'; expect(T.mealListHTML().includes('VIEUX'), true, 'même feuille, même liste :');
+  T.trayStart(); T.UI.mealTab = 'idea'; expect(T.mealListHTML().includes('VIEUX'), false, 'feuille rouverte (allergie ajoutée entre-temps) : idées refaites :'); T.S.settings.avoid = av;
+  T.S.meals = { [day(1)]: [{ id: 'z', name: 'Riz test', kcal: 390, p: 9, q: 1, g: 300, slot: 'Dîner' }], [today]: [] }; T.trayStart(); T.UI.mealSlot = 'Dîner'; expect(/300.g · 390/.test(T.mealListHTML()), true, 'la quantité sur la tuile :');
+  const wt = fs.readFileSync(path.join(root, 'js/menu.ts'), 'utf8'); expect(/'wm-tray'[^\n]*remove/.test(wt), false, 'la tuile du menu reste entière :');
+  T.UI.tray = null; T.UI.mealTab = ''; T.S.meals = m0;
 });
 test('rangées qui défilent (v0.10.312) : au bout, le geste ne devient pas « page précédente » ; toutes celles de styles.css sont connues', () => {
   const r = (x) => ({ scrollLeft: x, scrollWidth: 700, clientWidth: 340 });

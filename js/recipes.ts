@@ -1,3 +1,5 @@
+import { foodObj, foodTile } from './foodobj.ts';
+import { placeObjets } from './objets.ts';
 import { roomTag, plusTag, plusCount, plusGroup, foodDoors } from './plusui.ts';
 import { usualRow } from './mealtext.ts';
 import { pl, tr } from './i18n.ts';
@@ -84,6 +86,9 @@ export const recOk = (r: Rec) => recFits(r.tags) && !(S.settings.diet === 'vegan
 const FILT: [string, string][] = [['', 'Toutes'], ['P', 'Petit-déj'], ['DS', 'Repas'], ['C', 'Collation'], ['fast', '15 min max'], ['prot', '30 g de protéines'], ['vege', 'Sans viande']];
 const okF = (r: Rec, f: string, v) => (!f ? true : f === 'fast' ? r.min <= 15 : f === 'prot' ? v.p >= 30 : f === 'vege' ? !/[mkf]/.test(r.tags || '') : [...f].some((c) => (r.slots || '').includes(c)));
 export const recRow = (r: Rec, tag = true) => { const v = perPortion(r); return `<button class="food-row mob-row" data-action="rc-view" data-id="${esc(r.id)}"><span class="grow"><b>${esc(tr(r.name))}${tag && !recOpen(r) ? plusTag() : ''}</b><br><span class="small muted">${r.min ? `${r.min} min · ` : ''}${v.k} kcal · ${tr('{n} g prot.', { n: v.p })}</span></span>${ic('chevR', 'chev')}</button>`; };
+/** v0.10.349 · les recettes en tuiles : l'image, le temps, les calories. */
+const recTile = (r: Rec, tag = true) => { const v = perPortion(r); return foodTile({ name: esc(r.mine ? r.name : tr(r.name)), sub: `${r.min ? `${r.min} min · ` : ''}${v.k} kcal`, obj: foodObj(r.name, /^P/.test(r.slots || '') ? 'Petit-déj' : ''), tap: `data-action="rc-view" data-id="${esc(r.id)}"`, extra: tag && !recOpen(r) ? plusTag() : '' }); };
+const tiles = (L: Rec[], tag = true) => `<div class="tiles nu-tiles">${L.map((x) => recTile(x, tag)).join('')}</div>`;
 export function recListHTML(q = '') {
   const f = fold(q).trim(), F = UI.rcF || '', hit = (r) => !f || fold(tr(r.name)).includes(f) || r.ing.some((x) => fold(tr(x[0])).includes(f));
   const mine = mineRecs().filter(hit), all = RECIPES.map(forme).filter((r) => recOk(r) && hit(r) && okF(r, F, perPortion(r)));
@@ -101,9 +106,9 @@ export function recListHTML(q = '') {
   // v0.10.315 : trois idées suffisent (petit-déj sans gluten, recettes gratuites) ; puis les recettes gratuites, et celles de Stedy+ sous leur titre
   const some = day.length >= 3, rest = all.filter((x) => !some || !day.includes(x)), own = plusOn() ? rest : rest.filter((x) => REC_FREE.has(x.id)), more = plusOn() ? [] : rest.filter((x) => !REC_FREE.has(x.id));
   const seen = !F && !f ? RECIPES.map(forme).filter(recOk) : [];
-  return `${seen.length ? plusCount(seen.filter((x) => REC_FREE.has(x.id)).length, seen.length) : ''}${some ? `<div class="section-label" style="margin:14px 0 4px">${tr('Pour {x}', { x: lower })}</div>${day.map((x) => recRow(x)).join('')}` : ''}${mine.length && !F ? `<div class="section-label" style="margin:14px 0 4px">${tr('Tes recettes')}</div>${mine.map((x) => recRow(x)).join('')}` : ''}
-    ${own.length ? `<div class="section-label" style="margin:14px 0 4px">${tr('Recettes de Stedy')}</div>${own.map((x) => recRow(x)).join('')}` : ''}
-    ${more.length ? `${plusGroup()}${more.map((x) => recRow(x, false)).join('')}` : ''}
+  return `${seen.length ? plusCount(seen.filter((x) => REC_FREE.has(x.id)).length, seen.length) : ''}${some ? `<div class="section-label" style="margin:14px 0 4px">${tr('Pour {x}', { x: lower })}</div>${tiles(day)}` : ''}${mine.length && !F ? `<div class="section-label" style="margin:14px 0 4px">${tr('Tes recettes')}</div>${tiles(mine)}` : ''}
+    ${own.length ? `<div class="section-label" style="margin:14px 0 4px">${tr('Recettes de Stedy')}</div>${tiles(own)}` : ''}
+    ${more.length ? `${plusGroup()}${tiles(more, false)}` : ''}
     ${!mine.length && !all.length ? `<p class="empty">${tr('Aucune recette trouvée.')}</p>` : ''}`;
 }
 export function openRecipes() {
@@ -197,7 +202,7 @@ export function recRead() {
 }
 /** Saisie en direct (main.ts) : total recalculé, ou aliments trouvés. */
 export function recInput(el: HTMLInputElement) {
-  if (el.id === 'rc-q') $('#rc-list').innerHTML = recListHTML(el.value);
+  if (el.id === 'rc-q') { $('#rc-list').innerHTML = recListHTML(el.value); placeObjets(); }
   else if (el.dataset.rc != null) { recRead(); $('#rc-tot').innerHTML = totHTML(perPortion(UI.rcE)); }
   else if (el.id === 'rc-iq') {
     // v0.10.309 · l'aliment courant d'abord, comme dans « Ajouter un repas » : « lentilles corail » ne proposait que des pâtes aux lentilles
@@ -257,7 +262,7 @@ export function openShop() {
 
 export const ACTIONS_REC: Record<string, (el: any) => any> = {
   'rc-open': (el) => { UI.rcE = null; if (el?.closest?.('#view')) UI.mealSlot = slotNow(); openRecipes(); },   // depuis l'écran Nutrition : le moment présent, pas le dernier ouvert
-  'rc-f': (el) => { UI.rcF = el.dataset.v; buzz(6); const x = $('#rc-f').scrollLeft; $('#rc-f').innerHTML = filt(); $('#rc-f').scrollLeft = x; $('#rc-list').innerHTML = recListHTML($('#rc-q')?.value || ''); $('#rc-list').scrollTop = 0; },
+  'rc-f': (el) => { UI.rcF = el.dataset.v; buzz(6); const x = $('#rc-f').scrollLeft; $('#rc-f').innerHTML = filt(); $('#rc-f').scrollLeft = x; $('#rc-list').innerHTML = recListHTML($('#rc-q')?.value || ''); $('#rc-list').scrollTop = 0; placeObjets(); },
   'rc-view': (el) => { const { id, q, s } = el.dataset; UI.rcQ = +q > 0 ? { id, q: +q } : null; if (s) UI.mealSlot = s; openRecipe(id); },   // depuis le menu ou les idées (menu.ts) : le moment et la portion prévus
   'rc-n': (el) => { const c = UI.rcN; if (!c) return; buzz(6); const y = $('#sheet-body').scrollTop; openRecipe(c.id, Math.min(12, Math.max(1, c.n + +el.dataset.d))); $('#sheet-body').scrollTop = y; srSay(portTxt(UI.rcN.n)); },
   'rc-eat': (el) => { const r = recOf(el.dataset.id); if (!r) return; const v = perPortion(r); openPortion({ name: r.mine ? r.name : tr(r.name), kcal: v.k, p: v.p, c: v.c, f: v.f, g: 0, ...(UI.rcQ?.id === r.id ? { q: UI.rcQ.q } : {}) }); },

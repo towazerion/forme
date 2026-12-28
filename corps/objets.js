@@ -1,6 +1,7 @@
 // Stedy · les objets 3D des séances (accueil, Entraînement). Un objet = le matériel qu'on va prendre en main ce jour-là.
 // Formes : outils.js (barre, banc, colonne…). Lumière et ombres : les mêmes que le mannequin (homme.js), recopiées ici car ce fichier ne les partage pas. Chargé par js/objets.ts.
 import{V,Q,MESH,geo,MAT}from'./homme.js';
+import{REPAS,TEINTE_R}from'./repas.js';
 import{box,tube,boule as boule0,barreCourte,haltAt,banc,colonne,siege,barreFixe,cable,qx,qy,qz}from'./outils.js';
 /* ---------- formes en plus ---------- */
 const boule=(p,r,c)=>({...boule0(p,r,c),k:'sphere',m:()=>geo().lathe([...Array(41)].map((_,i)=>[-Math.cos(i/40*Math.PI),Math.sin(i/40*Math.PI)]),48)});   // plus lisse que celle du mannequin
@@ -22,7 +23,7 @@ const semelle=()=>loft(coupes(z=>{const[w]=inter(LARG,z),W=w*1.10+.001,y1=.031+.
 const chaussure=(s,p,yaw)=>{const q=qy(yaw),P=v=>V.add(p,Q.rot(q,v));return[{k:'tige',m:tige,p,q,c:'vif'},{k:'semelle',m:semelle,p,q,c:'blanc'},{...boule(P([0,.094,-.085]),1,'noir'),s:[.021,.008,.042],q:Q.mul(q,qx(4))},...[0,1,2,3].map(i=>{const z=-.022+i*.021,y=.0935-i*.0095;return{k:'lacet',m:()=>geo().path([[-.019,-.006,0],[-.010,.001,.001],[0,.003,0],[.010,.001,-.001],[.019,-.006,0]],.0028,8),p:P([0,y,z]),q,c:'blanc'}})]};
 const pl=(x,c,k='pl',y=.225)=>({k,p:[x,y,0],c}),R1=.225;
 /* ---------- les objets : cam = {yaw, pitch, dist, to}, g = grossissement, d = angle de balancement (rien : tour complet) ---------- */
-export const OBJ={
+export const OBJ={...REPAS,
  barre:{n:'Barre et disques',cam:{yaw:.62,pitch:.20,dist:4.35,to:[0,.40,0]},g:1.62,d:.42,f:()=>[tube([-.66,R1,0],[.66,R1,0],.0145,'metal'),...[-1,1].flatMap(s=>[tour('manchon',[[-.09,0],[-.09,.026],[.09,.026],[.09,0]],[s*.565,R1,0],'metal'),pl(s*.40,'noir'),pl(s*.448,'vif'),pl(s*.492,'noir','ps'),{k:'clip',p:[s*.528,R1,0],c:'metal'}])]},
  banc:{n:'Banc et haltères',cam:{yaw:.95,pitch:.24,dist:3.75,to:[0,.46,-.05]},g:1.12,d:.4,f:()=>[...banc(38,.44,.08),...haltAt([.36,.075,.36],qy(28)).map(gros),...haltAt([.40,.075,.02],qy(12)).map(gros)]},
  poulie:{n:'Poulie haute',cam:{yaw:.80,pitch:.13,dist:3.95,to:[0,.63,0]},g:.76,d:.42,f:()=>[...colonne(0,-.40,1.58,[0,1],.17,1.68).map(o=>o.c==='metal'?o:o),tube([0,1.58,-.28],[0,1.34,.02],.006,'noir'),{...barreCourte([0,1.32,.03])[0],s:[.92,1.5,1.5]},...[-1,1].map(s=>tour('grip2',[[-.06,0],[-.06,.024],[.06,.024],[.06,0]],[s*.27,1.32,.03],'noir')),...siege(.46,.14,0),box([0,.68,-.10],.19,.05,.05,.045,'cuir')]},
@@ -62,7 +63,7 @@ const persp=(f,a,n,r)=>[f/a,0,0,0,0,f,0,0,0,0,(r+n)/(n-r),-1,0,0,2*r*n/(n-r),0],
 const look=(e,t)=>{const z=V.nor(V.sub(e,t)),x=V.nor(V.cross([0,1,0],z)),y=V.cross(z,x);return[x[0],y[0],z[0],0,x[1],y[1],z[1],0,x[2],y[2],z[2],0,-V.dot(x,e),-V.dot(y,e),-V.dot(z,e),1]};
 /* ---------- rendu : un seul contexte WebGL pour toute la page, recopié dans des canvas 2D ---------- */
 // en sombre, le noir et le blanc du matériel sont un peu plus clairs que sur le mannequin : l'objet est seul sur le fond
-const TEINTE={...MAT,noir:[MAT.noir[0],[.25,.25,.32],.35],cuir:[MAT.cuir[0],[.30,.30,.39],.2],cadre:[MAT.cadre[0],[.60,.60,.72],.4],metal:[MAT.metal[0],[.80,.81,.90],1],tapis:[MAT.tapis[0],[.42,.46,.74],.1],blanc:[[.96,.96,.98],[.80,.80,.88],.3]};
+const TEINTE={...MAT,...TEINTE_R,noir:[MAT.noir[0],[.25,.25,.32],.35],cuir:[MAT.cuir[0],[.30,.30,.39],.2],cadre:[MAT.cadre[0],[.60,.60,.72],.4],metal:[MAT.metal[0],[.80,.81,.90],1],tapis:[MAT.tapis[0],[.42,.46,.74],.1],blanc:[[.96,.96,.98],[.80,.80,.88],.3]};
 export function atelier(max=720,perdu=()=>{}){const cv=document.createElement('canvas');cv.width=cv.height=max;cv.addEventListener('webglcontextlost',e=>{e.preventDefault();perdu()});const gl=cv.getContext('webgl',{alpha:true,antialias:true,premultipliedAlpha:true,preserveDrawingBuffer:true});if(!gl)return null;
  const prog=(a,b,at)=>{const p=gl.createProgram();for(const[t,s]of[[gl.VERTEX_SHADER,a],[gl.FRAGMENT_SHADER,b]]){const h=gl.createShader(t);gl.shaderSource(h,s);gl.compileShader(h);if(!gl.getShaderParameter(h,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(h));gl.attachShader(p,h)}at.forEach((n,i)=>gl.bindAttribLocation(p,i,n));gl.linkProgram(p);const U={};for(let i=0;i<gl.getProgramParameter(p,gl.ACTIVE_UNIFORMS);i++){const n=gl.getActiveUniform(p,i).name.replace('[0]','');U[n]=gl.getUniformLocation(p,n)}return{p,U}};
  const pG=prog(VG,FG,['aP','aN']),pS=prog(VG,FS,['aP','aN']),pD=prog(VG,FD,['aP','aN']),pF=prog(VF,FF,['aP']),meshes={},S={dark:false,color:'#34c46e'};

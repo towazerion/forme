@@ -3,7 +3,8 @@ import { onlyHere } from './sync.ts';
 import { homeSocial } from './moves.ts';
 import { GOALS } from './plan.ts';
 import { miniHero } from './pace.ts';
-import { setsHTML } from './foodlog.ts';
+import { mealSets, setKcal, setsHTML } from './foodlog.ts';
+import { foodObj, foodTile, markOf, slotObj } from './foodobj.ts';
 import { softDay, dayPlan, myDays, planSub, restMoves, weekCard, weekLeft1, leftN, goalFit, goalFitHTML } from './day.ts';
 import { AFTER, VIEWS } from './consts.ts';
 import { CARDIO, cardioGroups, cdSoft, cdSub, stageRows, stageTxt, timelineHTML, tplDuration, trackBlocks, trackOf, cdBackTxt, cdPlan, mamaCdTxt, cdSwap, tplReady } from './cardio.ts';
@@ -15,7 +16,7 @@ import { cycleCard, cycleLead, cycleOn, cycleRedFlag, cycleRough, cycleStrip } f
 import { BASE, EN_FOOD_WORDS } from './foods.ts';
 import { RECIPES, WORDS, contentOk, loadContent } from './content.ts';
 import { mealTextHTML, tableRow, usualRow } from './mealtext.ts';
-import { lfLineHTML } from './menu.ts';
+import { lfTabOn, lfTilesHTML, wmTileHTML } from './menu.ts';
 import { plusSoon, trialCard } from './plus.ts';
 import { forme, mineRecs, recOk, recOpen, recRow } from './recipes.ts';
 import { onlineHomeInvite } from './friends.ts';
@@ -34,6 +35,7 @@ import { ic } from './ui.ts';
 /* ---------- Accueil ---------- */
 /* Mascotte « Lumi » (version dessinée, pour les petites tailles et sans WebGL ; la 3D est dans js/fx.ts).
    mood : happy (yeux ronds), wink (clin d'œil), cheer (bras levés), think (regard de côté). cls : bob (flotte). */
+/** Son dégradé (« lmb ») est dans index.html, une seule fois et jamais caché : recopié dans chaque dessin, il disparaissait dès que le premier était dans une partie cachée, et le corps restait vide (v0.10.349). */
 export function lumi(mood = 'happy', size = 96, cls = '') {
   const eye = (cx, closed) => (closed
     ? `<path d="M${cx - 6} 53 Q${cx} 46 ${cx + 6} 53" fill="none" stroke="#1a1620" stroke-width="3.2" stroke-linecap="round"/>`
@@ -41,12 +43,11 @@ export function lumi(mood = 'happy', size = 96, cls = '') {
   const arm = (x, up) => `<ellipse class="lm-arm" cx="${x}" cy="${up ? 50 : 68}" rx="7" ry="12" transform="rotate(${up ? (x < 60 ? -150 : 150) : (x < 60 ? 14 : -14)} ${x} ${up ? 58 : 60})"/>`;
   const cheer = mood === 'cheer';
   return `<svg class="lumi ${cls}" width="${size}" height="${size}" viewBox="0 0 120 120" aria-hidden="true">
-    <defs><linearGradient id="lmb" x1="0" y1="0" x2=".3" y2="1"><stop offset="0" stop-color="#ffb094"/><stop offset="1" stop-color="#ff7f63"/></linearGradient></defs>
     <ellipse cx="60" cy="109" rx="30" ry="5" fill="#000" opacity=".12"/>
     <g class="lm-body">
       <ellipse cx="44" cy="101" rx="13" ry="6.5" fill="#ff8f70"/><ellipse cx="76" cy="101" rx="13" ry="6.5" fill="#ff8f70"/>
       ${arm(22, cheer)}${arm(98, cheer)}
-      <rect x="24" y="22" width="72" height="78" rx="25" fill="url(#lmb)"/>
+      <rect x="24" y="22" width="72" height="78" rx="25" fill="url(#lmb) #ff987c"/>
       <rect x="24" y="22" width="72" height="78" rx="25" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="1.5"/>
       <g class="lm-eyes">${eye(47, cheer)}${eye(73, cheer || mood === 'wink')}</g>
       <ellipse cx="38" cy="65" rx="6" ry="4" fill="#ff6f8a" opacity=".75"/><ellipse cx="82" cy="65" rx="6" ry="4" fill="#ff6f8a" opacity=".75"/>
@@ -314,10 +315,15 @@ export const slotNow = (day = fday()) => {
 };
 
 export function mealListHTML(q = '') {
+  if (!fold(q) && UI.mealTab === 'idea' && lfTabOn()) return lfTilesHTML(UI.mealSlot || slotNow());   // v0.10.349
   const mt0 = UI.mt, f = fold(q), slot = UI.mealSlot || slotNow(), code = SLOT_CODE[slot] || '';
   // v0.10.237 : toucher le nom règle la quantité ; le + ajoute tout de suite (la dernière quantité), et la liste reste ouverte
-  const row = (x) => `<div class="food-split"><button class="food-row" data-action="meal-pick" data-name="${esc(x.n)}" data-kcal="${x.k}" data-p="${x.p}"${x.pu ? ' data-pu="1"' : ''}${x.c != null ? ` data-c="${x.c}" data-f="${x.f}"` : ''}${x.g ? ` data-g="${x.g}" data-u="${x.u || 'g'}"` : ''}${x.q && x.q !== 1 ? ` data-q="${x.q}"` : ''}${x.m ? ` data-m="${x.m}"` : ''}>
-    <span class="grow"><b>${esc(tr(x.n))}</b><br><span class="small muted">${x.g ? `${Math.round(x.g * (x.q || 1))} ${x.u || 'g'} · ` : x.q && x.q !== 1 ? `× ${nf(round1(x.q))} · ` : ''}${Math.round(x.k * (x.q || 1))} kcal · ${tr('{n} g prot.', { n: Math.round(x.p * (x.q || 1)) })}</span></span></button><button class="icon food-plus" data-action="meal-quick" aria-label="${esc(tr('Ajouter {x}', { x: tr(x.n) }))}">${ic('plus')}</button></div>`;
+  const pick = (x) => `data-action="meal-pick" data-name="${esc(x.n)}" data-kcal="${x.k}" data-p="${x.p}"${x.pu ? ' data-pu="1"' : ''}${x.c != null ? ` data-c="${x.c}" data-f="${x.f}"` : ''}${x.g ? ` data-g="${x.g}" data-u="${x.u || 'g'}"` : ''}${x.q && x.q !== 1 ? ` data-q="${x.q}"` : ''}${x.m ? ` data-m="${x.m}"` : ''}`, quick = (x) => `data-action="meal-quick" aria-label="${esc(tr('Ajouter {x}', { x: tr(x.n) }))}"`;
+  const nums = (x) => `${x.g ? `${Math.round(x.g * (x.q || 1))} ${x.u || 'g'} · ` : x.q && x.q !== 1 ? `× ${nf(round1(x.q))} · ` : ''}${Math.round(x.k * (x.q || 1))} kcal · ${tr('{n} g prot.', { n: Math.round(x.p * (x.q || 1)) })}`;
+  // v0.10.349 : les premiers en tuiles avec leur image, la suite en lignes
+  const tile = (x) => foodTile({ name: esc(tr(x.n)), sub: nums(x), obj: foodObj(x.n, slot), tap: pick(x), plus: quick(x), mark: tr(x.n) });
+  const row = (x) => { const m = markOf(tr(x.n)); return `<div class="food-split${m.cls}"${m.attr}><button class="food-row" ${pick(x)}>
+    <span class="grow"><b>${esc(tr(x.n))}</b><br><span class="small muted">${nums(x)}</span></span></button><button class="icon food-plus" ${quick(x)}>${ic('plus')}</button>${m.html}</div>`; };
   const fromMeal = (m) => ({ n: m.name, k: m.kcal, p: m.p, c: m.c, f: m.f, g: m.g, u: m.u, q: m.q, m: m.m, pu: m.pu });
   // v0.10.44 : en anglais, le nom traduit compte aussi (« chicken » trouve « Blanc de poulet »)
   // v0.10.223 : tous les mots tapés, dans n'importe quel ordre (« poulet riz » trouve « Assiette poulet-riz »)
@@ -356,11 +362,15 @@ export function mealListHTML(q = '') {
   const lower = tr(slot === 'Petit-déj' ? 'le petit-déj' : slot === 'Collation' ? 'la collation' : slot === 'Déjeuner' ? 'le déjeuner' : 'le dîner');
   // « Comme hier » : refaire le même repas qu'hier à ce moment, en un geste
   const on = UI.tray?.day || fday(), y = f ? [] : mealsOf(addDays(on, -1)).filter((m) => m.slot === slot);
-  const copy = y.length ? `<button class="copy-meal" data-action="meal-copy" data-s="${slot}">${ic('history')}<span class="grow"><b>${tr(on === dk() ? 'Comme hier' : 'Comme la veille')}</b><br><span class="small muted">${esc(y.map((m) => tr(m.name)).join(' + '))} · ${y.reduce((s, m) => s + m.kcal, 0)} kcal</span></span>${ic('plus')}</button>` : '';
+  const copy = y.length ? foodTile({ name: tr(on === dk() ? 'Comme hier' : 'Comme la veille'), sub: `${esc(y.map((m) => tr(m.name)).join(' + '))} · ${y.reduce((s, m) => s + m.kcal, 0)} kcal`, obj: y.length === 1 ? foodObj(y[0].name, slot) : slotObj(slot), tap: `data-action="meal-copy" data-s="${slot}"`, plus: `data-action="meal-copy" data-s="${slot}" aria-label="${tr(on === dk() ? 'Comme hier' : 'Comme la veille')}"` }) : '';
   // v0.10.223 : un repas écrit en une phrase (js/mealtext.ts) ; les recettes qui portent ces mots
   if (f && !contentOk) loadContent().then(() => { const i = $('#meal-q'); if (i?.value?.trim?.()) i.dispatchEvent(new Event('input', { bubbles: true })); }).catch(() => {});
   const recs = f.length > 2 ? [...mineRecs(), ...RECIPES.map(forme)].filter((r) => match(r.name) && (r.mine || recOk(r))).sort((a, b) => +recOpen(b) - +recOpen(a)).slice(0, 5) : [];
-  const out = (f ? '' : lfLineHTML()) + setsHTML(slot, q) + copy + text + [
+  if (!f) {
+    const sets = mealSets().filter((s) => s.slot === slot), menu = wmTileHTML(slot), main = [...rec.map(fromMeal), ...fit], n = Math.max(4, 8 - sets.length - +!!menu - +!!copy), more = main.slice(n);
+    return `<div class="tiles nu-tiles">${menu}${copy}${sets.map((s) => foodTile({ name: esc(s.name), sub: `${esc(s.items.map((x) => tr(x.n)).join(' + '))} · ${nf(setKcal(s))} kcal`, obj: slotObj(slot), tap: `data-action="set-add" data-id="${esc(s.id)}"`, plus: `data-action="set-add" data-id="${esc(s.id)}" aria-label="${esc(tr('Ajouter {x}', { x: s.name }))}"`, mark: s.name }).replace(/<\/div>$/, `<button class="icon nu-edit" data-action="mset-open" data-id="${esc(s.id)}" aria-label="${esc(tr('Modifier {x}', { x: s.name }))}">${ic('sliders')}</button></div>`)).join('')}${main.slice(0, n).map(tile).join('')}</div>${more.length || other.length ? `<div class="section-label">${tr('Autres idées')}</div>${[...more, ...other].map(row).join('')}` : ''}`;
+  }
+  const out = setsHTML(slot, q) + text + [
     rec.length ? `<div class="section-label">${tr('Tes repas')}</div>${rec.map((m) => row(fromMeal(m))).join('')}` : '',
     top ? `<div class="section-label">${tr('Le plus courant')}</div>${row(top)}` : '',
     fit.length ? `<div class="section-label">${tr('Pour {x}', { x: lower })}</div>${fit.map(row).join('')}` : '',

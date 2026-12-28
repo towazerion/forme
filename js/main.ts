@@ -1,3 +1,4 @@
+import { placeObjets } from './objets.ts';
 import { ACTIONS_PLUSUI } from './plusui.ts';
 import { ACTIONS_MEET } from './meet.ts';
 import { movesWait, ACTIONS_MOVES } from './moves.ts';
@@ -35,7 +36,7 @@ import { ambient, mountLumi } from './fx.ts';
 import { SLOTS, foundTxt, lumi, mealListHTML, slotNow } from './home.ts';
 import { keepOldRank, levelKeep, oldRankBadge, onlineLevel } from './level.ts';
 import { ACTIONS_MAMA, mamaChange, mamaFlag, mamaEnter, mamaBoot, mamaFresh, mamaHold, mamaLeave, mamaSetDate, postOf, pregOf, mamaAlertHero, mamaRestHero, mamaNoGoal, mamaSoft, setNursing } from './mama.ts';
-import { actKcal, addMeal, addMeals, lookupBarcode, openActivity, openCustomMeal, openMealSheet, openPortion, openScanner, openSlot, openSnacks, portionGrams, refreshActDay, refreshActivity, refreshPortion, saveActivity, typePortionGrams, portionNums } from './nutrition.ts';
+import { actKcal, addMeal, addMeals, lookupBarcode, openActivity, openCustomMeal, openMealSheet, openPortion, openScanner, openSnacks, mealTitle, portionGrams, refreshActDay, refreshActivity, refreshPortion, saveActivity, typePortionGrams, portionNums } from './nutrition.ts';
 import { ACTIONS_PERIOD } from './period.ts';
 import { swapRank, DAILY, EQUIPS, GOALS, LEVELS, advisedNutrition, applyPlan, cueOf, kcalWhy, nutritionFor, profileOf, recompChoiceHTML, setBands, setEquip, tplMinutes, weightGoalFor, noteOf, minHealthyKg, kcalFloor, myOwn } from './plan.ts';
 import { ACTIONS_OBPLAN, floorTxt, goalFloor, goalMonths, goalReset, mineConvert, mineHTML, mineOk, minePick, mineRead, mineTemplates, obExRows, obSteps, obTemplates, readTarget } from './obplan.ts';
@@ -49,6 +50,7 @@ import { ACTIONS_CIRC } from './circuits.ts';
 import { ACTIONS_SKILL } from './skills.ts';
 import { ACTIONS_LEARN } from './learn.ts';
 import { ACTIONS_WATER } from './water.ts';
+import { ACTIONS_FOODDAY, foodRated, openSlot } from './foodday.ts';
 import { ACTIONS_TOOLS, mxInput } from './tools.ts';
 import { ACTIONS_REC, recInput } from './recipes.ts';
 import { ACTIONS_HIST, edSheet, histPick, redoRecords, edLeave } from './histedit.ts';
@@ -1376,19 +1378,23 @@ export const ACTIONS = {
   'x-open': (el) => { UI.xW = null; UI.openX = UI.openX === el.dataset.id ? null : el.dataset.id; buzz(6); unfold(`[data-action="x-open"][data-id="${el.dataset.id}"]`, () => render()); },
 
   food: (el) => {
-    const k = fday(), v = el.dataset.v, sBefore = streak().n;
+    const k = el.dataset.d || fday(), v = el.dataset.v, sBefore = streak().n; if (k > dk()) return;
     if (S.food[k] === v) delete S.food[k]; else S.food[k] = v;
-    buzz(20); save(); render();
+    buzz(20); save(); render(); foodRated();
     streakAfter(sBefore);
   },
+  'nu-scan': (el) => { ACTIONS['meal-add'](el); openScanner(); },
+  'meal-when': (el) => { const r = $('#meal-slots'); if (!r) return; r.hidden = !r.hidden; el.setAttribute?.('aria-expanded', String(!r.hidden)); buzz(6); },
+  'meal-tab': (el) => { UI.mealTab = el.dataset.v; buzz(6); const q = $('#meal-q'), l = $('#meal-list'); if (q) q.value = ''; document.querySelectorAll<HTMLElement>('[data-action="meal-tab"]').forEach((c) => { const on = c.dataset.v === UI.mealTab; c.classList.toggle('on', on); c.setAttribute('aria-pressed', String(on)); }); if (l) { l.innerHTML = mealListHTML(); placeObjets(); } $('#sheet-body').scrollTop = 0; },
   'celeb-close': () => closeCeleb(),
   'celeb-share': () => { const sh = CELEB[0]?.share; closeCeleb(); if (sh) openCard('moment', sh, tr(sh.kind === 'rank' ? 'Partager ton niveau' : 'Partager ta série')); },
   'meal-add': (el) => { if (UI.tab !== 'food') UI.foodDay = null; UI.mealSlot = el?.dataset?.s || slotNow(); trayStart(); openMealSheet(); },
   'food-day': (el) => { const d = el.dataset.d; if (!d || d > dk()) return; UI.foodDay = d === dk() ? null : d; buzz(10); render(false, d < (UI.lastFoodDay || dk()) ? 'back' : 'fwd'); UI.lastFoodDay = d; },
   'meal-slot': (el) => {
     UI.mealSlot = el.dataset.s; buzz(10);
-    document.querySelectorAll<HTMLInputElement>('.chips .chip').forEach((c) => c.classList.toggle('on', c.dataset.s === UI.mealSlot));
-    const l = $('#meal-list'); if (l) { l.innerHTML = mealListHTML($('#meal-q')?.value || ''); l.scrollTop = 0; l.classList.remove('swap'); void l.offsetWidth; l.classList.add('swap'); }
+    const T = $('#sheet-title'), row = $('#meal-slots'); document.querySelectorAll<HTMLInputElement>('[data-action="meal-slot"]').forEach((c) => { c.classList.toggle('on', c.dataset.s === UI.mealSlot); c.setAttribute?.('aria-pressed', String(c.dataset.s === UI.mealSlot)); });
+    if (T?.querySelector?.('.nu-when')) { T.innerHTML = mealTitle(UI.mealSlot); T.querySelector('.nu-when')?.focus?.({ preventScroll: true }); } if (row) row.hidden = true;
+    const l = $('#meal-list'); if (l) { l.innerHTML = mealListHTML($('#meal-q')?.value || ''); l.scrollTop = 0; l.classList.remove('swap'); void l.offsetWidth; l.classList.add('swap'); placeObjets(); }
   },
   'meal-pick': (el) => openPortion({ name: el.dataset.name, kcal: +el.dataset.kcal, p: +el.dataset.p, c: el.dataset.c != null ? +el.dataset.c : undefined, f: el.dataset.f != null ? +el.dataset.f : undefined, g: +el.dataset.g || 0, unit: el.dataset.u, ...(el.dataset.q ? { q: +el.dataset.q } : {}), ...(el.dataset.m ? { mode: el.dataset.m } : {}), ...(el.dataset.pu ? { pu: 1 } : {}) }),   // v0.9.90 : la quantité de la dernière fois
   'meal-back': () => openMealSheet(),
@@ -1666,10 +1672,10 @@ export function boot() {
   oldRankBadge();
   mamaBoot();   // v0.10.231 : supplément d'allaitement après un an (js/mama.ts)
   // défis, liens (social.ts) ; amis en ligne, compte (friends.ts) ; onglet Amis (amis.ts)
-  Object.assign(ACTIONS, ACTIONS_WARM, ACTIONS_FIND, ACTIONS_TRAIN, ACTIONS_COMEBACK, ACTIONS_OFF, ACTIONS_RHYTHM, ACTIONS_PLUS, ACTIONS_THEME, ACTIONS_MADE, ACTIONS_MOVES, ACTIONS_MEET, ACTIONS_AWAY, ACTIONS_PACE, ACTIONS_REST, ACTIONS_3D, ACTIONS_SHEET, ACTIONS_STEPS, ACTIONS_CYCLE, ACTIONS_MAMA, ACTIONS_OBPLAN, ACTIONS_FLOW, ACTIONS_BACK, ACTIONS_MOB, ACTIONS_PROG, ACTIONS_HIST, ACTIONS_REC, ACTIONS_WATER, ACTIONS_TOOLS, ACTIONS_LEARN, ACTIONS_CIRC, ACTIONS_SKILL, ACTIONS_LIFTS, ACTIONS_OUT, ACTIONS_NEWS, ACTIONS_MT, ACTIONS_DAY, ACTIONS_FOODLOG, ACTIONS_MENU, ACTIONS_SPEND, ACTIONS_REVIEW, ACTIONS_COMPARE, ACTIONS_PLUSUI, ACTIONS_FOCUS, ACTIONS_MVPRIO, ACTIONS_NECK);
+  Object.assign(ACTIONS, ACTIONS_WARM, ACTIONS_FIND, ACTIONS_TRAIN, ACTIONS_COMEBACK, ACTIONS_OFF, ACTIONS_RHYTHM, ACTIONS_PLUS, ACTIONS_THEME, ACTIONS_MADE, ACTIONS_MOVES, ACTIONS_MEET, ACTIONS_AWAY, ACTIONS_PACE, ACTIONS_REST, ACTIONS_3D, ACTIONS_SHEET, ACTIONS_STEPS, ACTIONS_CYCLE, ACTIONS_MAMA, ACTIONS_OBPLAN, ACTIONS_FLOW, ACTIONS_BACK, ACTIONS_MOB, ACTIONS_PROG, ACTIONS_HIST, ACTIONS_REC, ACTIONS_WATER, ACTIONS_FOODDAY, ACTIONS_TOOLS, ACTIONS_LEARN, ACTIONS_CIRC, ACTIONS_SKILL, ACTIONS_LIFTS, ACTIONS_OUT, ACTIONS_NEWS, ACTIONS_MT, ACTIONS_DAY, ACTIONS_FOODLOG, ACTIONS_MENU, ACTIONS_SPEND, ACTIONS_REVIEW, ACTIONS_COMPARE, ACTIONS_PLUSUI, ACTIONS_FOCUS, ACTIONS_MVPRIO, ACTIONS_NECK);
   ACTIONS['scan-refresh'] = () => { const c = UI.portion?.code; if (c) lookupBarcode(c, true); };
   const CSV_MAX = 20e6, BACKUP_MAX = 100e6;   // historique CSV : 20 Mo ; sauvegarde (photos comprises, une par mois pendant des années) : 100 Mo
-  const ONCE = new Set(['ob-end', 'ob-skip', 'set-done', 'celeb-close', 'finish', 'meal-copy', 'day-copy', 'meal-custom', 'act-add', 'x-pick', 'portion-ok', 'sheet-ok', 'amrap-ok', 'meal-add', 'mt-add', 'mt-one', 'finish-light', 'share-send', 'food', 'cd-skip', 'cd-pause', 'plus-start', 'plus-stop-ok', 'ob-next', 'ob-back', 'set-undo', 'meal-quick', 'set-add', 'sx-del', 'lf-add', 'wm-add', 'wm-tray', 'wm-shop', 'wm-new', 'off-save', 'back-keep', 'back-ease', 'plus-no', 'fo-go', 'fo-add']);   // v0.10.109 : finish-light aussi (double toucher)
+  const ONCE = new Set(['ob-end', 'ob-skip', 'set-done', 'celeb-close', 'finish', 'meal-copy', 'day-copy', 'meal-custom', 'act-add', 'x-pick', 'portion-ok', 'sheet-ok', 'amrap-ok', 'meal-add', 'mt-add', 'mt-one', 'finish-light', 'share-send', 'food', 'cd-skip', 'cd-pause', 'plus-start', 'plus-stop-ok', 'ob-next', 'ob-back', 'set-undo', 'meal-quick', 'set-add', 'sx-del', 'lf-add', 'lf-tray', 'wm-add', 'wm-tray', 'wm-shop', 'wm-new', 'off-save', 'back-keep', 'back-ease', 'plus-no', 'fo-go', 'fo-add']);   // v0.10.109 : finish-light aussi (double toucher)
   let lastTap = { key: '', at: 0 }, foundT: any = 0;
   document.addEventListener('click', (ev: Ev) => {
     const el = ev.target.closest<HTMLInputElement>('[data-action]');
@@ -1691,7 +1697,7 @@ export function boot() {
   });
   // Recherche en direct (repas, exercices)
   document.addEventListener('input', (ev: Ev) => runAction(() => {   // v0.10.81 : même filet que les boutons (v0.10.80)
-    if (ev.target.id === 'meal-q') { $('#meal-list').innerHTML = mealListHTML(ev.target.value); clearTimeout(foundT); if (ev.target.value.trim()) foundT = setTimeout(() => srSay(foundTxt($('#meal-list').innerHTML)), 700); }
+    if (ev.target.id === 'meal-q') { $('#meal-list').innerHTML = mealListHTML(ev.target.value); placeObjets(); clearTimeout(foundT); if (ev.target.value.trim()) foundT = setTimeout(() => srSay(foundTxt($('#meal-list').innerHTML)), 700); }
     if (ev.target.dataset?.rc != null || ev.target.id === 'rc-q' || ev.target.id === 'rc-iq') recInput(ev.target);
     if (ev.target.id === 'steps-o' || ev.target.id === 'steps-l') stepInput(ev.target);
     if (ev.target.id === 'mx-w' || ev.target.id === 'mx-r') mxInput();

@@ -1,5 +1,6 @@
 import { tr } from './i18n.ts';
 import { $, DU, S, dec, dk, fday, save } from './core.ts';
+import { obj3 } from './objets.ts';
 import { postInfo, pregInfo } from './mama.ts';
 import { profileOf } from './plan.ts';
 import { render } from './render.ts';
@@ -36,23 +37,23 @@ export function waterAdd(ml: number, k = fday()) {
 export function waterRow(day: string) {
   if (!waterOn()) return '';
   const v = waterOf(day), g = waterGoal(), done = v >= g;
-  return `<div class="act-strip water ${done ? 'done' : ''}">${ic('drop')}<button class="act-row" data-action="water-open" aria-label="${tr('Eau : {a} sur {b}. Modifier', { a: waterTxt(v), b: waterTxt(g) })}"><span class="grow"><b>${waterTxt(v)}</b> <span class="small muted">/ ${waterTxt(g)}</span><span class="bar thin"><i style="width:${Math.min(100, (v / g) * 100)}%"></i></span></span></button>
-    <button class="act-add" data-action="water-add" aria-label="${tr('Ajouter {x} d\'eau', { x: waterTxt(waterGlass()) })}">${ic('plus')}<span>${waterTxt(waterGlass())}</span></button></div>`;
+  return `<div class="nu-cell water ${done ? 'done' : ''}"><button class="nu-open" data-action="water-open" aria-label="${tr('Eau : {a} sur {b}. Modifier', { a: waterTxt(v), b: waterTxt(g) })}">${obj3('gourde')}<span class="nu-t"><b>${waterTxt(v)}</b><small>${tr('sur {x}', { x: waterTxt(g) })}</small></span></button><button class="nu-plus b" data-action="water-add" aria-label="${tr('Ajouter {x} d\'eau', { x: waterTxt(waterGlass()) })}">${ic('plus')}</button><span class="bar thin"><i style="width:${Math.min(100, (v / g) * 100)}%"></i></span></div>`;
 }
-export function openWater() {
+export function openWater(more = false) {
   const oz = DU() === 'mi', day = fday(), v = waterOf(day), g = waterGoal(), sizes = oz ? [8, 12, 16, 20].map((x) => Math.round(x * OZ)) : [150, 250, 330, 500, 750], gl = waterGlass(), step = oz ? Math.round(4 * OZ) : 100;
   $('#sheet-title').textContent = tr('Eau');
   $('#sheet-body').innerHTML = `<div class="portion-val rc-val"><b>${waterTxt(v)}</b><span>${tr('repère : {x}', { x: waterTxt(g) })}</span></div>
     <div class="grid2"><button class="tinted big with-ic" data-action="water-add" data-d="-1" data-s="1" ${v ? '' : 'disabled'} aria-label="${tr('Retirer {x}', { x: waterTxt(gl) })}">${ic('minus')}${waterTxt(gl)}</button><button class="primary big with-ic" data-action="water-add" data-d="1" data-s="1" aria-label="${tr('Ajouter {x} d\'eau', { x: waterTxt(gl) })}">${ic('plus')}${waterTxt(gl)}</button></div>
     <div class="section-label" style="margin:18px 0 6px">${tr('Mon verre ou ma gourde')}</div>
     <div class="chips">${sizes.map((s) => `<button class="chip ${Math.abs(s - gl) < 2 ? 'on' : ''}" data-action="water-glass" data-v="${s}">${waterTxt(s)}</button>`).join('')}</div>
-    <div class="se-row tm-row" style="margin-top:12px"><span>${tr('Repère du jour')}</span><button class="icon" data-action="water-goal" data-d="${-step}" aria-label="${tr('Repère du jour')}${tr(' :')} ${tr('Moins')}">${ic('minus')}</button><b class="se-val">${waterTxt(g)}</b><button class="icon" data-action="water-goal" data-d="${step}" aria-label="${tr('Repère du jour')}${tr(' :')} ${tr('Plus')}">${ic('plus')}</button></div>
+    <details class="nu-more"${more ? ' open' : ''}><summary><span class="grow">${tr('Repère du jour')}</span><b>${waterTxt(g)}</b>${ic('chevR', 'chev')}</summary>
+    <div class="se-row tm-row"><span>${tr('Repère du jour')}</span><button class="icon" data-action="water-goal" data-d="${-step}" aria-label="${tr('Repère du jour')}${tr(' :')} ${tr('Moins')}">${ic('minus')}</button><b class="se-val">${waterTxt(g)}</b><button class="icon" data-action="water-goal" data-d="${step}" aria-label="${tr('Repère du jour')}${tr(' :')} ${tr('Plus')}">${ic('plus')}</button></div>
     <p class="small muted" style="margin:12px 0">${tr('Repère européen (EFSA) pour un adulte en bonne santé, le reste vient des aliments. Bois plus quand il fait chaud ou que tu transpires. Si ton médecin t\'a donné une limite, suis-la.')}</p>
-    ${S.settings.waterGoal ? `<button class="tinted block" data-action="water-auto">${tr('Revenir au repère conseillé')}</button>` : ''}
+    ${S.settings.waterGoal ? `<button class="tinted block" data-action="water-auto">${tr('Revenir au repère conseillé')}</button>` : ''}</details>
     <button class="plain block" data-action="water-hide">${tr('Ne plus afficher l\'eau')}</button>`;
   showSheet();
 }
-const again = () => { render(); const y = $('#sheet-body').scrollTop; openWater(); $('#sheet-body').scrollTop = y; };
+const again = () => { render(); const y = $('#sheet-body').scrollTop; openWater(!!$('#sheet-body').querySelector?.('.nu-more')?.open); $('#sheet-body').scrollTop = y; };
 export const ACTIONS_WATER: Record<string, (el: any) => any> = {
   'water-open': () => openWater(),
   'water-add': (el) => {

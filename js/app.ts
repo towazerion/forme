@@ -19,6 +19,8 @@ import './saisie.ts';   // v0.10.295 : saisie gardée, retour à la liste d'avan
 import './home.ts';
 import './ean.ts';   // v0.10.201 : code-barres sans BarcodeDetector (iPhone)
 import './nutrition.ts';
+import './foodobj.ts';   // v0.10.349 : images et tuiles des aliments
+import './foodday.ts';   // v0.10.349 : l'écran Nutrition et ses feuilles
 import './recipes.ts';
 import './skills.ts';   // v0.10.230 : défis solo
 import './circuits.ts';   // v0.10.213 : circuits guidés

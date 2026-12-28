@@ -81,6 +81,9 @@ export interface UiState {
   felt?: string;   // « c'était comment ? » : bien (séance|exercice)
   feedAll?: any;
   foodDay?: any;
+  mealTab?: string;   // v0.10.349 : « Ajouter un repas » : habitudes (vide) ou idées
+  lfTab?: boolean;   // les idées en mémoire viennent de cet onglet
+  nuDay?: string | null;   // le jour choisi dans « 4 semaines »
   friendView?: any;
   gate?: any;
   gateHold?: any;
