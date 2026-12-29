@@ -5,12 +5,12 @@ import { syncDuos, lateAfter, calm, halted } from './duo.ts';
 import { actCounts } from './rank.ts';
 import { inSess, dropSession } from './pace.ts';
 import { LANGS, getLang, pl, tr } from './i18n.ts';
-import { AV_COLORS, amisFeedHTML, avatar, dropSessionPhoto, weeksOf } from './amis.ts';
+import { AV_COLORS, amisFeedHTML, avatar, dropSessionPhoto, loadFeedPhotos, weeksOf } from './amis.ts';
 import { cleanEmail, CLOUD, cloudAddFriend, cloudAnswerFriend, cloudBlock, cloudBoot, cloudCache, cloudCheer, cloudDeleteAccount, cloudGoogle, cloudInvitePreview, cloudJoinChallenge, cloudMsg, cloudNonce, cloudNudge, cloudOn, cloudPostSession, cloudPushScores, cloudPushSummary, cloudPut, cloudQueue, cloudRefresh, cloudRemoveFriend, cloudReport, cloudRpc, cloudSendCode, cloudSignOut, cloudState, cloudUnpost, cloudUser, cloudVerify, foreignData, validEmail, lateOnline, cloudLate } from './cloud.ts';
 import { confirmClubJoin } from './clubs.ts';
 import { $, S, UI, addDays, daysBetween, defaults, dk, esc, exName, fmtDate, forgetLocal, fromKey, round1, save, setS, weekStart, pct } from './core.ts';
 import { cyc } from './cycle.ts';
-import { defaultVis, friendActsHTML, friendExtrasHTML, friendLine, momentsOn, refreshPost, duoCardHTML, ACTIONS_FEEDLIFE } from './feedlife.ts';
+import { defaultVis, friendActsHTML, friendExtrasHTML, friendLine, friendNums, momentsOn, refreshPost, duoCardHTML, ACTIONS_FEEDLIFE } from './feedlife.ts';
 import { mountLumi, ambient } from './fx.ts';
 import { backupDue, lumi } from './home.ts';
 import { onlineLevel } from './level.ts';
@@ -251,17 +251,18 @@ export function openFriend(id) {
   $('#sheet-title').textContent = f.name;
   // v0.9.83 : la fiche se lit de haut en bas : qui, quoi faire ensemble, votre série, ses séances ; le reste dans « Plus d'options »
   $('#sheet-body').innerHTML = `${heroHTML({ ...f, line: friendLine(f), titled: true }, avatar(f.id, f.name, false, 'xl'))}
-    ${meetCard(f.id)}${duoCardHTML(f)}
+    ${duoCardHTML(f)}${meetCard(f.id)}
     ${friendActsHTML(f)}
     ${idle != null && idle >= 21 ? `<button class="tinted block with-ic" data-action="fr-write" data-id="${f.id}" data-k="care">${ic('chat')}${tr('Prendre des nouvelles')}</button>`
       : idle == null || (idle >= lateAfter(weeksOf(f.sum)?.pw) && !(weeksOf(f.sum)?.wk[0] >= weeksOf(f.sum)?.pw)) ? (nudgedToday(c).has(f.id) ? `<button class="plain block" disabled>${tr('Envoyé aujourd\'hui')}</button>`
       : `<button class="tinted block with-ic fr-nudge-big" data-action="fr-nudge" data-id="${f.id}">${ic('bell')}${tr('Faire signe à {x}', { x: esc(f.name) })}</button>`) : ''}
     ${friendExtrasHTML(f, c)}
+    ${friendNums(f)}
     ${showcaseHTML(f.showcase, 'Sa vitrine')}
     ${friendFollowHTML(f)}
     <p class="small muted" style="margin:12px 0">${f.since ? `${tr('Amis depuis {d}.', { d: monthYear(f.since) })} ` : ''}${tr('Seuls ces totaux sont partagés entre amis : jamais les charges, le poids, les repas ni le cycle.')}</p>
     <button class="plain block" data-action="fr-more" data-id="${f.id}">${tr('Plus d\'options')}</button>`;
-  showSheet();
+  showSheet(); loadFeedPhotos($('#sheet-body'));
   if (f.handle && pubForMe()) refreshFollowBtn(f.id);
 }
 export function openFriendMore(id) {

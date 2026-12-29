@@ -2837,7 +2837,7 @@ atest('onglet Amis : classement, séries, fil enrichi ; rien de privé', async (
   expect(['Presse à cuisses', 'data-ph="u2/s9.jpg"', 'data-k="force" aria-pressed="true"', '>Toi<', 'am-invite', 'Inviter'].map((x) => html.includes(x)), Array(6).fill(true)); expect(/Avec toi|En même temps/.test(html), false, 'finies à une heure d\'écart : rien ne dit qu\'ils se sont croisés');
   // v0.9.48 : « Ta semaine » (2e sur 2), amis en ronds (Tom aujourd'hui avant Max), chiffres sur une ligne, réactions en icônes
   expect([!defis.includes('Ta semaine'), true, html.indexOf('data-id="u2"') < html.indexOf('data-id="u3"'), html.includes('am-fr today'),
-    html.includes('· 12 séries</small>'), html.includes('Cette semaine'), html.includes('am-stats'), html.includes('Costaud')],
+    html.includes('· 12 séries</small>'), html.includes('data-action="am-board"'), html.includes('am-stats'), html.includes('Costaud')],
     [true, true, true, true, true, true, false, false]);
   expect(/kg|poids/i.test(html.replace(/km/g, '')), false, 'ni charge ni poids');
   cloudReset();
@@ -3222,7 +3222,7 @@ test('fil : silhouettes, « Faire cette séance » chez un ami, moments, visibil
   const c = lifeCache();
   const his = T.postCard(c.feed[1], c, 'u1'), mine = T.postCard(c.feed[0], c, 'u1'), mo = T.postCard(c.feed[2], c, 'u1');
   // v0.9.83 : « Faire cette séance » vit dans le détail (et le menu « … »), plus sur la carte
-  expect([his.includes('post-open'), his.includes('post-menu'), his.includes('am-fig'), T.postDetailHTML(c.feed[1], c, 'u1').includes('post-do'), T.postDetailHTML(c.feed[0], c, 'u1').includes('post-do')], [true, true, true, true, false]);
+  expect([his.includes('post-open'), his.includes('post-menu'), his.includes('am-art') && his.includes('data-th="Tirage vertical"'), T.postDetailHTML(c.feed[1], c, 'u1').includes('post-do'), T.postDetailHTML(c.feed[0], c, 'u1').includes('post-do')], [true, true, true, true, false]);
   expect([mine.includes('post-vis'), his.includes('post-vis')], [true, false], 'visibilité sur mes lignes seulement :');
   expect(mo.includes('am-moment') && mo.includes('passe'), true);
   expect([T.visOf(c.feed[1]), T.visOf(c.feed[0])], ['f', 'a']);
@@ -3251,7 +3251,7 @@ test('Bravos (v0.10.345) : la liste met moi, mes amis puis les autres, dans l\'o
   expect(T.bravoOrder(c.cheers, c, 'me').map((x) => x.from_user), ['me', 'f1', 'f2', 'x0']);
   c.cheers.push(...Array.from({ length: 9 }, (_, i) => ch(`y${i}`, 20 + i))); const h = T.bravoListHTML({ id: 8, user_id: 'u2' }, c, 'me');
   expect([(h.match(/class="bw-row"/g) || []).length, (h.match(/data-action="fr-open"/g) || []).length, h.includes('et 3 autres'), h.includes('Al<i')], [10, 2, true, false], 'seul un ami ouvre sa fiche :');
-  const p = T.reactBar({ id: 8, user_id: 'u2', created_at: at(0) }, c, 'me'); expect([p.indexOf('bravo-list') > 0, p.indexOf('am-who') < p.indexOf('am-foot')], [true, true], 'les noms au-dessus des boutons, jamais à côté');
+  const p = T.reactBar({ id: 8, user_id: 'u2', created_at: at(0) }, c, 'me'); expect([p.indexOf('am-foot') < p.indexOf('am-who'), p.indexOf('</div>') < p.indexOf('am-who')], [true, true], 'v0.10.365 : les noms sous les boutons, sur leur ligne, jamais à côté');
 });
 test('Social (v0.9.83) : un seul Bravo, qui l\'a dit, et ses textes', () => {
   const c = lifeCache(), me = 'u1';
@@ -3280,6 +3280,12 @@ test('Social (v0.9.83) : détail d\'une séance et fil rangé par jour', () => {
   const ev = T.cloudSessionEvent({ id: 'abc', name: 'Push', duration: 3000, results: [{ name: 'Développé couché', sets: 4, w: 80, reps: 8 }, { name: 'Dips', sets: 3, w: 0, reps: 10 }] });
   expect([ev.data.ex, ev.data.es, JSON.stringify(ev.data).includes('80')], [['Développé couché', 'Dips'], [4, 3], false]);
   cloudReset();
+});
+test('fil en images (v0.10.365) : l\'exercice du record, sinon le premier connu ; cardio et muscles sinon ; rien d\'inventé', () => {
+  const s = (d, kind = 'session') => ({ kind, data: d });
+  expect([T.postEx({ ex: ['Squat barre', 'Chest press'], rn: ['Chest press'] }), T.postEx({ ex: ['Mon exo à moi', 'Chest press'] }), T.postEx({ ex: ['Mon exo à moi'] }), T.postEx({})], ['Chest press', 'Chest press', '', '']);
+  expect([/data-o3="velo"/.test(T.postArt(s({ n: 'Vélo' }, 'cardio')).html), /data-o3="course"/.test(T.postArt(s({ n: '<b>' }, 'cardio')).html), /am-fig/.test(T.postArt(s({ g: ['Dos (tirage vertical)'] })).html), T.postArt(s({ n: 'Séance sur mesure', min: 40 })).html], [true, true, true, ''], 'séance dont les exercices sont tus : aucune image');
+  const c = lifeCache(), h = T.postCard(c.feed[1], c, 'u1'), m = T.postCard(c.feed[0], c, 'u1'); expect([h.includes('data-action="post-do"'), m.includes('data-action="post-do"'), h.includes('am-last')], [true, false, true], '« La faire » chez les autres seulement'); cloudReset();
 });
 test('fiche ami : régularité, trophées connus, duel et séance à deux', () => {
   const c = lifeCache();

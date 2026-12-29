@@ -137,7 +137,6 @@ export default {
   'durée': 'time',
   'séries': 'sets',
   'soulevés': 'lifted',
-  'Nouveau record': 'New record',
   'Aucun changement.': 'No changes.',
   'Garder cette séance ?': 'Keep this workout?',
   'Elle rejoint ton programme, avec ces exercices et ces séries.': 'It will be added to your program, with these exercises and sets.',
@@ -1660,6 +1659,13 @@ export default {
   'Ton coach de salle': 'Your gym coach',
   '{n} semaines d\'affilée': '{n} weeks in a row',
   'exercices': 'exercises',
+  // Fil en images, fiche d'un ami (v0.10.365)
+  'La faire': 'Do it',
+  'Sa dernière séance': 'Their latest workout',
+  'séance en 28 j': 'workout in 28 d',
+  'semaines à deux': 'weeks together',
+  'semaine à deux': 'week together',
+  'Vos {n} dernières semaines': 'Your last {n} weeks',
   // menu et courses en avant (v0.10.364)
   'Mon menu': 'My menu',
   'Ta semaine de repas': 'Your week of meals',
@@ -3892,7 +3898,6 @@ export default {
   // v0.10.265
   'Semaines à deux': 'Shared streaks',
   'Les semaines d\'affilée où vous avez fait tous les deux vos séances prévues. Une semaine manquée par mois ne remet pas le compte à zéro. Rien à lancer : ça compte tout seul avec chaque ami.': 'Weeks in a row where you both did your planned workouts. One missed week a month doesn\'t reset the count. Nothing to start: it counts on its own with each friend.',
-  'à commencer': 'not started',
   'Bouclez tous les deux la même semaine, et ça commence.': 'Both complete the same week, and it starts.',
   'Vous verrez vos séances, vous vous encouragerez, et vos semaines à deux commenceront.': 'You\'ll see each other\'s workouts, cheer each other on, and your shared streak will start.',
   'Rendez-vous': 'Meet up',
@@ -7819,7 +7824,6 @@ export default {
   '{a} séances sur {b} cette semaine': '{a} of {b} workouts this week',
   '{a} séance sur {b} cette semaine': '{a} of {b} workouts this week',
   'dernière séance {x}': 'last workout {x}',
-  '{n} jours restants': '{n} days left',
   '{n} en attente': '{n} pending',
   'Ajouter un ami': 'Add a friend',
   'Envoie ton lien, ou échangez vos codes amis.': 'Send your link, or swap friend codes.',

@@ -1,6 +1,6 @@
 import { meetLines, metOn } from './meet.ts';
 import { lastWeekCard } from './after.ts';
-import { firstFriendHTML, movesCard } from './moves.ts';
+import { firstFriendHTML, movesCard, movesWait } from './moves.ts';
 import { boardRow, weekLeft, lateAfter, duoAll, duoSay, weekBlock, duoRow, duoBlock, calm, calmTxt, weekSay } from './duo.ts';
 import { pl, tr } from './i18n.ts';
 import { AFTER, VIEWS } from './consts.ts';
@@ -8,7 +8,7 @@ import { drawCard, loadImg, openCard, sessionContent } from './cardsLazy.ts';
 import { CloudError, cloudCache, cloudFetch, cloudFlush, cloudGet, cloudMsg, cloudOn, cloudPut, cloudRpc, cloudState, cloudUser } from './cloud.ts';
 import { clubsTabHTML } from './clubs.ts';
 import { $, addDays, daysBetween, distT, dk, DU, esc, MI, S, UI, weekStart, summarySession, perWeekAt, shortGroup } from './core.ts';
-import { commentsHTML, groupsOf, momentCard, reactBar, recOf, visChip, workedFigure } from './feedlife.ts';
+import { commentsHTML, groupsOf, momentCard, reactBar, postArt, recOf, visChip, wholeEx } from './feedlife.ts';
 import { agoTxt, duelHTML, duelProposals, duelPropsHTML, friendChallengeRows, friendsOnly, idleDays, nameOf, onlineCard, openFriendChallenges, recruitHTML, watched, waitCard } from './friends.ts';
 import { friendLv, lvEmblem, lvLabel } from './level.ts';
 import { goTo } from './main.ts';
@@ -124,7 +124,8 @@ export function postCard(e, c, me, opts: any = {}) {
   const stats = cardio
     ? (v.km ? [distT(v.km), `${v.min} min`, `${minPerKm(v.min, v.km)} /${DU()}`] : [`${v.min} min`])
     : [`${v.min} min`, ...(v.sets ? [tr(pl(v.sets) ? '{n} séries' : '{n} série', { n: v.sets })] : []), ...(v.rec && !rn.length ? [tr(pl(v.rec) ? '{n} records' : '{n} record', { n: v.rec })] : [])];
-  const fig = groups.length ? workedFigure(groups) : '';
+  const art = d.ph ? { html: '', hex: '' } : postArt(e);   // v0.10.365 : sa photo, sinon le mannequin qui fait l'exercice
+  const rec = rn.length ? `<span class="am-rec">${ic('trophy')}<span>${tr('Record')} · ${esc(tr(wholeEx(cleanStr(rn[0], 32).trim())))}${rn.length > 1 ? ` ${tr(pl(rn.length - 1) ? 'et {n} autres' : 'et {n} autre', { n: rn.length - 1 })}` : ''}</span></span>` : '';
   const sub = [opts.pub ? `@${esc(opts.pub.handle)}` : '', agoTxt(e.created_at), opts.club ? esc(cleanStr(opts.club, 30)) : ''].filter(Boolean).join(' · ');
   const who2 = `${avatar(e.user_id, who, mine)}<span class="grow"><b>${mine ? tr('Toi') : esc(who)}</b><small>${sub}</small></span>`;
   const ami = !mine && !opts.pub && (c.friends || []).some((f) => f.id === e.user_id && f.status === 'friend');
@@ -135,22 +136,23 @@ export function postCard(e, c, me, opts: any = {}) {
       ? `<button class="am-photo thumb nothumb ready" data-action="pub-photo" data-full="${esc(feedPhotoPath(e.user_id, d.u))}">${ic('camera')}${tr('Voir la photo')}</button>`
       : `<button class="am-photo thumb" data-action="pub-photo" data-ph="${esc(feedThumbPath(e.user_id, d.u))}" data-full="${esc(feedPhotoPath(e.user_id, d.u))}" aria-label="${tr('Photo de la séance de {x}, toucher pour l\'agrandir', { x: esc(who) })}"></button>`)
       : d.ph ? `<div class="am-photo" data-ph="${esc(feedPhotoPath(e.user_id, d.u))}" role="img" aria-label="${tr('Photo de la séance de {x}', { x: esc(mine ? tr('toi') : who) })}"></div>` : ''}
-    <button class="am-open" data-action="post-open" data-id="${e.id}" aria-label="${tr('Voir le détail de « {x} »', { x: esc(tr(cleanStr(d.n, 40)) || tr('la séance')) })}">
-      <span class="am-head${fig ? ' with-fig' : ''}"><span class="grow"><span class="am-t">${esc(tr(cleanStr(d.n, 40)) || (cardio ? 'Cardio' : tr('Séance')))}</span>
+    <button class="am-open${art.html ? ' vis' : ''}"${art.html ? ` style="--c:${art.hex}"` : ''} data-action="post-open" data-id="${e.id}" aria-label="${tr('Voir le détail de « {x} »', { x: esc(tr(cleanStr(d.n, 40)) || tr('la séance')) })}">
+      ${art.html ? `<span class="am-art">${art.html}</span>` : ''}${rec}
+      <span class="am-cap"><span class="am-t">${esc(tr(cleanStr(d.n, 40)) || (cardio ? 'Cardio' : tr('Séance')))}</span>
       <small class="am-st">${stats.map((x) => esc(String(x))).join(' · ')}</small>
-      ${groups.length ? `<small class="am-mus">${esc([...new Set<any>(groups.map(shortGroup))].map((g) => tr(g)).join(' · '))}</small>` : ''}</span>${fig}</span></button>
+      ${groups.length ? `<small class="am-mus">${esc([...new Set<any>(groups.map(shortGroup))].map((g) => tr(g)).join(' · '))}</small>` : ''}</span></button>
     ${along ? `<span class="am-together">${ic('users')}${along}</span>` : ''}
-    ${rn.length ? `<div class="am-rec">${ic('trophy')}<span><b>${tr('Nouveau record')}</b> · ${esc(tr(rn[0]))}${rn.length > 1 ? ` ${tr(pl(rn.length - 1) ? 'et {n} autres' : 'et {n} autre', { n: rn.length - 1 })}` : ''}</span></div>` : ''}
     ${reactBar(e, c, me)}
     ${UI.cmOpen === e.id || UI.justCheer === e.id ? commentsHTML(e, c, me) : ''}
   </article>`;
 }
 /** Les cartes, de la plus récente à la plus ancienne ; « Déjà vu » à l'endroit où l'on s'était arrêté. v0.10.343 : plus de titre par jour, chaque carte dit déjà quand. */
-export function feedByDay(list, c, me, opts = (e) => ({})) {
+/** mid : « À toi de jouer », glissé après la deuxième séance (v0.10.365). */
+export function feedByDay(list, c, me, opts = (e) => ({}), mid = '') {
   let cut = false; const seen = (UI.feedMark as any)?.seen || 0;
-  return list.map((e) => {
+  return list.map((e, i) => {
     const old = !cut && seen > 0 && Date.parse(e.created_at) <= seen; if (old) cut = true;
-    const head = `${old ? `<div class="am-seen">${ic('check')}${tr('Déjà vu')}</div>` : ''}`; return head + postCard(e, c, me, opts(e)); }).join('');
+    const head = `${old ? `<div class="am-seen">${ic('check')}${tr('Déjà vu')}</div>` : ''}`; return head + postCard(e, c, me, opts(e)) + (mid && i === Math.min(1, list.length - 1) ? mid : ''); }).join('');
 }
 export function minPerKm(min, km) {
   if (!km) return '–';
@@ -323,13 +325,14 @@ export function sumPhotoPick(f) {
 /* ---------- L'onglet ---------- */
 /** v0.9.83 · « Cette semaine », en haut du fil : chacun son anneau (séances faites sur prévues), vert une fois la semaine bouclée,
     orange quand quelqu'un décroche. Un geste ouvre sa fiche. Dessous, la série à deux qui compte le plus. */
+/** L'anneau de la semaine, autour d'un visage : r = fait sur prévu. */
+export const ringSvg = (r) => { const R = 25, C = 2 * Math.PI * R, off = Math.round(C * (1 - Math.min(1, r))); return `<svg class="am-ring" viewBox="0 0 56 56" aria-hidden="true"><circle cx="28" cy="28" r="${R}"/><circle class="fg" cx="28" cy="28" r="${R}" stroke-dasharray="${C.toFixed(1)}" stroke-dashoffset="${off}"/></svg>`; };
 export function weekRings(c, me) {
   const fr = friendsOnly(c), sent = c.friends.filter((f) => f.status === 'sent'), mine = myWeeks();
   if (!fr.length) return firstFriendHTML(c);
   const when = (n) => (n == null ? tr('pas encore') : n === 0 ? tr('aujourd\'hui') : n === 1 ? tr('hier') : tr('{n} jours', { n }));
   const list = fr.map((f) => ({ f, idle: idleDays(f, c), w: weeksOf(f.sum) }))
     .sort((a, b) => (a.idle ?? 999) - (b.idle ?? 999) || a.f.name.localeCompare(b.f.name, 'fr'));
-  const ring = (r) => { const R = 25, C = 2 * Math.PI * R, off = Math.round(C * (1 - Math.min(1, r))); return `<svg class="am-ring" viewBox="0 0 56 56" aria-hidden="true"><circle cx="28" cy="28" r="${R}"/><circle class="fg" cx="28" cy="28" r="${R}" stroke-dasharray="${C.toFixed(1)}" stroke-dashoffset="${off}"/></svg>`; };
   const early = weekLeft() > 5;   // lundi et mardi : personne n'est en retard
   const item = (id, name, isMe, w, idle) => {
     const done = w ? w.wk[0] : 0, goal = w ? w.pw : 0, full = w && done >= goal, late = !isMe && !early && !full && (idle == null || idle >= lateAfter(goal));   // v0.10.263 : au rythme de la personne
@@ -337,18 +340,17 @@ export function weekRings(c, me) {
     const small = rest ? calmTxt(done) : full ? tr('bouclée') : late ? when(idle) : w ? `${done} / ${goal}` : when(idle);
     const cls = ['am-fr', !isMe && idle === 0 && 'today', full && 'full', late && 'idle', rest && 'calm'].filter(Boolean).join(' ');
     const aria = tr('{x} : {y}', { x: isMe ? tr('Toi') : esc(name), y: rest ? small : w ? tr(pl(done) ? '{a} séances sur {b} cette semaine' : '{a} séance sur {b} cette semaine', { a: done, b: goal }) : tr('dernière séance {x}', { x: when(idle) }) });
-    return `<button class="${cls}" ${isMe ? 'data-action="am-board"' : `data-action="fr-open" data-id="${id}"`} aria-label="${aria}"><span class="am-fr-av">${ring(w && !rest ? done / goal : 0)}${avatar(id, name, isMe)}</span><b>${isMe ? tr('Toi') : esc(name)}</b><small>${small}</small></button>`;
+    return `<button class="${cls}" ${isMe ? 'data-action="am-board"' : `data-action="fr-open" data-id="${id}"`} aria-label="${aria}"><span class="am-fr-av">${ringSvg(w && !rest ? done / goal : 0)}${avatar(id, name, isMe)}</span><b>${isMe ? tr('Toi') : esc(name)}</b><small>${small}</small></button>`;
   };
   const add = `<button class="am-fr add" data-action="am-invite"><span class="am-fr-av"><span class="am-av">${ic('plus')}</span></span><b>${tr('Inviter')}</b><small>${sent.length ? tr('{n} en attente', { n: sent.length }) : '&nbsp;'}</small></button>`;   // à partir de trois amis, en dernier : il prenait la place d'un visage
-  const left = 7 - daysBetween(weekStart(dk()), dk());
   // la série à deux qui demande quelque chose aujourd'hui (les autres sont dans Défis)
   const top = duoAll(c).map((x) => ({ x, s: duoSay(x.d, x.f) })).find(({ x, s }) => s[2] && x.d.a > 0);   // seulement s'il me reste quelque chose à faire ; quand il ne manque qu'à l'autre, « Faire signe » le dit déjà dans « À toi de jouer »
   UI.duoTop = top?.x.f.id || '';   // « À toi de jouer » ne répète pas cette personne
   const line = top ? `<button class="am-wk-duo warn" data-action="fr-open" data-id="${top.x.f.id}">${ic('flame')}<span><b>${top.s[0]}</b><br>${top.s[1]}</span></button>` : '';
-  return `<div class="card am-wkc"><div class="am-wkc-h"><span><b>${tr('Cette semaine')}</b><small>${left > 1 ? tr('{n} jours restants', { n: left }) : tr('dernier jour')}</small></span><button class="plain mini" data-action="am-board">${tr('Classement')}${ic('chevR')}</button></div>
-    <div class="am-fs">${item(me, 'Toi', true, mine, null)}
+  const more = `${meetLines()}${line}`;   // v0.10.365 : les visages à même l'écran, sans carte ni titre ; « Toi » ouvre le classement
+  return `<div class="am-wkc"><div class="am-fs">${item(me, 'Toi', true, mine, null)}
     ${fr.length < 3 ? add : ''}${list.map(({ f, idle, w }) => item(f.id, f.name, false, w, idle)).join('')}${fr.length < 3 ? '' : add}</div>
-    ${meetLines()}${line}</div>`;
+    ${more.trim() ? `<div class="card am-wk-more">${more}</div>` : ''}</div>`;
 }
 export function openInvite() {
   const c = cloudCache(), sent = (c?.friends || []).filter((f) => f.status === 'sent');
@@ -377,9 +379,11 @@ export function amisFeedHTML() {
   const src = feedSrc(c), F = feedList(c, me, src), seen = UI.feedMark.seen, fresh = F.list.filter((e) => dk(new Date(e.created_at)) >= addDays(dk(), -1) || (seen > 0 && e.user_id !== me && Date.parse(e.created_at) > seen)).length, shown = F.list.slice(0, UI.feedAll ? 40 : Math.min(8, Math.max(3, fresh)));   // v0.10.269 : aujourd'hui, hier et ce que je n'ai pas encore vu, trois cartes au moins (le fil faisait quatre écrans)
   const empty = src === 'clubs' ? tr('Pas encore de séance dans tes clubs.') : tr('Rien pour l\'instant. La prochaine séance de chacun apparaîtra ici.');
   // v0.10.264 : les demandes d'amis sont en tête d'« À toi de jouer »
-  return `${friendsOnly(c).length ? `${weekRings(c, me)}${movesCard(c, me, src === 'discover' ? 0 : shown.find((e) => e.user_id !== me)?.id)}` : `${movesCard(c, me)}${weekRings(c, me)}`}
+  // v0.10.365 : les séances d'abord. « À toi de jouer » reste en tête si quelqu'un attend une réponse, sinon il vient après deux séances
+  const am = friendsOnly(c).length, mv = movesCard(c, me, am && src !== 'discover' ? shown.find((e) => e.user_id !== me)?.id : 0), low = am && src !== 'discover' && shown.length > 0 && !movesWait();
+  return `${am ? `${weekRings(c, me)}${low ? '' : mv}` : `${mv}${weekRings(c, me)}`}
     ${feedChips(c)}
-    ${src === 'discover' ? pubFeedHTML(c, me) : F.list.length || friendsOnly(c).length || src === 'clubs' ? `${shown.length ? feedByDay(shown, F.c, me, F.opts) : `<div class="card"><p class="small muted center">${empty}</p></div>`}
+    ${src === 'discover' ? pubFeedHTML(c, me) : F.list.length || friendsOnly(c).length || src === 'clubs' ? `${shown.length ? feedByDay(shown, F.c, me, F.opts, low ? mv : '') : `<div class="card"><p class="small muted center">${empty}</p></div>`}
       ${F.list.length > shown.length || UI.feedAll ? `<button class="plain block soc-more" data-action="more" data-k="feedAll">${UI.feedAll ? tr('Moins') : tr('Voir plus')}</button>` : ''}` : `<p class="small muted center am-none">${tr('Tes séances et celles de tes amis s\'afficheront ici.')}</p>`}`;
 }
 /** v0.9.86 · Le fil selon le filtre : amis (et moi), membres de mes clubs, personnes suivies. Une carte par séance. */

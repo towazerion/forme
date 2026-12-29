@@ -2,6 +2,7 @@
 
 La plus récente en haut. Le fonctionnement de l'app est décrit dans le [README](README.md).
 
+- **Le fil en images (v0.10.365)** : Amis : chaque séance se montre en grand, avec le mannequin ou la photo, et se refait d'un geste ; la fiche d'un ami met votre semaine face à face.
 - **Menu et courses en avant (v0.10.364)** : Nutrition : ton menu et tes courses ont chacun leur grande tuile en image, et le plat prévu se lit sur le repas à venir.
 - **Ton menu, avec tes plats (v0.10.363)** : Menu de la semaine : coche tes plats (recettes au cœur, repas gardés, plats tout prêts), Stedy complète autour. Courses rangées par rayon, en images, avec les quantités du magasin.
 - **Prépare-toi, vas-y (v0.10.362)** : Échauffement et étirements : gris et mannequin immobile pour se placer, 3-2-1, puis vert et en mouvement quand c'est à toi.
