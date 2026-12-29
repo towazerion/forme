@@ -1,6 +1,6 @@
 import { plusDot } from './plusui.ts';
 import { foodPic, picOf } from './plate.ts';
-import { FAMILIES, cruOf, pieceOf, setShown, shownGrams, sizesHTML, stageHTML, FAM_TAB, famTab } from './compose.ts';
+import { FAMILIES, cruOf, pieceOf, setShown, shownGrams, sizesHTML, stageHTML, FAM_TAB, famTab, hereAny, wayHTML } from './compose.ts';
 import { lfTabOn } from './menu.ts';
 import { customHTML, eveHTML, keepScan, newDish, openKnown, scanLinks, scanOf, trayHTML } from './foodlog.ts';
 import { nf, pl, tr } from './i18n.ts';
@@ -177,14 +177,18 @@ export function openMealSheet() {
   stopScan();
   const slot = (UI.mealSlot ||= slotNow()), T = $('#sheet-title'), chip = (on, a, t, s = '') => `<button class="chip ${on ? 'on' : ''}" ${on == null ? '' : `aria-pressed="${on}" `}data-action="${a}"${s}>${t}</button>`;
   UI.cpAll = null; T.textContent = tr('Ajouter un repas'); T.innerHTML = mealTitle(slot);   // v0.10.349 : le titre est le moment ; le toucher le change (saisie.ts › titleNow : la feuille reste la même)
+  // v0.10.352 : rien de choisi et rien dans l'assiette : d'abord le choix. « Ajouter un repas » (meal) ou « Composer » (mix)
+  const Y = UI.tray, home = !!Y && !Y.way && !hereAny(), meal = Y?.way === 'meal', tab = (k: string) => famTab(UI.mealTab === k, 'meal-tab', FAM_TAB[k]![0], tr(FAM_TAB[k]![1]), ` data-v="${k}" aria-label="${tr(FAMILIES.find((x) => x[0] === k)![1])}"`, true); if (Y) Y.home = home;
+  const tabs = meal ? `${famTab(UI.mealTab === 'mine', 'meal-tab', 'heart', tr('Tes repas'), ' data-v="mine"')}${tab('plat')}${famTab(null, 'rc-open', 'food', tr('Recettes'))}${lfTabOn() ? famTab(UI.mealTab === 'idea', 'meal-tab', 'bulb', `${tr('Idées')}${plusDot()}`, ' data-v="idea"') : ''}`
+    : `${famTab(!UI.mealTab, 'meal-tab', 'heart', tr('Habitudes'), ' data-v=""')}${FAMILIES.map(([k]) => tab(k)).join('')}`;
   $('#sheet-body').innerHTML = `
     <div class="chips nu-slots" id="meal-slots" role="group" aria-label="${tr('Moment')}" hidden>${SLOTS.map((s) => chip(s === slot, 'meal-slot', tr(s), ` data-s="${s}"`)).join('')}</div>
     <div id="meal-eve">${eveHTML()}</div>
-    <div id="cp-top">${stageHTML()}</div>
+    ${home ? '' : `<button id="add-home" hidden data-action="add-home" aria-label="${tr('Retour')}"></button>${meal ? '' : `<div id="cp-top">${stageHTML()}</div>`}`}
     <div class="row nowrap nu-find"><input id="meal-q" enterkeyhint="search" aria-label="${tr('Rechercher un aliment')}" class="grow" type="search" placeholder="${tr(plusOn() ? 'Poulet, 200 g de riz…' : 'Poulet ou 200 g de riz…')}" autocomplete="off">
       <button class="icon scan-btn" data-action="scan" aria-label="${tr('Scanner un code-barres')}">${ic('barcode')}</button></div>
-    <div class="nu-tabs cp-f">${famTab(!UI.mealTab, 'meal-tab', 'heart', tr('Habitudes'), ' data-v=""')}${FAMILIES.map(([k, t]) => famTab(UI.mealTab === k, 'meal-tab', FAM_TAB[k]![0], tr(FAM_TAB[k]![1]), ` data-v="${k}" aria-label="${tr(t)}"`, true)).join('')}${lfTabOn() ? famTab(UI.mealTab === 'idea', 'meal-tab', 'bulb', `${tr('Idées')}${plusDot()}`, ' data-v="idea"') : ''}${famTab(null, 'rc-open', 'food', tr('Recettes'))}${famTab(null, 'meal-custom-open', 'copy', tr('Étiquette'), ` aria-label="${tr('J\'ai l\'étiquette')}"`)}</div>
-    <div class="meal-wrap"><div id="meal-tray" class="meal-tray" role="status" ${trayHTML() ? '' : 'hidden'}>${trayHTML()}</div>
+    ${home ? wayHTML(Y!.day, slot) : `<div class="nu-tabs cp-f${meal ? ' few' : ''}">${tabs}</div>`}
+    <div class="meal-wrap${home ? ' aw' : ''}"><div id="meal-tray" class="meal-tray" role="status" ${trayHTML() ? '' : 'hidden'}>${trayHTML()}</div>
     <div id="meal-list" class="food-list meals">${mealListHTML()}</div></div>`;
   showSheet();
 }
@@ -266,7 +270,7 @@ export function portionHTML() {
     ${P.id ? `<div class="portion-slots"><span class="small muted">${tr('Moment')}</span><div class="chips">${SLOTS.map((s) => `<button class="chip ${(P.slot || '') === s ? 'on' : ''}" data-action="portion-slot" data-s="${s}">${tr(s)}</button>`).join('')}</div></div>` : ''}
     ${scanLinks(P)}
     <button class="primary block big" data-action="portion-ok" style="margin-top:10px">${P.id ? tr('Enregistrer') : tr('Ajouter · {k} kcal', { k: kc })}</button>
-    ${P.id ? `<button class="plain block danger-text" data-action="portion-del" style="margin-top:6px">${tr(UI.tray ? 'Retirer' : 'Supprimer ce repas')}</button>` : ''}
+    ${P.id ? `<button class="plain block danger-text" data-action="portion-del" style="margin-top:6px">${tr(UI.tray ? 'Retirer' : 'Retirer cet aliment')}</button>` : ''}
     ${!UI.tray ? '' : `<button class="plain block" data-action="meal-back" style="margin-top:6px">${tr('Retour à la liste')}</button>`}
   </div>`;
 }

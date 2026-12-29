@@ -1,5 +1,5 @@
 import { UI, esc, fold, mealsOf } from './core.ts';
-import { tr } from './i18n.ts';
+import { nf, tr } from './i18n.ts';
 import { obj3 } from './objets.ts';
 import { ic } from './ui.ts';
 /* Stedy · foodobj.ts (v0.10.349) : l'image d'un repas, et les tuiles où on l'ajoute.
@@ -7,6 +7,10 @@ import { ic } from './ui.ts';
    Une tuile : toucher l'image règle la quantité, le + ajoute tout de suite, le − retire le dernier ajout du même nom.
    Module ES : il importe ce qu'il utilise des autres fichiers de js/ (point d'entrée : js/app.ts). */
 
+/** v0.10.352 · Les calories d'abord, les protéines ensuite et plus discrètes : la même ligne partout. */
+export const kcalP = (k: number, p?: any) => `<strong class="kc-1">${nf(k)} kcal</strong>${p == null ? '' : ` · ${tr('{n} g prot.', { n: p }).replace(/ /g, '\u00a0')}`}`;
+/** Le premier « … kcal » d'un texte de tuile, mis en avant. */
+const kcalUp = (s: string) => (s.includes('kc-1') ? s : s.replace(/(?:\d[\d\u202f\u00a0,.]*)\u00a0kcal/, (k) => `<strong class="kc-1">${k}</strong>`));
 /** L'image de chaque moment de la journée. */
 export const SLOT_OBJ: Record<string, string> = { 'Petit-déj': 'pdej', 'Déjeuner': 'dej', 'Collation': 'snack', 'Dîner': 'diner' };
 /** Du plus précis au plus large : le premier qui répond l'emporte (« Porridge banane » est un porridge). */
@@ -55,6 +59,6 @@ export interface Tile { name: string; sub: string; obj?: string; pic?: string; t
 /** name et sub : déjà échappés. tap et plus : les attributs du bouton (data-action…). */
 export function foodTile({ name, sub, obj = '', pic = '', tap, plus = '', mark = '', wide = false, extra = '', lock = false }: Tile) {
   const m = mark ? markOf(mark) : { cls: '', attr: '', html: '' };
-  return `<div class="food-split nu-tile${wide ? ' wide' : ''}${m.cls}"${m.attr}><button class="nu-tap" ${tap}>${pic || obj3(obj)}<b>${name}</b>${sub ? `<small>${sub.replace(/ (?=(g|kcal|prot)\b)/g, '\u00a0')}</small>` : ''}${extra}</button>${plus ? `<button class="icon food-plus" ${plus}>${ic(lock ? 'lock' : 'plus')}</button>` : ''}${m.html}</div>`;
+  return `<div class="food-split nu-tile${wide ? ' wide' : ''}${m.cls}"${m.attr}><button class="nu-tap" ${tap}>${pic || obj3(obj)}<b>${name}</b>${sub ? `<small>${kcalUp(sub.replace(/ (?=(g|kcal|prot)\b)/g, '\u00a0'))}</small>` : ''}${extra}</button>${plus ? `<button class="icon food-plus" ${plus}>${ic(lock ? 'lock' : 'plus')}</button>` : ''}${m.html}</div>`;
 }
 export const slotObj = (slot: string) => SLOT_OBJ[slot] || 'dej';

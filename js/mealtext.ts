@@ -1,3 +1,4 @@
+import { kcalP } from './foodobj.ts';
 import { plusTag } from './plusui.ts';
 import { trayAdd } from './foodlog.ts';
 import { getLang, pl, tr } from './i18n.ts';
@@ -518,13 +519,13 @@ export function mealTextHTML(q: string, alone = false): string {
   if (!plusOn() && manyFoods(q, L)) return linesHTML(q, L, P, key, alt, off);
   UI.mt = { q, alt, off, list: ok };
   return `<div class="mt"><div class="section-label">${tr('Ton repas')}</div>
-    ${L.map((it, i) => { const x = P[i]; return x ? `<div class="mt-line"><button class="food-row mt-row" data-action="mt-alt" data-i="${i}" data-w="${esc(key.get(it)!)}" ${it.hits.length > 1 ? '' : 'disabled'}><span class="grow"><b>${esc(tr(x.name))}</b><br><span class="small muted">${it.near ? `${tr('le plus proche de « {x} »', { x: esc(it.said) })} · ` : ''}${dec(x.g)} ${x.u}${U() === 'lb' && x.u === 'g' && x.g >= 15 ? ` (${dec(Math.round(x.g / 2.835) / 10)} oz)` : ''}${x.usual ? ` (${tr('portion habituelle')})` : ''} · ${x.kcal} kcal · ${tr('{n} g prot.', { n: Math.round(x.p) })}</span></span>${it.hits.length > 1 ? ic('swap') : ''}</button>${L.length > 1 ? `<button class="icon" data-action="mt-off" data-w="${esc(key.get(it)!)}" aria-label="${esc(tr('Retirer {x}', { x: tr(x.name) }))}">${ic('x')}</button>` : ''}</div>`
+    ${L.map((it, i) => { const x = P[i]; return x ? `<div class="mt-line"><button class="food-row mt-row" data-action="mt-alt" data-i="${i}" data-w="${esc(key.get(it)!)}" ${it.hits.length > 1 ? '' : 'disabled'}><span class="grow"><b>${esc(tr(x.name))}</b><br><span class="small muted">${it.near ? `${tr('le plus proche de « {x} »', { x: esc(it.said) })} · ` : ''}${dec(x.g)} ${x.u}${U() === 'lb' && x.u === 'g' && x.g >= 15 ? ` (${dec(Math.round(x.g / 2.835) / 10)} oz)` : ''}${x.usual ? ` (${tr('portion habituelle')})` : ''} · ${kcalP(x.kcal, Math.round(x.p))}</span></span>${it.hits.length > 1 ? ic('swap') : ''}</button>${L.length > 1 ? `<button class="icon" data-action="mt-off" data-w="${esc(key.get(it)!)}" aria-label="${esc(tr('Retirer {x}', { x: tr(x.name) }))}">${ic('x')}</button>` : ''}</div>`
       : `<div class="food-row mt-row mt-no"><span class="grow"><b>${esc(it.said)}</b><br><span class="small muted">${tr('pas trouvé : cherche-le seul')}</span></span></div>`; }).join('')}
     ${ok.length ? `<button class="primary block mt-go" data-action="mt-add">${ok.length < L.length ? tr('Ajouter {n} sur {m} · {k} kcal', { n: ok.length, m: L.length, k }) : tr(pl(ok.length) ? 'Ajouter les {n} aliments · {k} kcal' : 'Ajouter · {k} kcal', { n: ok.length, k })}</button>` : ''}
     ${L.length >= MT_MAX ? `<p class="small muted center mt-tip">${tr('{n} aliments au plus à la fois.', { n: MT_MAX })}</p>` : ''}
     <p class="small muted center mt-tip">${tr('Estimation : vérifie avant d\'ajouter.')}${L.some((x) => x.hits.length > 1) ? ` ${tr('Pas le bon ? Touche-le pour en essayer un autre.')}` : ''}</p></div>`;
 }
-const sub = (it: Item, x: any) => `${it.near ? `${tr('le plus proche de « {x} »', { x: esc(it.said) })} · ` : ''}${dec(x.g)} ${x.u}${U() === 'lb' && x.u === 'g' && x.g >= 15 ? ` (${dec(Math.round(x.g / 2.835) / 10)} oz)` : ''}${x.usual ? ` (${tr('portion habituelle')})` : ''} · ${x.kcal} kcal · ${tr('{n} g prot.', { n: Math.round(x.p) })}`;
+const sub = (it: Item, x: any) => `${it.near ? `${tr('le plus proche de « {x} »', { x: esc(it.said) })} · ` : ''}${dec(x.g)} ${x.u}${U() === 'lb' && x.u === 'g' && x.g >= 15 ? ` (${dec(Math.round(x.g / 2.835) / 10)} oz)` : ''}${x.usual ? ` (${tr('portion habituelle')})` : ''} · ${kcalP(x.kcal, Math.round(x.p))}`;
 /** Déjà ajouté d'un + et toujours dans l'assiette ? « Retirer » le rend à la liste ; une nouvelle feuille repart de zéro. */
 const doneOf = (w: string) => { const d = UI.mt?.done?.[w]; return d && UI.tray?.adds.some((a) => a.ids === d.ids) ? d : null; };
 /** Le même repas sans Stedy+ : rien n'est caché, chaque aliment reconnu a son +. */
@@ -543,7 +544,7 @@ export const ACTIONS_MT: Record<string, (el: any) => any> = {
     const m = UI.mt, w = el.dataset.w, x = m?.one?.[w]; if (!x || doneOf(w)) return;
     const { usual, ...y } = x; trayAdd([{ ...y, m: 'g' }]); m.done = { ...m.done, [w]: { ids: UI.tray.adds.at(-1).ids, x } };
     const q: any = $('#meal-q'), l = $('#meal-list'); if (!q || !l) return;
-    if (Object.keys(m.one).every((k) => doneOf(k)) && !l.querySelector?.('.mt-no')) { q.value = ''; UI.mt = null; l.innerHTML = mealListHTML(); l.scrollTop = 0; return; }   // tout y est : la recherche est prête pour la suite
+    if (Object.keys(m.one).every((k) => doneOf(k)) && !l.querySelector?.('.mt-no')) { q.value = ''; UI.mt = null; if (UI.tray.home) return openMealSheet(); l.innerHTML = mealListHTML(); l.scrollTop = 0; return; }   // tout y est : la recherche est prête pour la suite
     const at = l.scrollTop; l.innerHTML = mealListHTML(m.q); l.scrollTop = at; l.querySelector?.('[data-action="mt-one"]')?.focus?.({ preventScroll: true });
   },
   'mt-alt': (el) => {
@@ -561,7 +562,7 @@ export const ACTIONS_MT: Record<string, (el: any) => any> = {
       if (T && UI.tray !== T) { UI.tray = T; UI.mealSlot = slot; openMealSheet(); }   // Stedy+ activé d'ici : la feuille revient, avec son assiette, son jour et son moment
       const q: any = $('#meal-q'), l = $('#meal-list');
       // v0.10.257 : comme le « + », la feuille reste ouverte pour le café ou le dessert ; « Retirer » et « Terminé » apparaissent en bas
-      if (q && l && $('#meal-tray')) { q.value = ''; trayAdd(A, '', A.length > 1 ? tr('{n} aliments', { n: A.length }) : ''); l.innerHTML = mealListHTML(); l.scrollTop = 0; return; }
+      if (q && l && $('#meal-tray')) { q.value = ''; trayAdd(A, '', A.length > 1 ? tr('{n} aliments', { n: A.length }) : ''); if (UI.tray.home) return openMealSheet(); l.innerHTML = mealListHTML(); l.scrollTop = 0; return; }
       closeSheet(); addMeals(A, day);
     };
     if (m.many) plusAsk('phrase', go); else go();

@@ -1,12 +1,15 @@
-import { $, S, UI, addDays, esc, fday, fold, kcalGoalOf, kcalOf, mealsOf, round1, save, uid } from './core.ts';
-import { dishOf, dishesOf, mealSets, setKcal, trayAdd, trayStart, type MealSet } from './foodlog.ts';
+import { $, S, UI, addDays, dk, esc, fday, fold, foodStatus, kcalGoalOf, kcalOf, mealsOf, round1, save } from './core.ts';
+import { dishOf, dishesOf, mealSets, newDish, setKcal, trayAdd, trayStart, type MealSet } from './foodlog.ts';
 import { BASE } from './foods.ts';
-import { foodTile } from './foodobj.ts';
+import { foodTile, kcalP } from './foodobj.ts';
 import { SLOTS, eats, slotNow } from './home.ts';
 import { nf, tr } from './i18n.ts';
 import { pregInfo } from './mama.ts';
 import { PREG_CARE, againFits, foodFits } from './menu.ts';
-import { fmtQ, openMealSheet, portionGrams, refreshPortion } from './nutrition.ts';
+import { fitDock, pickFood } from './qty.ts';
+import { render } from './render.ts';
+import { streak, streakAfter } from './session.ts';
+import { addMeals, fmtQ, openMealSheet, portionGrams, refreshPortion } from './nutrition.ts';
 import { foodPic, picKind, picOf, plateHTML } from './plate.ts';
 import { rawRatio } from './recipes.ts';
 import { buzz, closeSheet, ic, showSheet, srSay, toast } from './ui.ts';
@@ -45,9 +48,11 @@ const portionOf = (r: any[]) => ({ n: r[0], k: Math.round((r[1] * r[5]) / 100), 
 /** Les attributs d'un aliment à ajouter : les mêmes que les lignes de la liste. */
 const attrs = (x: any) => `data-name="${esc(x.n)}" data-kcal="${x.k}" data-p="${x.p}"${x.pu ? ' data-pu="1"' : ''}${x.c != null ? ` data-c="${x.c}" data-f="${x.f}"` : ''}${x.g ? ` data-g="${x.g}" data-u="${x.u || 'g'}"` : ''}${x.q && x.q !== 1 ? ` data-q="${x.q}"` : ''}${x.m ? ` data-m="${x.m}"` : ''}`;
 /** Une tuile : l'image ajoute ; une fois dans l'assiette, elle règle la quantité. x : valeurs d'une portion. */
+/** Un plat se montre dans son assiette : les pâtes bolognaise ne sont pas qu'une sauce. */
+const DISHES = () => (dishes ||= new Set(FAMILIES.find((x) => x[0] === 'plat')![2].map((x) => x[0]))); let dishes: Set<string> | undefined;
 export function cpTile(x: any, name = tr(x.n)) {
   const k = Math.round(x.k * (x.q || 1)), qty = x.g ? `${Math.round(x.g * (x.q || 1))}\u00a0${x.u || 'g'}<br>` : x.q && x.q !== 1 ? `×\u00a0${nf(round1(x.q))}<br>` : '';
-  return foodTile({ name: esc(name), sub: `${qty}${k} kcal`, pic: foodPic(picOf(x.n)), tap: `data-action="cp-add" ${attrs(x)}`, mark: tr(x.n) });
+  return foodTile({ name: esc(name), sub: `${qty}${k} kcal`, pic: DISHES().has(x.n) ? plateHTML([{ n: x.n }], '', true) : foodPic(picOf(x.n)), tap: `data-action="cp-add" ${attrs(x)}`, mark: tr(x.n) });
 }
 /** L'onglet d'une famille. Vide : ce n'est pas une famille. */
 export function famHTML(id: string) {
@@ -66,6 +71,10 @@ function lastOf(n: string): { q: number } | null {
 const onDay = () => UI.tray?.day || fday(), slotOn = () => UI.mealSlot || slotNow();
 /** Les aliments du repas qu'on compose : ce repas seulement, pas tout le moment. */
 const here = () => (UI.tray ? mealsOf(onDay()).filter((m) => m.slot === slotOn() && dishOf(m) === (UI.tray.pl || '')) : []);
+/** Combien d'aliments dans ce repas ? */
+export const hereOf = (day: string, slot: string, pl: string) => mealsOf(day).filter((m) => m.slot === slot && dishOf(m) === pl).length;
+export const hereAny = () => here().length > 0;
+export const hereK = () => mealSum(here()).k;
 export const bite = (m: any) => ({ n: m.name ?? m.n, g: m.g, q: m.q || 1 });
 /** Totaux d'un repas. Un « + » : il manque les valeurs d'un aliment. */
 export function mealSum(ms: any[]) {
@@ -86,7 +95,7 @@ export function stageHTML() {
   const fat = !UI.tray?.noFat?.includes(slot) && askFat(ms);
   return `<div class="cp-s"><div class="cp-p">${plateHTML(ms.map(bite))}</div>
     <div class="cp-h"><span class="k">${nf(mealSum(ms).k)}<small>kcal</small></span>${macroRow(ms)}<span class="r">${left > 0 ? tr('Il te restera {n} kcal', { n: nf(left) }) : tr('Ta journée : {n} kcal', { n: nf(kcalOf(onDay())) })}</span></div></div>
-    <div class="cp-l" role="group" aria-label="${tr('Dans ton assiette')}">${ms.map((m) => `<button class="cp-i" data-action="meal-edit" data-id="${m.id}" aria-label="${esc(tr(m.name))}, ${m.kcal} kcal${tr(' :')} ${tr('modifier ou supprimer')}">${foodPic(picOf(m.name))}<span>${esc(shortName(m.name))}</span>${chipQty(m) ? `<small>${chipQty(m)}</small>` : ''}</button>`).join('')}${fat ? `<button class="cp-i q" data-action="cp-fat">${foodPic('huile')}<span>${tr('Cuit avec quoi ?')}</span></button>` : ''}</div>`;
+    <div class="cp-l" role="group" aria-label="${tr('Dans ton assiette')}">${ms.map((m) => `<button class="cp-i${UI.tray?.sel === m.id ? ' on' : ''}" aria-pressed="${UI.tray?.sel === m.id}" data-action="q-pick" data-id="${m.id}" aria-label="${esc(tr(m.name))}, ${m.kcal} kcal${tr(' :')} ${tr('modifier ou supprimer')}">${foodPic(picOf(m.name))}<span>${esc(shortName(m.name))}</span>${chipQty(m) ? `<small>${chipQty(m)}</small>` : ''}</button>`).join('')}${fat ? `<button class="cp-i q" data-action="cp-fat">${foodPic('huile')}<span>${tr('Cuit avec quoi ?')}</span></button>` : ''}</div>`;
 }
 /** Après un ajout ou un retrait : l'assiette et ses chiffres, la liste ne bouge pas. */
 export function stageDraw() { const e = $('#cp-top'); if (e) e.innerHTML = stageHTML(); }
@@ -148,19 +157,6 @@ export function mealName(names: string[]) {
 }
 const sig = (L: any[]) => L.map((x) => `${x.name ?? x.n}`).sort().join('|');
 const toItem = (m: any) => ({ n: m.name, k: m.bk ?? m.kcal, p: m.bp ?? m.p ?? 0, ...(m.bc != null ? { c: m.bc, f: m.bf || 0 } : {}), ...(m.g ? { g: m.g, u: m.u || 'g' } : {}), q: m.q || 1, ...(m.m ? { m: m.m } : {}), ...(m.pu ? { pu: 1 } : {}) });
-/** Faut-il proposer de garder ? Deux aliments au moins, jamais les mêmes qu'un repas gardé, et une seule fois par repas. */
-export function keepable(day: string, slot: string, pl = '') {
-  const ms = mealsOf(day).filter((m) => m.slot === slot && dishOf(m) === pl), k = sig(ms); return ms.length >= 2 && mealSets().length < 30 && !(UI.keepNo || []).includes(k) && !mealSets().some((s) => sig(s.items) === k) ? ms : null;
-}
-export function openKeep(day: string, slot: string, pl = '') {
-  const ms = keepable(day, slot, pl); if (!ms) return false;
-  UI.cpKeep = { day, slot, pl }; (UI.keepNo ||= []).push(sig(ms)); UI.tray = null;   // demandé une fois : « Non merci » est entendu
-  $('#sheet-title').textContent = tr(slot === 'Collation' ? 'Ajouté à ta collation' : 'Ajouté à ton {x}', { x: tr(slot).toLowerCase() });
-  $('#sheet-body').innerHTML = `<div class="cp-p end">${plateHTML(ms.map(bite))}</div><p class="cp-ok"><b>${nf(mealSum(ms).k)} kcal</b></p>${macroRow(ms)}
-    <label class="field cp-n"><span>${tr('Garder ce repas pour une prochaine fois ?')}</span><input id="keep-n" type="text" maxlength="40" autocomplete="off" value="${esc(mealName(ms.map((m) => m.name)))}"></label>
-    <div class="grid2 cp-2"><button class="tinted" data-action="sheet-close">${tr('Non merci')}</button><button class="primary with-ic" data-action="cp-keep">${ic('heart')}${tr('Garder')}</button></div>`;
-  showSheet(); return true;
-}
 export interface Again { id?: string; d?: string; pl?: string; s: string; name: string; k: number; p: number; items: any[] }
 const ofSet = (s: MealSet): Again => ({ id: s.id, s: s.slot, name: s.name, k: setKcal(s), p: Math.round(s.items.reduce((n, x) => n + (x.p || 0) * (x.q || 1), 0)), items: s.items });
 /** Ce qu'on peut refaire à ce moment : les repas gardés, puis ceux des trois dernières semaines, sans doublon. */
@@ -173,11 +169,24 @@ export function againList(slot: string, day = fday(), max = 6): Again[] {
   }
   return L.slice(0, max);
 }
-const againTile = (x: Again, to: string, edit = false) => `<div class="cp-re"><button data-action="cp-again" data-s="${esc(to)}" ${x.id ? `data-id="${esc(x.id)}"` : `data-d="${x.d}" data-f="${esc(x.s)}" data-pl="${esc(x.pl || '')}"`} aria-label="${esc(tr('Refaire {x}', { x: x.name }))}, ${x.k} kcal">${plateHTML(x.items.map(bite), '', true)}<b>${esc(x.name)}</b><small>${nf(x.k)} kcal${edit ? ` · ${tr('{n} g prot.', { n: x.p })}` : ''}</small></button>${edit && x.id ? `<button class="icon nu-edit" data-action="mset-open" data-id="${esc(x.id)}" aria-label="${esc(tr('Modifier {x}', { x: x.name }))}">${ic('sliders')}</button>` : ''}</div>`;
-/** Sur l'écran Nutrition : une rangée, pour le repas qui vient. */
-export function againCard(day: string, slot: string) {
-  const L = slot ? againList(slot, day).filter((x) => x.items.every((i) => againFits(i.n || i.name))) : []; if (!L.length) return '';
-  return `<div class="card cp-rf"><div class="row between nowrap"><h2>${tr('Refaire un repas')}</h2><button class="plain" data-action="cp-all" data-s="${slot}">${tr('Tous')}</button></div><div class="cp-rl">${L.map((x) => againTile(x, slot)).join('')}</div></div>`;
+const againTile = (x: Again, to: string, edit = false) => `<div class="cp-re"><button data-action="cp-again" data-s="${esc(to)}" ${x.id ? `data-id="${esc(x.id)}"` : `data-d="${x.d}" data-f="${esc(x.s)}" data-pl="${esc(x.pl || '')}"`} aria-label="${esc(tr('Refaire {x}', { x: x.name }))}, ${x.k} kcal">${plateHTML(x.items.map(bite), '', true)}<b>${esc(x.name)}</b><small>${kcalP(x.k, edit ? x.p : undefined)}</small></button>${edit && x.id ? `<button class="icon nu-edit" data-action="mset-open" data-id="${esc(x.id)}" aria-label="${esc(tr('Modifier {x}', { x: x.name }))}">${ic('sliders')}</button>` : ''}</div>`;
+/** v0.10.352 · Tout « + » arrive ici : un repas déjà prêt, ou l'assiette aliment par aliment ; dessous, ses repas de ce moment, en un appui. */
+export function wayHTML(day: string, slot: string) {
+  const L = againList(slot, day).filter((x) => x.items.every((i) => againFits(i.n || i.name))), ready = eats('dg') ? 'Pizza margherita' : 'Soupe de légumes', card = (v: string, pic: string, t: string, s: string) => `<button data-action="add-way" data-v="${v}">${pic}<b>${tr(t)}</b><small>${tr(s)}</small></button>`;
+  return `<div id="add-way"><div class="aw-2">${card('meal', plateHTML([{ n: ready }], '', true), 'Ajouter un repas', 'Un plat tout prêt')}${card('mix', plateHTML(['Riz blanc cuit', 'Brocoli', 'Carottes'].map((n) => ({ n })), '', true), 'Composer', 'Aliment par aliment')}</div>
+    ${L.length ? `<div class="row between nowrap aw-h"><h3>${tr('Refaire')}</h3><button class="plain" data-action="add-way" data-v="meal">${tr('Tous')}</button></div><div class="cp-rl">${L.map((x) => againTile(x, slot)).join('')}</div>` : ''}
+    <button class="cp-lk aw-k" data-action="meal-custom-open">${ic('flame')}<b>${tr('Entrer juste les calories')}</b>${ic('chevR', 'chev')}</button></div>`;
+}
+/** L'onglet « Tes repas ». */
+export function mineHTML(slot: string, day: string) {
+  const L = againList(slot, day, 24); return L.length ? `<div class="cp-all">${L.map((x) => againTile(x, slot, true)).join('')}</div>` : `<p class="empty">${tr('Compose un repas, puis touche « Garder » : il sera ici.')}</p>`;
+}
+/** Ajoute tout un repas à part, et ferme. */
+function addWhole(list: any[], name: string) {
+  const T = UI.tray, day = T?.day || fday(), sBefore = streak().n, wasOk = foodStatus(day) === 'ok', ids = addMeals(list, day, true, newDish()), k = list.reduce((n, x) => n + Math.round(x.kcal * x.q), 0);
+  buzz(12); UI.cpAll = null; closeSheet(); const ok = !wasOk && foodStatus(day) === 'ok';
+  toast(ok ? tr('Objectif calories atteint !') : day !== dk() && T?.eve ? tr('Noté pour hier soir : {x}', { x: name }) : tr('{x} : +{k} kcal', { x: name, k: nf(k) }), () => { S.meals[day] = mealsOf(day).filter((m) => !ids.includes(m.id)); save(); render(); });
+  if (ok) streakAfter(sBefore);
 }
 /** « Tes repas » : ceux de ce moment, ou tous. */
 export function openAgain(slot = '', all = false) {
@@ -194,8 +203,8 @@ export const setsBack = () => (UI.cpAll && !UI.tray ? openAgain(UI.cpAll.s, UI.c
 export const ACTIONS_COMPOSE: Record<string, (el: any) => any> = {
   'cp-add': (el) => {
     const d = el.dataset, on = el.closest?.('.food-split')?.classList?.contains('on') ? here().filter((m) => m.name === d.name).pop() : null;
-    if (on) return void document.querySelector<HTMLElement>(`#cp-top [data-action="meal-edit"][data-id="${on.id}"]`)?.click();
-    trayAdd([{ name: d.name, kcal: +d.kcal, p: +d.p, q: +d.q || 1, ...(d.c != null ? { c: +d.c, f: +d.f } : {}), ...(d.g ? { g: +d.g, u: d.u || 'g', m: d.m || 'g' } : {}), ...(d.pu ? { pu: 1 } : {}) }]); srSay(`${tr(d.name)} · ${mealSum(here()).k} kcal`);
+    if (on) return pickFood(on.id);
+    trayAdd([{ name: d.name, kcal: +d.kcal, p: +d.p, q: +d.q || 1, ...(d.c != null ? { c: +d.c, f: +d.f } : {}), ...(d.g ? { g: +d.g, u: d.u || 'g', m: d.m || 'g' } : {}), ...(d.pu ? { pu: 1 } : {}) }]); fitDock(el); srSay(`${tr(d.name)} · ${mealSum(here()).k} kcal`);
   },
   'cp-size': (el) => { const P = UI.portion, g = +el.dataset.g; if (!(P?.g > 0) || !(g > 0)) return; P.q = g / P.g; P.typed = false; P.mode = pieceOf(P.name) === P.g ? 'q' : 'g'; buzz(10); refreshPortion(); srSay(`${Math.round((P.kcal * g) / P.g)} kcal`); },
   'cp-cru': (el) => { const P = UI.portion; if (!cruOf(P)) return; const g = shownGrams(P); P.cru = el.dataset.v === '1'; if (P.typed) setShown(P, g); /* un poids tapé reste celui qu'on lit sur la balance */ P.mode = 'g'; buzz(6); refreshPortion(); },
@@ -204,14 +213,12 @@ export const ACTIONS_COMPOSE: Record<string, (el: any) => any> = {
   'cp-fat-s': (el) => { if (!UI.cpFat) return; UI.cpFat.i = +el.dataset.i; buzz(6); openFat(); },
   'cp-fat-no': () => { if (!UI.tray) trayStart(); (UI.tray.noFat ||= []).push(slotOn()); buzz(6); openMealSheet(); },
   'cp-fat-ok': () => { const F = UI.cpFat, X = FATS.find((x) => x[0] === F?.k); if (!X) return; const x = portionOf(ROW.get(X[2])!); trayAdd([{ name: x.n, kcal: x.k, p: x.p, c: x.c, f: x.f, g: x.g, u: x.u, m: 'g', q: X[4][F.i]![2] / x.g }]); UI.cpFat = null; openMealSheet(); },
-  'cp-keep': () => {
-    const K = UI.cpKeep, ms = K ? mealsOf(K.day).filter((m) => m.slot === K.slot && dishOf(m) === K.pl) : []; if (!ms.length) return closeSheet();
-    const name = ($('#keep-n')?.value || '').trim() || mealName(ms.map((m) => m.name));
-    S.mealSets = [...mealSets(), { id: uid(), name: name.slice(0, 40), slot: K.slot, items: ms.map(toItem) }]; UI.cpKeep = null; save(); buzz(12); closeSheet(); toast(tr('Gardé : tu le retrouveras dans « Refaire un repas »'));
-  },
+  // v0.10.352 : un repas déjà connu s'ajoute d'un appui, à part, avec « Annuler » ; sa quantité se règle ensuite en l'ouvrant
   'cp-again': (el) => {
     const { id, d, f, s, pl = '' } = el.dataset, X = id ? mealSets().find((x) => x.id === id) : null, L = X ? X.items : d ? mealsOf(d).filter((m) => m.slot === f && dishOf(m) === pl).map(toItem) : []; if (!L.length) return;
-    UI.mealSlot = s; UI.cpAll = null; trayStart(); trayAdd(L.map((x: any) => ({ name: x.n, kcal: x.k, p: x.p, c: x.c, f: x.f, q: x.q || 1, g: x.g, u: x.u, m: x.m, pu: x.pu, slot: s })), '', X?.name || mealName(L.map((x: any) => x.n))); openMealSheet();
+    addWhole(L.map((x: any) => ({ name: x.n, kcal: x.k, p: x.p, c: x.c, f: x.f, q: x.q || 1, g: x.g, u: x.u, m: x.m, pu: x.pu, slot: s })), X?.name || mealName(L.map((x: any) => x.n)));
   },
+  'add-way': (el) => { const T = UI.tray, v = el.dataset.v; if (!T) return; T.way = v === 'meal' ? 'meal' : 'mix'; UI.mealTab = v !== 'meal' ? '' : againList(slotOn(), T.day, 1).length ? 'mine' : 'plat'; buzz(8); openMealSheet(); },
+  'add-home': () => { if (!UI.tray) return; UI.tray.way = undefined; UI.mealTab = ''; buzz(6); openMealSheet(); },
   'cp-all': (el) => { buzz(6); openAgain(el.dataset.s || slotNow(), el.dataset.v === '1'); },
 };

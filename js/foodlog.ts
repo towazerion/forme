@@ -5,9 +5,10 @@ import { nf, pl, tr } from './i18n.ts';
 import { $, S, UI, addDays, dk, esc, fday, fold, foodStatus, kcalGoalOf, kcalOf, mealsOf, num, protOf, round1, save, uid, weightStatus, avg7, targetAt, kcalBaseAt, fmtDate } from './core.ts';
 import { addMeals, openCustomMeal, openMealSheet, openPortion, portionGrams } from './nutrition.ts';
 import { render } from './render.ts';
-import { offered } from './saisie.ts';
 import { trayMarks } from './foodobj.ts';
-import { openKeep, setsBack, stageDraw } from './compose.ts';
+import { dockHTML, fitDock } from './qty.ts';
+import { offered, refreshBack } from './saisie.ts';
+import { hereAny, hereK, mealName, setsBack, stageDraw } from './compose.ts';
 import { placeObjets } from './objets.ts';
 import { buzz, closeSheet, ic, showSheet, srSay, toast } from './ui.ts';
 
@@ -31,15 +32,17 @@ export function trayStart(pl = newDish()) { UI.mealTab = ''; UI.lfTab = false;  
 /** name : le nom d'un repas type (« Retirer Mon petit-déj » enlève tout le repas type). */
 export function trayAdd(list, day = '', name = '') {
   if (!UI.tray) trayStart();
-  const T = UI.tray, ids = addMeals(list, day || T.day, true, T.pl) || [];
+  const T = UI.tray, ids = addMeals(list, day || T.day, true, T.pl) || []; T.way ||= 'mix'; T.sel = ids.length === 1 ? ids[0] : '';   // v0.10.352 : un aliment ajouté, sa quantité se règle aussitôt
   if (ids.length) { T.ids.push(...ids); T.adds.push({ name: name || tr(list[list.length - 1].name), ids }); } buzz(12); trayDraw();
 }
 const trayMeals = () => { const T = UI.tray; return T ? mealsOf(T.day).filter((m) => T.ids.includes(m.id)) : []; };
 /** Le dernier ajout encore là (un repas a pu être supprimé ailleurs). */
-const lastAdd = () => { const T = UI.tray, L = new Set(trayMeals().map((m) => m.id)); while (T?.adds.length && !T.adds[T.adds.length - 1].ids.some((i) => L.has(i))) T.adds.pop(); return T?.adds[T.adds.length - 1]; };
+const lastAdd = () => { const T = UI.tray, L = new Set(trayMeals().map((m) => m.id)); return [...(T?.adds || [])].reverse().find((a) => a.ids.some((i) => L.has(i))); };
+/** v0.10.352 · Boîte de quantité ouverte : l'assiette peut être hors de vue, le bouton dit le total du repas. */
+const okBtn = (tot: boolean) => `<button class="primary" data-action="tray-ok">${tr('C\'est bon')}${tot ? `<span class="q-tot"> · <span id="q-tot">${nf(hereK())} kcal</span></span>` : ''}</button>`;
 export function trayHTML() {
-  const L = trayMeals(), last = lastAdd(); if (!L.length || !last) return ''; const left = kcalGoalOf(UI.tray.day) - kcalOf(UI.tray.day);
-  return `<span class="grow"><b>${tr(pl(L.length) ? '{n} aliments' : '{n} aliment', { n: L.length })} · ${nf(L.reduce((n, m) => n + m.kcal, 0))} kcal</b><small>${left > 0 ? tr('Il te restera {n} kcal', { n: nf(left) }) : tr('Ta journée : {n} kcal', { n: nf(kcalOf(UI.tray.day)) })}</small></span><button class="icon" data-action="tray-undo" aria-label="${tr('Retirer {x}', { x: esc(last.name) })}">${ic('undo')}</button><button class="primary" data-action="tray-ok">${tr('C\'est bon')}</button>`;
+  const L = trayMeals(), last = lastAdd(), dock = dockHTML(); if (!L.length || !last) return dock || hereAny() ? `${dock}${okBtn(!!dock)}` : ''; const left = kcalGoalOf(UI.tray.day) - kcalOf(UI.tray.day);
+  return `${dock}<span class="grow"><b>${tr(pl(L.length) ? '{n} aliments' : '{n} aliment', { n: L.length })} · ${nf(L.reduce((n, m) => n + m.kcal, 0))} kcal</b><small>${left > 0 ? tr('Il te restera {n} kcal', { n: nf(left) }) : tr('Ta journée : {n} kcal', { n: nf(kcalOf(UI.tray.day)) })}</small></span>${dock ? '' : `<button class="icon" data-action="tray-undo" aria-label="${tr('Retirer {x}', { x: esc(last.name) })}">${ic('undo')}</button>`}${okBtn(!!dock)}`;
 }
 /** v0.10.283 · De minuit à 4 h, le repas qu'on note est souvent celui de la veille : une ligne le range à hier, ce qui est déjà dans l'assiette compris. Déjà rangé à hier, elle reste, même après 4 h. */
 export function eveHTML() {
@@ -51,7 +54,8 @@ export function eveSay() {
   const L = UI.tray?.eve ? trayMeals() : []; if (!L.length || offered()) return;   // « Reprendre » passe d'abord
   toast(tr(pl(L.length) ? 'Noté pour hier soir : {n} aliments, {k} kcal' : 'Noté pour hier soir : {n} aliment, {k} kcal', { n: L.length, k: nf(L.reduce((n, m) => n + m.kcal, 0)) }));
 }
-export function trayDraw() { stageDraw(); const t = $('#meal-tray'); if (!t) return; const h = trayHTML(); t.innerHTML = h; t.hidden = !h; trayMarks(); }
+/** typing : on tape une quantité, son champ ne doit pas être redessiné. */
+export function trayDraw(typing = false) { stageDraw(); refreshBack(); const t = $('#meal-tray'); if (!t || typing) return; const h = trayHTML(); t.innerHTML = h; t.hidden = !h; trayMarks(); }
 /** Retire un ajout de l'assiette, et ses repas du jour. */
 function trayDrop(A: any) { const T = UI.tray; T.adds = T.adds.filter((a) => a !== A); T.ids = T.ids.filter((i) => !A.ids.includes(i)); S.meals[T.day] = mealsOf(T.day).filter((m) => !A.ids.includes(m.id)); save(); render(); trayDraw(); buzz(8); if (UI.mt?.done) { const l = $('#meal-list'); if (l) l.innerHTML = mealListHTML(UI.mt.q); } }
 
@@ -124,7 +128,7 @@ export function setsHTML(slot: string, q = '') {
 const sameSet = (s: MealSet, items) => s.items.length === items.length && s.items.every((x, i) => x.n === items[i].n && (x.q || 1) === (items[i].q || 1));
 const itemOf = (m) => ({ n: m.name, k: m.bk ?? m.kcal, p: m.bp ?? m.p ?? 0, ...(m.bc != null ? { c: m.bc, f: m.bf || 0 } : {}), ...(m.g ? { g: m.g, u: m.u || 'g' } : {}), q: m.q || 1, ...(m.m ? { m: m.m } : {}), ...(m.pu ? { pu: 1 } : {}) });
 /** Bouton de la feuille d'un moment (petit-déj…) : garder ces aliments ensemble. */
-export const setKeepBtn = (slot: string, ms: any[]) => (!slot || ms.length < 2 || mealSets().some((s) => sameSet(s, ms.map(itemOf))) ? '' : `<button class="tinted with-ic" data-action="set-keep" data-s="${slot}" data-pl="${esc(dishOf(ms[0]))}" aria-label="${tr('Garder comme repas type')}">${ic('copy')}${tr('Garder')}</button>`);
+export const setKeepBtn = (slot: string, ms: any[]) => (!slot || ms.length < 2 || mealSets().some((s) => sameSet(s, ms.map(itemOf))) ? '' : `<button data-action="set-keep" data-s="${slot}" data-pl="${esc(dishOf(ms[0]))}" aria-label="${tr('Garder comme repas type')}">${ic('heart')}<span>${tr('Garder')}</span></button>`);
 export function openSet(id: string) {
   const s = mealSets().find((x) => x.id === id); if (!s) return;
   $('#sheet-title').textContent = tr('Repas type');
@@ -179,14 +183,14 @@ export function weekAvgHTML(today = dk(), mode: '' | 'short' | 'text' = '') {
 export const ACTIONS_FOODLOG: Record<string, (el: any) => any> = {
   'meal-quick': (el) => {
     const d = el.closest('.food-split')?.querySelector('[data-action="meal-pick"]')?.dataset; if (!d) return;
-    trayAdd([{ name: d.name, kcal: +d.kcal, p: +d.p, q: +d.q || 1, ...(d.c != null ? { c: +d.c, f: +d.f } : {}), ...(d.g ? { g: +d.g, u: d.u || 'g', m: d.m || 'g' } : {}), ...(d.pu ? { pu: 1 } : {}) }]);
-    el.classList.add('done'); setTimeout(() => el.classList.remove('done'), 900);
+    trayAdd([{ name: d.name, kcal: +d.kcal, p: +d.p, q: +d.q || 1, ...(d.c != null ? { c: +d.c, f: +d.f } : {}), ...(d.g ? { g: +d.g, u: d.u || 'g', m: d.m || 'g' } : {}), ...(d.pu ? { pu: 1 } : {}) }]); if (UI.tray?.home) return openMealSheet();
+    fitDock(el); el.classList.add('done'); setTimeout(() => el.classList.remove('done'), 900);
   },
   'tray-undo': () => { const A = UI.tray && lastAdd(); if (A) trayDrop(A); },
   'tray-less': (el) => { const on = new Set(trayMeals().map((m) => m.id)), A = [...(UI.tray?.adds || [])].reverse().find((a) => a.name === el.dataset.n && a.ids.some((i) => on.has(i))); if (A) { trayDrop(A); srSay(tr('{x} : retiré', { x: A.name })); } },
   'meal-eve': () => {
     const T = UI.tray; if (!T) return;
-    UI.mealTab = ''; document.querySelectorAll?.<HTMLElement>('[data-action="meal-tab"]').forEach((c) => { const on = !c.dataset.v; c.classList.toggle('on', on); c.setAttribute('aria-pressed', String(on)); if (!on) c.hidden = !T.eve; });   // pas d'idées pour hier : l'onglet part, et revient avec aujourd'hui
+    if (UI.mealTab === 'idea') UI.mealTab = T.way === 'meal' ? 'mine' : ''; document.querySelectorAll?.<HTMLElement>('[data-action="meal-tab"]').forEach((c) => { const v = c.dataset.v || '', on = v === (UI.mealTab || ''); c.classList.toggle('on', on); c.setAttribute('aria-pressed', String(on)); if (v === 'idea') c.hidden = !T.eve; });   // pas d'idées pour hier : l'onglet part, et revient avec aujourd'hui
     const from = T.day, to = addDays(from, T.eve ? 1 : -1), mine = (m) => T.ids.includes(m.id) || (m.slot === UI.mealSlot && dishOf(m) === (T.pl || ''));   // v0.10.351 : tout le repas part, pas seulement les derniers ajouts
     if (!T.pl) { const old = mealsOf(from).filter(mine); T.pl = newDish(); old.forEach((m) => { m.pl = T.pl; }); }
     const L = mealsOf(from).filter(mine), wasOk = foodStatus(to) === 'ok';
@@ -194,7 +198,7 @@ export const ACTIONS_FOODLOG: Record<string, (el: any) => any> = {
     T.day = to; T.eve = !T.eve; T.ok = wasOk; buzz(10);
     const e = $('#meal-eve'), l = $('#meal-list'); if (e) { e.innerHTML = eveHTML(); e.querySelector?.('button')?.focus?.({ preventScroll: true }); } if (l) l.innerHTML = mealListHTML($('#meal-q')?.value || ''); trayDraw(); placeObjets();
   },
-  'tray-ok': () => { const T = UI.tray, L = trayMeals(), slot = UI.mealSlot; if (T && L.some((m) => m.slot === slot) && !T.eve && openKeep(T.day, slot, T.pl)) { if (!T.ok && foodStatus(T.day) === 'ok') toast(tr('Objectif calories atteint !')); return; } closeSheet(); UI.tray = null; if (!T || T.eve || !L.length) return; toast(!T.ok && foodStatus(T.day) === 'ok' ? tr('Objectif calories atteint !') : tr(pl(L.length) ? '{n} aliments : +{k} kcal' : '{n} aliment : +{k} kcal', { n: L.length, k: nf(L.reduce((n, m) => n + m.kcal, 0)) })); },
+  'tray-ok': () => { const T = UI.tray, L = trayMeals(); closeSheet(); UI.tray = null; if (!T || T.eve || !L.length) return; toast(!T.ok && foodStatus(T.day) === 'ok' ? tr('Objectif calories atteint !') : tr(pl(L.length) ? '{n} aliments : +{k} kcal' : '{n} aliment : +{k} kcal', { n: L.length, k: nf(L.reduce((n, m) => n + m.kcal, 0)) })); },
   'cm-per': (el) => { const v = { k: val('#meal-k'), p: val('#meal-p'), c: val('#meal-c'), f: val('#meal-f'), g: val('#meal-g') }, n = val('#meal-n'); UI.cmPer = el.dataset.v; buzz(6); $('#sheet-body').innerHTML = customHTML(n, UI.cmCode || '', v); },
   'scan-fix': () => { const P = UI.portion; if (!P?.code) return; const g = scanOf(P.code)?.g || P.g || 0, k100 = (x) => (x == null ? '' : g ? round1((x * 100) / g) : x); UI.cmPer = g ? '100' : 'one'; openCustomMeal(P.name, P.code, { k: g ? Math.round((P.kcal * 100) / g) : P.kcal, p: P.pu ? '' : k100(P.p), c: k100(P.c), f: k100(P.f), g: (P.g && portionGrams(P)) || g || '' }); },   // v0.10.309 : la quantité réglée (200 g) reste, au lieu de la portion de l'emballage (140 g)
   // v0.10.246 : 62 kcal tapées au lieu de 620 : on corrige sans supprimer (valeurs d'UNE portion ; la quantité ne change pas)
@@ -203,11 +207,10 @@ export const ACTIONS_FOODLOG: Record<string, (el: any) => any> = {
   'set-keep': (el) => {
     const slot = el.dataset.s, ms = mealsOf(UI.slotDay || fday()).filter((m) => m.slot === slot && dishOf(m) === (el.dataset.pl || '')); if (ms.length < 2) return;
     if (mealSets().length >= 30) { toast(tr('30 repas types au plus : supprimes-en un')); return; }
-    const base = slot === 'Collation' ? tr('Ma collation') : tr('Mon {x}', { x: tr(slot).toLowerCase() }), n = mealSets().filter((s) => s.name.startsWith(base)).length;
-    S.mealSets = [...mealSets(), { id: uid(), name: `${base}${n ? ` ${n + 1}` : ''}`, slot, items: ms.map(itemOf) }];
+    S.mealSets = [...mealSets(), { id: uid(), name: mealName(ms.map((m) => m.name)) || tr(slot), slot, items: ms.map(itemOf) }];
     save(); buzz(10); el.remove(); toast(tr('Gardé : tu le retrouveras en haut de « Ajouter un repas »'));
   },
-  'set-add': (el) => { const s = mealSets().find((x) => x.id === el.dataset.id); if (!s) return; trayAdd(s.items.map((x) => ({ name: x.n, kcal: x.k, p: x.p, c: x.c, f: x.f, q: x.q || 1, g: x.g, u: x.u, m: x.m, pu: x.pu })), '', s.name); },
+  'set-add': (el) => { const s = mealSets().find((x) => x.id === el.dataset.id); if (!s) return; const home = UI.tray?.home; trayAdd(s.items.map((x) => ({ name: x.n, kcal: x.k, p: x.p, c: x.c, f: x.f, q: x.q || 1, g: x.g, u: x.u, m: x.m, pu: x.pu })), '', s.name); if (home) openMealSheet(); },
   'mset-open': (el) => openSet(el.dataset.id),   // v0.10.243 : « set-open » ouvre déjà les groupes des Réglages
   'set-item-del': (el) => { const i = +el.dataset.i, name = $('#set-n')?.value?.trim(); S.mealSets = mealSets().map((s) => (s.id === el.dataset.id ? { ...s, name: name || s.name, items: s.items.filter((_, j) => j !== i) } : s)); save(); buzz(8); openSet(el.dataset.id); },
   'set-save': (el) => { const n = $('#set-n')?.value?.trim(); S.mealSets = mealSets().map((s) => (s.id === el.dataset.id ? { ...s, name: (n || s.name).slice(0, 40) } : s)); save(); buzz(8); setsBack(); },

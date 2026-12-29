@@ -4,7 +4,7 @@ import { $, S, UI, actKcalOf, addDays, dk, esc, fday, fmtDate, fold, foodStatus,
 import { RECIPES, contentOk, loadContent, withContent } from './content.ts';
 import { cycleRedFlag } from './cycle.ts';
 import { foodLow, mealSets, trayAdd, trayStart } from './foodlog.ts';
-import { foodTile } from './foodobj.ts';
+import { foodTile, kcalP } from './foodobj.ts';
 import { plateHTML } from './plate.ts';
 import { placeObjets } from './objets.ts';
 import { BASE } from './foods.ts';
@@ -268,7 +268,7 @@ function lfHead(slot: string) {
   if (N.left <= 0) return `<p class="small muted lf-say">${about}</p>`;
   return `<div class="stats two">${stat(nf(N.left), 'kcal', tr('encore disponibles'))}${N.leftP ? stat(nf(N.leftP), 'g', tr('de protéines à trouver')) : stat('✓', '', tr('protéines du jour atteintes'))}</div><p class="small muted lf-say">${about}</p>`;
 }
-const lfSub = (x: Idea) => nb(`${x.t === 'rec' && x.q !== 1 ? `${qTxt(x.q)} · ` : ''}${nf(x.k)} kcal${x.p ? ` · ${tr('{n} g prot.', { n: x.p })}` : ''}`);
+const lfSub = (x: Idea) => nb(`${x.t === 'rec' && x.q !== 1 ? `${qTxt(x.q)} · ` : ''}${kcalP(x.k, x.p || undefined)}`);
 /** Ouvre la fiche : la recette, ou la quantité d'un aliment. Un repas type n'a pas de fiche. */
 const lfSee = (x: Idea, i: number) => (x.t === 'rec' ? `data-action="rc-view" data-id="${esc(x.id)}" data-q="${x.q}"` : x.t === 'food' ? `data-action="lf-see" data-i="${i}"` : `data-action="lf-add" data-i="${i}"`);
 /** L'image d'une idée : l'assiette de la recette ou du repas gardé, ou l'aliment. */
@@ -430,7 +430,7 @@ const free = () => !S.menu || !wmLive();   // aperçu : seul aujourd'hui s'ouvre
 function mealRow(M: WeekMenu, day: string, c: Code) {
   const x = entry(M.d[day][c]); if (!x) return '';
   const name = nameOf(x.r), left = isLeft(M, day, c), two = cooksTwo(M, day, c), done = day === dk() && eatenToday(x.r);
-  return `<div class="wm-row"><button class="wm-meal" data-action="rc-view" data-id="${esc(x.id)}" data-q="${x.q}" data-s="${SLOT[c]}"><small>${tr(SLOT[c])}${x.r.min && !left ? ` · ${x.r.min} min` : ''}</small><b>${esc(name)}</b><span class="small muted">${nb(`${qTxt(x.q)} · ${nf(Math.round(x.v.k * x.q))} kcal · ${tr('{n} g prot.', { n: Math.round(x.v.p * x.q) })}`)}</span>${left || two ? `<span class="wm-two">${ic(left ? 'check' : 'copy')}<span>${tr(left ? 'Déjà cuisiné la veille' : 'Cuisine le double : au frais, c\'est ton déjeuner de demain')}</span></span>` : ''}</button>
+  return `<div class="wm-row"><button class="wm-meal" data-action="rc-view" data-id="${esc(x.id)}" data-q="${x.q}" data-s="${SLOT[c]}"><small>${tr(SLOT[c])}${x.r.min && !left ? ` · ${x.r.min} min` : ''}</small><b>${esc(name)}</b><span class="small muted">${nb(`${qTxt(x.q)} · ${kcalP(Math.round(x.v.k * x.q), Math.round(x.v.p * x.q))}`)}</span>${left || two ? `<span class="wm-two">${ic(left ? 'check' : 'copy')}<span>${tr(left ? 'Déjà cuisiné la veille' : 'Cuisine le double : au frais, c\'est ton déjeuner de demain')}</span></span>` : ''}</button>
     <span class="wm-acts">${day < dk() ? '' : `<button class="icon" data-action="wm-swap" data-d="${day}" data-s="${c}" aria-label="${esc(tr('Remplacer {x}', { x: name }))}">${ic('swap')}</button>`}${day === dk() ? `<button class="icon food-plus ${done ? 'done' : ''}" data-action="wm-add" data-s="${c}" data-d="${day}" data-id="${esc(x.id)}" data-q="${x.q}" ${done ? 'disabled' : ''} aria-label="${esc(done ? tr('{x} : déjà dans ta journée', { x: name }) : tr('Ajouter {x}', { x: name }))}">${ic(done ? 'check' : 'plus')}</button>` : ''}</span></div>`;
 }
 /** v0.10.319 · Le menu tel qu'il s'ouvrirait, pour l'aperçu de Stedy+ : les 7 jours, ceux déjà ouverts sans abonnement, et les plats d'un jour. Rien n'est gardé. Enceinte : seulement les plats sans précaution à lire. */

@@ -1,4 +1,4 @@
-import { foodTile } from './foodobj.ts';
+import { foodTile, kcalP } from './foodobj.ts';
 import { plateHTML } from './plate.ts';
 import { placeObjets } from './objets.ts';
 import { roomTag, plusTag, plusCount, plusGroup, foodDoors } from './plusui.ts';
@@ -89,7 +89,7 @@ export const recOk = (r: Rec) => recFits(r.tags) && !(S.settings.diet === 'vegan
 
 const FILT: [string, string][] = [['', 'Toutes'], ['P', 'Petit-déj'], ['DS', 'Repas'], ['C', 'Collation'], ['fast', '15 min max'], ['prot', '30 g de protéines'], ['vege', 'Sans viande']];
 const okF = (r: Rec, f: string, v) => (!f ? true : f === 'fast' ? r.min <= 15 : f === 'prot' ? v.p >= 30 : f === 'vege' ? !/[mkf]/.test(r.tags || '') : [...f].some((c) => (r.slots || '').includes(c)));
-export const recRow = (r: Rec, tag = true) => { const v = perPortion(r); return `<button class="food-row mob-row" data-action="rc-view" data-id="${esc(r.id)}"><span class="grow"><b>${esc(tr(r.name))}${tag && !recOpen(r) ? plusTag() : ''}</b><br><span class="small muted">${r.min ? `${r.min} min · ` : ''}${v.k} kcal · ${tr('{n} g prot.', { n: v.p })}</span></span>${ic('chevR', 'chev')}</button>`; };
+export const recRow = (r: Rec, tag = true) => { const v = perPortion(r); return `<button class="food-row mob-row" data-action="rc-view" data-id="${esc(r.id)}"><span class="grow"><b>${esc(tr(r.name))}${tag && !recOpen(r) ? plusTag() : ''}</b><br><span class="small muted">${r.min ? `${r.min} min · ` : ''}${kcalP(v.k, v.p)}</span></span>${ic('chevR', 'chev')}</button>`; };
 /** v0.10.349 · les recettes en tuiles : l'image, le temps, les calories. */
 /** L'assiette d'une recette : ses vrais ingrédients. */
 export const recPlate = (r: Rec) => plateHTML(r.ing.map(([n, g]) => ({ n, g: g / r.n })), '', true);

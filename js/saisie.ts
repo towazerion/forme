@@ -4,6 +4,7 @@
    Le contenu est gardé tel quel quelques secondes : « Modifications non enregistrées · Reprendre ». « Modifier la séance » a son propre brouillon (histedit.ts › edLeave).
    Retour du téléphone et Échap : une feuille ouverte depuis une liste ramène à cette liste, au lieu de tout fermer. */
 import { $, DATA_V, UI } from './core.ts';
+import { hereAny } from './compose.ts';
 import { eveSay } from './foodlog.ts';
 import { mealTitle } from './nutrition.ts';
 import { edLeave } from './histedit.ts';
@@ -14,7 +15,7 @@ import { refreshFollowBtn } from './public.ts';
 import { buzz, hideToast, ic, showSheet, toast } from './ui.ts';
 
 /** Champs qui ne sont pas une saisie à garder : recherches, réglages à − et +, calculatrice, codes reçus, article à ajouter. */
-const NOT_KEPT = '[type="search"], [type="password"], [type="file"], [type="checkbox"], [type="radio"], [type="range"], [type="date"], [type="time"], [readonly], #step-val, #mx-w, #mx-r, #scan-code, #si-code, #rc-in, #fr-code, #club-code, #link-in, #shop-in';
+const NOT_KEPT = '[type="search"], [type="password"], [type="file"], [type="checkbox"], [type="radio"], [type="range"], [type="date"], [type="time"], [readonly], #step-val, #mx-w, #mx-r, #scan-code, #si-code, #rc-in, #fr-code, #club-code, #link-in, #shop-in, #q-in';
 /** Boutons « Retour à la liste », « Tous les circuits »… : Retour et Échap les suivent. */
 export const BACK = ['meal-back', 'ci-list', 'mob-list', 'learn-list', 'sk-list', 'pl-list', 'ex-peek-back', 'ex-browse-back', 'rc-open', 'plus-open', 'cp-all'];
 /** Boutons qui ouvrent une feuille de lecture ou une liste par-dessus une autre : Retour rend celle d'avant, à la même place. Depuis la loupe : tous.
@@ -73,6 +74,7 @@ function backBtn(): HTMLElement | null {
 export function sheetBack(): (() => void) | null {
   if (shut()) return null;
   if (stack.length) return popSheet;
+  if (UI.tray?.way && !UI.tray.home && $('#add-home') && !hereAny()) return () => ACTIONS['add-home']({ dataset: {} });   // v0.10.352 : rien dans l'assiette : retour au choix
   const b = backBtn(); return b ? () => b.click() : null;
 }
 function popSheet() {
@@ -103,8 +105,11 @@ function drawBack() {
   p.querySelector('.sheet-x').setAttribute('aria-label', tr('Fermer'));   // la langue peut changer
 }
 
+/** L'assiette n'est plus vide (ou l'est de nouveau) : la flèche suit. */
+export const refreshBack = () => { if (open) drawBack(); };
+
 /** Entrée au dernier champ enregistre, pour ces boutons seulement : ce qui reste sur le téléphone et se corrige. Publier, inviter, créer un club, ajouter une séance passée : le bouton, exprès. */
-export const ENTER_SAVES = ['portion-ok', 'cp-keep', 'meal-custom', 'rc-save', 'measure-save', 'pf-save', 'lg-save', 'cx-save', 'act-ok', 'goal-set'];
+export const ENTER_SAVES = ['portion-ok', 'meal-custom', 'rc-save', 'measure-save', 'pf-save', 'lg-save', 'cx-save', 'act-ok', 'goal-set'];
 /** Entrée : le champ suivant, sinon le bouton qui enregistre, sinon le clavier se ferme. */
 export const nextField = <T>(list: T[], from: T): T | null => { const i = list.indexOf(from); return i < 0 ? null : list[i + 1] || null; };
 const goBtn = (body: Element) => [...body.querySelectorAll<HTMLButtonElement>('button.primary')].filter((b) => !b.disabled && ENTER_SAVES.includes(b.dataset.action) && b.getClientRects().length > 0).at(-1) || null;
