@@ -1660,11 +1660,12 @@ export default {
   'Ton coach de salle': 'Your gym coach',
   '{n} semaines d\'affilée': '{n} weeks in a row',
   'exercices': 'exercises',
+  // Choix (v0.10.353)
+  'Tes repas et plats': 'Your meals and dishes',
   // Nouveautés (v0.10.352)
   'Ajouter un repas, plus vite': 'Adding a meal, faster',
   'Refais un repas d\'un appui ou compose le tien. La quantité se règle dès l\'ajout, et tout se supprime d\'un geste.': 'Have a meal again in one tap or build your own. Set the amount as you add it, and delete anything in one go.',
   // Choix (v0.10.352)
-  'Un plat tout prêt': 'A ready-made dish',
   // Ajouter ou composer (v0.10.352)
   'Ajouter mon petit-déj': 'Add my breakfast',
   'Ajouter mon déjeuner': 'Add my lunch',

@@ -169,12 +169,13 @@ export function againList(slot: string, day = fday(), max = 6): Again[] {
   }
   return L.slice(0, max);
 }
-const againTile = (x: Again, to: string, edit = false) => `<div class="cp-re"><button data-action="cp-again" data-s="${esc(to)}" ${x.id ? `data-id="${esc(x.id)}"` : `data-d="${x.d}" data-f="${esc(x.s)}" data-pl="${esc(x.pl || '')}"`} aria-label="${esc(tr('Refaire {x}', { x: x.name }))}, ${x.k} kcal">${plateHTML(x.items.map(bite), '', true)}<b>${esc(x.name)}</b><small>${kcalP(x.k, edit ? x.p : undefined)}</small></button>${edit && x.id ? `<button class="icon nu-edit" data-action="mset-open" data-id="${esc(x.id)}" aria-label="${esc(tr('Modifier {x}', { x: x.name }))}">${ic('sliders')}</button>` : ''}</div>`;
+const againBtn = (x: Again, to: string) => `<button data-action="cp-again" data-s="${esc(to)}" ${x.id ? `data-id="${esc(x.id)}"` : `data-d="${x.d}" data-f="${esc(x.s)}" data-pl="${esc(x.pl || '')}"`} aria-label="${esc(tr('Refaire {x}', { x: x.name }))}, ${x.k} kcal">`;
+const againTile = (x: Again, to: string, edit = false) => `<div class="cp-re">${againBtn(x, to)}${plateHTML(x.items.map(bite), '', true)}<b>${esc(x.name)}</b><small>${kcalP(x.k, edit ? x.p : undefined)}</small></button>${edit && x.id ? `<button class="icon nu-edit" data-action="mset-open" data-id="${esc(x.id)}" aria-label="${esc(tr('Modifier {x}', { x: x.name }))}">${ic('sliders')}</button>` : ''}</div>`;
 /** v0.10.352 · Tout « + » arrive ici : un repas déjà prêt, ou l'assiette aliment par aliment ; dessous, ses repas de ce moment, en un appui. */
 export function wayHTML(day: string, slot: string) {
   const L = againList(slot, day).filter((x) => x.items.every((i) => againFits(i.n || i.name))), ready = eats('dg') ? 'Pizza margherita' : 'Soupe de légumes', card = (v: string, pic: string, t: string, s: string) => `<button data-action="add-way" data-v="${v}">${pic}<b>${tr(t)}</b><small>${tr(s)}</small></button>`;
-  return `<div id="add-way"><div class="aw-2">${card('meal', plateHTML([{ n: ready }], '', true), 'Ajouter un repas', 'Un plat tout prêt')}${card('mix', plateHTML(['Riz blanc cuit', 'Brocoli', 'Carottes'].map((n) => ({ n })), '', true), 'Composer', 'Aliment par aliment')}</div>
-    ${L.length ? `<div class="row between nowrap aw-h"><h3>${tr('Refaire')}</h3><button class="plain" data-action="add-way" data-v="meal">${tr('Tous')}</button></div><div class="cp-rl">${L.map((x) => againTile(x, slot)).join('')}</div>` : ''}
+  return `<div id="add-way"><div class="aw-2">${card('meal', plateHTML([{ n: ready }], '', true), 'Ajouter un repas', 'Tes repas et plats')}${card('mix', plateHTML(['Riz blanc cuit', 'Brocoli', 'Carottes'].map((n) => ({ n })), '', true), 'Composer', 'Aliment par aliment')}</div>
+    ${L.length ? `<div class="aw-r"><small>${tr('Refaire')}</small>${L.map((x) => `${againBtn(x, slot)}${plateHTML(x.items.map(bite), '', true)}<span>${esc(x.name)}</span></button>`).join('')}</div>` : ''}
     <button class="cp-lk aw-k" data-action="meal-custom-open">${ic('flame')}<b>${tr('Entrer juste les calories')}</b>${ic('chevR', 'chev')}</button></div>`;
 }
 /** L'onglet « Tes repas ». */
