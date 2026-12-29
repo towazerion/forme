@@ -441,11 +441,12 @@ export function defisHTML(c, me) {
     ${props.length || (hush && open.length) ? `<div class="card social-card">${duelPropsHTML(c, me)}${hush ? friendChallengeRows(open, c) : ''}</div>` : ''}${cur}${hot ? duo : ''}
     ${hush ? `<details class="lr-more"><summary>${tr('Lancer un défi')}${ic('chevR', 'chev')}</summary>${chTemplatesHTML()}<button class="plain block with-ic" data-action="ch-new">${ic('plus')}${tr('Sur mesure')}</button></details>` : launchHTML(idea, wait.map((x) => joinTile(x, nameOf(x.owner, c))).join(''))}
     ${soloCard()}
-    ${more.trim() ? `<details class="lr-more ch-more"${UI.pastCh ? ' open' : ''}><summary>${tr('Semaine, séries à deux et médailles')}${ic('chevR', 'chev')}</summary>${more}</details>` : ''}`;
+    ${more.trim() ? `<details class="lr-more ch-more"${UI.pastCh || UI.chMore ? ' open' : ''}><summary data-action="ch-more">${tr('Semaine, séries à deux et médailles')}${ic('chevR', 'chev')}</summary>${more}</details>` : ''}`;
 }
 AFTER.friends = () => { if (cloudUser()) loadFeedPhotos(); };
 
 export const ACTIONS_AMIS = {
+  'ch-more': () => { UI.chMore = true; },
   'am-invite': () => openInvite(),
   'am-board': () => { const c = cloudCache(); if (!c) return; $('#sheet-title').textContent = tr('Classement'); $('#sheet-body').innerHTML = boardCard(c, false) || `<p class="empty">${tr(friendsOnly(c).length ? 'Rien pour l\'instant. La prochaine séance de chacun apparaîtra ici.' : 'Ajoute d\'abord un ami')}</p>`; showSheet(); },
   'am-duos': () => {

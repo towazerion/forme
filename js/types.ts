@@ -117,7 +117,7 @@ export interface UiState {
   skinMy?: [number, number];   // v0.10.326 : les deux teintes du thème perso
   mt?: { q: string; alt: Record<string, number>; off?: string[]; list: any[]; many?: boolean; one?: Record<string, any>; done?: Record<string, { ids: string[]; x: any }> } | null;   // repas écrit en une phrase (v0.10.223)
   recap?: 'week' | 'month';   // bilan de Progrès › Activité (v0.9.58)
-  pastCh?: any;
+  pastCh?: any; clFeed?: boolean; clMore?: string; chMore?: boolean;
   pendingLink?: any;
   feedSrc?: string;        // fil : 'all', 'friends', 'clubs' ou 'discover' (js/public.ts)
   cmDraft?: Record<number, string>;   // commentaires pas partis, rendus au champ (v0.10.309)

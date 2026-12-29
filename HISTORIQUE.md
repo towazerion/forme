@@ -2,6 +2,7 @@
 
 La plus récente en haut. Le fonctionnement de l'app est décrit dans le [README](README.md).
 
+- **Les clubs, refaits (v0.10.370)** : Un club s'ouvre sur une grande carte à ses couleurs : la semaine de tous sur une ligne, puis les membres, le défi et les séances.
 - **Défis, plus simple (v0.10.369)** : L'onglet Défis tient en trois blocs : ton défi en grand, ceux à lancer en images, et ton défi à toi.
 - **Ta plus belle progression (v0.10.368)** : Progrès s'ouvre sur l'exercice où tu as le plus progressé, en grand ; les noms des mois ne se chevauchent plus dans Régularité.
 - **Les défis en images (v0.10.367)** : Amis : ton défi en cours s'affiche en grand, avec tes amis sur la même ligne ; les défis à lancer et ton défi solo sont en images.

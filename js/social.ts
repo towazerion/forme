@@ -308,6 +308,8 @@ export function challengeRow(c) {
       ${pace ? `<span class="ch-pace ${pace.k}">${pace.short}</span>` : ''}</span>
     <span class="ch-side">${rank ? `<span class="ch-rank${rank === 1 ? ' top' : ''}">${sup(rank)}<small>${tr('sur {n}', { n: peers + 1 })}</small></span>` : chFaces(c)}</span>${ic('chevR', 'chev')}</button>`;
 }
+/** Un bouton peut-il pousser vers la séance ? Jamais malade, en pause ou enceinte, jamais un jour de repos, ni deux fois le même jour. */
+export const mayTrain = () => !calm() && !S.active && !trainedOn(dk()) && !['rest', 'done'].includes(dayPlan()?.k || '');
 /** L'objet d'un défi. */
 const chObj = (t: string) => (t === 'c' ? 'course' : t === 'l' ? 'barre' : t === 'v' ? 'disques' : 'kettle');
 /** v0.10.367 · Le défi en cours, en grand : chacun avance sur la même ligne. Malade, en pause ou enceinte : ni les autres, ni bouton. */
@@ -320,7 +322,7 @@ export function chHero(c, k: '' | 'join' | 'new' = '', by = '') {
   for (const [L, back] of [[P.filter((x) => x.p < me).sort((x, y) => y.p - x.p), true], [P.filter((x) => x.p >= me).sort((x, y) => x.p - y.p), false]] as [typeof P, boolean][])
     for (const x of L) { const g = groups[groups.length - 1]; if (g && g.back === back && Math.abs(g.p - x.p) < 20) g.L.push(x); else groups.push({ p: x.p, back, L: [x] }); }
   const pile = (g) => `<span class="h ${g.p < 12 || (!g.back && g.p <= 80) ? 'fw' : 'bk'}" style="left:${Math.max(4, Math.min(96, g.p))}%">${g.L.slice(0, g.L.length > 3 ? 2 : 3).map((x) => avatar(x.id, x.n)).join('')}${g.L.length > 3 ? `<em>+${g.L.length - 2}</em>` : ''}</span>`;
-  const p = dayPlan()?.k, go = !hush && !st.won && !st.soon && !S.active && !trainedOn(dk()) && pace?.k !== 'out' && p !== 'rest' && p !== 'done';   // jour de repos, ou défi hors de portée : rien ne pousse à s'entraîner
+  const p = dayPlan()?.k, go = mayTrain() && !st.won && !st.soon && pace?.k !== 'out';   // jour de repos, ou défi hors de portée : rien ne pousse à s'entraîner
   const btn = !go ? '' : c.t === 'c' ? `<button class="primary block big with-ic" data-action="out-open">${ic('steps')}${tr('Sortir bouger')}</button>` : p ? `<button class="primary block big with-ic" data-action="go-home">${ic('play')}${tr('Faire ma séance')}</button>` : '';
   const cap = (t: string) => t[0]!.toUpperCase() + t.slice(1), n = c.team ? `${tr('Équipe')}, ${chVal(c, st.v)}` : `${tr('Toi')}, ${chVal(c, st.v)}`, goal = chName(c).includes(String(c.t === 'v' || c.t === 'l' ? kg(c.g) : c.g)) ? '' : ` / ${chGoal(c)}`;   // le but est déjà dans le titre, sauf nom choisi à la main
   const place = !my ? '' : my.pos === 1 ? tr('tu mènes') : `${sup(my.pos)} ${tr('sur {n}', { n: b.length })} · ${tr('{x} mène', { x: esc(b[0]!.n) })}`;

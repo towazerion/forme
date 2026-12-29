@@ -2977,12 +2977,12 @@ atest('clubs : le fil des membres reste dans le club, l\'onglet Fil garde amis e
   expect([club.ms.map((x) => x.name).sort(), club.wk.goal, T.clubFeed(club.g, c).map((e) => e.id)], [['Jade', 'Toi'], 5, [2]]);
   T.UI.amisTab = 'clubs'; T.UI.club = null;
   const list = T.VIEWS.friends();
-  expect(['Tes clubs', 'La team du soir', 'séances cette semaine', 'club-open'].map((x) => list.includes(x)), [true, true, true, true]);
+  expect(['am-seg', 'La team du soir', '/ 5 séances', 'club-settings', 'club-new'].map((x) => list.includes(x)), Array(5).fill(true), 'un seul club : en entier, sous les onglets');
   T.UI.club = 'g1';
   const page = T.VIEWS.friends();
-  expect(['Objectif de la semaine', 'créé par Jade', 'Jade · Push', 'Régularité de la semaine', 'club-invite', 'fr-cheer'].map((x) => page.includes(x)), Array(6).fill(true));
+  expect(['cl-race', 'créé par Jade', 'Jade · Push', 'Régularité de la semaine', 'club-invite', 'fr-cheer'].map((x) => page.includes(x)), Array(6).fill(true));
   expect([/\d\s*kg/i.test(page), page.includes('Legs')], [false, false], 'ni charges, ni le fil des amis');
-  T.UI.club = 'disparu'; expect(T.VIEWS.friends().includes('Tes clubs'), true, 'club quitté : retour à la liste');
+  T.UI.club = 'disparu'; T.VIEWS.friends(); expect([T.UI.club, T.VIEWS.friends().includes('am-seg')], [null, true], 'club quitté : retour à la liste');
   T.UI.club = null; T.UI.amisTab = 'feed';
 });
 atest('défi du club : lancé pour le club, chacun y est inscrit d\'office, total de tous', async () => {
@@ -3249,7 +3249,7 @@ test('clubs : inviter un ami dans l\'app, invitation reçue (accueil, cloche, on
   expect(T.replies().map((m) => m.act).includes('club-inv-see'), true, 'accueil et carte :');
   T.UI.amisTab = 'clubs'; T.UI.club = null;
   const page = T.VIEWS.friends();
-  expect(['Invitations', 'Les lève-tôt', 'club-inv-yes', 'club-inv-no'].map((x) => page.includes(x)), Array(4).fill(true));
+  expect(['t\'invite dans son club', 'Les lève-tôt', 'club-inv-yes', 'club-inv-no'].map((x) => page.includes(x)), Array(4).fill(true));
   T.UI.amisTab = 'feed'; cloudReset();
 });
 test('fil : silhouettes, « Faire cette séance » chez un ami, moments, visibilité de mes lignes', () => {
@@ -9443,6 +9443,15 @@ test('un ami revient (v0.10.286) : « est de retour », jamais la durée ; un sp
   const w = (h, S2 = []) => { set({ friends: [F('u2', 'Tom')], nudges: [{ id: 5, kind: 'nudge', from_user: 'u2', to_user: 'me', created_at: iso(h) }] }); T.UI.summary = { id: 'z', posted: 'z' }; T.S.sessions = [...S2, { id: 'z', date: today, end: Date.now(), name: 'A', results: [] }]; const L = T.socialGain('z').some((x) => /t'attendait/.test(x.html)); T.UI.summary = null; return L; };
   expect([w(24 * 11), w(24 * 11, [{ id: 'y', date: day(5), end: Date.now() - 5 * 864e5, results: [] }]), w(24 * 31)], [true, false, false], 'ma première séance depuis son signe :'); T.S.sessions = []; R282.fin();
 });
+test('clubs (v0.10.370) : la semaine en une ligne ; malade ou déjà entraîné, aucun bouton « Faire ma séance » ; un inconnu ne s\'ouvre pas ; noms protégés', () => {
+  const { set, F, iso, fin } = R282, keep = JSON.stringify(T.S), W = (n) => ({ wk: [n, 3, 3], pw: 3, w0: +T.weekStart(today).replace(/-/g, '') }), g = { id: 'g1', name: '<i>Midi', code: 'CLUB2345', owner: 'me', color: 0, created_at: iso(300) };
+  try {
+    prog278(); T.S.sessions = []; T.S.care = null; set({ friends: [F('u2', 'Tom')], names: { u2: 'Tom', u9: '<b>Jade' }, sums: { u2: W(2), u9: W(3) }, guilds: [g], gmembers: ['me', 'u2', 'u9'].map((x) => ({ guild_id: 'g1', user_id: x, role: 'member', joined_at: iso(300) })), gfeed: [] });
+    let h = T.clubPageHTML('g1'); expect([(h.match(/<i style="--c1[^>]*width:/g) || []).length, h.includes('data-action="fr-open" data-id="u2"'), h.includes('data-action="fr-open" data-id="u9"'), h.includes('<i>Midi'), h.includes('<b>Jade')], [2, true, false, false, false]);
+    expect([T.mayTrain(), h.includes('data-action="go-home"')].every((x) => x === !['rest', 'done'].includes(T.dayPlan()?.k)), true, 'bouton :');
+    T.S.care = { zones: [], sick: { s: today, k: 'heavy' }, after: 0 }; h = T.clubPageHTML('g1'); expect([T.mayTrain(), h.includes('data-action="go-home"'), /cl-tip/.test(h), /am-fr calm/.test(h)], [false, false, false, true], 'malade :');
+  } finally { T.setS(JSON.parse(keep)); fin(); }
+});
 test('club (v0.10.286) : on sait qui on attend, une vieille invitation se voit, une séance s\'ouvre ; pas de deuxième club proposé pendant une invitation', () => {
   const { set, F, ses, iso, txt } = R282, g = { id: 'g1', name: 'Midi', code: 'CLUB2345', owner: 'me', color: 0, created_at: iso(300) }, inv = (u, d) => ({ id: 30 + d, kind: 'club', from_user: 'me', to_user: u, data: { g: 'g1', n: 'Midi' }, created_at: iso(24 * d + 1) }), gm = (...u) => u.map((x) => ({ guild_id: 'g1', user_id: x, role: 'member', joined_at: iso(300) })), three = [F('u2', 'Tom'), F('u3', 'Karim'), F('u4', 'Nadia')];
   const go = (nudges, members) => { set({ friends: three, guilds: [g], gmembers: members, nudges, gfeed: [ses(9, 'u2', 3)] }); return T.clubPageHTML('g1'); }; let h = go([inv('u3', 2), inv('u4', 8)], gm('me', 'u2'));
@@ -9578,7 +9587,7 @@ test('focus (v0.10.287) : ouvrir une séance dans l\'éditeur ou un club va au t
     press('tpl-edit', { id: 'tB' }); T.ACTIONS['tpl-edit']({ dataset: { id: 'tB' } }); expect(last(), 'titre', 'rouvrir la même séance : son titre, pas son bouton « Retour » :'); T.ACTIONS['edit-tpl']({ dataset: { id: '' } }); log.length = 0;
     to(null); T.render(); expect(log, [], 'rien n\'avait le focus : rien ne bouge :'); to({ tagName: 'INPUT', closest: () => null }); T.ACTIONS['tpl-edit']({ dataset: { id: 'tB' } }); expect(log, [], 'saisie en cours ailleurs : elle garde le focus :');
   });
-  const tab = T.UI.amisTab; cloudConf(); signedIn({ profile: { id: 'me', name: 'Léa', code: 'ABCD2345' }, cache: { friends: [], names: {}, feed: [], cheers: [], nudges: [], challenges: [], members: [], comments: [], guilds: [{ id: 'g1', name: 'Midi', code: 'CLUB2345', owner: 'me', color: 0 }], gmembers: [{ guild_id: 'g1', user_id: 'me', role: 'owner' }] } });
+  const tab = T.UI.amisTab; cloudConf(); signedIn({ profile: { id: 'me', name: 'Léa', code: 'ABCD2345' }, cache: { friends: [], names: {}, feed: [], cheers: [], nudges: [], challenges: [], members: [], comments: [], guilds: [{ id: 'g1', name: 'Midi', code: 'CLUB2345', owner: 'me', color: 0 }, { id: 'g2', name: 'Soir', code: 'CLUB2346', owner: 'me', color: 1 }], gmembers: [{ guild_id: 'g1', user_id: 'me', role: 'owner' }] } });
   // feuille ouverte par un bouton qui n'est plus là quand elle se ferme (« Faire l'exercice suivant »)
   T.UI.tab = 'settings'; focus285(({ press, last, to, els, log }) => { const st = ctx.setTimeout; let fin; ctx.setTimeout = (f, ms) => { if (ms === 240) f(); return 0; }; try { T.render(); press('parti', { id: 'x' }); T.showSheet(); to(null); last(); T.closeSheet(); expect(last(), 'titre');
     seance279(); for (const doigt of [false, true]) { T.UI.mini = T.S.active.id; T.UI.tab = 'home'; T.render(); if (doigt) to(null); else press('other-session'); els.feuille.hidden = true; T.showSheet(); to(null); ctx.setTimeout = (f, ms) => { if (ms === 240) fin = f; return 0; }; T.UI.mini = null; T.closeSheet(); els.feuille.hidden = false; T.render(); log.length = 0; fin(); expect(last(), 'titre', `feuille qui mène à la séance, ${doigt ? 'au doigt' : 'au clavier'} :`); } T.S.active = null;

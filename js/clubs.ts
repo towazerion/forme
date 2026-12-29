@@ -1,15 +1,17 @@
 import { bravoLabel } from './feedlife.ts';
-import { calm, boardRow } from './duo.ts';
+import { calm, calmTxt, boardRow } from './duo.ts';
+import { dayPlan } from './day.ts';
+import { obj3 } from './objets.ts';
 import { clubFriends, shareText } from './moves.ts';
 import { pl, tr } from './i18n.ts';
-import { AV_COLORS, FRIEND_WEEKS, avatar, weeksOf, fairWeeks } from './amis.ts';
+import { AV_COLORS, FRIEND_WEEKS, avatar, ringSvg, weeksOf, fairWeeks } from './amis.ts';
 import { cloudCache, cloudCreateGuild, cloudGuildCode, cloudGuildColor, cloudInvitePreview, cloudJoinGuild, cloudKick, cloudLeaveGuild, cloudMsg, cloudOn, cloudPut, cloudQueue, cloudRenameGuild, cloudReport, cloudRpc, cloudState, cloudUser } from './cloud.ts';
 import { $, addDays, daysBetween, distT, dk, esc, fmtDate, round1, save, UI, weekStart, S, clockT } from './core.ts';
 import { agoTxt, busy, isFriendCode, nameOf, onlineSync, openSignIn, andList, waitCard } from './friends.ts';
 import { go, goTo } from './main.ts';
 import { countedActDays } from './rank.ts';
 import { render } from './render.ts';
-import { appUrl, chGoal, chName, chTitleTr, chVal, challengeValue, feedNums, monthSpan, myName, openShareLink, pickChallenge, social, myShown } from './social.ts';
+import { appUrl, chGoal, chName, chTitleTr, chVal, challengeValue, feedNums, mayTrain, monthSpan, myName, openShareLink, pickChallenge, social, myShown } from './social.ts';
 import { buzz, closeSheet, ic, openChoices, showSheet, toast } from './ui.ts';
 /* Stedy · clubs.ts : les clubs privés, sur invitation (onglet Amis › Clubs).
    · Un club = ta bande (la salle, les collègues, la famille) : 30 membres au plus, 5 clubs par personne.
@@ -79,9 +81,8 @@ export function clubInviteList(g, c = cloudCache(), me = cloudUser()?.id) {
 /** v0.10.286 · ceux qu'on attend : deux semaines, comme l'invitation chez eux. Un refus l'efface : la personne n'est plus dans la liste, sans explication. */
 export const clubWaiting = (g, c = cloudCache(), me = cloudUser()?.id) => clubInviteList(g, c, me).filter((f) => f.st !== 'member' && f.ago < 14).sort((a, b) => a.name.localeCompare(b.name, 'fr'));
 const waitTxt = (L) => tr('En attente : {x}', { x: andList(L.map((f) => `<b>${esc(f.name)}</b>`)) });
-const invCard = (n, c) => `<div class="card cl-inv"><div class="cl-top"><span class="cl-ico" style="${colorVars(AV_COLORS[1])}" aria-hidden="true">${esc([...(n.data.n || '?')][0].toUpperCase())}</span>
-    <span class="grow"><b>${esc(n.data.n || tr('Un club'))}</b><small>${tr('{x} t\'invite dans son club', { x: esc(nameOf(n.from_user, c)) })}</small></span></div>
-    <p class="small muted cl-inv-p">${tr('Les membres verront tes séances. Jamais tes charges, ton poids ni ton cycle.')}</p>
+const invCard = (n, c) => `<div class="card chx cl-chx" style="${colorVars(AV_COLORS[1])}"><div class="chx-b"><span class="chx-h"><small>${tr('{x} t\'invite dans son club', { x: esc(nameOf(n.from_user, c)) })}</small><b>${esc(n.data.n || tr('Un club'))}</b></span>${obj3('kettle')}
+    <span class="cl-start">${tr('Les membres verront tes séances. Jamais tes charges, ton poids ni ton cycle.')}</span></div>
     <div class="cl-two"><button class="primary" data-action="club-inv-yes" data-id="${n.id}">${tr('Rejoindre')}</button><button class="tinted" data-action="club-inv-no" data-id="${n.id}">${tr('Non merci')}</button></div></div>`;
 
 /** Mes clubs, avec leur semaine. */
@@ -118,36 +119,36 @@ export function clubChallengeGoals(wk, members, today = dk()) {
 }
 
 /* ---------- Écrans ---------- */
-const leftTxt = (d) => (d > 1 ? tr('{n} jours', { n: d }) : tr('dernier jour'));
 const membersTxt = (n) => tr(pl(n) ? '{n} membres' : '{n} membre', { n });
-function gaugeCells(ms, wk) {
-  const cells: string[] = [];
-  for (const m of [...ms].sort((a, b) => (b.w?.wk[0] || 0) - (a.w?.wk[0] || 0))) {
-    const col = colorVars(m.col);
-    for (let k = 0; k < (m.w?.wk[0] || 0); k++) cells.push(`<i class="f" style="${col}"></i>`);
-  }
-  while (cells.length < wk.goal) cells.push('<i></i>');
-  return cells.slice(0, Math.max(wk.goal, Math.min(cells.length, 60)));
+const CLUB_OBJ = ['halteres', 'kettle', 'ballon', 'disques', 'barre', 'velo'];
+/** v0.10.370 · La carte d'un club, à ses couleurs : la semaine sur une seule ligne, un morceau par membre, et la série. top : elle ouvre le club ; sinon elle a son bouton. */
+function clubHero({ g, ms, wk }, top: boolean, foot = '') {
+  const tag = top ? 'button' : 'div', alone = ms.length < 2, max = Math.max(wk.goal, wk.done, 1);
+  const part = [...ms].filter((m) => m.w?.wk[0] > 0).sort((a, b) => b.w.wk[0] - a.w.wk[0]).map((m) => `<i style="${colorVars(m.col)};width:${Math.round((m.w.wk[0] / max) * 1000) / 10}%"></i>`).join('');
+  return `<div class="card chx cl-chx${top ? '' : ' cl-hero'}" style="${colorVars(clubColor(g))}"><${tag} class="chx-b"${top ? ` data-action="club-open" data-id="${g.id}"` : ''}>
+      <span class="chx-h"><small>${membersTxt(ms.length)}${alone ? '' : ` · ${wk.now ? tr('objectif atteint') : wk.left > 1 ? tr('encore {n} jours', { n: wk.left }) : tr('dernier jour')}`}</small>${top ? `<b>${esc(g.name)}</b>` : `<h2>${esc(g.name)}</h2>`}</span>${obj3(CLUB_OBJ[Math.max(0, AV_COLORS.indexOf(clubColor(g)))] || 'halteres')}
+      ${alone ? `<span class="cl-start">${tr('Le club démarre dès que quelqu\'un te rejoint.')}</span>` : `<span class="cl-race" aria-hidden="true"><span>${part}</span><u>${ic(wk.now ? 'check' : 'flag')}</u></span>
+      <span class="chx-v"><b>${wk.done} / ${tr(pl(wk.goal) ? '{n} séances' : '{n} séance', { n: wk.goal })}</b>${wk.n ? `<small class="cl-streak">${ic('flame')}${tr(pl(wk.n) ? '{n} semaines d\'affilée' : '{n} semaine d\'affilée', { n: wk.n })}</small>` : ''}</span>`}</${tag}>${foot}</div>`;
 }
-function clubCard({ g, ms, wk }) {
-  const cells = [...Array(wk.goal)].map((_, i) => `<i class="${i < wk.done ? 'f' : ''}"></i>`).join('');
-  return `<button class="card cl-card" style="${colorVars(clubColor(g))}" data-action="club-open" data-id="${g.id}">
-    <span class="cl-top"><span class="cl-ico" aria-hidden="true">${esc([...g.name][0].toUpperCase())}</span><span class="grow"><b>${esc(g.name)}</b><small>${membersTxt(ms.length)}</small></span>
-      ${wk.n && ms.length > 1 ? `<span class="cl-streak" aria-label="${tr(pl(wk.n) ? '{n} semaines d\'affilée' : '{n} semaine d\'affilée', { n: wk.n })}">${ic('flame')}${wk.n}</span>` : ''}</span>
-    ${ms.length < 2 ? `<span class="cl-line"><span>${tr('Le club démarre dès que quelqu\'un te rejoint.')}</span></span>` : `<span class="cl-gauge" aria-hidden="true">${cells}</span>
-    <span class="cl-line"><span><b>${wk.done}/${wk.goal}</b> ${tr('séances cette semaine')}</span><span>${wk.now ? tr('objectif atteint') : `${tr('encore {n}', { n: wk.need })} · ${leftTxt(wk.left)}`}</span></span>`}</button>`;
+/** Tous les membres en une rangée : la semaine de chacun en anneau. Un ami s'ouvre, les autres mènent à la liste. */
+function clubFaces(g, ms, rows, c) {
+  const fr = new Set((c.friends || []).filter((f) => f.status === 'friend').map((f) => f.id)), L = [...rows, ...ms.filter((m) => !m.w)];
+  return `<div class="am-wkc"><div class="am-fs">${L.map((m) => { const full = !!m.w && m.done >= m.goal, small = m.quiet ? calmTxt(m.done) : full ? tr('bouclée') : m.w ? `${m.done} / ${m.goal}` : '–';
+    return `<button class="am-fr${full ? ' full' : ''}${m.quiet ? ' calm' : ''}" ${fr.has(m.id) ? `data-action="fr-open" data-id="${esc(m.id)}"` : `data-action="club-members" data-id="${g.id}"`} aria-label="${tr('{x} : {y}', { x: esc(m.name), y: m.w && !m.quiet ? tr(pl(m.done) ? '{a} séances sur {b} cette semaine' : '{a} séance sur {b} cette semaine', { a: m.done, b: m.goal }) : small })}"><span class="am-fr-av">${ringSvg(m.w ? m.ratio : 0)}${memberAv(m)}</span><b>${esc(m.name)}</b><small>${small}</small></button>`; }).join('')}
+    ${ms.length < CLUB_MAX ? `<button class="am-fr add" data-action="club-invite" data-id="${g.id}"><span class="am-fr-av"><span class="am-av">${ic('plus')}</span></span><b>${tr('Inviter')}</b><small>&nbsp;</small></button>` : ''}</div></div>`;
 }
+const clubNew = (n: number) => (n >= CLUBS_PER_USER ? '' : `<div class="cl-two"><button class="tinted with-ic" data-action="club-new">${ic('plus')}${tr('Créer un club')}</button><button class="tinted" data-action="club-join">${tr('J\'ai un code')}</button></div>`);
 export function clubsListHTML(c = cloudCache()) {
   if (!c) return waitCard(tr('Chargement…'));
   const list = myClubs(c);
-  const intro = `<div class="card cl-empty">
-      <span class="cl-ico" style="${colorVars(AV_COLORS[2])}" aria-hidden="true">${ic('users')}</span>
-      <p>${tr('Un club, c\'est ta bande : la salle, les collègues, la famille. Un objectif commun chaque semaine, et chacun compte.')}</p>
-      <button class="primary block with-ic" data-action="club-new">${ic('plus')}${tr('Créer un club')}</button>
-      <button class="plain block" data-action="club-join">${tr('J\'ai un code d\'invitation')}</button></div>`;
-  const inv = clubInvites(c), invs = inv.length ? `<div class="section-label">${tr('Invitations')}</div>${inv.map((n) => invCard(n, c)).join('')}` : '';
-  const more = list.length >= CLUBS_PER_USER ? '' : `<div class="cl-two"><button class="tinted with-ic" data-action="club-new">${ic('plus')}${tr('Créer un club')}</button><button class="tinted" data-action="club-join">${tr('J\'ai un code')}</button></div>`;
-  return invs + (list.length ? `<div class="section-label">${tr('Tes clubs')}</div>${list.map(clubCard).join('')}${more}` : intro);
+  const intro = `<div class="card chx cl-chx" style="${colorVars(AV_COLORS[2])}"><div class="chx-b"><span class="chx-h"><small>${tr('La salle, les collègues, la famille')}</small><b>${tr('Crée ton club')}</b></span>${obj3('halteres')}
+      <span class="cl-start">${tr('Un objectif commun chaque semaine, et chaque séance compte.')}</span></div>
+      <button class="primary block big with-ic" data-action="club-new">${ic('plus')}${tr('Créer un club')}</button></div>
+      <button class="plain block" data-action="club-join">${tr('J\'ai un code d\'invitation')}</button>`;
+  const invs = clubInvites(c).map((n) => invCard(n, c)).join('');
+  const more = clubNew(list.length);
+  // un seul club : le voilà en entier, sans liste à traverser
+  return invs + (list.length > 1 ? list.map((x) => clubHero(x, true)).join('') + more : list.length ? clubPageHTML(list[0].g.id, c) : invs ? more : intro);
 }
 export function clubPageHTML(id, c = cloudCache()) {
   const g = (c?.guilds || []).find((x) => x.id === id);
@@ -170,46 +171,33 @@ export function clubPageHTML(id, c = cloudCache()) {
     return `<div class="cl-ev">${byId.has(e.user_id) ? memberAv(byId.get(e.user_id)) : avatar(e.user_id, who, mine)}<button class="grow cl-see" data-action="post-open" data-id="${e.id}"><b>${esc(who)} · ${esc(tr(d.n || (e.kind === 'cardio' ? 'Cardio' : 'Séance')))}</b><small>${bits}</small></button>${side}</div>`;
   };
   const wait = clubWaiting(g, c), ping = (cls) => `<button class="${cls}" data-action="club-ping" data-id="${g.id}">${tr(wait.length > 1 ? 'Leur écrire' : 'Lui écrire')}</button>`;
-  return `<div class="card cl-hero" style="${col}">
-      <span class="cl-ico big" aria-hidden="true">${esc([...g.name][0].toUpperCase())}</span>
-      <h2>${esc(g.name)}</h2><small>${membersTxt(ms.length)}${owner ? ` · ${tr('créé par {x}', { x: esc(owner.me ? tr('toi') : owner.name) })}` : ''}</small>
-      <div class="cl-avs" aria-hidden="true">${ms.slice(0, 8).map(memberAv).join('')}${ms.length > 8 ? `<span class="am-av more">+${ms.length - 8}</span>` : ''}</div>
-    </div>
-    ${ms.length > 1 && wait.length ? `<div class="ch-line soc-line mv-line"><span class="grow mv-go">${waitTxt(wait)}</span>${ping('tinted mini')}</div>` : ''}
-    ${ms.length < 2 ? `<div class="card cl-alone"><p>${wait.length ? `${waitTxt(wait)}<br>` : ''}${tr('Le club démarre dès que quelqu\'un te rejoint.')}</p>${wait.length ? `<div class="cl-two">${ping('primary')}<button class="tinted" data-action="club-invite" data-id="${g.id}">${tr('Inviter')}</button></div>` : `<button class="primary block with-ic" data-action="club-invite" data-id="${g.id}">${ic('share')}${tr('Inviter')}</button>`}</div>` : `<div class="section-label">${tr('Objectif de la semaine')}</div>
-    <div class="card cl-goal">
-      <div class="cl-goal-h"><span><small>${tr('à vous tous')}</small><b class="n">${wk.done} <span>/ ${tr(pl(wk.goal) ? '{n} séances' : '{n} séance', { n: wk.goal })}</span></b></span><span class="small muted">${wk.left > 1 ? tr('fin dans {n} jours', { n: wk.left }) : tr('dernier jour')}</span></div>
-      <div class="cl-gauge big" role="img" aria-label="${tr(pl(wk.done) ? '{a} séances sur {b}' : '{a} séance sur {b}', { a: wk.done, b: wk.goal })}">${gaugeCells(ms, wk).join('')}</div>
-      <div class="cl-who">${ms.filter((m) => m.w).map((m) => `<span style="${colorVars(m.col)}"><i></i>${esc(m.name)} ${m.w.wk[0]}</span>`).join('')}</div>
-      ${wk.now ? `<div class="cl-note ok">${ic('check')}<span>${tr('<b>Objectif atteint.</b> Bravo à vous tous : la série du club continue.')}</span></div>`
-        : wk.danger && !calm() ? `<div class="cl-note">${ic('flame')}<span>${tr(pl(wk.need) ? 'Plus que <b>{n} séances</b> {when} pour garder la série du club.' : 'Plus que <b>{n} séance</b> {when} pour garder la série du club.', { n: wk.need, when: wk.left > 1 ? tr('en {n} jours', { n: wk.left }) : tr('d\'ici ce soir') })}</span></div>` : ''}
-    </div>
-    <div class="cl-stats">
-      <div class="card cl-stat"><b>${ic('flame')}${wk.n}</b><small>${tr(pl(wk.n) ? 'semaines d\'affilée avec l\'objectif atteint' : 'semaine d\'affilée avec l\'objectif atteint')}</small>
-        <span class="cl-weeks" aria-hidden="true">${wk.weeks.map((x) => `<i class="${x ? '' : 'no'}"></i>`).join('')}<i class="${wk.now ? '' : 'now'}"></i></span></div>
-      <div class="card cl-stat"><b>${ic('dumbbell')}${ms.reduce((t, m) => t + m.n4, 0)}</b><small>${tr('séances à vous tous ces 4 dernières semaines')}</small></div>
-    </div>
-    `}${rows.length > 1 ? `<div class="card am-lb">
+  const alone = ms.length < 2, all = feed.length > 4 && !UI.clFeed, stats = ms.reduce((t, m) => t + m.n4, 0);
+  const note = wk.danger && !wk.now && !calm() ? `<p class="cl-tip">${tr(pl(wk.need) ? 'Plus que <b>{n} séances</b> {when} pour garder la série du club.' : 'Plus que <b>{n} séance</b> {when} pour garder la série du club.', { n: wk.need, when: wk.left > 1 ? tr('en {n} jours', { n: wk.left }) : tr('d\'ici ce soir') })}</p>` : '';
+  const foot = alone ? (wait.length ? `<p class="cl-tip">${waitTxt(wait)}</p><div class="cl-two">${ping('primary')}<button class="tinted" data-action="club-invite" data-id="${g.id}">${tr('Inviter')}</button></div>` : `<button class="primary block big with-ic" data-action="club-invite" data-id="${g.id}">${ic('share')}${tr('Inviter')}</button>`)
+    : `${note}${!wk.now && mayTrain() && dayPlan() ? `<button class="primary block big with-ic" data-action="go-home">${ic('play')}${tr('Faire ma séance')}</button>` : ''}`;
+  // v0.10.370 : la carte, les visages, le défi, les séances ; le classement, le code et les réglages sont pliés en bas
+  return `${clubHero({ g, ms, wk }, false, foot)}
+    ${!alone && wait.length ? `<div class="ch-line soc-line mv-line"><span class="grow mv-go">${waitTxt(wait)}</span>${ping('tinted mini')}</div>` : ''}
+    ${alone ? '' : clubFaces(g, ms, rows, c)}
+    ${alone && !clubChallenge(g, c) ? '' : `<div class="ch-h2"><h2>${tr('Défi du club')}</h2></div>${clubChallengeHTML(g, c, col)}`}
+    ${alone ? '' : `<div class="ch-h2"><h2>${tr('Dans le club')}</h2></div>
+    <div class="card cl-feed">${feed.length ? (all ? feed.slice(0, 4) : feed).map(ev).join('') : `<p class="small muted center" style="margin:12px 0">${tr('Rien pour l\'instant. La prochaine séance de chacun apparaîtra ici.')}</p>`}</div>${all ? `<button class="plain block mini" data-action="more" data-k="clFeed">${tr('Voir plus')}</button>` : ''}`}
+    <details class="lr-more ch-more"${UI.clMore === g.id ? ' open' : ''}><summary data-action="club-more" data-id="${g.id}">${tr(alone ? 'Code et réglages' : 'Classement, code et réglages')}${ic('chevR', 'chev')}</summary>
+    ${rows.length > 1 ? `<div class="card am-lb">
       <div class="am-lb-h"><span><b>${tr('Régularité de la semaine')}</b><small>${tr('séances faites sur prévues · jamais les charges')}</small></span>${ic('trophy')}</div>
       ${rows.map((r) => boardRow({ ...r, pos: 1 + rows.filter((x) => x.ratio > r.ratio).length }, rows.length, memberAv(r))).join('')}
+      <p class="small muted cl-sum">${ic('dumbbell')}<span><b>${stats}</b> ${tr('séances à vous tous ces 4 dernières semaines')}</span></p>
     </div>` : ''}
-    ${ms.length < 2 && !clubChallenge(g, c) ? '' : `<div class="section-label">${tr('Défi du club')}</div>
-    ${clubChallengeHTML(g, c, col)}`}
-    ${ms.length < 2 ? '' : `<div class="section-label">${tr('Dans le club')}</div>
-    <div class="card cl-feed">${feed.length ? feed.map(ev).join('') : `<p class="small muted center" style="margin:12px 0">${tr('Rien pour l\'instant. La prochaine séance de chacun apparaîtra ici.')}</p>`}</div>`}
-    <div class="section-label">${tr('Membres')}</div>
     <div class="card social-card">
       ${strangers(ms, c).slice(0, 5).map((m) => `<div class="fr-row">${memberAv(m)}<span class="grow"><b>${esc(m.name)}</b></span><button class="tinted mini" data-action="fr-add-id" data-id="${esc(m.id)}">${tr('Ajouter')}</button></div>`).join('')}
       <div class="soc-share three"><button class="with-ic" data-action="club-invite" data-id="${g.id}">${ic('share')}${tr('Inviter')}</button><button class="with-ic" data-action="club-code" data-id="${g.id}">${ic('copy')}${tr('Code du club')}</button><button class="with-ic" data-action="club-settings" data-id="${g.id}">${ic('settings')}${tr('Réglages')}</button></div>
-      <p class="small muted soc-note" style="margin-top:10px">${tr('Jusqu\'à {n} membres. Chacun voit les séances et la régularité des autres, jamais leurs charges, leur poids ni leur cycle. Tu peux quitter le club à tout moment.', { n: CLUB_MAX })}</p>
-    </div>`;
+      <p class="small muted soc-note" style="margin-top:10px">${owner ? `${tr('Club créé par {x}.', { x: esc(owner.me ? tr('toi') : owner.name) })} ` : ''}${tr('Jusqu\'à {n} membres. Chacun voit les séances et la régularité des autres, jamais leurs charges, leur poids ni leur cycle. Tu peux quitter le club à tout moment.', { n: CLUB_MAX })}</p>
+    </div></details>${(c.guilds || []).length === 1 ? clubNew(1) : ''}`;
 }
  function clubChallengeHTML(g, c, col) {
   const k = clubChallenge(g, c);
-  if (!k) return `<div class="card cl-ch" style="${col}">
-      <div class="cl-top"><span class="cl-ico" aria-hidden="true">${ic('flag')}</span><span class="grow"><b>${tr('Pas de défi en cours')}</b><small>${tr('Un objectif commun sur le mois : chaque séance de chacun compte.')}</small></span></div>
-      ${(() => { const at = clubChallengeLock(g, c); return at ? `<p class="small muted soc-note">${tr('Nouveau défi possible à partir de {h}', { h: clockT(at) })}</p>`
-        : `<button class="tinted block with-ic" data-action="club-ch-new" data-id="${g.id}">${ic('plus')}${tr('Lancer un défi du club')}</button>`; })()}</div>`;
+  if (!k) { const at = clubChallengeLock(g, c), txt = (b, sub) => `${obj3('disques')}<span class="grow"><b>${b}</b><small>${sub}</small></span>`;
+    return at ? `<div class="card sk-promo">${txt(tr('Pas de défi en cours'), tr('Nouveau défi possible à partir de {h}', { h: clockT(at) }))}</div>` : `<button class="card sk-promo" data-action="club-ch-new" data-id="${g.id}">${txt(tr('Lancer un défi du club'), tr('Un objectif commun sur le mois'))}${ic('chevR', 'chev')}</button>`; }
   const { x, local } = k, n = 10, full = k.v > 0 ? Math.max(1, Math.round(k.pct * n)) : 0;   // une case dès la 1re séance
   const right = k.won ? tr('réussi, bravo à vous tous') : !local ? tr('tu ne participes pas') : k.soon ? tr('commence le {d}', { d: fmtDate(x.s, { day: 'numeric', month: 'long' }) }) : tr('tu en as fait {v}', { v: chVal(x, k.mine) });
   return `<div class="card cl-ch" style="${col}">
@@ -302,6 +290,7 @@ export const ACTIONS_CLUBS = {
   },
   'club-ch-pick': (el) => { const d = el.dataset; pickChallenge(d.t, +d.g, d.s, d.e, '', true, d.id); },
   'club-open': (el) => { UI.club = el.dataset.id; render(true); },
+  'club-more': (el) => { UI.clMore = el.dataset.id; },   // le bloc s'ouvre tout seul ; on retient seulement qu'il l'est, pour qu'une synchro ne le referme pas
   'club-back': () => { UI.club = null; render(true); },
   'club-new': () => openCreate(),
   'club-swatch': (el) => { UI.clubColor = +el.dataset.k; el.parentElement.querySelectorAll('button').forEach((b) => { const on = b === el; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); }); },
