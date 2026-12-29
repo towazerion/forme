@@ -4,6 +4,8 @@ import { inSess } from './pace.ts';
 import { restT, softAct } from './cardio.ts';
 import { LOC, getLang, own, pl, tr } from './i18n.ts';
 import { WHO_MIN } from './consts.ts';
+import { dayPlan } from './day.ts';
+import { obj3 } from './objets.ts';
 import { avatar, weeksOf } from './amis.ts';
 import { openCard } from './cardsLazy.ts';
 import { cloudCache, cloudPushChallenge, cloudPut, cloudQueue, cloudState, cloudUser } from './cloud.ts';
@@ -306,6 +308,28 @@ export function challengeRow(c) {
       ${pace ? `<span class="ch-pace ${pace.k}">${pace.short}</span>` : ''}</span>
     <span class="ch-side">${rank ? `<span class="ch-rank${rank === 1 ? ' top' : ''}">${sup(rank)}<small>${tr('sur {n}', { n: peers + 1 })}</small></span>` : chFaces(c)}</span>${ic('chevR', 'chev')}</button>`;
 }
+/** L'objet d'un défi. */
+const chObj = (t: string) => (t === 'c' ? 'course' : t === 'l' ? 'barre' : t === 'v' ? 'disques' : 'kettle');
+/** v0.10.367 · Le défi en cours, en grand : chacun avance sur la même ligne. Malade, en pause ou enceinte : ni les autres, ni bouton. */
+export function chHero(c) {
+  const st = challengeState(c), hush = calm() && !st.won, mine = c.team ? challengeValue(c) : st.v, pace = chPace(c, st), G = +c.g > 0 ? +c.g : 1;
+  const at = (v) => Math.round(Math.max(0, Math.min(1, (+v || 0) / G)) * 1000) / 10, me = at(st.v);
+  const b = c.team || hush || !Object.keys(c.peers || {}).length ? [] : chBoard(c, mine), my = b.find((x) => x.me);
+  // chacun à sa vraie place : les proches se groupent et s'étalent à l'opposé de moi, pour que personne ne paraisse devant à tort
+  const P = b.filter((x) => !x.me).map((x) => ({ ...x, p: at(x.v) })), groups: { p: number, back: boolean, L: typeof P }[] = [];
+  for (const [L, back] of [[P.filter((x) => x.p < me).sort((x, y) => y.p - x.p), true], [P.filter((x) => x.p >= me).sort((x, y) => x.p - y.p), false]] as [typeof P, boolean][])
+    for (const x of L) { const g = groups[groups.length - 1]; if (g && g.back === back && Math.abs(g.p - x.p) < 20) g.L.push(x); else groups.push({ p: x.p, back, L: [x] }); }
+  const pile = (g) => `<span class="h ${g.p < 12 || (!g.back && g.p <= 80) ? 'fw' : 'bk'}" style="left:${Math.max(4, Math.min(96, g.p))}%">${g.L.slice(0, g.L.length > 3 ? 2 : 3).map((x) => avatar(x.id, x.n)).join('')}${g.L.length > 3 ? `<em>+${g.L.length - 2}</em>` : ''}</span>`;
+  const p = dayPlan()?.k, go = !hush && !st.won && !st.soon && !S.active && !trainedOn(dk()) && pace?.k !== 'out' && p !== 'rest' && p !== 'done';   // jour de repos, ou défi hors de portée : rien ne pousse à s'entraîner
+  const btn = !go ? '' : c.t === 'c' ? `<button class="primary block big with-ic" data-action="out-open">${ic('steps')}${tr('Sortir bouger')}</button>` : p ? `<button class="primary block big with-ic" data-action="go-home">${ic('play')}${tr('Voir ma séance')}</button>` : '';
+  const place = !my ? '' : my.pos === 1 ? tr('tu mènes') : `${sup(my.pos)} ${tr('sur {n}', { n: b.length })} · ${tr('{x} mène', { x: esc(b[0]!.n) })}`;
+  return `<div class="card chx${st.won ? ' won' : ''}"><button class="chx-b" data-action="ch-open" data-id="${esc(c.id)}">
+      <span class="chx-h"><small>${st.won ? tr('réussi') : `${tr('En cours')} · ${chWhen(c, st)}`}</small><b>${esc(chName(c))}</b></span>${obj3(chObj(c.t))}
+      <span class="chx-r${P.length ? '' : ' solo'}" aria-hidden="true"><i style="width:${me}%"></i>${groups.map(pile).join('')}<span class="me" style="left:${Math.max(5, Math.min(95, me))}%">${c.team ? ic('users') : avatar(cloudUser()?.id || 'me', myName(), true)}</span></span>
+      <span class="chx-v"><b>${c.team ? `${tr('Équipe')} ` : ''}${chVal(c, st.v)} / ${chGoal(c)}</b><small>${c.team ? `${tr('toi')} ${chVal(c, mine)}` : place}</small></span>
+      ${pace || (c.team && !hush) ? `<span class="chx-p"><small>${pace ? pace.short : ''}</small>${c.team && !hush ? chFaces(c) : ''}</span>` : ''}
+      ${P.length ? `<span class="sr-only">${P.map((x) => `${esc(x.n)} ${chVal(c, x.v)}`).join(', ')}</span>` : ''}</button>${btn}</div>`;
+}
 /** Ligne de l'accueil : un ami qui vient de me dépasser d'abord, sinon le défi en cours. */
 export function challengeLine() {
   const over = calm() ? null : chOvertaken()[0];
@@ -462,7 +486,9 @@ export function chTemplates(today = dk()) {
   return tiles.sort((a, b) => +(a.action === 'am-invite') - +(b.action === 'am-invite'));   // v0.10.297 : ce qui se lance tout de suite d'abord
 }
 export function chTemplatesHTML() {
-  return `<div class="ch-tpl">${chTemplates().map((x) => `<button class="ch-tile" data-action="${x.action}" ${Object.entries<any>(x.data || {}).map(([k, v]) => `data-${k}="${esc(v)}"`).join(' ')}>${ic(x.ic)}<b>${esc(x.b)}</b><small>${esc(x.sub)}</small></button>`).join('')}</div>`;
+  // v0.10.367 : une image par défi, à faire glisser
+  const f = cloudUser() ? friendsOnly()[0] : null, pic = (x) => (x.ic === 'swords' && f ? `<span class="ch-duo">${avatar(cloudUser()?.id, myName(), true)}${avatar(f.id, f.name)}</span>` : obj3(({ flag: 'kettle', users: 'halteres', sun: 'course', heart: 'velo', trophy: 'barre', swords: 'disques' } as any)[x.ic] || 'kettle'));
+  return `<div class="ch-car">${chTemplates().map((x) => `<button class="ch-tile" style="--c:${({ flag: '#7a5cff', users: '#4c5fe0', sun: '#2f9e44', heart: '#0c8599', trophy: '#e8590c', swords: '#ff4d6d' } as any)[x.ic] || '#7a5cff'}" data-action="${x.action}" ${Object.entries<any>(x.data || {}).map(([k, v]) => `data-${k}="${esc(v)}"`).join(' ')}>${pic(x)}<b>${esc(x.b)}</b><small>${esc(x.sub)}</small></button>`).join('')}</div>`;
 }
 /** v0.10.262 : les défis vivent dans Amis › Défis (avant, créer un défi menait encore au Profil). */
 const toCh = () => { UI.tab = 'friends'; UI.amisTab = 'challenges'; UI.club = null; UI.editTpl = null; };

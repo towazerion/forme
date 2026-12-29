@@ -1,10 +1,12 @@
 import { inSess } from './pace.ts';
 import { pl, tr } from './i18n.ts';
+import { calm } from './duo.ts';
 import { careLoad, careZones, sickOn } from './care.ts';
 import { fmtSec } from './cardio.ts';
 import { afterActivity, moveBad } from './circuits.ts';
-import { $, S, UI, actsOf, addDays, capacityOf, daysBetween, dk, equipSet, esc, fmtDate, metKcalNet, save, timed, uid, weightStatus } from './core.ts';
+import { $, S, UI, actsOf, addDays, capacityOf, catalogOf, daysBetween, dk, equipSet, esc, fmtDate, metKcalNet, save, timed, uid, weightStatus } from './core.ts';
 import { demoSvg } from './demo.ts';
+import { has3d, thumb3d } from './demo3d.ts';
 import { openFlow } from './flow.ts';
 import type { FlowBack, FlowBlock } from './flow.ts';
 import { postInfo, pregInfo, mamaStop } from './mama.ts';
@@ -231,7 +233,7 @@ function openFeel(r: SkillRun) {
 }
 /** Accueil : seulement un défi commencé dont la séance est due aujourd'hui. */
 export function skillHomeCard() {
-  const r = runs().find((x) => skillDue(x) && !skillBlock(skillOf(x.id))); if (!r) return '';
+  const r = calm() ? undefined : runs().find((x) => skillDue(x) && !skillBlock(skillOf(x.id))); if (!r) return '';   // v0.10.367 : ni en pause ni au retour d'une maladie, un test est un effort à fond
   const K = skillOf(r.id);
   return `<button class="card mob-card row nowrap" data-action="sk-open" data-id="${K.id}"><span class="cd-ic">${ic(K.ic)}</span><span class="grow"><b>${tr(K.name)}${tr(' :')} ${esc(aimTxtOf(K, r.aim))}</b><small>${needTest(r) ? tr('Test du jour') : `${tr('Séance {a} sur {b} avant le prochain test', { a: r.n + 1, b: RETEST })} · ${skillMin(r)} min`}</small></span>${ic('chevR', 'chev')}</button>`;
 }
@@ -239,6 +241,11 @@ export function skillCard() {   // v0.10.261 : Progrès ne montre que ce qu'on a
   if (!runs().length) return '';
   const L = runs(), on = L.filter((r) => !r.done).length, ok = L.length - on;
   return `<button class="card mob-card row nowrap" data-action="sk-list"><span class="cd-ic">${ic('target')}</span><span class="grow"><b>${tr('Défis solo')}</b><small>${L.length ? [on ? tr('{n} en cours', { n: on }) : '', ok ? tr(pl(ok) ? '{n} réussis' : '{n} réussi', { n: ok }) : ''].filter(Boolean).join(' · ') : tr('Première traction, 30 pompes, planche…')}</small></span>${ic('chevR', 'chev')}</button>`;
+}
+/** v0.10.367 · Amis › Défis : le défi solo commencé, avec le mannequin et l'avancée ; sinon, l'invitation à en choisir un. */
+export function skillPromo() {
+  const r = calm() ? undefined : runs().find((x) => !x.done && !skillBlock(skillOf(x.id))), K = r && skillOf(r.id), n = r ? moveOf(r).replace(/ \(secondes\)$/, '') : 'Tractions', art = [n, moveOf(r || ({ id: 'pull', k: 3 } as any)), 'Tractions'].find((x) => catalogOf(x) && has3d(x));
+  return `<button class="card sk-promo" data-action="${r ? 'sk-open' : 'sk-list'}"${r ? ` data-id="${r.id}"` : ''}>${art ? thumb3d(art, true) : `<span class="cd-ic">${ic('target')}</span>`}<span class="grow"><b>${r && K ? `${tr(K.name)}${tr(' :')} ${esc(aimTxtOf(K, r.aim))}` : tr('Défis solo')}</b><small>${r ? stateTxt(r) : tr('Première traction, 30 pompes, planche : l\'app te guide')}</small>${r ? `<span class="bar"><i style="width:${skillPct(r)}%"></i></span>` : ''}</span>${ic('chevR', 'chev')}</button>`;
 }
 export const ACTIONS_SKILL: Record<string, (el: any) => any> = {
   'sk-list': () => openSkills(),

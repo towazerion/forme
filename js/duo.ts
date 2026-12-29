@@ -134,7 +134,11 @@ export function weekBlock(c, me, today = dk()) {
 /** Amis › Défis, « Semaines à deux » (v0.10.265 : « série » voulait déjà dire autre chose à la salle). */
 export function duoBlock(c, me, today = dk()) {
   const duos = duoAll(c, today); if (!duos.length) return '';
-  return `<div class="card duo-card"><div class="duo-h">${ic('flame')}<b>${tr('Semaines à deux')}</b></div>${duos.slice(0, 3).map((x) => duoRow(x, me, today)).join('')}
+  // v0.10.367 : trois visages ; la phrase entière quand une série est en jeu, et dans la fiche. En pause ou malade : rien à relancer
+  const quiet = calm(today), R = duos.slice(0, 3).map(({ f, d }) => ({ f, d, say: duoSay(d, f, today) })), hot = R.find((x) => x.say[2]);
+  const sub = (d) => (d.n ? `${ic('flame')}${d.n}` : quiet ? calmTxt(0, today) : d.best > 0 ? tr('à relancer') : `${d.them[0]} / ${d.them[1]}`);
+  return `<div class="card duo-card"><div class="duo-h">${ic('flame')}<b>${tr('Semaines à deux')}</b></div><div class="duo-3">${R.map(({ f, d, say: [t, s, warn] }) => `<button class="${warn ? 'warn' : ''}" data-action="fr-open" data-id="${esc(f.id)}">${avatar(f.id, f.name)}<b>${esc(f.name)}</b><small${d.n ? ' class="on"' : ''}>${sub(d)}</small><span class="sr-only">${t}. ${s}</span></button>`).join('')}</div>
+      ${hot ? `<p class="small duo-hot"><b>${esc(hot.f.name)}</b> · ${hot.say[1]}</p>` : ''}
       ${duos.length > 3 ? `<button class="plain block mini" data-action="am-duos">${tr('Voir tout ({n})', { n: duos.length })}</button>` : ''}</div>`;
 }
 /** Une ligne du classement. La place n'est écrite qu'à partir de trois personnes, jamais à zéro ; semaine bouclée : une coche. */

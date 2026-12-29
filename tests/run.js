@@ -3149,6 +3149,20 @@ test('invitation : lien du club avec l\'invitant, relu à l\'identique', () => {
   expect(T.cloudState().clubInviter, undefined, 'sans invitant :');
   store.delete(T.CLOUD_STORE); T.UI.gateOpen = false; T.UI.gate = null; document.getElementById('gate')?.remove?.();
 });
+test('défi en grand (v0.10.367) : chacun sur la ligne sans se couvrir ; malade, ni les autres ni bouton ; en équipe, aucun visage à comparer', () => {
+  const keep = JSON.stringify(T.S), ws = T.weekStart(today), c = (x = {}) => ({ id: 'h1', t: 's', g: 10, s: ws, e: T.addDays(ws, 20), n: 'Défi', x: '', peers: { a: { n: '<i>Ana', v: 4 }, b: { n: 'Bob', v: 4 }, d: { n: 'Dan', v: 10 }, e: { n: 'Eve', v: 10 } }, ...x });
+  try {
+    T.S.care = null; T.S.active = null; const h = T.chHero(c()), at = (x) => [...x.matchAll(/class="h (?:fw|bk)" style="left:([\d.]+)%/g)].map((m) => +m[1]), me = (x) => +/class="me" style="left:([\d.]+)%/.exec(x)[1];
+    expect([(h.match(/class="h /g) || []).length <= 2, h.includes('<i>Ana'), h.includes('&lt;i&gt;Ana')], [true, false, true]);
+    T.S.sessions = [0, 1, 2].map((i) => ({ id: `s${i}`, date: T.addDays(ws, -9 - i), name: 'A', results: [] })); const c2 = { s: T.addDays(ws, -14), peers: Object.fromEntries('abde'.split('').map((k) => [k, { n: k, v: 2 }])) }, q = T.chHero(c(c2));
+    expect([at(q), me(q), /tu mènes/.test(q), /<em>\+2<\/em>/.test(q)], [[20], 30, true, true], 'quatre amis à 2, moi à 3 : tous derrière moi');
+    expect(/NaN/.test(T.chHero(c({ g: 'x', peers: { a: { n: 'A', v: 'z' } } })).replace(/>[^<]*/g, '>')), false, 'objectif illisible : la ligne tient');
+    expect(/class="h /.test(T.chHero(c({ team: true }))), false, 'équipe :');
+    expect(/data-action="(go-home|out-open)"/.test(T.chHero(c({ s: T.addDays(today, 3) }))), false, 'pas encore commencé : aucun bouton');
+    T.S.skills = [{ id: 'push', at: today, k: 3, m: null, n: 0, adj: 1, aim: 30, hist: [] }]; expect(T.skillPromo().includes('data-action="sk-open"'), true, 'en forme : son défi solo');
+    for (const care of [{ zones: [], sick: { s: today, k: 'heavy' }, after: 0 }, { zones: [], sick: null, after: 2 }]) { T.S.care = care; const m = T.chHero(c()) + T.chHero(c({ t: 'c', g: 60 })); expect([/class="h /.test(m), /Dan|mène/.test(m), /data-action="(go-home|out-open)"/.test(m), T.skillPromo().includes('data-action="sk-open"')], [false, false, false, false], 'malade, ou au retour :'); }
+  } finally { T.setS(JSON.parse(keep)); }
+});
 test('modèles de défis (v0.10.265) : datés, le duel seulement avec un compte', () => {
   const h = T.chTemplatesHTML();
   expect([(h.match(/class="ch-tile"/g) || []).length, h.includes('duel-new')], [3, false]);
@@ -8877,7 +8891,7 @@ test('entre amis (relecture v0.10.280) : semaine déjà bouclée, club, duel, d�
   cyc0('preg', { preg: { due: T.addDays(today, 140), term: 287, since: day(60), ok: true } }); h = view('challenges'); expect([/en pause/i.test(h), /data-action="ch-new"/.test(h)], [false, true], 'enceinte :'); T.S.cycle = { on: false };
   // duel et défi à plusieurs en cours
   T.S.social = { ...T.social(), challenges: [{ id: 'd1', t: 'p', g: 100, s: T.weekStart(today), e: T.addDays(T.weekStart(today), 6), n: '', x: 'u3', mine: true, online: true, peers: { u3: { n: 'Karim', v: 67 } } }, { id: 'c1', t: 's', g: 30, s: day(3), e: T.addDays(today, 9), n: 'Dix', x: '', mine: false, online: true, owner: 'u2', by: 'Léa', peers: { u2: { n: 'Léa', v: 8 }, u3: { n: 'Karim', v: 9 } } }] };
-  const sent = () => JSON.stringify([T.cloudSummary(), T.social().challenges.map((c) => T.challengeValue(c)), T.duoAll().map((x) => x.d.memo)]), ref = sent(); h = view('challenges'); expect([/>0 %</.test(h), /Karim mène/.test(h), /ch-rank/.test(h)], [true, true, true], 'en forme :');
+  const sent = () => JSON.stringify([T.cloudSummary(), T.social().challenges.map((c) => T.challengeValue(c)), T.duoAll().map((x) => x.d.memo)]), ref = sent(); h = view('challenges'); expect([/>0 %</.test(h), /Karim mène/.test(h), /chx-r[\s\S]*class="h /.test(h)], [true, true, true], 'en forme :');
   sick(); h = view('challenges'); expect([/>0 %</.test(h), /mène/.test(h), /ch-rank/.test(h), /67 %/.test(h)], [false, false, false, true], 'malade :'); expect(sent(), ref, 'ce qui part chez les amis :');
   T.S.care = undefined; T.UI.amisTab = null; T.S.social = undefined; cloudReset();
 });

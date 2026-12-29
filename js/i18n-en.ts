@@ -1659,6 +1659,10 @@ export default {
   'Ton coach de salle': 'Your gym coach',
   '{n} semaines d\'affilée': '{n} weeks in a row',
   'exercices': 'exercises',
+  // Défis en images (v0.10.367)
+  'Sortir bouger': 'Get moving',
+  'Voir ma séance': 'See my workout',
+  'à relancer': 'restart it',
   // Fil en images, fiche d'un ami (v0.10.365)
   'La faire': 'Do it',
   'Sa dernière séance': 'Their latest workout',

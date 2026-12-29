@@ -1,3 +1,4 @@
+import { skillPromo } from './skills.ts';
 import { meetLines, metOn } from './meet.ts';
 import { lastWeekCard } from './after.ts';
 import { firstFriendHTML, movesCard, movesWait } from './moves.ts';
@@ -18,7 +19,7 @@ import { PUB, PUB_PHOTOS, feedChips, feedSrc, followBtn, loadPub, pubCache, pubF
 import { actWeekDays } from './rank.ts';
 import { render, switchPart } from './render.ts';
 
-import { activeChallenges, chTemplatesHTML, challengeRow, cleanStr, feedNums, friendsTab, isDay, medalSvg, medalsHTML, myName, settleChallenges, social, liveDuels, duelGone } from './social.ts';
+import { activeChallenges, chHero, challengeState, chTemplatesHTML, challengeRow, cleanStr, feedNums, friendsTab, isDay, medalSvg, medalsHTML, myName, settleChallenges, social, liveDuels, duelGone } from './social.ts';
 import { dataUrlBlob } from './sync.ts';
 import { ic, showSheet, toast, closeSheet } from './ui.ts';
 
@@ -420,7 +421,7 @@ VIEWS.friends = () => {
   if (t === 'clubs') return (UI.club ? '' : seg) + clubsTabHTML(c);
   return seg + defisHTML(c, cloudUser().id);
 };
-const soloCard = () => `<button class="card mob-card row nowrap" data-action="sk-list"><span class="cd-ic">${ic('target')}</span><span class="grow"><b>${tr('Défis solo')}</b><small>${tr('Première traction, 30 pompes, planche : l\'app te guide')}</small></span>${ic('chevR', 'chev')}</button>`;
+const soloCard = () => skillPromo();
 /** Défis (v0.9.87) : à rejoindre, en cours, lancer, médailles, terminés. Le reste (cartes, liens, parrainage) est rangé ailleurs. */
 export function defisHTML(c, me) {
   settleChallenges();
@@ -428,8 +429,9 @@ export function defisHTML(c, me) {
   const active = activeChallenges().filter((x) => x.t !== 'p');
   const past = o.challenges.filter((x) => x.e < today || duelGone(x)).sort((a, b) => b.e.localeCompare(a.e)).slice(0, 8);
   const props = c ? duelProposals(c, me) : [], open = c ? openFriendChallenges(c, me) : [];
-  const cur = `${duels.map((d) => duelHTML(c, me, false, d)).join('')}${active.length ? `<div class="card social-card am-chs">${active.map(challengeRow).join('')}</div>` : ''}`;
-  return `${props.length || open.length ? `<div class="section-label">${tr('À rejoindre')}</div><div class="card social-card">${duelPropsHTML(c, me)}${friendChallengeRows(open, c)}</div>` : ''}
+  const big = active.find((x) => x.s <= today && !challengeState(x).won) || null, rest = active.filter((x) => x !== big);   // v0.10.367 : un seul défi en grand, les autres en lignes
+  const cur = `${duels.map((d) => duelHTML(c, me, false, d)).join('')}${rest.length ? `<div class="card social-card am-chs">${rest.map(challengeRow).join('')}</div>` : ''}`;
+  return `${big ? chHero(big) : ''}${props.length || open.length ? `<div class="section-label">${tr('À rejoindre')}</div><div class="card social-card">${duelPropsHTML(c, me)}${friendChallengeRows(open, c)}</div>` : ''}
     ${cur ? `<div class="section-label am-now">${tr('En cours')}</div>${cur}` : ''}
     ${c ? `${lastWeekCard(c, me)}${weekBlock(c, me)}` : ''}
     ${calm() ? `<details class="lr-more"><summary>${tr('Lancer un défi')}${ic('chevR', 'chev')}</summary>${chTemplatesHTML()}<button class="plain block with-ic" data-action="ch-new">${ic('plus')}${tr('Sur mesure')}</button></details>` : `<div class="section-label am-lbl"><span>${tr('Lancer un défi')}</span><button class="plain mini with-ic" data-action="ch-new">${ic('plus')}${tr('Sur mesure')}</button></div>
