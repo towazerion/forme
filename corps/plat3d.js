@@ -9,6 +9,7 @@ const FS=`precision highp float;varying vec2 u;uniform sampler2D uS;uniform floa
 function ombre(img,w,h){const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(img,0,0,w,h);const D=x.getImageData(0,0,w,h),d=D.data,n=w*h,a=new Float32Array(n);let trou=[];
  for(let i=0;i<n;i++){const m=Math.max(d[i*4],d[i*4+1],d[i*4+2]);if(d[i*4+3]>8&&(m>14||d[i*4+3]>243)){a[i]=-1;trou.push(i)}else a[i]=d[i*4+3]}
  while(trou.length){const R=[],V=[];for(const i of trou){let s=0,k=0;const q=i%w;for(const j of[q?i-1:-1,q<w-1?i+1:-1,i-w,i+w])if(j>=0&&j<n&&a[j]>=0){s+=a[j];k++}if(k)V.push([i,s/k]);else R.push(i)}if(!V.length)break;for(const[i,v]of V)a[i]=v;trou=R}
+ for(let r=0;r<2;r++){const b=a.slice();for(let i=0;i<n;i++){let s=0;const q=i%w,l=i/w|0;for(let v=-1;v<2;v++)for(let u=-1;u<2;u++)s+=Math.max(0,b[Math.min(h-1,Math.max(0,l+v))*w+Math.min(w-1,Math.max(0,q+u))]);a[i]=s/9}}   // lissée : pas de dents au bord
  for(let i=0;i<n;i++){d[i*4]=d[i*4+1]=d[i*4+2]=0;d[i*4+3]=Math.max(0,a[i])}x.putImageData(D,0,0);return c}
 export function table(perdu=()=>{}){
  const cv=document.createElement('canvas'),gl=cv.getContext('webgl',{alpha:true,antialias:true,premultipliedAlpha:true});if(!gl)return null;

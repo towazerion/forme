@@ -14049,8 +14049,8 @@ test('plat du moment (v0.10.359) : le dernier repas noté ; rien de noté : une 
     clock(16); T.S.meals = { [today]: [x('Riz blanc cuit', 'Déjeuner'), x('Brocoli', 'Déjeuner')] }; expect([T.nextSlot(today), n(today)], ['Collation', ['Riz blanc cuit', 'Brocoli']], 'la collation n\'est pas notée, le déjeuner se voit :');
     T.S.meals[today].push(x('Skyr', 'Déjeuner', 'b')); expect(n(today), ['Skyr'], 'le dernier des deux repas :');
     T.S.meals[today].push(x('Café', 'Collation')); expect(n(today), ['Skyr'], 'un café ne remplace pas le plat :');
-    T.S.meals = { [hier]: [x('Pâtes cuites', 'Déjeuner'), x('Saumon cuit', 'Déjeuner')] }; for (const h of [8, 12, 16, 20]) { clock(h); const v = T.VIEWS.food(); expect([n(today), v.includes('data-k="couverts-p"')], [[], true], `rien de noté à ${h} h, même avec des habitudes : l'assiette vide et ses couverts :`); }
-    T.S.meals[today] = [x('Pomme', 'Collation')]; expect(T.VIEWS.food().includes('couverts-p'), false, 'un repas noté : plus de couverts :');
+    T.S.meals = { [hier]: [x('Pâtes cuites', 'Déjeuner'), x('Saumon cuit', 'Déjeuner')] }; const top = () => T.VIEWS.food().match(/<span class="pl[^"]* vif"[^]*?<\/span>/)[0]; for (const [h, k] of [[8, 'cuillere-p'], [12, 'couverts-p'], [16, 'planche-p'], [20, 'couverts-p']]) { clock(h); expect([n(today), top().includes(`data-k="${k}"`)], [[], true], `rien de noté à ${h} h, même avec des habitudes : la vaisselle vide du moment :`); }
+    T.S.meals[today] = [x('Pomme', 'Collation')]; expect(/couverts|cuillere|planche/.test(top()), false, 'un repas noté : plus de couverts :');
   } finally { Date.prototype.getHours = H; }
 }));
 test('relief des aliments (v0.10.359) : chaque image a son relief', () => {
