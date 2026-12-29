@@ -2,6 +2,7 @@
 
 La plus récente en haut. Le fonctionnement de l'app est décrit dans le [README](README.md).
 
+- **La semaine respire sur petit écran (v0.10.358)** : Accueil : sur petit écran, les jours ne sont plus collés au texte de la série.
 - **La semaine passe avant le poids (v0.10.357)** : Accueil : dans la carte du bas, la semaine et la série passent avant le poids.
 - **Valider un aliment, puis terminer le repas (v0.10.356)** : Composer : « Valider cet aliment » passe au suivant, « Terminer » finit le repas ; un seul des deux à la fois.
 - **La gourde et le ballon en 3D reviennent (v0.10.355)** : Nutrition : l'eau et le sport retrouvent leurs objets 3D, la gourde et le ballon.
