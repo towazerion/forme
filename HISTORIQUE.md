@@ -2,6 +2,7 @@
 
 La plus récente en haut. Le fonctionnement de l'app est décrit dans le [README](README.md).
 
+- **Les icônes d'eau et de sport reviennent (v0.10.354)** : Nutrition : les icônes d'eau et de sport s'affichent sur tous les écrans ; les calories d'un sport ne passent plus sous le bouton +.
 - **Le choix d'un repas, plus lisible (v0.10.353)** : Repas : « Refaire » devient une ligne discrète sous « Ajouter un repas » et « Composer ».
 - **Ajouter ou composer, quantité sur place, supprimer un repas (v0.10.352)** : Repas : un « + » propose d'ajouter un repas tout prêt ou de composer ; la quantité se règle dès l'ajout ; un repas se supprime ou se déplace d'un geste, avec Annuler ; les calories passent devant les protéines.
 - **Plusieurs repas dans un même moment, et de vraies assiettes (v0.10.351)** : Le déjeuner peut contenir plusieurs repas, chacun avec son assiette. Les aliments sont dressés comme dans une vraie assiette : le féculent d'un côté, les légumes de l'autre, la viande devant. Un bouton + sur chaque moment, et l'objet 3D de l'accueil est recentré.

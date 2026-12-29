@@ -583,7 +583,7 @@ test('Nutrition (v0.9.81) : « Ajouter un repas » seul en gros bouton, le sport
   if (html.indexOf('food-add') > html.indexOf('nu-meals') || html.indexOf('act-add') < html.indexOf('nu-meals') || (html.match(/class="primary/g) || []).length !== 1) throw new Error('ordre bouton / repas / sport');
   T.S.activities = { [today]: [{ id: 'a1', sport: 'foot', name: 'Football <i>', min: 60, int: 'mid', kcal: 540 }] };
   html = T.VIEWS.food();
-  if (!html.includes('+540 kcal') || !html.includes('data-action="act-edit"') || !html.includes('Football &lt;i&gt;')) throw new Error('avec sport');
+  if (!html.includes('+540<span class="nu-u"> kcal</span>') || (html.match(/class="nu-ci/g) || []).length !== 2 || !html.includes('data-action="act-edit"') || !html.includes('Football &lt;i&gt;')) throw new Error('avec sport');
   T.S.activities = {};
 });
 test('Nutrition (v0.9.82) : la part des séances suit le programme en place et le nombre de séances par semaine', () => {
@@ -7614,7 +7614,8 @@ test('accueil et Profil plus simples (v0.10.262) : un seul conseil à la fois, M
   try {
     T.S.sessions = [...Array(40)].map((_, i) => mkS(T.addDays(today, -2 - 3 * i), [{ name: 'Développé couché haltères', w: 20, reps: 10, sets: 3, outcome: 'done' }])).reverse();
     T.S.templates = [{ id: 'a', name: 'A', rotation: true, exercises: [{ name: 'Développé couché haltères', w: 20, sets: 3, reps: '10', rest: 90 }] }];
-    T.S.settings.profile = { ...T.S.settings.profile, level: 'mid' }; T.S.settings.deload = null; T.S.care = { zones: [{ z: 'shoulder', s: today, e: null }], sick: null, after: 0 }; T.UI.tipEase = false;
+    T.S.settings.profile = { ...T.S.settings.profile, level: 'mid' }; T.S.settings.deload = null; T.S.settings.remind = { picked: true, days: [0, 1, 2, 3, 4, 5, 6] }; T.S.settings.perWeek = 3; T.S.settings.goalAsk = today;   // ni jour de repos, ni « Viser 2 séances ? », quel que soit le jour du test
+    T.S.care = { zones: [{ z: 'shoulder', s: today, e: null }], sick: null, after: 0 }; T.UI.tipEase = false;
     const n = (h) => (h.match(/class="soft-offer|rec-note tired/g) || []).length;
     const shut = T.VIEWS.home(); expect([/care/.test(shut), n(shut), /data-k="tipEase" aria-expanded="false"/.test(shut)], [true, 0, true], 'la zone ménagée reste, le reste d\'un geste');
     T.UI.tipEase = true; expect(n(T.VIEWS.home()) > 0, true, 'déplié'); T.UI.tipEase = false;
