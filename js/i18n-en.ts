@@ -1660,6 +1660,9 @@ export default {
   'Ton coach de salle': 'Your gym coach',
   '{n} semaines d\'affilée': '{n} weeks in a row',
   'exercices': 'exercises',
+  // Échauffement clair (v0.10.362)
+  'vas-y !': 'go!',
+  'tiens la position': 'hold it',
   // Composer (v0.10.356)
   'Valider cet aliment': 'Confirm this food',
   // Choix (v0.10.353)

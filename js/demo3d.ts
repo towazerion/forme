@@ -75,6 +75,8 @@ function wanted(): HTMLElement | null {
   if (sh && !sh.hidden && !sh.classList.contains('closing')) return q('#sheet-body') || (slot?.closest('#view') ? slot : null);
   return q('#view');
 }
+/** v0.10.362 · Dans le lecteur : rest, on se place, le mannequin attend immobile au départ ; go, il bouge avec toi ; held, il prend la position et la tient. Ailleurs : '' (il bouge). */
+const phase = (el: HTMLElement | null) => el?.closest<HTMLElement>('.fg-scene')?.dataset.ph || (el?.closest('#flow.e0') ? 'rest' : '');
 /** Après chaque affichage, ouverture ou fermeture de feuille. */
 export function place3d() {
   if (typeof document === 'undefined' || !document.body?.querySelector) return;
@@ -86,8 +88,8 @@ export function place3d() {
   if (el) {
     const n = el.dataset.d3!; if (!D3.ex[n] || NO3D.includes(n)) { el.classList.remove('can'); el.classList.add('flat'); if (!el.firstElementChild) el.closest('.s3-scene')?.classList.add('none'); }   // exercice à toi, sans dessin : pas de grand vide
     else {
-      const key = `${n}|${el.closest('#sheet-body') ? 's' : ''}`, moved = cv.parentElement !== el;
-      if (D3.key !== key) { pick(n); D3.key = key; D3.turn = null; D3.slow = false; }
+      const key = `${n}|${el.closest('#sheet-body') ? 's' : ''}|${phase(el)}`, moved = cv.parentElement !== el;
+      if (D3.key !== key) { if (!phase(el) || D3.key.split('|')[0] !== n) { pick(n); D3.turn = null; D3.slow = false; } if (phase(el)) H.S.clock = 0; D3.key = key; }
       if (moved) { el.prepend(cv); cv.setAttribute('aria-label', tr('Démonstration : {x}', { x: tr(MOVES[mobId(n)]?.name || n) })); el.classList.add('on'); }
       slot = el; if (moved || H.S.dark !== isDark()) paint();
       if (!raf && !still()) { last = 0; raf = requestAnimationFrame(loop); }
@@ -111,7 +113,12 @@ function paint() {
   const r = Math.min(D3.heavy ? 1.25 : 2, devicePixelRatio || 1), w = Math.round(slot.clientWidth * r), h = Math.round(slot.clientHeight * r); if (!w || !h) return;
   if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
   H.S.zoom = slot.clientHeight < 240 ? 0.9 : ZOOM;   // écran court : un peu moins d'air au-dessus et au-dessous, sinon le geste est trop petit
-  tint(slot.dataset.d3!); H.S.t = still() ? 0.85 : null; H.draw();
+  tint(slot.dataset.d3!); H.S.t = pose(); H.draw();
+}
+/** null : l'horloge du mouvement décide. */
+function pose() {
+  const p = phase(slot); if (p === 'rest') return 0; if (still()) return p === 'held' ? 1 : 0.85;
+  const a = p === 'held' ? D3.ex[slot!.dataset.d3!]?.time?.[0] ?? 1.5 : 0, c = H.S.clock - a; return p === 'held' && c > 0 ? 0.98 + 0.02 * Math.cos(c * 1.5) : null;   // tenu : à peine la respiration
 }
 const covered = () => { const s = document.querySelector<HTMLElement>('#sheet'); return !!slot?.closest('#view') && !!s && !s.hidden; };
 /** Trop lent ici ? D'abord une image plus légère, ensuite une image fixe. */
@@ -123,7 +130,8 @@ function loop(t: number) {
   if (t - last < 30) return;   // une trentaine d'images par seconde suffisent, et ménagent la batterie
   if (last) pace(t - last);
   const d = Math.min(0.1, last ? (t - last) / 1000 : 0); last = t; if (covered()) return;
-  H.S.clock += d * (D3.slow ? 0.4 : 1);
+  const halt = phase(slot) === 'rest' || !!slot.closest('#flow.paused'); if (halt && D3.turn == null) return;
+  if (!halt) H.S.clock += d * (D3.slow ? 0.4 : 1);
   if (D3.turn != null) { H.S.yaw += (D3.turn - H.S.yaw) * Math.min(1, d * 7); if (Math.abs(D3.turn - H.S.yaw) < 0.004) D3.turn = null; }
   paint();
 }

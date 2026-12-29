@@ -10041,6 +10041,18 @@ atest('échauffement en 3D (v0.10.334) : chaque mouvement d\'avant-séance a sa 
   const B = T.routineBlocks([['legswing', 20]]), d = B.map((b) => /data-d3="([^"]+)/.exec(b.art)?.[1]); expect(d, ['mob:legswing', 'mob:legswing', 'mob:legswing:d', 'mob:legswing:d'], 'le bon côté');
   expect(/data-d3="mob:fold"/.test(T.routineBlocks([['fold', 30]])[0].art), true, 'étirement');
 });
+atest('échauffement clair (v0.10.362) : on se prépare puis on y va, jamais les deux ; les étirements tenus restent tenus', async () => {
+  const EX = { ...(await import('../corps/mouv/echauf.js')).EX, ...(await import('../corps/mouv/etire.js')).EX };
+  // tenu = le mannequin garde la position 2 s ou plus sans que la consigne demande de recommencer
+  const tenu = (k) => { const x = EX[`mob:${k}`].time; return x[1] === 2.2 || k === 'legswall'; };
+  for (const k of Object.keys(T.MOVES)) {
+    const B = T.routineBlocks([[k, 20]]), go = B.filter((b) => b.k === 'move'), wait = B.filter((b) => b.k === 'rest');
+    expect(go.map((b) => !!b.held), go.map(() => tenu(k)), `${k} : tenu`);
+    expect(new Set(go.map((b) => b.sub)).size === 1 && ['vas-y !', 'tiens la position', 'respire'].includes(go[0].sub) && wait.every((b) => !go.some((g) => g.sub === b.sub)), true, `${k} : mots différents`);
+    expect(go.every((b) => b.say.startsWith("C'est parti")) && !wait.some((b) => b.say.startsWith("C'est parti")), true, `${k} : dit au départ, des deux côtés`);
+    if (T.MOVES[k].two) expect(B.map((b) => b.side), ['Côté gauche', 'Côté gauche', 'Côté droit', 'Côté droit'], `${k} : le côté est annoncé dès la mise en place`);
+  }
+});
 test('feuilles (v0.10.295) : ce qui est tapé n\'est plus perdu, Entrée passe au champ suivant, retour à la liste d\'avant', () => {
   const f = (value, defaultValue = '') => ({ value, defaultValue });
   expect(T.typedIn([f(''), f('80', '80')]), false, 'rien de changé : aucun message');

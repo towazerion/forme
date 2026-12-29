@@ -12,8 +12,8 @@ import { beep, buzz, ic, keepAwake, setModal, sheetFrom, openChoices, closeSheet
    Le temps vient de l'horloge : écran verrouillé ou app en arrière-plan, le bloc en cours reste juste au retour.
    Module ES : il importe ce qu'il utilise des autres fichiers de js/ (point d'entrée : js/app.ts). */
 
-/** Un bloc : l titre · s secondes · k rest (récupération, mise en place), move, work · sub précision · cue consigne · art dessin · big le mouvement en grand, le temps et la consigne dessous (v0.10.334) · say texte dit · reps : un bloc à répétitions (v0.10.230), qui attend « C'est fait » au lieu de finir au chrono (s : durée estimée). */
-export interface FlowBlock { l: string; s: number; k: 'rest' | 'move' | 'work'; sub?: string; cue?: string; art?: string; big?: boolean; say?: string; side?: string; reps?: number }
+/** Un bloc : l titre · s secondes · k rest (récupération, mise en place), move, work · sub précision · cue consigne · art dessin · big le mouvement en grand, le temps et la consigne dessous (v0.10.334) · held une position à tenir (v0.10.362) · say texte dit · reps : un bloc à répétitions (v0.10.230), qui attend « C'est fait » au lieu de finir au chrono (s : durée estimée). */
+export interface FlowBlock { l: string; s: number; k: 'rest' | 'move' | 'work'; sub?: string; cue?: string; art?: string; big?: boolean; held?: boolean; say?: string; side?: string; reps?: number }
 export interface FlowOpts {
   title: string; blocks: FlowBlock[];
   rounds?: boolean;      // compteur de tours (AMRAP)
@@ -101,12 +101,15 @@ export function flowTick(now = Date.now()) {
   }
   const b = o.blocks[FL.i], left = Math.ceil(b.s - (now - FL.t0) / 1000);
   if (b.reps) return;
-  if (left <= 3 && left >= 1 && left !== FL.beep && b.s > 5) { FL.beep = left; beep(660, 0.08, 0.15); buzz(12); }
+  if (left <= 3 && left >= 1 && left !== FL.beep && (b.s > 5 || b.big)) { FL.beep = left; beep(660, 0.08, 0.15); buzz(12); }
+  if (b.big && b.k === 'rest') three(left);
   const t = $('#fl-time'), txt = fmtDur(left); if (t && t.textContent !== txt) t.textContent = txt;
   $('#fl-ring')?.style?.setProperty('--p', Math.min(1, (now - FL.t0) / 1000 / b.s).toFixed(3));
   const L = $('#fl-left'); if (L) L.textContent = fmtDur(flowSec(o.blocks.slice(FL.i)) - (now - FL.t0) / 1000);
   const m = $('#fl-mark'); if (m) m.style.left = `${Math.min(100, ((flowSec(o.blocks.slice(0, FL.i)) + (now - FL.t0) / 1000) / flowSec(o.blocks)) * 100).toFixed(2)}%`;
 }
+/** v0.10.362 · 3, 2, 1 en grand sur le mannequin : on le voit de loin, téléphone au sol. */
+function three(left: number) { const e = $('#fl-n'), n = left >= 1 && left <= 3 ? String(left) : ''; if (e && e.textContent !== n) e.innerHTML = n && `<b>${n}</b>`; }
 /** Secondes passées dans le bloc en cours. */
 const into = () => Math.max(0, ((FL.pause || Date.now()) - FL.t0) / 1000);
 /** Ce qui compte du bloc en cours quand on s'arrête là. v0.10.309 : une série laissée à l'écran cinq minutes validait tout un défi, une seule série faite. */
@@ -126,14 +129,15 @@ function draw() {
   // v0.10.245 : un défi répète le même nom : « Dernier bloc ! » s'affichait dès la première série
   const nx = rest.find((x) => x.l !== b.l || (b.k !== 'rest' && x.side !== b.side)) || (rest.length > (b.k === 'rest' ? 1 : 0) ? rest[0] : null), left = Math.ceil(b.s - into());
   const same = el.dataset.i !== undefined && document.activeElement?.closest?.('#flow') ? (document.activeElement as any).dataset?.action : null;
-  el.className = `flow ${CLS[b.k]} ${paused ? 'paused' : ''}`;
+  const sub = tr(b.sub || (b.k === 'rest' ? 'prépare-toi' : 'tiens bon'));
+  el.className = `flow ${CLS[b.k]} ${paused ? 'paused' : ''} ${b.big ? 'steps' : ''}`;
   el.dataset.i = String(FL.i);
   el.innerHTML = `<div class="flow-head"><div class="grow"><b>${esc(o.title)}</b><div class="sub">${work.length > 1 ? `${Math.min(n, work.length)} / ${work.length} · ` : ''}${tr('reste {t}', { t: `<span id="fl-left">${fmtDur(flowSec(o.blocks.slice(FL.i)) - into())}</span>` })}</div></div>
       <button class="icon" data-action="flow-quit" aria-label="${tr('Arrêter')}">${ic('x')}</button></div>
     <div class="flow-body ${b.big ? 'fg' : ''}">
-      ${b.big ? `<div class="fg-scene">${b.art}</div>` : b.art || ''}
+      ${b.big ? `<div class="fg-ph"><span>${paused ? tr('en pause') : sub}</span></div><div class="fg-scene" data-ph="${b.k === 'rest' ? 'rest' : b.held ? 'held' : 'go'}">${b.art}<div class="fg-n" id="fl-n" aria-hidden="true"></div></div>` : b.art || ''}
       <div class="cd-run ${CLS[b.k]} ${paused ? 'paused' : ''}">
-        <h2 class="cd-label">${esc(b.l)}${b.side || b.big ? `<span class="pill cd-pill ${CLS[b.k]}">${esc(b.big && (b.k === 'rest' || !b.side) ? tr(b.sub || (b.k === 'rest' ? 'prépare-toi' : 'tiens bon')) : b.side!)}</span>` : ''}</h2>
+        <h2 class="cd-label">${esc(b.l)}${b.side ? `<span class="pill cd-pill ${b.big ? '' : CLS[b.k]}">${esc(b.side)}</span>` : ''}</h2>
         <div class="cd-ring" id="fl-ring" style="--p:${Math.min(1, into() / b.s).toFixed(3)}"><div><span class="cd-time" id="fl-time">${b.reps || fmtDur(left)}</span><small>${tr(b.reps ? (b.reps > 1 ? 'répétitions' : 'répétition') : paused ? 'en pause' : (b.sub || (b.k === 'rest' ? 'prépare-toi' : 'tiens bon')) === 'prépare-toi' && b.l === tr('Prépare-toi') ? 'avant le départ' : b.sub || (b.k === 'rest' ? 'prépare-toi' : 'tiens bon'))}</small></div></div>
         ${b.cue ? `<p class="flow-cue">${esc(b.cue)}</p>` : ''}
         ${o.rounds ? `<button class="tinted big with-ic flow-round" data-action="flow-round">${ic('plus')}${tr('Un tour de plus')} · <b>${FL.rounds}</b></button>` : ''}
@@ -148,7 +152,7 @@ function draw() {
         ${o.stopTxt && b.k !== 'rest' ? `<button class="big" data-action="flow-stop">${tr(o.stopTxt)}</button>` : `<button class="icon" data-action="flow-next" aria-label="${tr('Bloc suivant')}">${ic('chevR')}</button>`}
       </div>
     </div>`;
-  place3d();
+  place3d(); if (b.big && b.k === 'rest') { three(left); el.querySelectorAll?.('.fg-scene svg').forEach((s: any) => s.pauseAnimations?.()); }
   if (same) el.querySelector?.(`[data-action="${same}"]`)?.focus?.({ preventScroll: true });
 }
 function finish(full: boolean, held = 0) {

@@ -48,16 +48,18 @@ export function routineMoves(r: Routine, k = dk()) {
   const mv = all.filter(([id]) => !bad(id)).map(([id, s]) => [id, s || MOVES[id].sec] as [string, number]);
   return { mv, off: all.length - mv.length };
 }
-/** Les blocs minutés : se placer, tenir, changer de côté. */
+/** Les étirements qui se tiennent : le mannequin prend la position et y reste. Les autres se répètent. */
+const HELD = new Set(['doorway', 'crossarm', 'triover', 'sidebendst', 'hamst', 'quadst', 'child', 'hipflex', 'pigeon', 'sphinx', 'seatedtwist', 'fold', 'adductk', 'kneechest', 'fig4lie', 'fig4', 'legswall', 'neck', 'deepsq', 'calfst', 'soleus', 'wristflex', 'wristext']);
+/** Les blocs minutés : se placer (mannequin immobile), bouger ou tenir, changer de côté. */
 export function routineBlocks(mv: [string, number][]): FlowBlock[] {
   const out: FlowBlock[] = [];
   for (const [id, s] of mv) {
-    const m = MOVES[id], l = tr(m.name), base = { l, cue: tr(m.cue), art: move3d(id), big: true }, right = { ...base, art: move3d(id, true) };
-    out.push({ ...base, s: PREP, k: 'rest', say: l });
-    if (!m.two) { out.push({ ...base, s, k: 'move', sub: 'respire', say: flowSay('', s).replace(/^, /, '') }); continue; }
-    out.push({ ...base, s, k: 'move', sub: 'respire', side: tr('Côté gauche'), say: flowSay(tr('Côté gauche'), s) });
+    const m = MOVES[id], l = tr(m.name), base = { l, cue: tr(m.cue), art: move3d(id), big: true, held: HELD.has(id) }, go = { s, k: 'move' as const, sub: id === 'breathe' ? 'respire' : HELD.has(id) ? 'tiens la position' : 'vas-y !', say: flowSay(tr('C\'est parti'), s) }, right = { ...base, art: move3d(id, true) };
+    out.push({ ...base, s: PREP, k: 'rest', side: m.two ? tr('Côté gauche') : undefined, say: m.two ? `${l}, ${tr('Côté gauche')}` : l });
+    if (!m.two) { out.push({ ...base, ...go }); continue; }
+    out.push({ ...base, ...go, side: tr('Côté gauche') });
     out.push({ ...right, s: SWITCH, k: 'rest', sub: 'change de côté', side: tr('Côté droit'), say: tr('Change de côté') });
-    out.push({ ...right, s, k: 'move', sub: 'respire', side: tr('Côté droit') });
+    out.push({ ...right, ...go, side: tr('Côté droit') });
   }
   return out;
 }
