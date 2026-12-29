@@ -2,6 +2,7 @@
 
 La plus récente en haut. Le fonctionnement de l'app est décrit dans le [README](README.md).
 
+- **Ton plat en 3D, en mouvement (v0.10.359)** : Nutrition : le dernier repas noté apparaît en volume, bouge et se tourne au doigt, au lieu d'une assiette vide ; les objets 3D tournent plus fluidement dès l'ouverture.
 - **La semaine respire sur petit écran (v0.10.358)** : Accueil : sur petit écran, les jours ne sont plus collés au texte de la série.
 - **La semaine passe avant le poids (v0.10.357)** : Accueil : dans la carte du bas, la semaine et la série passent avant le poids.
 - **Valider un aliment, puis terminer le repas (v0.10.356)** : Composer : « Valider cet aliment » passe au suivant, « Terminer » finit le repas ; un seul des deux à la fois.

@@ -31,6 +31,7 @@ export const O3: { st: 'off' | 'wait' | 'on' | 'no'; tries: number; slow: boolea
 /** L'emplacement d'un objet. `live` : il bouge et se tourne au doigt (un seul par écran). */
 export const obj3 = (k: string, cls = '') => `<span class="o3 ${cls}${O3.st === 'no' ? ' flat' : ''}" data-o3="${k}" aria-hidden="true">${O3.st === 'no' ? ic(OBJETS[k] || 'dumbbell') : ''}</span>`;
 let A: any = null, live: HTMLCanvasElement | null = null, raf = 0, last = 0, t = 0, turn = 0, enter = 0, key = '', seen = true, wait = 0, io: IntersectionObserver | null = null;
+let pas = 14;
 const IMG = new Map<string, string>(), DT: number[] = [];
 const dark = () => document.documentElement.classList.contains('dark');
 /** Couleur vive de l'objet : celle de l'écran. */
@@ -83,7 +84,7 @@ function placeLive(s: HTMLElement) {
   }
   s.classList.remove('flat');
   if (live.parentElement !== s) { s.replaceChildren(live); s.classList.add('on'); }
-  if (key !== s.dataset.o3) { key = s.dataset.o3!; turn = 0; enter = still() ? 0 : 1; t = 0; live.classList.remove('in'); if (enter) { void live.offsetWidth; live.classList.add('in'); } }
+  if (key !== s.dataset.o3) { key = s.dataset.o3!; turn = 0; enter = still() ? 0 : 1; t = 0; pas = 14; DT.length = 0; live.classList.remove('in'); if (enter) { void live.offsetWidth; live.classList.add('in'); } }
   paint(); go();
 }
 function paint() {
@@ -97,8 +98,9 @@ const ok = () => !!live?.isConnected && seen && !document.hidden && O3.st === 'o
 function go() { if (!raf && ok()) { last = 0; raf = requestAnimationFrame(loop); } }
 function loop(n: number) {
   raf = 0; if (!ok()) return; raf = requestAnimationFrame(loop);
-  if (n - last < 30) return;   // une trentaine d'images par seconde suffisent
-  if (last && DT.push(n - last) >= 60) { const m = DT.sort((a, b) => a - b)[30]!; DT.length = 0; if (m > 80) { O3.slow = true; enter = 0; paint(); return; } }
+  if (wait) { last = 0; return; }   // v0.10.359 : les petits se dessinent d'abord ; le grand part ensuite, sans à-coup
+  if (n - last < pas) return;   // 60 images par seconde ; un téléphone qui ne suit pas en fait 30, régulières
+  if (last && t > 2 && DT.push(n - last) >= 60) { const m = DT.sort((a, b) => a - b)[30]!; DT.length = 0; if (m > 80) { O3.slow = true; enter = 0; paint(); return; } if (m > 24) pas = 30; }
   const d = last ? Math.min(0.05, (n - last) / 1000) : 0; last = n; if (covered()) return;
   t += d; enter = Math.max(0, enter - d * 1.5); paint();
 }

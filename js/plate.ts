@@ -6,7 +6,7 @@ import { fold } from './core.ts';
 
 const SRC: Record<string, string> = import.meta.env ? import.meta.glob('../img/aliments/*.webp', { eager: true, import: 'default', query: '?url' }) : {};   // hors de Vite (tests) : le chemin tel quel
 const URLS = Object.fromEntries(Object.entries(SRC).map(([k, v]) => [k.split('/').pop()!.slice(0, -5), v]));
-export const foodPic = (k: string, attr = '') => `<img src="${URLS[k] || `img/aliments/${k}.webp`}" alt="" draggable="false" ${attr}>`;
+export const foodPic = (k: string, attr = '') => `<img data-k="${k}" src="${URLS[k] || `img/aliments/${k}.webp`}" alt="" draggable="false" ${attr}>`;
 
 /** Plats entiers et boissons : le premier qui répond décide seul. */
 const WHOLE: [string[], RegExp][] = [
@@ -58,6 +58,8 @@ const set = (s: string) => new Set(s.split(' '));
 const DRINK = set('lait jus soda eau vin shake cafe cafelait the'), POT = set('pot potchoco potfruit glace'), WHOLEF = set('pomme poire orange'), CEREAL = set('flocons cereales muesli');
 const STARCH = set('riz pates semoule quinoa puree frites pdt lentilles poischiches haricotsrouges'), MEAT = set('viande poulet steak jambon saucisse saumon poisson thon pane crevettes tofu oeufs'), DISH = set('pizza burger sushi wrap gratin quiche mijote');
 const TOP = set('sauce fromage beurre creme mayo pesto'), SPREAD = set('beurre confiture miel cacahuete creme mayo'), SWEET = set('banane myrtilles fraises kiwi ananas raisin pomme poire orange amandes secs choco miel confiture cacahuete');
+/** Une boisson : elle se pose à côté du plat. */
+export const isDrink = (name: string) => DRINK.has(picOf(name));
 /** Famille d'une image, pour les repères de quantité. */
 export const picKind = (k: string) => (DRINK.has(k) || k === 'soupe' ? 'drink' : STARCH.has(k) && k !== 'frites' ? 'starch' : MEAT.has(k) ? 'meat' : k === 'huile' || k === 'beurre' ? 'fat' : TOP.has(k) || SPREAD.has(k) ? 'spoon' : k === 'amandes' || k === 'secs' ? 'nuts' : /^(brocoli|choufleur|tomates|epinards|carottes|courgette|concombre|champignons|mais|salade|legumes|haricots|petitspois)$/.test(k) ? 'veg' : '');
 
@@ -90,7 +92,7 @@ function dress(all: Bit[]): Put[] | null {
   const X: [number, number, number][] = M.length ? [[.54, -.44, .6], [-.52, -.48, .58], [.04, .46, .58], [-.66, .02, .5], [.68, .02, .5]] : [[0, -.42, .84], [.02, .44, .6], [.6, -.46, .56], [-.6, -.46, .56], [.68, .06, .5]];
   return [...L, ...[...M.slice(0, 2).map((b, i) => at(b, ...F[i]!, .05)).map((p): Put => [p[0], p[1], p[2], p[3] * big, p[4]]), ...more.slice(0, X.length).map((b, i) => at(b, ...X[i]!, .03))].sort((a, b) => b[2] - a[2])];
 }
-const lay = (n: Put, bowl: boolean) => { const [k, x, y, s, h] = n; if (/-[gdp]$/.test(k)) return foodPic(k, `style="width:${(70 * s).toFixed(1)}%;left:${(50 + (x / 3) * 100).toFixed(1)}%;top:48.6%"`); const flat = CEREAL.has(k) || k === 'yaourt' || k === 'soupe', U = bowl ? 2.4 : 3, H = bowl ? .86 : .84, Z = bowl ? .2 : .02, z = flat ? .02 : .1 * s, up = (bowl ? .36 : .036) + h; return foodPic(k, `style="width:${(((flat ? 1.9 : 1.5) * s) / U * 100).toFixed(1)}%;left:${(50 + (x / U) * 100).toFixed(1)}%;top:${(50 - ((y * .766 + (up + z - Z) * .643) / (U * H)) * 100).toFixed(1)}%"`); };
+const lay = (n: Put, bowl: boolean) => { const [k, x, y, s, h] = n; if (/-[gdp]$/.test(k)) return foodPic(k, `data-z=".036" style="width:${(70 * s).toFixed(1)}%;left:${(50 + (x / 3) * 100).toFixed(1)}%;top:48.6%"`); const flat = CEREAL.has(k) || k === 'yaourt' || k === 'soupe', U = bowl ? 2.4 : 3, H = bowl ? .86 : .84, Z = bowl ? .2 : .02, z = flat ? .02 : .1 * s, up = (bowl ? .36 : .036) + h; return foodPic(k, `data-z="${+up.toFixed(3)}" style="width:${(((flat ? 1.9 : 1.5) * s) / U * 100).toFixed(1)}%;left:${(50 + (x / U) * 100).toFixed(1)}%;top:${(50 - ((y * .766 + (up + z - Z) * .643) / (U * H)) * 100).toFixed(1)}%"`); };
 const draw = (L: Put[], bowl: boolean) => foodPic(bowl ? 'bol' : 'assiette', 'class="b"') + L.map((x) => lay(x, bowl)).join('');
 const grow = (r: number) => Math.max(.74, Math.min(1.16, Math.cbrt(r || 1)));
 

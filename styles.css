@@ -5223,3 +5223,7 @@ button.nu-bars { grid-template-columns: minmax(0, 1fr); gap: 9px; } .nu-bars .k 
 @media (max-width: 21.8em) { .cp-s .cp-h .k { font-size: 2.125rem; } }
 /* v0.10.354 · « +1120 kcal » passait sous le + : sur téléphone, l'unité est sur la ligne du sport, juste dessous */
 @media (max-width: 26em) { .nu-u { display: none; } }
+
+/* v0.10.359 · le plat du haut de Nutrition, en volume (js/platvif.ts) : le canevas recouvre l'assiette en images, avec de la marge pour ce qui tourne */
+.plv { position: absolute; left: -18%; top: -18%; width: 136%; height: 136%; touch-action: pan-y; cursor: grab; }
+.pl.vif.on > :not(canvas) { visibility: hidden; }

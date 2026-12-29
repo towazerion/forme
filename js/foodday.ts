@@ -1,7 +1,8 @@
 import { kcalP } from './foodobj.ts';
 import { foodRow, plusLine } from './plusui.ts';
-import { bite, macroRow, mealName, mealSum } from './compose.ts';
-import { foodPic, picOf, plateHTML } from './plate.ts';
+import { againList, bite, macroRow, mealName, mealSum } from './compose.ts';
+import { againFits, foodFits } from './menu.ts';
+import { foodPic, isDrink, picOf, plateHTML } from './plate.ts';
 import { dishOf, dishesOf, setKeepBtn, weekAvgHTML } from './foodlog.ts';
 import { sizeRow, stepper } from './qty.ts';
 import { waterRow } from './water.ts';
@@ -42,6 +43,17 @@ export function nextSlot(day = fday()) {
 const GO: Record<string, string> = { 'Petit-déj': 'Ajouter mon petit-déj', 'Déjeuner': 'Ajouter mon déjeuner', 'Collation': 'Ajouter ma collation', 'Dîner': 'Ajouter mon dîner' };
 
 /* ---------- La carte du haut ---------- */
+/** v0.10.359 · Le plat montré en haut : le dernier repas noté ce jour-là. Rien encore : ce qu'on mange d'habitude à ce moment, sinon un exemple du moment, à son régime. Une image, jamais des calories. Vide seulement pour un jour passé sans repas. */
+const EXEMPLE: Record<string, string[]> = { 'Petit-déj': ['Flocons d\'avoine', 'Banane', 'Myrtilles'], 'Déjeuner': ['Riz blanc cuit', 'Blanc de poulet cuit', 'Brocoli'], 'Collation': ['Pomme'], 'Dîner': ['Riz blanc cuit', 'Saumon cuit', 'Haricots verts'] };
+export function momentDish(day = fday()): any[] {
+  const ms = mealsOf(day);
+  const D = [...SLOTS, ''].flatMap((s) => dishesOf(ms.filter((m) => slotOf(m) === s))).map((d) => d.ms.map(bite)).reverse(); if (D.length) return D.find((B) => B.some((b) => !isDrink(b.n))) || D[0]!;   // un café après le repas ne prend pas sa place
+  if (day < dk()) return [];
+  const s = nextSlot(day) || 'Déjeuner', again = againList(s, day).find((x) => x.items.every((i) => againFits(i.n || i.name)));
+  return again ? again.items.map(bite) : EXEMPLE[s]!.filter((n) => foodFits(n)).map((n) => ({ n }));
+}
+
+
 function topCard(day: string) {
   const F = foodState(day), { kc, pr, goal } = F, today = dk(), next = nextSlot(day), prot = S.settings.protein, done = F.full || F.over || F.rated;
   // les chiffres glissent de l'ancienne valeur à la nouvelle
@@ -50,13 +62,10 @@ function topCard(day: string) {
   const [num, met] = F.rated ? [tr(RATE[F.v as string] || 'Atteint'), tr(F.meals.length ? 'Objectif du jour' : 'Journée notée sans les repas')] : F.over ? [`+${kc - goal}<small>kcal</small>`, tr('au-dessus de l\'objectif')] : F.full ? [tr('Atteint'), tr(F.past ? 'Objectif du jour' : 'Ta journée est complète')]
     : F.past && !F.meals.length ? [tr('Rien de noté'), tr('Tu complètes un jour passé.')] : [n(goal - kc, Math.max(0, goal - was)), tr(F.fine ? 'encore possibles, objectif tenu' : F.past ? 'de moins que prévu' : 'à manger')];
   const bar = (cls: string, x: string, of: string, pct: number, color: string) => `<span class="${cls}"><span><b>${x}</b> <small>${of}</small></span><span class="bar${cls === 'k' ? '' : ' thin'}"><i style="width:${Math.min(100, Math.round(pct * 100))}%;background:${color}"></i></span></span>`;
-  // l'assiette : celle du repas à composer, vide ; journée faite, celle du dernier repas
-  const last = done || !next ? [...SLOTS].reverse().map((s) => F.meals.filter((m) => m.slot === s)).find((L) => L.length) || F.meals : [];
-  const at = done && last.length ? dishesOf(last).at(-1)!.ms : last;
   return `<div class="card hero cp-top">
     <div class="nu-head"><div><span class="nu-day">${dayName(day)}</span><span class="nu-num${/\d/.test(num) ? '' : ' word'}${F.over ? ' over' : ''}">${num}</span><span class="nu-met">${met}</span></div>
       <div class="nu-nav"><button class="icon" data-action="food-day" data-d="${addDays(day, -1)}" aria-label="${tr('Jour précédent')}">${ic('chevL')}</button><button class="icon" data-action="food-day" data-d="${addDays(day, 1)}" ${day >= today ? 'disabled' : ''} aria-label="${tr('Jour suivant')}">${ic('chevR')}</button></div></div>
-    ${plateHTML(at.map(bite), '', true)}
+    ${plateHTML(momentDish(day), 'vif', true)}
     <button class="nu-bars" data-action="nu-detail" aria-label="${tr('{a} kcal sur {b}, {p} g de protéines sur {q}. Voir le détail', { a: kc, b: goal, p: pr, q: prot })}">${bar('k', nf(kc), `/\u00a0${nf(goal)}\u00a0kcal`, kc / goal, F.over ? 'var(--orange-ink)' : 'var(--orange)')}${bar('p', `${pr}${F.pu ? '+' : ''}`, `/\u00a0${prot}\u00a0g ${tr('protéines')}`, pr / prot, 'var(--blue)')}</button>
     <div class="nu-go"><button class="${done ? 'tinted' : 'primary'} big with-ic food-add" data-action="meal-add"${next ? ` data-s="${next}"` : ''}>${ic('plus')}<span>${tr(done || !next ? 'Ajouter un repas' : GO[next])}</span></button><button class="icon scan-btn" data-action="nu-scan"${next ? ` data-s="${next}"` : ''} aria-label="${tr('Scanner un code-barres')}">${ic('barcode')}</button></div>
     ${(F.full || F.over) && !F.v ? '' : `<div class="cp-day"><small>${tr('Ou ma journée')}${tr(' :')}</small>${rateTiles(day)}</div>`}</div>`;   // les repas notés disent déjà « atteint » : rien à demander

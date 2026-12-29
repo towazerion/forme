@@ -14042,6 +14042,22 @@ test('quantité et annuler (v0.10.352, relecture) : champ vidé, flèche après 
   T.UI.slotDay = null; T.S.meals = { [today]: [{ id: 'a', name: 'Riz', kcal: 1, p: 0, slot: 'Déjeuner', pl: 'k' }] }; undo = annuler279(() => T.ACTIONS['dish-move'](el({ s: 'Déjeuner', pl: 'k', to: 'Dîner' }))); boites318(() => T.ACTIONS['meal-add'](el({ s: 'Dîner', pl: 'k' }))); T.trayAdd([{ name: 'Kiwi', kcal: 49, p: 1 }]); undo(); expect([L().map((m) => m.slot), T.UI.mealSlot], [['Déjeuner', 'Déjeuner'], 'Déjeuner'], 'le repas complété revient en entier :'); T.UI.tray = null;
   T.UI.slotPl = null; T.UI.slotOn = undefined;
 }));
+test('plat du moment (v0.10.359) : le dernier repas noté, jamais une assiette vide aujourd\'hui ; rien de noté : l\'habitude, sinon un exemple au régime ; un jour passé vide le reste', () => smKeepS(() => {
+  const x = (name, slot, pl) => ({ id: name + slot, name, kcal: 400, bk: 400, p: 20, bp: 20, q: 1, g: 100, u: 'g', m: 'g', slot, ...(pl ? { pl } : {}) }), n = (d) => T.momentDish(d).map((b) => b.n), hier = T.addDays(today, -1), clock = (h) => { Date.prototype.getHours = () => h; }, H = Date.prototype.getHours;
+  T.S.mealSets = []; T.S.activities = {}; T.S.settings.diet = undefined; T.S.settings.avoid = []; T.UI.foodDay = null;
+  try {
+    clock(16); T.S.meals = { [today]: [x('Riz blanc cuit', 'Déjeuner'), x('Brocoli', 'Déjeuner')] }; expect([T.nextSlot(today), n(today)], ['Collation', ['Riz blanc cuit', 'Brocoli']], 'la collation n\'est pas notée, le déjeuner se voit :');
+    T.S.meals[today].push(x('Skyr', 'Déjeuner', 'b')); expect(n(today), ['Skyr'], 'le dernier des deux repas :');
+    T.S.meals[today].push(x('Café', 'Collation')); expect(n(today), ['Skyr'], 'un café ne remplace pas le plat :');
+    clock(12); T.S.meals = { [hier]: [x('Pâtes cuites', 'Déjeuner'), x('Saumon cuit', 'Déjeuner')] }; expect(n(today), ['Pâtes cuites', 'Saumon cuit'], 'l\'habitude :');
+    T.S.settings.diet = 'vegan'; expect(n(today).filter((k) => /Saumon|poulet/i.test(k)), [], 'ni l\'habitude ni l\'exemple contre le régime :'); expect(n(today).length > 0, true);
+    T.S.settings.diet = undefined; T.S.meals = {}; for (const h of [8, 12, 16, 20]) { clock(h); expect(T.momentDish(today).length > 0 && T.VIEWS.food().includes('class="pl vif') || T.VIEWS.food().includes('vif'), true, h + ' h :'); }
+    expect(n(hier), [], 'un jour passé sans repas :');
+  } finally { Date.prototype.getHours = H; }
+}));
+test('relief des aliments (v0.10.359) : chaque image a son relief', () => {
+  const R = fs.readFileSync('corps/reliefs.js', 'utf8'), L = fs.readdirSync('img/aliments').map((f) => f.slice(0, -5)).filter((k) => !R.includes(`"${k}":[`)); expect(L, []); expect(fs.existsSync('img/relief.webp'), true);
+});
 test('composer (v0.10.356) : la boîte ouverte valide l\'aliment sans finir le repas ; fermée, le bouton termine ; un plat tout prêt se termine directement', () => smKeepS(() => {
   T.S.cycle = { on: false }; T.S.meals = {}; T.S.activities = {}; T.UI.foodDay = null; T.UI.mealSlot = 'Dîner'; const acts = () => [...T.trayHTML().matchAll(/data-action="(q-ok|tray-ok)"/g)].map((m) => m[1]), x = (name) => ({ name, kcal: 100, p: 5, g: 100, u: 'g', m: 'g' });
   T.trayStart(); T.UI.tray.way = 'mix'; T.trayAdd([x('Riz')]); expect(acts(), ['q-ok']); T.ACTIONS['q-ok'](); expect([!!T.UI.tray, T.UI.tray.sel, acts(), T.mealsOf(today).length], [true, '', ['tray-ok'], 1], 'validé, le repas reste ouvert :');
