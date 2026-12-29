@@ -120,6 +120,7 @@ export function tableOf(items: Bite[]) {
 }
 /** L'assiette dessinée. mini : une vignette, sans ce qui se pose à côté (sauf s'il n'y a que ça). */
 export function plateHTML(items: Bite[], cls = '', mini = false) {
+  if (!items.length && cls === 'vif') return `<span class="pl vif" aria-hidden="true">${draw([['couverts-p', 0, 0, 1, 0]], false)}</span>`;   // v0.10.360 : rien de noté, l'assiette attend avec ses couverts
   const T = tableOf(items), W: [number, number][] = [[95, 14], [5, 14], [95, 88], [5, 88]];
   const one = (s: string | Put[], st: string) => (typeof s === 'string' ? foodPic(s, `style="${st}"`) : `<span class="pl bol" style="${st}">${draw(s, true)}</span>`);
   if (!T.main && T.side.length) { const L = T.side.slice(0, 3), n = L.length; return `<span class="pl solo ${cls}" aria-hidden="true">${L.map((s, i) => one(s, `width:${n === 1 ? 88 : n === 2 ? 62 : 52}%;left:${n === 1 ? 50 : n === 2 ? 28 + i * 44 : 20 + i * 30}%;top:50%`)).join('')}</span>`; }

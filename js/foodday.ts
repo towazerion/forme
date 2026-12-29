@@ -1,7 +1,6 @@
 import { kcalP } from './foodobj.ts';
 import { foodRow, plusLine } from './plusui.ts';
-import { againList, bite, macroRow, mealName, mealSum } from './compose.ts';
-import { againFits, foodFits } from './menu.ts';
+import { bite, macroRow, mealName, mealSum } from './compose.ts';
 import { foodPic, isDrink, picOf, plateHTML } from './plate.ts';
 import { dishOf, dishesOf, setKeepBtn, weekAvgHTML } from './foodlog.ts';
 import { sizeRow, stepper } from './qty.ts';
@@ -43,14 +42,10 @@ export function nextSlot(day = fday()) {
 const GO: Record<string, string> = { 'Petit-déj': 'Ajouter mon petit-déj', 'Déjeuner': 'Ajouter mon déjeuner', 'Collation': 'Ajouter ma collation', 'Dîner': 'Ajouter mon dîner' };
 
 /* ---------- La carte du haut ---------- */
-/** v0.10.359 · Le plat montré en haut : le dernier repas noté ce jour-là. Rien encore : ce qu'on mange d'habitude à ce moment, sinon un exemple du moment, à son régime. Une image, jamais des calories. Vide seulement pour un jour passé sans repas. */
-const EXEMPLE: Record<string, string[]> = { 'Petit-déj': ['Flocons d\'avoine', 'Banane', 'Myrtilles'], 'Déjeuner': ['Riz blanc cuit', 'Blanc de poulet cuit', 'Brocoli'], 'Collation': ['Pomme'], 'Dîner': ['Riz blanc cuit', 'Saumon cuit', 'Haricots verts'] };
+/** v0.10.359 · Le plat montré en haut : le dernier repas noté ce jour-là. Rien de noté : rien, l'assiette vide et ses couverts (0.10.360 : ni habitude ni exemple, on croirait l'avoir mangé). */
 export function momentDish(day = fday()): any[] {
-  const ms = mealsOf(day);
-  const D = [...SLOTS, ''].flatMap((s) => dishesOf(ms.filter((m) => slotOf(m) === s))).map((d) => d.ms.map(bite)).reverse(); if (D.length) return D.find((B) => B.some((b) => !isDrink(b.n))) || D[0]!;   // un café après le repas ne prend pas sa place
-  if (day < dk()) return [];
-  const s = nextSlot(day) || 'Déjeuner', again = againList(s, day).find((x) => x.items.every((i) => againFits(i.n || i.name)));
-  return again ? again.items.map(bite) : EXEMPLE[s]!.filter((n) => foodFits(n)).map((n) => ({ n }));
+  const ms = mealsOf(day), D = [...SLOTS, ''].flatMap((s) => dishesOf(ms.filter((m) => slotOf(m) === s))).map((d) => d.ms.map(bite)).reverse();
+  return D.find((B) => B.some((b) => !isDrink(b.n))) || D[0] || [];   // un café après le repas ne prend pas sa place
 }
 
 
