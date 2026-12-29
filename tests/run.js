@@ -2945,7 +2945,7 @@ atest('onglet Défis (v0.9.48) : en cours, à rejoindre avec pastille, modèles 
   T.UI.amisTab = 'challenges';
   const html = T.VIEWS.friends();
   T.UI.amisTab = 'feed';
-  expect([!html.includes('En cours'), !html.includes('Aucun défi en cours'), html.includes('À rejoindre'), html.includes('600 min de cardio'), html.includes('am-seg-n'),
+  expect([!html.includes('En cours'), !html.includes('Aucun défi en cours'), /chx[\s\S]*data-action="fr-join" data-id="cx"/.test(html), html.includes('600 min de cardio'), html.includes('am-seg-n'),
     html.includes('>Duel<'), html.includes('Sur mesure'), html.indexOf('>Défis') < html.indexOf('>Clubs')], [true, true, true, true, true, true, true, true]);
   cloudReset();
 });
@@ -3171,6 +3171,16 @@ test('défi en grand (v0.10.367) : chacun sur la ligne sans se couvrir ; malade,
     expect(/data-action="(go-home|out-open)"/.test(T.chHero(c({ s: T.addDays(today, 3) }))), false, 'pas encore commencé : aucun bouton');
     T.S.skills = [{ id: 'push', at: today, k: 3, m: null, n: 0, adj: 1, aim: 30, hist: [] }]; expect(T.skillPromo().includes('data-action="sk-open"'), true, 'en forme : son défi solo');
     for (const care of [{ zones: [], sick: { s: today, k: 'heavy' }, after: 0 }, { zones: [], sick: null, after: 2 }]) { T.S.care = care; const m = T.chHero(c()) + T.chHero(c({ t: 'c', g: 60 })); expect([/class="h /.test(m), /Dan|mène/.test(m), /data-action="(go-home|out-open)"/.test(m), T.skillPromo().includes('data-action="sk-open"')], [false, false, false, false], 'malade, ou au retour :'); }
+  } finally { T.setS(JSON.parse(keep)); }
+});
+test('onglet Défis comme la maquette (v0.10.369) : toujours une grande carte ; malade, rien à lancer ni à rejoindre en grand', () => {
+  const keep = JSON.stringify(T.S), me = 'u1', C = (o = []) => ({ friends: [{ id: 'u2', name: 'Tom', status: 'friend', sum: {} }], names: { u2: 'Tom' }, feed: [], cheers: [], nudges: [], members: [], challenges: o });
+  const x = { id: 'zz', t: 's', g: 10, s: today, e: T.addDays(today, 9), n: 'Dix', owner: 'u2' }, hero = (h) => h.slice(0, h.indexOf('ch-car')).match(/chx[\s\S]*?data-action="(ch-pick|fr-join|ch-open)"/)?.[1];
+  try {
+    T.S.care = null; T.S.social = undefined; expect(hero(T.defisHTML(C(), me)), 'ch-pick', 'rien en cours : une idée');
+    let h = T.defisHTML(C([x]), me); expect([hero(h), (h.match(/data-id="zz"/g) || []).length], ['fr-join', 1], 'défi d\'un ami, une seule fois');
+    T.social().challenges.push({ ...x, id: 'mien', owner: undefined, mine: true, peers: {} }); h = T.defisHTML(C([x]), me); expect([hero(h), /ch-tile[^>]*data-id="zz"/.test(h)], ['ch-open', true], 'le mien en grand, le sien dans la rangée');
+    T.social().challenges.pop(); T.S.care = { zones: [], sick: { s: today, k: 'heavy' }, after: 0 }; h = T.defisHTML(C([x]), me); expect([/card chx/.test(h), h.includes('data-id="zz"')], [false, true], 'malade');
   } finally { T.setS(JSON.parse(keep)); }
 });
 test('modèles de défis (v0.10.265) : datés, le duel seulement avec un compte', () => {
@@ -7822,7 +7832,7 @@ test('une classe ne change pas de mise en page selon l\'ordre du fichier (v0.10.
 });
 
 test('2e passage de la débutante (v0.10.265) : ce qui est en cours d\'abord, recettes variées, rien de « nouveau » pour une nouvelle personne', () => {
-  const am = fs.readFileSync(path.join(root, 'js/amis.ts'), 'utf8'), d = am.slice(am.indexOf('export function defisHTML')); expect(d.indexOf("tr('En cours')") < d.indexOf('weekBlock(c, me)') && d.indexOf('weekBlock(c, me)') < d.indexOf('chTemplatesHTML()') && d.indexOf('chTemplatesHTML()') < d.indexOf('duoBlock(c, me)'), true);
+  const am = fs.readFileSync(path.join(root, 'js/amis.ts'), 'utf8'), d = am.slice(am.indexOf('export function defisHTML')); const r = d.slice(d.indexOf('return `${big')); expect(r.indexOf('chHero(big)') < r.indexOf('${cur}') && r.indexOf('${cur}') < r.indexOf('launchHTML(') && r.indexOf('launchHTML(') < r.indexOf('soloCard()') && r.indexOf('soloCard()') < r.indexOf('${more}'), true);
   const keep = JSON.stringify(T.S.settings); T.S.settings.diet = 'all'; T.S.settings.avoid = []; T.UI.rcF = '';
   const h = T.recListHTML(''), first = h.slice(0, h.indexOf('Recettes de Stedy')), ids = [...first.matchAll(/rc-view" data-id="([^"]+)"/g)].map((m) => m[1]); expect([ids.length, new Set(ids).size], [4, 4], 'quatre idées différentes');
   const L = ids.map((id) => T.RECIPES.find((r) => r.id === id)); expect(L.filter((r) => r.min <= 20).length >= 2, true, 'au moins deux rapides'); T.S.settings = JSON.parse(keep);
@@ -11505,7 +11515,7 @@ atest('mémoire pleine : une copie à part illisible à l\'ouverture est mise de
 test('duel : l\'ami n\'est plus dans mes amis : terminé, dit pourquoi, et ne bloque plus un autre duel ; la médaille se juge comme avant', () => {
   const ds = T.weekStart(today), D = (x) => ({ id: 'du1', t: 'p', g: 100, s: ds, e: T.addDays(ds, 6), x: 'u2', n: 'Duel · Moi contre Tom', by: '', mine: true, online: true, peers: { u2: { n: 'Tom', v: 33 } }, at: ds, ...x }), { F, set, txt, fin } = R282;
   const mem = (...u) => u.map((user_id) => ({ challenge_id: 'du1', user_id, value: 0 })), put = (friends, members, d) => { set({ friends, members }); T.S.social.challenges = [D(d)]; }, tom = F('u2', 'Tom'), kar = F('u3', 'Karim');
-  const see = () => { const h = txt(T.defisHTML(T.cloudCache(), 'me')).replace(/\u00a0/g, ' '); return [/ En cours /.test(` ${h} `), /Voir les défis terminés \(1\)/.test(h)]; };
+  const see = () => { const h = txt(T.defisHTML(T.cloudCache(), 'me')).replace(/\u00a0/g, ' '); return [/ VS /.test(` ${h} `), /Voir les défis terminés \(1\)/.test(h)]; };
   try {
     put([tom, kar], mem('me', 'u2')); expect([T.duelGone(T.S.social.challenges[0]), T.activeDuel()?.id, !!T.duelOn(ds, T.addDays(ds, 6)), see()], [false, 'du1', true, [true, false]], 'ami :');
     put([kar], mem('me', 'u2')); expect([T.duelGone(T.S.social.challenges[0]), T.activeDuel(), T.duelOn(ds, T.addDays(ds, 6)), T.activeChallenges().length, T.challengeLine(), see()], [true, null, null, 0, '', [false, true]], 'plus ami :');

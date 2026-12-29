@@ -19,7 +19,7 @@ import { PUB, PUB_PHOTOS, feedChips, feedSrc, followBtn, loadPub, pubCache, pubF
 import { actWeekDays } from './rank.ts';
 import { render, switchPart } from './render.ts';
 
-import { activeChallenges, chHero, challengeState, chTemplatesHTML, challengeRow, cleanStr, feedNums, friendsTab, isDay, medalSvg, medalsHTML, myName, settleChallenges, social, liveDuels, duelGone } from './social.ts';
+import { activeChallenges, chHero, chIdea, joinTile, challengeState, chTemplatesHTML, challengeRow, cleanStr, feedNums, friendsTab, isDay, medalSvg, medalsHTML, myName, settleChallenges, social, liveDuels, duelGone } from './social.ts';
 import { dataUrlBlob } from './sync.ts';
 import { ic, showSheet, toast, closeSheet } from './ui.ts';
 
@@ -413,7 +413,7 @@ export function feedList(c, me, src) {
   return { list, c: cx, opts };
 }
 VIEWS.friends = () => {
-  if (!cloudOn() || !cloudUser()) return `${onlineCard()}<div class="section-label">${tr('Lancer un défi')}</div>${chTemplatesHTML()}${soloCard()}<details class="lr-more by-link"${activeChallenges().length || social().friends.length ? ' open' : ''}><summary>${tr('Partager par un lien, sans compte')}${ic('chevR', 'chev')}</summary>${friendsTab()}</details>`;
+  if (!cloudOn() || !cloudUser()) return `${onlineCard()}${launchHTML()}${soloCard()}<details class="lr-more by-link"${activeChallenges().length || social().friends.length ? ' open' : ''}><summary>${tr('Partager par un lien, sans compte')}${ic('chevR', 'chev')}</summary>${friendsTab()}</details>`;
   const t = ['challenges', 'clubs'].includes(UI.amisTab) ? UI.amisTab : 'feed', c = cloudCache();
   const wait = c ? duelProposals(c, cloudUser().id).length + openFriendChallenges(c, cloudUser().id).length : 0;   // défis qui m'attendent
   const seg = `<div class="am-seg" role="tablist">${[['feed', 'Fil'], ['challenges', 'Défis'], ['clubs', 'Clubs']].map(([k, l]) => `<button role="tab" class="${t === k ? 'on' : ''}" aria-selected="${t === k}" data-action="am-tab" data-k="${k}">${tr(l)}${k === 'challenges' && wait ? `<i class="am-seg-n" aria-label="${tr('{n} à rejoindre', { n: wait })}">${wait}</i>` : ''}</button>`).join('')}</div>`;
@@ -421,7 +421,8 @@ VIEWS.friends = () => {
   if (t === 'clubs') return (UI.club ? '' : seg) + clubsTabHTML(c);
   return seg + defisHTML(c, cloudUser().id);
 };
-const soloCard = () => skillPromo();
+const soloCard = () => `<h2 class="ch-h2">${tr('Ton défi à toi')}</h2>${skillPromo()}`;
+const launchHTML = (skip: any = null, first = '') => `<div class="ch-h2"><h2>${tr('Lance un défi')}</h2><button class="plain" data-action="ch-new">${tr('Sur mesure')}</button></div>${chTemplatesHTML(skip, first)}`;
 /** Défis (v0.9.87) : à rejoindre, en cours, lancer, médailles, terminés. Le reste (cartes, liens, parrainage) est rangé ailleurs. */
 export function defisHTML(c, me) {
   settleChallenges();
@@ -429,17 +430,18 @@ export function defisHTML(c, me) {
   const active = activeChallenges().filter((x) => x.t !== 'p');
   const past = o.challenges.filter((x) => x.e < today || duelGone(x)).sort((a, b) => b.e.localeCompare(a.e)).slice(0, 8);
   const props = c ? duelProposals(c, me) : [], open = c ? openFriendChallenges(c, me) : [];
-  const big = active.find((x) => x.s <= today && !challengeState(x).won) || null, rest = active.filter((x) => x !== big);   // v0.10.367 : un seul défi en grand, les autres en lignes
+  // v0.10.369 · Comme la maquette, trois blocs : la grande carte (en cours, sinon à rejoindre, sinon une idée), « Lance un défi », « Ton défi à toi ». Le reste est plié en bas
+  const hush = calm(), big = active.find((x) => x.s <= today && !challengeState(x).won) || active.find((x) => !challengeState(x).won) || null, rest = active.filter((x) => x !== big);
+  const join = !big && !hush ? open[0] : null, wait = open.filter((x) => x !== join), idea = !big && !join && !hush && !duels.length ? chIdea() : null;
   const cur = `${duels.map((d) => duelHTML(c, me, false, d)).join('')}${rest.length ? `<div class="card social-card am-chs">${rest.map(challengeRow).join('')}</div>` : ''}`;
-  return `${big ? chHero(big) : ''}${props.length || open.length ? `<div class="section-label">${tr('À rejoindre')}</div><div class="card social-card">${duelPropsHTML(c, me)}${friendChallengeRows(open, c)}</div>` : ''}
-    ${cur ? `<div class="section-label am-now">${tr('En cours')}</div>${cur}` : ''}
-    ${c ? `${lastWeekCard(c, me)}${weekBlock(c, me)}` : ''}
-    ${calm() ? `<details class="lr-more"><summary>${tr('Lancer un défi')}${ic('chevR', 'chev')}</summary>${chTemplatesHTML()}<button class="plain block with-ic" data-action="ch-new">${ic('plus')}${tr('Sur mesure')}</button></details>` : `<div class="section-label am-lbl"><span>${tr('Lancer un défi')}</span><button class="plain mini with-ic" data-action="ch-new">${ic('plus')}${tr('Sur mesure')}</button></div>
-    ${chTemplatesHTML()}`}
-    ${c ? duoBlock(c, me) : ''}
-    ${soloCard()}
-    ${medalsHTML()}
+  const L = c ? duoAll(c) : [], hot = L.some(({ f, d }) => duoSay(d, f)[2]), duo = c ? duoBlock(c, me) : '';   // une série à deux en jeu reste visible
+  const more = `${c ? `${lastWeekCard(c, me)}${weekBlock(c, me)}` : ''}${hot ? '' : duo}${medalsHTML()}
     ${past.length ? `<button class="plain mini soc-more" data-action="more" data-k="pastCh">${tr(UI.pastCh ? 'Masquer les défis terminés ({n})' : 'Voir les défis terminés ({n})', { n: past.length })}</button>${UI.pastCh ? `<div class="card social-card am-chs">${past.map(challengeRow).join('')}</div>` : ''}` : ''}`;
+  return `${big ? chHero(big) : join ? chHero(join, 'join', nameOf(join.owner, c)) : idea ? chHero(idea, 'new') : ''}
+    ${props.length || (hush && open.length) ? `<div class="card social-card">${duelPropsHTML(c, me)}${hush ? friendChallengeRows(open, c) : ''}</div>` : ''}${cur}${hot ? duo : ''}
+    ${hush ? `<details class="lr-more"><summary>${tr('Lancer un défi')}${ic('chevR', 'chev')}</summary>${chTemplatesHTML()}<button class="plain block with-ic" data-action="ch-new">${ic('plus')}${tr('Sur mesure')}</button></details>` : launchHTML(idea, wait.map((x) => joinTile(x, nameOf(x.owner, c))).join(''))}
+    ${soloCard()}
+    ${more.trim() ? `<details class="lr-more ch-more"${UI.pastCh ? ' open' : ''}><summary>${tr('Semaine, séries à deux et médailles')}${ic('chevR', 'chev')}</summary>${more}</details>` : ''}`;
 }
 AFTER.friends = () => { if (cloudUser()) loadFeedPhotos(); };
 

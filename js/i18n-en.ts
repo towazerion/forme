@@ -1659,12 +1659,20 @@ export default {
   'Ton coach de salle': 'Your gym coach',
   '{n} semaines d\'affilée': '{n} weeks in a row',
   'exercices': 'exercises',
+  // Bouton du défi (v0.10.369)
+  'Faire ma séance': 'Do my workout',
+  // Défis comme la maquette (v0.10.369)
+  'Ton défi à toi': 'Your own challenge',
+  'Lance un défi': 'Start a challenge',
+  'avec tes amis': 'with your friends',
+  'Séance {a} sur {b}': 'Session {a} of {b}',
+  'l\'app te guide': 'the app guides you',
+  'Semaine, séries à deux et médailles': 'Week, streaks together and medals',
   // Plus belle progression (v0.10.368)
   'Ta plus belle progression': 'Your best progress',
   'de {a} à {b} en {t}': 'from {a} to {b} in {t}',
   // Défis en images (v0.10.367)
   'Sortir bouger': 'Get moving',
-  'Voir ma séance': 'See my workout',
   'à relancer': 'restart it',
   // Fil en images, fiche d'un ami (v0.10.365)
   'La faire': 'Do it',
@@ -7842,7 +7850,6 @@ export default {
   'Fil': 'Feed',
   'Défis': 'Challenges',
   '{n} à rejoindre': '{n} to join',
-  'À rejoindre': 'To join',
   'En cours': 'Ongoing',
   'Sur mesure': 'Custom',
   'Masquer les défis terminés ({n})': 'Hide finished challenges ({n})',

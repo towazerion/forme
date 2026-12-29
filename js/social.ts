@@ -311,7 +311,7 @@ export function challengeRow(c) {
 /** L'objet d'un défi. */
 const chObj = (t: string) => (t === 'c' ? 'course' : t === 'l' ? 'barre' : t === 'v' ? 'disques' : 'kettle');
 /** v0.10.367 · Le défi en cours, en grand : chacun avance sur la même ligne. Malade, en pause ou enceinte : ni les autres, ni bouton. */
-export function chHero(c) {
+export function chHero(c, k: '' | 'join' | 'new' = '', by = '') {
   const st = challengeState(c), hush = calm() && !st.won, mine = c.team ? challengeValue(c) : st.v, pace = chPace(c, st), G = +c.g > 0 ? +c.g : 1;
   const at = (v) => Math.round(Math.max(0, Math.min(1, (+v || 0) / G)) * 1000) / 10, me = at(st.v);
   const b = c.team || hush || !Object.keys(c.peers || {}).length ? [] : chBoard(c, mine), my = b.find((x) => x.me);
@@ -321,14 +321,16 @@ export function chHero(c) {
     for (const x of L) { const g = groups[groups.length - 1]; if (g && g.back === back && Math.abs(g.p - x.p) < 20) g.L.push(x); else groups.push({ p: x.p, back, L: [x] }); }
   const pile = (g) => `<span class="h ${g.p < 12 || (!g.back && g.p <= 80) ? 'fw' : 'bk'}" style="left:${Math.max(4, Math.min(96, g.p))}%">${g.L.slice(0, g.L.length > 3 ? 2 : 3).map((x) => avatar(x.id, x.n)).join('')}${g.L.length > 3 ? `<em>+${g.L.length - 2}</em>` : ''}</span>`;
   const p = dayPlan()?.k, go = !hush && !st.won && !st.soon && !S.active && !trainedOn(dk()) && pace?.k !== 'out' && p !== 'rest' && p !== 'done';   // jour de repos, ou défi hors de portée : rien ne pousse à s'entraîner
-  const btn = !go ? '' : c.t === 'c' ? `<button class="primary block big with-ic" data-action="out-open">${ic('steps')}${tr('Sortir bouger')}</button>` : p ? `<button class="primary block big with-ic" data-action="go-home">${ic('play')}${tr('Voir ma séance')}</button>` : '';
+  const btn = !go ? '' : c.t === 'c' ? `<button class="primary block big with-ic" data-action="out-open">${ic('steps')}${tr('Sortir bouger')}</button>` : p ? `<button class="primary block big with-ic" data-action="go-home">${ic('play')}${tr('Faire ma séance')}</button>` : '';
+  const cap = (t: string) => t[0]!.toUpperCase() + t.slice(1), n = c.team ? `${tr('Équipe')}, ${chVal(c, st.v)}` : `${tr('Toi')}, ${chVal(c, st.v)}`, goal = chName(c).includes(String(c.t === 'v' || c.t === 'l' ? kg(c.g) : c.g)) ? '' : ` / ${chGoal(c)}`;   // le but est déjà dans le titre, sauf nom choisi à la main
   const place = !my ? '' : my.pos === 1 ? tr('tu mènes') : `${sup(my.pos)} ${tr('sur {n}', { n: b.length })} · ${tr('{x} mène', { x: esc(b[0]!.n) })}`;
-  return `<div class="card chx${st.won ? ' won' : ''}"><button class="chx-b" data-action="ch-open" data-id="${esc(c.id)}">
-      <span class="chx-h"><small>${st.won ? tr('réussi') : `${tr('En cours')} · ${chWhen(c, st)}`}</small><b>${esc(chName(c))}</b></span>${obj3(chObj(c.t))}
-      <span class="chx-r${P.length ? '' : ' solo'}" aria-hidden="true"><i style="width:${me}%"></i>${groups.map(pile).join('')}<span class="me" style="left:${Math.max(5, Math.min(95, me))}%">${c.team ? ic('users') : avatar(cloudUser()?.id || 'me', myName(), true)}</span></span>
-      <span class="chx-v"><b>${c.team ? `${tr('Équipe')} ` : ''}${chVal(c, st.v)} / ${chGoal(c)}</b><small>${c.team ? `${tr('toi')} ${chVal(c, mine)}` : place}</small></span>
-      ${pace || (c.team && !hush) ? `<span class="chx-p"><small>${pace ? pace.short : ''}</small>${c.team && !hush ? chFaces(c) : ''}</span>` : ''}
-      ${P.length ? `<span class="sr-only">${P.map((x) => `${esc(x.n)} ${chVal(c, x.v)}`).join(', ')}</span>` : ''}</button>${btn}</div>`;
+  // v0.10.369 : comme la maquette. À rejoindre et à lancer ont la même grande carte, avec leur propre bouton
+  const who = k === 'join' ? tr('par {x}', { x: esc(by) }) : k === 'new' ? '' : c.team ? tr('en équipe') : P.length ? tr('avec tes amis') : '', tag = k ? 'div' : 'button', d = c as Record<string, unknown>;
+  const go2 = k === 'join' ? `<button class="primary block big" data-action="fr-join" data-id="${esc(c.id)}">${tr('Rejoindre')}</button>` : k === 'new' ? `<button class="primary block big with-ic" data-action="ch-pick" data-n="${esc(chName(c))}" ${['t', 'g', 's', 'e'].map((x) => `data-${x}="${esc(d[x])}"`).join(' ')}>${ic('flag')}${tr('Lancer')}</button>` : btn;
+  return `<div class="card chx${st.won ? ' won' : ''}"><${tag} class="chx-b"${k ? '' : ` data-action="ch-open" data-id="${esc(c.id)}"`}>
+      <span class="chx-h"><small>${cap([st.won && !k ? tr('réussi') : chWhen(c, st), who].filter(Boolean).join(' · '))}</small><b>${esc(chName(c))}</b></span>${obj3(chObj(c.t))}
+      <span class="chx-r${P.length ? '' : ' solo'}" aria-hidden="true"><i style="width:${me}%"></i><u>${ic('flag')}</u>${groups.map(pile).join('')}<span class="me" style="left:${Math.max(5, Math.min(95, me))}%">${c.team ? ic('users') : avatar(cloudUser()?.id || 'me', myName(), true)}</span><small class="n" style="${goal ? `left:${me}%;transform:translateX(-${me}%)` : `left:${Math.max(8, Math.min(92, me))}%`}">${n}${goal}</small></span>
+      <span class="sr-only">${n} / ${chGoal(c)}. ${place}${P.length ? `. ${P.map((x) => `${esc(x.n)} ${chVal(c, x.v)}`).join(', ')}` : ''}</span></${tag}>${go2}</div>`;
 }
 /** Ligne de l'accueil : un ami qui vient de me dépasser d'abord, sinon le défi en cours. */
 export function challengeLine() {
@@ -485,11 +487,15 @@ export function chTemplates(today = dk()) {
   if (!on) tiles.push({ action: 'ch-force', ic: 'trophy', b: tr('+10 % de force'), sub: tr('En 6 semaines') });
   return tiles.sort((a, b) => +(a.action === 'am-invite') - +(b.action === 'am-invite'));   // v0.10.297 : ce qui se lance tout de suite d'abord
 }
-export function chTemplatesHTML() {
+export function chTemplatesHTML(skip: any = null, first = '') {
   // v0.10.367 : une image par défi, à faire glisser
   const f = cloudUser() ? friendsOnly()[0] : null, pic = (x) => (x.ic === 'swords' && f ? `<span class="ch-duo">${avatar(cloudUser()?.id, myName(), true)}${avatar(f.id, f.name)}</span>` : obj3(({ flag: 'kettle', users: 'halteres', sun: 'course', heart: 'velo', trophy: 'barre', swords: 'disques' } as any)[x.ic] || 'kettle'));
-  return `<div class="ch-car">${chTemplates().map((x) => `<button class="ch-tile" style="--c:${({ flag: '#7a5cff', users: '#4c5fe0', sun: '#2f9e44', heart: '#0c8599', trophy: '#e8590c', swords: '#ff4d6d' } as any)[x.ic] || '#7a5cff'}" data-action="${x.action}" ${Object.entries<any>(x.data || {}).map(([k, v]) => `data-${k}="${esc(v)}"`).join(' ')}>${pic(x)}<b>${esc(x.b)}</b><small>${esc(x.sub)}</small></button>`).join('')}</div>`;
+  return `<div class="ch-car">${first}${chTemplates().filter((x) => !skip || x.data?.g !== skip.g || x.data?.s !== skip.s || x.data?.t !== skip.t).map((x) => `<button class="ch-tile" style="--c:${({ flag: '#7a5cff', users: '#4c5fe0', sun: '#2f9e44', heart: '#0c8599', trophy: '#e8590c', swords: '#ff4d6d' } as any)[x.ic] || '#7a5cff'}" data-action="${x.action}" ${Object.entries<any>(x.data || {}).map(([k, v]) => `data-${k}="${esc(v)}"`).join(' ')}>${pic(x)}<b>${esc(x.b)}</b><small>${esc(x.sub)}</small></button>`).join('')}</div>`;
 }
+/** v0.10.369 · Un défi d'ami à rejoindre, en image, au début de la rangée. */
+export const joinTile = (x, by: string) => `<button class="ch-tile" style="--c:#e8590c" data-action="fr-join" data-id="${esc(x.id)}">${obj3(chObj(x.t))}<b>${esc(chName(x))}</b><small>${tr('par {x}', { x: esc(by) })} · ${tr('Rejoindre')}</small></button>`;
+/** Ce que propose la grande carte quand rien n'est en cours : le mois à son rythme. */
+export function chIdea() { const x = chTemplates().find((y) => y.ic === 'flag'); return x ? { ...x.data, id: '', n: x.b, x: '', peers: {} } : null; }
 /** v0.10.262 : les défis vivent dans Amis › Défis (avant, créer un défi menait encore au Profil). */
 const toCh = () => { UI.tab = 'friends'; UI.amisTab = 'challenges'; UI.club = null; UI.editTpl = null; };
 export function pickChallenge(t, g, s, e, x = '', team = false, guild = '', name = '') {
@@ -794,7 +800,7 @@ export const ACTIONS_SOCIAL = {
   'friends-open': (el) => { if (el?.dataset?.k) { UI.amisTab = el.dataset.k; UI.club = null; } UI.editTpl = null; UI.rank = false; goTo('friends'); },
   'ch-new': () => openNewChallenge(),
   'link-paste': () => openLinkPaste(),
-  'ch-pick': (el) => pickChallenge(el.dataset.t, +el.dataset.g, el.dataset.s, el.dataset.e, '', el.dataset.team === '1', '', el.classList?.contains('ch-tile') ? el.querySelector('b')?.textContent || '' : ''),
+  'ch-pick': (el) => pickChallenge(el.dataset.t, +el.dataset.g, el.dataset.s, el.dataset.e, '', el.dataset.team === '1', '', el.dataset.n ? el.dataset.n : el.classList?.contains('ch-tile') ? el.querySelector('b')?.textContent || '' : ''),
   'ch-force': () => { UI.chLifts = chLiftList(); if (!UI.chLifts.length) { toast(tr('Fais d\'abord une séance avec des charges')); return; } ACTIONS_SOCIAL['ch-lift'](); },
   'ch-lift': () => openChoices(tr('Sur quel exercice ?'), (UI.chLifts || []).map((n) => ({ action: 'ch-lift-pick', data: { x: n }, html: `<b>${esc(tr(n))}</b><span class="small muted">${tr('force max estimée : {w} {u}', { w: kg(bestE1rm(n)), u: U() })}</span>` }))),
   'ch-lift-pick': (el) => pickChallenge('l', 10, dk(), addDays(dk(), 41), el.dataset.x),
