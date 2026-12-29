@@ -532,6 +532,16 @@ const setMenu = (M: WeekMenu) => { const y = addDays(dk(), -1), trim = (D?: Week
 const backTo = (M: WeekMenu) => () => { setMenu({ ...M, at: Date.now() }); if (here()) wmAgain(); };
 
 /** En tête des recettes et de la liste de courses (recipes.ts). */
+/** v0.10.364 · Le plat prévu à un moment, s'il convient toujours et n'est pas déjà mangé. */
+export function wmAt(day: string, slot: string) { const e = contentOk && !free() && day >= dk() ? S.menu?.d?.[day]?.[SLOT_CODE[slot] as Code] : null, x = e ? entry(e) : null; return x && wmFits(x.r) && !(day === dk() && eatenToday(x.r)) ? { r: x.r, name: nameOf(x.r) } : null; }
+/** Le prochain repas du menu : aujourd'hui à partir de maintenant (sans les moments déjà notés), puis demain. */
+export function wmNext(): { slot: string; day: string; r: Rec; name: string } | null {
+  const now = Math.max(0, SLOTS.indexOf(slotNow(dk()))), on = new Set(mealsOf(dk()).map((m) => m.slot));
+  for (const [day, L] of [[dk(), SLOTS.slice(now).filter((s) => !on.has(s))], [addDays(dk(), 1), SLOTS]] as [string, string[]][]) for (const slot of L) { const x = wmAt(day, slot); if (x) return { slot, day, ...x }; }
+  return null;
+}
+/** Des courses du menu pas encore dans la liste. */
+export const wmToBuy = () => contentOk && !free() && wmNeed(wmLive()!).size > 0;
 /** Le plat prévu pour ce moment, en tête de la feuille de choix. Vide : rien au menu, ou déjà mangé. */
 export function wmNowHTML(day: string, slot: string) {
   const c = SLOT_CODE[slot] as Code, e = day === dk() ? S.menu?.d?.[day]?.[c] : null; if (!e) return '';

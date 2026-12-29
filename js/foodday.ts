@@ -1,5 +1,5 @@
 import { kcalP } from './foodobj.ts';
-import { foodRow, plusLine } from './plusui.ts';
+import { foodRow, plusLine, plusTag } from './plusui.ts';
 import { bite, macroRow, mealName, mealSum } from './compose.ts';
 import { emptyHTML, foodPic, isDrink, picOf, plateHTML } from './plate.ts';
 import { dishOf, dishesOf, setKeepBtn, weekAvgHTML } from './foodlog.ts';
@@ -9,11 +9,14 @@ import { nf, pl, tr } from './i18n.ts';
 import { VIEWS } from './consts.ts';
 import { $, S, UI, actKcalOf, actsOf, addDays, carbOf, distT, dk, esc, fatOf, fday, fmtDate, foodOver, foodStatus, foodWeek, INTENSITY, kcalGoalOf, kcalOf, mealsOf, nutritionAdvice, protOf, weekStart } from './core.ts';
 import { cycleFoodCard } from './cycle.ts';
-import { SLOTS, slotNow } from './home.ts';
+import { SLOTS, eats, slotNow } from './home.ts';
 import { mamaKcal } from './mama.ts';
 import { dayCopyBtn, fmtActMin, goalCardHTML } from './nutrition.ts';
 import { GOALS } from './plan.ts';
-import { shopList } from './recipes.ts';
+import { recPlate, shopList } from './recipes.ts';
+import { buyPic, byAisle } from './aisle.ts';
+import { contentOk, loadContent } from './content.ts';
+import { wmAt, wmLive, wmNext, wmToBuy } from './menu.ts';
 import { render } from './render.ts';
 import { obj3 } from './objets.ts';
 import { buzz, closeSheet, ic, showSheet } from './ui.ts';
@@ -72,7 +75,7 @@ function topCard(day: string) {
 function mealsCard(day: string) {
   const { meals, rated } = foodState(day), next = nextSlot(day), free = meals.filter((m) => !slotOf(m));
   const row = (slot: string) => {
-    const ms = meals.filter((m) => slotOf(m) === slot), name = tr(slot || 'Autre'); if (!ms.length) return `<button class="nu-meal off ${slot === next && !rated ? 'next' : ''}" data-action="meal-add" data-s="${slot}" aria-label="${esc(tr('Ajouter : {x}', { x: name.toLowerCase() }))}">${emptyHTML(slot)}<span class="grow"><b>${esc(name)}</b></span><span class="nu-plus">${ic('plus')}</span></button>`;
+    const ms = meals.filter((m) => slotOf(m) === slot), name = tr(slot || 'Autre'), plan = ms.length || !slot ? null : wmAt(day, slot); if (!ms.length) return `<button class="nu-meal off ${slot === next && !rated ? 'next' : ''}" data-action="meal-add" data-s="${slot}" aria-label="${esc(tr('Ajouter : {x}', { x: name.toLowerCase() }))}">${emptyHTML(slot)}<span class="grow"><b>${esc(name)}</b>${plan ? `<small>${tr('Au menu')}${tr(' :')} ${esc(plan.name)}</small>` : ''}</span><span class="nu-plus">${ic('plus')}</span></button>`;
     const k = ms.reduce((a, m) => a + m.kcal, 0), D = dishesOf(ms), n = D.length;
     return `<div class="nu-mrow"><button class="nu-meal" data-action="meal-slot-open" data-s="${slot}" aria-label="${esc(name)}, ${k} kcal${tr(' :')} ${tr('voir ou modifier')}">${n > 1 ? `<span class="nu-duo">${D.slice(-2).map((d) => plateHTML(d.ms.map(bite), '', true)).join('')}</span>` : plateHTML(ms.map(bite), '', true)}<span class="grow"><span class="nu-mt"><b>${esc(name)}</b><span class="nu-k">${k}<small>kcal</small></span></span><small>${n > 1 ? tr('{n} repas', { n }) : ms.map((m) => esc(tr(m.name))).join(', ')}</small></span></button>${slot ? `<button class="nu-add" data-action="meal-add" data-s="${slot}" aria-label="${esc(tr('Ajouter un autre repas : {x}', { x: name.toLowerCase() }))}"><span class="nu-plus">${ic('plus')}</span></button>` : ''}</div>`;
   };
@@ -86,15 +89,24 @@ export function extrasCard(day: string) {
     ${acts.length ? `<div class="nu-acts">${acts.map((a) => `<button class="act-row" data-action="act-edit" data-id="${a.id}" aria-label="${esc(tr(a.name))}, ${a.kcal} kcal${tr(' :')} ${tr('modifier ou supprimer')}"><span class="grow"><b>${esc(tr(a.name))}</b><br><span class="small muted">${fmtActMin(a.min)}${a.km > 0 ? ` · ${distT(a.km)}` : ''} · ${a.out ? tr('sortie libre') : a.circ ? tr('circuit guidé') : a.own ? tr('chiffre de la montre') : tr(INTENSITY[a.int]?.name || 'Normal').toLowerCase()}</span></span><span class="act-kcal">+${a.kcal}<small>kcal</small></span></button>`).join('')}</div>` : ''}</div>`;
 }
 
+/* ---------- Le menu et les courses ---------- */
+/** v0.10.364 · Deux portes en image, sous les repas : le prochain plat prévu, et ce qu'il reste à acheter. */
+function doors() {
+  const live = wmLive(), n = live ? wmNext() : null, L = shopList().filter((x) => !x.ok), P = [...new Set([...byAisle(L).flatMap(([, l]) => l).map((x) => buyPic(x.n)).filter(Boolean), ...['Brocoli', 'Banane', 'Œufs'].map(buyPic)])].slice(0, 3);
+  if (live && !contentOk) loadContent().then(() => { if (UI.tab === 'food') render(); }).catch(() => {});   // le nom des plats est dans les recettes
+  const card = (a: string, pic: string, t: string, s: string, x = '') => `<button class="card nu-door" data-action="${a}">${x}${pic}<b>${tr(t)}</b><small>${s}</small></button>`;
+  return `<div class="nu-doors">${card('wm-open', n ? recPlate(n.r) : plateHTML(['Saumon cuit', 'Riz blanc cuit', 'Haricots verts'].slice(eats('f') ? 0 : 1).map((x) => ({ n: x })), '', true), 'Mon menu', n ? `${n.day === dk() ? tr(n.slot) : `${tr('Demain')}, ${tr(n.slot).toLowerCase()}`}${tr(' :')} ${esc(n.name)}` : tr(live ? 'Ta semaine de repas' : 'Choisis tes plats'), live ? '' : plusTag())}${card('shop-open', `<span class="nu-pile" aria-hidden="true">${P.join('')}</span>`, 'Courses', L.length ? tr(pl(L.length) ? '{n} articles à acheter' : '{n} article à acheter', { n: L.length }) : tr(wmToBuy() ? 'Prépare celles de ton menu' : 'Ta liste, par rayon'))}</div>`;
+}
+
 /* ---------- Les lignes du bas : une porte chacune ---------- */
 function links(day: string) {
-  const buys = shopList().filter((x) => !x.ok).length, w = foodWeek(), up = (GOALS[S.settings.goal] || GOALS.muscle).dir > 0, line = (a: string, i: string, t: string, v = '') => `<button class="cp-lk" data-action="${a}">${ic(i)}<b>${tr(t)}</b>${v ? `<em>${v}</em>` : ''}${ic('chevR', 'chev')}</button>`;
-  return `<nav class="card cp-li" aria-label="${tr('Recettes et courses')}">${foodRow(day)}${line('wm-open', 'calendar', 'Menu de la semaine')}${line('shop-open', 'check', 'Courses', buys ? String(buys) : '')}${line('rc-open', 'food', 'Recettes')}${up ? line('snacks-open', 'plus', 'Collations') : ''}${line('nu-weeks', 'progress', 'Ta semaine', tr(pl(w.ok) ? '{n} jours sur 7' : '{n} jour sur 7', { n: w.ok }))}</nav>`;
+  const w = foodWeek(), up = (GOALS[S.settings.goal] || GOALS.muscle).dir > 0, line = (a: string, i: string, t: string, v = '') => `<button class="cp-lk" data-action="${a}">${ic(i)}<b>${tr(t)}</b>${v ? `<em>${v}</em>` : ''}${ic('chevR', 'chev')}</button>`;
+  return `<nav class="card cp-li" aria-label="${tr('Recettes')}">${foodRow(day)}${line('rc-open', 'food', 'Recettes et favoris')}${up ? line('snacks-open', 'plus', 'Collations') : ''}${line('nu-weeks', 'progress', 'Ta semaine', tr(pl(w.ok) ? '{n} jours sur 7' : '{n} jour sur 7', { n: w.ok }))}</nav>`;
 }
 
 VIEWS.food = () => {
   const day = fday(), adv = nutritionAdvice();
-  return `${topCard(day)}${mealsCard(day)}${extrasCard(day)}${links(day)}
+  return `${topCard(day)}${mealsCard(day)}${doors()}${extrasCard(day)}${links(day)}
   ${cycleFoodCard(day)}
   ${adv?.goal ? goalCardHTML(adv) : adv ? `<div class="card"><h2 style="margin-bottom:4px">${tr('Conseil')}</h2><div class="note ${adv.tone}">${esc(adv.text)}</div>
     ${adv.action ? `<button class="tinted block" style="margin-top:10px" data-action="${adv.action}"${adv.g ? ` data-g="${adv.g}"` : ''}>${esc(adv.label)}</button>` : ''}${adv.lock ? plusLine('kcal', tr('De combien changer ?')) : ''}</div>` : ''}`;

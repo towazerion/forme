@@ -11786,6 +11786,12 @@ test('courses (v0.10.363, relecture) : une ancienne ligne en poids cuit est conv
   T.S.mealSets = [garde363('s1', 'Dîner', [['Tarte de mamie', 500, 20, 0]])]; T.S.menu = T.wmPlace(T.wmMake(today, 'a'), day(-3), 'S', 'set:s1'); T.S.shop = []; appui311('wm-shop'); expect(T.S.shop.some((x) => x.n === 'Tarte de mamie'), true); T.wmGone(T.recOf('set:s1')); expect([T.S.shop.some((x) => x.n === 'Tarte de mamie'), JSON.stringify(T.S.menu.sh).includes('set:s1')], [false, false]);
   const A = (n) => T.AISLES[T.aisleOf(n)]; expect(['Huile d\'olive (1 c. à soupe)', 'Purée de tomates', 'Thon frais', 'Noix de Saint-Jacques', 'Pâte brisée', 'Spaghetti', 'Laitue', 'Soupe de légumes', 'Purée de pommes de terre'].map(A), ['Épicerie', 'Épicerie', 'Viandes et poissons', 'Viandes et poissons', 'Frais', 'Épicerie', 'Fruits et légumes', 'Plats prêts', 'Plats prêts']);
 }));
+test('écran Nutrition (v0.10.364) : le menu et les courses ont leur porte en image, le plat prévu se lit sur le repas vide, jamais une fois noté', () => menu311(plein363, () => {
+  let h = T.VIEWS.food(); expect([/nu-door" data-action="wm-open"/.test(h), /nu-door" data-action="shop-open"/.test(h), h.includes('Choisis tes plats'), h.includes('Au menu')], [true, true, true, false]);
+  T.S.menu = T.wmPlace(T.wmMake(today, 'a'), today, 'S', 'chili-aux-haricots-rouges'); T.S.shop = [{ id: 'a', n: 'Riz', g: 200 }, { id: 'b', n: 'Banane', ok: true }]; h = T.VIEWS.food(); expect([/Au menu\s:\s*Chili aux haricots rouges/.test(h), h.includes('1 article à acheter')], [true, true]);
+  const n = T.wmNext(); expect([!!n, n.day === today || n.day === day(-1)], [true, true]);
+  T.S.meals[today] = [repas311(600, 30, 'Dîner', 'Pizza margherita')]; expect(/Au menu\s:\s*Chili/.test(T.VIEWS.food()), false); expect(T.wmNext().day === today && T.wmNext().slot === 'Dîner', false);
+}));
 test('courses (v0.10.363) : envoyer le menu deux fois n\'ajoute rien, et un plat changé corrige la liste', () => menu311(plein363, () => {
   T.S.mealSets = [garde363('s1', 'Dîner', [['Blanc de poulet cuit', 212, 45, 150], ['Tarte de mamie', 300, 5, 0]])]; T.S.menu = T.wmPlace(T.wmMake(today, 'a'), day(-3), 'S', 'set:s1'); T.S.shop = []; appui311('wm-shop'); const un = JSON.stringify(T.S.shop.map((x) => [x.n, x.g, x.c])); expect(un.includes('Tarte de mamie'), true); appui311('wm-shop'); expect(JSON.stringify(T.S.shop.map((x) => [x.n, x.g, x.c])), un);
   for (const [d, x] of Object.entries(T.S.menu.d)) for (const c of Object.keys(x)) if (x[c][0] === 'set:s1') appui311('wm-none', { d, s: c });

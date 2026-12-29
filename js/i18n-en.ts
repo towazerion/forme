@@ -1660,6 +1660,15 @@ export default {
   'Ton coach de salle': 'Your gym coach',
   '{n} semaines d\'affilée': '{n} weeks in a row',
   'exercices': 'exercises',
+  // menu et courses en avant (v0.10.364)
+  'Mon menu': 'My menu',
+  'Ta semaine de repas': 'Your week of meals',
+  'Choisis tes plats': 'Pick your dishes',
+  '{n} articles à acheter': '{n} items to buy',
+  '{n} article à acheter': '{n} item to buy',
+  'Prépare celles de ton menu': 'Get your menu\'s groceries',
+  'Ta liste, par rayon': 'Your list, by aisle',
+  'Recettes et favoris': 'Recipes and favourites',
   // journée légère (v0.10.363)
   'Journée légère : ajoute une collation ou un plat plus copieux.': 'Light day: add a snack or a heartier dish.',
   // menu avec ses plats, courses par rayon (v0.10.363)
