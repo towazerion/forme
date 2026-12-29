@@ -100,6 +100,8 @@ export const ACTIONS_QTY: Record<string, (el: any) => any> = {
   'nu-q': (el) => { const m = find(el); if (!m) return; const q = stepQty(m, +el.dataset.d); if (!(q > 0)) return drop(m); buzz(8); changed(setQty(onDay(), m.id, q)); },
   'q-size': (el) => { const m = find(el), q = +el.dataset.q; if (!m || !(q > 0)) return; buzz(10); changed(setQty(onDay(), m.id, q, pieceOf(m.name) !== m.g && m.g > 0)); },
   'q-del': (el) => { const m = find(el); if (m) drop(m); },
+  /** L'aliment est réglé : la boîte se ferme, on choisit le suivant. Un deuxième appui trop rapide ne tombe pas sur « Terminer », apparu au même endroit. */
+  'q-ok': () => { const T = UI.tray; if (!T?.sel) return; buzz(10); pickFood(T.sel); const s = $('#sheet'); if (s?.dataset) s.dataset.swap = String(Date.now()); },
   'q-pick': (el) => { buzz(6); pickFood(el.dataset.id); },
   /** Dans la feuille d'un repas : la ligne touchée s'ouvre sur place. */
   'q-line': (el) => { const m = find(el); if (!m) return; buzz(6); UI.qOpen = UI.qOpen === m.id ? '' : m.id; focusBack(() => openSlot(slotOf(m), onDay())); },

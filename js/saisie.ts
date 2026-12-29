@@ -109,10 +109,10 @@ function drawBack() {
 export const refreshBack = () => { if (open) drawBack(); };
 
 /** Entrée au dernier champ enregistre, pour ces boutons seulement : ce qui reste sur le téléphone et se corrige. Publier, inviter, créer un club, ajouter une séance passée : le bouton, exprès. */
-export const ENTER_SAVES = ['portion-ok', 'meal-custom', 'rc-save', 'measure-save', 'pf-save', 'lg-save', 'cx-save', 'act-ok', 'goal-set'];
+export const ENTER_SAVES = ['portion-ok', 'q-ok', 'meal-custom', 'rc-save', 'measure-save', 'pf-save', 'lg-save', 'cx-save', 'act-ok', 'goal-set'];
 /** Entrée : le champ suivant, sinon le bouton qui enregistre, sinon le clavier se ferme. */
 export const nextField = <T>(list: T[], from: T): T | null => { const i = list.indexOf(from); return i < 0 ? null : list[i + 1] || null; };
-const goBtn = (body: Element) => [...body.querySelectorAll<HTMLButtonElement>('button.primary')].filter((b) => !b.disabled && ENTER_SAVES.includes(b.dataset.action) && b.getClientRects().length > 0).at(-1) || null;
+const goBtn = (body: Element) => [...body.querySelectorAll<HTMLButtonElement>('button.primary, button.q-ok')].filter((b) => !b.disabled && ENTER_SAVES.includes(b.dataset.action) && b.getClientRects().length > 0).at(-1) || null;
 export function enterNext(f: HTMLInputElement) {
   const body = f.closest('#sheet-body'); if (!body || f.matches(NOT_KEPT)) return false;   // un interrupteur, une date : Entrée garde son rôle
   const nx = nextField(fieldsOf(body), f); if (nx) { nx.focus(); if (nx.tagName === 'INPUT') nx.select?.(); } else { const b = goBtn(body); if (b) b.click(); else f.blur(); }

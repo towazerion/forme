@@ -38,8 +38,8 @@ export function trayAdd(list, day = '', name = '') {
 const trayMeals = () => { const T = UI.tray; return T ? mealsOf(T.day).filter((m) => T.ids.includes(m.id)) : []; };
 /** Le dernier ajout encore là (un repas a pu être supprimé ailleurs). */
 const lastAdd = () => { const T = UI.tray, L = new Set(trayMeals().map((m) => m.id)); return [...(T?.adds || [])].reverse().find((a) => a.ids.some((i) => L.has(i))); };
-/** v0.10.352 · Boîte de quantité ouverte : l'assiette peut être hors de vue, le bouton dit le total du repas. */
-const okBtn = (tot: boolean) => `<button class="primary" data-action="tray-ok">${tr('C\'est bon')}${tot ? `<span class="q-tot"> · <span id="q-tot">${nf(hereK())} kcal</span></span>` : ''}</button>`;
+/** v0.10.356 · En composant, la boîte ouverte se valide (l'aliment, puis au suivant) ; boîte fermée, le bouton termine le repas. Un seul des deux à la fois, jamais le même mot. */
+const okBtn = (dock: boolean) => (dock && UI.tray?.way !== 'meal' ? `<button class="q-ok with-ic" data-action="q-ok">${ic('check')}${tr('Valider cet aliment')}</button>` : `<button class="primary" data-action="tray-ok">${tr('Terminer')}<span class="q-tot"> · <span id="q-tot">${nf(hereK())} kcal</span></span></button>`);
 export function trayHTML() {
   const L = trayMeals(), last = lastAdd(), dock = dockHTML(); if (!L.length || !last) return dock || hereAny() ? `${dock}${okBtn(!!dock)}` : ''; const left = kcalGoalOf(UI.tray.day) - kcalOf(UI.tray.day);
   return `${dock}<span class="grow"><b>${tr(pl(L.length) ? '{n} aliments' : '{n} aliment', { n: L.length })} · ${nf(L.reduce((n, m) => n + m.kcal, 0))} kcal</b><small>${left > 0 ? tr('Il te restera {n} kcal', { n: nf(left) }) : tr('Ta journée : {n} kcal', { n: nf(kcalOf(UI.tray.day)) })}</small></span>${dock ? '' : `<button class="icon" data-action="tray-undo" aria-label="${tr('Retirer {x}', { x: esc(last.name) })}">${ic('undo')}</button>`}${okBtn(!!dock)}`;

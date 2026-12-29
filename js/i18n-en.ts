@@ -1660,6 +1660,8 @@ export default {
   'Ton coach de salle': 'Your gym coach',
   '{n} semaines d\'affilée': '{n} weeks in a row',
   'exercices': 'exercises',
+  // Composer (v0.10.356)
+  'Valider cet aliment': 'Confirm this food',
   // Choix (v0.10.353)
   'Tes repas et plats': 'Your meals and dishes',
   // Nouveautés (v0.10.352)
@@ -1711,7 +1713,6 @@ export default {
   'Noix et sucré': 'Nuts and sweets',
   'Boissons': 'Drinks',
   'Plats': 'Dishes',
-  'C\'est bon': 'Done',
   'Pesé cuit': 'Weighed cooked',
   'Pesé cru': 'Weighed raw',
   'cru': 'raw',
