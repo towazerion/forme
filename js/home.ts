@@ -178,7 +178,7 @@ VIEWS.home = () => {
   const weightRow = noAim ? '' : W.now == null ? `<button class="hd-kg wc-main none" data-action="weigh"><span class="grow"><b>${tr('Pas encore de pesée')}</b><small>${tr('Touche pour noter la première')}</small></span>${ic('chevR', 'chev')}</button>`   // v0.10.301 : jamais pesé = une phrase et la pesée au bout du doigt
     : `<button class="hd-kg wc-main" data-action="goto" data-tab="progress" data-p="body"><span class="hd-kt"><span><b>${bwN(W.now)} ${BU()}</b>${toGo && round1(gained) && !hush ? `<i class="${gained * toGo > 0 ? 'up' : ''}">${plus(gained)}</i>` : ''}<small>${tr(S.weights.length > 1 && avg7(today) != null ? 'Poids · moyenne 7 jours' : 'Poids')}</small></span>
       <span class="hd-aim"><b class="${wt.tone}">${wt.text || (toGo || !W.start ? '' : tr('{a} depuis le départ', { a: plus(gained) }))}</b>${W.final && !hush ? `<small>${tr('Objectif')} ${bwN(W.final.kg)} ${BU()}</small>` : ''}</span></span>${toGo && !hush ? kgSteps(gained, toGo) : ''}</button>`;
-  const dayCard = `<div class="card today-card ${st.todayOn ? 'lit' : ''}">${tasks}${weightRow}${weekRow}</div>`;
+  const dayCard = `<div class="card today-card ${st.todayOn ? 'lit' : ''}">${tasks}${weekRow}${weightRow}</div>`;
   const adv: any = noAim || W.now == null ? null : nutritionAdvice(), advRow = !adv || adv.ask || adv.lock ? '' : adv.goal === 'reached' ? lineBtn('trophy', tr('Bravo ! Et maintenant ?'), 'data-action="goto" data-tab="food"') : lineBtn('bulb', tr('Un conseil nutrition t\'attend'), 'data-action="goto" data-tab="food"');
   // le cycle : sa carte les jours où il compte, une ligne les jours calmes
   const calmCy = cycleOn() && !mamaOn() && !cycleLead(), cyRow = calmCy ? cycleStrip() : '';
