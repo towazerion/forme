@@ -2,6 +2,7 @@
 
 La plus récente en haut. Le fonctionnement de l'app est décrit dans le [README](README.md).
 
+- **La gourde et le ballon en 3D reviennent (v0.10.355)** : Nutrition : l'eau et le sport retrouvent leurs objets 3D, la gourde et le ballon.
 - **Les icônes d'eau et de sport reviennent (v0.10.354)** : Nutrition : les icônes d'eau et de sport s'affichent sur tous les écrans ; les calories d'un sport ne passent plus sous le bouton +.
 - **Le choix d'un repas, plus lisible (v0.10.353)** : Repas : « Refaire » devient une ligne discrète sous « Ajouter un repas » et « Composer ».
 - **Ajouter ou composer, quantité sur place, supprimer un repas (v0.10.352)** : Repas : un « + » propose d'ajouter un repas tout prêt ou de composer ; la quantité se règle dès l'ajout ; un repas se supprime ou se déplace d'un geste, avec Annuler ; les calories passent devant les protéines.

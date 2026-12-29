@@ -583,7 +583,7 @@ test('Nutrition (v0.9.81) : « Ajouter un repas » seul en gros bouton, le sport
   if (html.indexOf('food-add') > html.indexOf('nu-meals') || html.indexOf('act-add') < html.indexOf('nu-meals') || (html.match(/class="primary/g) || []).length !== 1) throw new Error('ordre bouton / repas / sport');
   T.S.activities = { [today]: [{ id: 'a1', sport: 'foot', name: 'Football <i>', min: 60, int: 'mid', kcal: 540 }] };
   html = T.VIEWS.food();
-  if (!html.includes('+540<span class="nu-u"> kcal</span>') || (html.match(/class="nu-ci/g) || []).length !== 2 || !html.includes('data-action="act-edit"') || !html.includes('Football &lt;i&gt;')) throw new Error('avec sport');
+  if (!html.includes('+540<span class="nu-u"> kcal</span>') || !html.includes('data-o3="ballon"') || !html.includes('data-o3="gourde"') || !html.includes('data-action="act-edit"') || !html.includes('Football &lt;i&gt;')) throw new Error('avec sport');
   T.S.activities = {};
 });
 test('Nutrition (v0.9.82) : la part des séances suit le programme en place et le nombre de séances par semaine', () => {

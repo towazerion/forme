@@ -14,6 +14,7 @@ import { mamaKcal } from './mama.ts';
 import { dayCopyBtn, fmtActMin, goalCardHTML } from './nutrition.ts';
 import { GOALS } from './plan.ts';
 import { render } from './render.ts';
+import { obj3 } from './objets.ts';
 import { buzz, closeSheet, ic, showSheet } from './ui.ts';
 /* Stedy · foodday.ts (v0.10.349) : l'écran Nutrition et ses feuilles.
    En haut, ce qu'il reste à manger, le prochain repas en image et un seul gros bouton, déjà réglé sur ce repas. Puis les quatre moments, l'eau et le sport,
@@ -75,7 +76,7 @@ function mealsCard(day: string) {
 /* ---------- Eau et sport ---------- */
 export function extrasCard(day: string) {
   const acts = actsOf(day), k = actKcalOf(day), water = waterRow(day);
-  return `<div class="card nu-extras${water ? '' : ' one'}">${water}<button class="nu-cell nu-sport" data-action="act-add" aria-label="${tr('Ajouter une activité sportive en plus du programme')}"><i class="nu-ci g">${ic('activity')}</i><span class="nu-t"><b>${tr('Sport')}</b>${k ? `<small>+${k}<span class="nu-u"> kcal</span></small>` : ''}</span><span class="nu-plus g">${ic('plus')}</span></button>
+  return `<div class="card nu-extras${water ? '' : ' one'}">${water}<button class="nu-cell nu-sport" data-action="act-add" aria-label="${tr('Ajouter une activité sportive en plus du programme')}">${obj3('ballon')}<span class="nu-t"><b>${tr('Sport')}</b>${k ? `<small>+${k}<span class="nu-u"> kcal</span></small>` : ''}</span><span class="nu-plus g">${ic('plus')}</span></button>
     ${acts.length ? `<div class="nu-acts">${acts.map((a) => `<button class="act-row" data-action="act-edit" data-id="${a.id}" aria-label="${esc(tr(a.name))}, ${a.kcal} kcal${tr(' :')} ${tr('modifier ou supprimer')}"><span class="grow"><b>${esc(tr(a.name))}</b><br><span class="small muted">${fmtActMin(a.min)}${a.km > 0 ? ` · ${distT(a.km)}` : ''} · ${a.out ? tr('sortie libre') : a.circ ? tr('circuit guidé') : a.own ? tr('chiffre de la montre') : tr(INTENSITY[a.int]?.name || 'Normal').toLowerCase()}</span></span><span class="act-kcal">+${a.kcal}<small>kcal</small></span></button>`).join('')}</div>` : ''}</div>`;
 }
 

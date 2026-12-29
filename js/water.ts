@@ -3,6 +3,7 @@ import { $, DU, S, dec, dk, fday, save } from './core.ts';
 import { postInfo, pregInfo } from './mama.ts';
 import { profileOf } from './plan.ts';
 import { render } from './render.ts';
+import { obj3 } from './objets.ts';
 import { buzz, ic, showSheet, toast, srSay } from './ui.ts';
 /* Stedy · water.ts (v0.10.210) : l'eau bue, un appui par verre.
    Repère par défaut : apports adéquats de l'EFSA (2010) pour un adulte en bonne santé, 2,5 L d'eau par jour pour un homme et
@@ -36,7 +37,7 @@ export function waterAdd(ml: number, k = fday()) {
 export function waterRow(day: string) {
   if (!waterOn()) return '';
   const v = waterOf(day), g = waterGoal(), done = v >= g;
-  return `<div class="nu-cell water ${done ? 'done' : ''}"><button class="nu-open" data-action="water-open" aria-label="${tr('Eau : {a} sur {b}. Modifier', { a: waterTxt(v), b: waterTxt(g) })}"><i class="nu-ci">${ic('drop')}</i><span class="nu-t"><b>${waterTxt(v)}</b><small>${tr('sur {x}', { x: waterTxt(g) })}</small></span></button><button class="nu-plus b" data-action="water-add" aria-label="${tr('Ajouter {x} d\'eau', { x: waterTxt(waterGlass()) })}">${ic('plus')}</button><span class="bar thin"><i style="width:${Math.min(100, (v / g) * 100)}%"></i></span></div>`;
+  return `<div class="nu-cell water ${done ? 'done' : ''}"><button class="nu-open" data-action="water-open" aria-label="${tr('Eau : {a} sur {b}. Modifier', { a: waterTxt(v), b: waterTxt(g) })}">${obj3('gourde')}<span class="nu-t"><b>${waterTxt(v)}</b><small>${tr('sur {x}', { x: waterTxt(g) })}</small></span></button><button class="nu-plus b" data-action="water-add" aria-label="${tr('Ajouter {x} d\'eau', { x: waterTxt(waterGlass()) })}">${ic('plus')}</button><span class="bar thin"><i style="width:${Math.min(100, (v / g) * 100)}%"></i></span></div>`;
 }
 export function openWater(more = false) {
   const oz = DU() === 'mi', day = fday(), v = waterOf(day), g = waterGoal(), sizes = oz ? [8, 12, 16, 20].map((x) => Math.round(x * OZ)) : [150, 250, 330, 500, 750], gl = waterGlass(), step = oz ? Math.round(4 * OZ) : 100;
