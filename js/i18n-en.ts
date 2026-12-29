@@ -7803,8 +7803,6 @@ export default {
   'Voir la photo': 'See the photo',
   'Photo de la séance de {x}, toucher pour l\'agrandir': '{x}\'s workout photo, tap to enlarge',
   'Photo de la séance de {x}': '{x}\'s workout photo',
-  'Voir le détail de « {x} »': 'See details of “{x}”',
-  'la séance': 'the workout',
   'Avec {x}': 'With {x}',
   'Partager sur ma photo': 'Share on my photo',
   'Dans le fil de tes amis': 'In your friends\' feed',

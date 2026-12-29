@@ -1,6 +1,6 @@
 import { pl, tr } from './i18n.ts';
 import { AV_COLORS, avatar, feedByDay, minPerKm } from './amis.ts';
-import { CLOUD, CloudError, cloudBlock, cloudCache, cloudCheer, cloudGet, cloudMsg, cloudPut, cloudRpc, cloudState, cloudUser } from './cloud.ts';
+import { CLOUD, CloudError, cloudBlock, noteBlock, cloudCache, cloudCheer, cloudGet, cloudMsg, cloudPut, cloudRpc, cloudState, cloudUser } from './cloud.ts';
 import { $, distT, DU, esc, S, save, UI } from './core.ts';
 import { agoTxt, busy, onlineSync } from './friends.ts';
 import { friendLv, lvLabel } from './level.ts';
@@ -322,7 +322,7 @@ export const ACTIONS_PUBLIC = {
   'pub-block': async (el) => {
     if (!confirm(tr('Bloquer {x} ? Vous ne vous verrez plus : plus d\'abonnement ni de commentaire entre vous.', { x: el.dataset.n }))) return;
     try {
-      await cloudBlock(el.dataset.id);
+      await cloudBlock(el.dataset.id); noteBlock(el.dataset.id);
       for (const m of ['follow', 'discover']) if (PUB[m]) PUB[m].rows = PUB[m].rows.filter((r) => r.user_id !== el.dataset.id);
       if (PUB.people) PUB.people = PUB.people.filter((p) => p.id !== el.dataset.id);
       closeSheet(); toast(tr('Bloqué')); await onlineSync(true); render();

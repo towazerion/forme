@@ -3284,8 +3284,11 @@ test('Social (v0.9.83) : détail d\'une séance et fil rangé par jour', () => {
 test('fil en images (v0.10.365) : l\'exercice du record, sinon le premier connu ; cardio et muscles sinon ; rien d\'inventé', () => {
   const s = (d, kind = 'session') => ({ kind, data: d });
   expect([T.postEx({ ex: ['Squat barre', 'Chest press'], rn: ['Chest press'] }), T.postEx({ ex: ['Mon exo à moi', 'Chest press'] }), T.postEx({ ex: ['Mon exo à moi'] }), T.postEx({})], ['Chest press', 'Chest press', '', '']);
-  expect([/data-o3="velo"/.test(T.postArt(s({ n: 'Vélo' }, 'cardio')).html), /data-o3="course"/.test(T.postArt(s({ n: '<b>' }, 'cardio')).html), /am-fig/.test(T.postArt(s({ g: ['Dos (tirage vertical)'] })).html), T.postArt(s({ n: 'Séance sur mesure', min: 40 })).html], [true, true, true, ''], 'séance dont les exercices sont tus : aucune image');
-  const c = lifeCache(), h = T.postCard(c.feed[1], c, 'u1'), m = T.postCard(c.feed[0], c, 'u1'); expect([h.includes('data-action="post-do"'), m.includes('data-action="post-do"'), h.includes('am-last')], [true, false, true], '« La faire » chez les autres seulement'); cloudReset();
+  expect([/data-o3="velo"/.test(T.postArt(s({ n: 'Vélo' }, 'cardio')).html), /data-o3="course"/.test(T.postArt(s({ n: '<b>' }, 'cardio')).html), /am-fig/.test(T.postArt(s({ g: ['Dos (tirage vertical)'] })).html), /data-o3="halteres"/.test(T.postArt(s({ n: 'Séance sur mesure', min: 40 })).html)], [true, true, true, true], 'exercices tus : une image neutre, sans dire lesquels');
+  const c = lifeCache(), h = T.postCard(c.feed[1], c, 'u1'), m = T.postCard(c.feed[0], c, 'u1'); expect([h.includes('data-action="post-do"'), m.includes('data-action="post-do"'), h.includes('am-last')], [true, false, true], '« La faire » chez les autres seulement');
+  const keep = T.S.care; T.S.care = { zones: [], sick: { s: T.dk(), k: 'heavy' }, after: 0 }; try { expect(T.postCard(c.feed[1], c, 'u1').includes('data-action="post-do"'), false, 'malade : la carte ne propose pas de séance'); } finally { T.S.care = keep; }
+  const n0 = T.commentsOf(8).length, who = T.commentsOf(8)[0].user_id; T.noteBlock(who); expect([n0 > 0, T.commentsOf(8).some((x) => x.user_id === who)], [true, false], 'personne bloquée : son mot ne se lit plus');
+  const w = { id: 77, user_id: 'u2', kind: 'challenge', created_at: new Date().toISOString(), data: { n: 'Défi', w: 1 } }; expect(T.postCard(w, { ...c, comments: [{ id: 9, event_id: 77, user_id: 'u2', to_user: 'u2', body: 'Yes', created_at: w.created_at }] }, 'u1').includes('am-last'), false, 'défi réussi : le mot une seule fois'); cloudReset();
 });
 test('fiche ami : régularité, trophées connus, duel et séance à deux', () => {
   const c = lifeCache();
@@ -8764,7 +8767,7 @@ test('anglais (v0.10.278) : pas de guillemet droit, il fermait l\'attribut et le
   T.setLang('en'); try {
     const bad = Object.entries(T.DICT_EN).filter(([, v]) => String(v).replace(/<[^>]*>/g, '').includes('"')).map(([k]) => k.slice(0, 50)); expect(bad, []);
     const evil = 'style=position:fixed;inset:0;z-index:99', e = { id: 1, user_id: 'b', kind: 'session', created_at: new Date().toISOString(), data: { n: evil, min: 40, sets: 12, g: [], ex: ['Chest press'], es: [3], u: 'x', v: 'f' } }, h = T.postCard(e, { feed: [e], friends: [], cheers: [], comments: [] }, 'a');
-    expect([/aria-label="[^"]*style=position:fixed[^"]*"/.test(h), /<[^>"]*(?:"[^"]*"[^>"]*)*\sstyle=position/.test(h)], [true, false]);
+    expect([h.includes(`<span class="am-t">${evil}</span>`), /<[^>"]*(?:"[^"]*"[^>"]*)*\sstyle=position/.test(h)], [true, false]);
   } finally { T.setLang('fr'); }
 });
 test('cycle (v0.10.278) : « Sauvegarder ton cycle ? » seulement à qui l\'a suivi un jour', () => {

@@ -50,8 +50,8 @@ export function visChip(e) {
 /* ---------- Commentaires : 140 caractères, amis et clubs seulement, supprimables et signalables ---------- */
 export const CM_MAX = 140;
 export function commentsOf(id, c = cloudCache()) {
-  const hidden = new Set<any>(cloudState().cmHidden || []);
-  return (c?.comments || []).filter((x) => x.event_id === id && !hidden.has(x.id)).sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at));
+  const o = cloudState(), hidden = new Set<any>(o.cmHidden || []), out = new Set<any>(Array.isArray(o.blocked) ? o.blocked : []);   // v0.10.366 : le mot d'une personne que j'ai bloquée ne se lit nulle part
+  return (c?.comments || []).filter((x) => x.event_id === id && !hidden.has(x.id) && !out.has(x.user_id)).sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at));
 }
 export function commentsHTML(e, c, me, full = false) {   // full : le fil entier et le champ (détail d'une séance)
   const list = commentsOf(e.id, c), open = full || UI.cmOpen === e.id, mine = e.user_id === me;
@@ -168,12 +168,12 @@ export function postEx(d): string {
   return L.find((n) => r.includes(n)) || L[0] || '';
 }
 const CARDIO_OBJ: [RegExp, string][] = [[/v[ée]lo|spinning|bik/i, 'velo'], [/corde/i, 'corde'], [/foot|basket|tennis|volley|hand|rugby|padel|ballon/i, 'ballon']];
-/** L'image d'une séance : le mannequin, l'objet du cardio, sinon les muscles. '' : rien à montrer. */
+/** L'image d'une séance : le mannequin, l'objet du cardio, sinon les muscles, sinon des haltères : une séance dont les exercices sont tus ne se remarque pas. */
 export function postArt(e): { html: string; hex: string } {
   const d = e.data || {}, n = e.kind === 'cardio' ? '' : postEx(d), g = groupsOf(d);
   if (e.kind === 'cardio') return { html: obj3((CARDIO_OBJ.find(([r]) => r.test(String(d.n || ''))) || [0, 'course'])[1] as string), hex: HUE.calves[0] };
   if (n) return { html: thumb3d(n, 'xl'), hex: musHex(n) };
-  return g.length && workedFigure(g) ? { html: workedFigure(g), hex: HUE[MUSCLES[g.find((x) => MUSCLES[x])!]?.c]?.[0] || HUE.quads[0] } : { html: '', hex: '' };
+  return g.length && workedFigure(g) ? { html: workedFigure(g), hex: HUE[MUSCLES[g.find((x) => MUSCLES[x])!]?.c]?.[0] || HUE.quads[0] } : { html: obj3('halteres'), hex: HUE.quads[0] };
 }
 
 /* ---------- Moments publiés (au choix, Réglages › Compte) : promotion de rang, série de semaines ---------- */
@@ -242,10 +242,12 @@ function openBravos(id) {
   $('#sheet-title').textContent = tr(pl(n) ? '{n} bravos' : '{n} bravo', { n });
   $('#sheet-body').innerHTML = bravoListHTML(f.e, f.c, me); showSheet();
 }
+/** v0.10.366 · « La faire » : la séance d'un autre, jamais proposée à quelqu'un de malade, en pause ou enceinte ; elle reste dans le détail. */
+const canRedo = (e, me) => e.kind === 'session' && e.user_id !== me && exOf(e.data).length > 0 && !calm();
 /** Pied d'une séance : Bravo, qui l'a dit, commentaires. */
 export function reactBar(e, c, me) {
   const cheers = cheersOf(e.id, c), n = cmCount(e.id, c), txt = !cheers.length && (UI.allBravo || Date.now() - Date.parse(e.created_at) > 864e5) ? '' : bravoTxt(cheers, c, me, e.user_id);   // « Félicite Julie en premier » : le jour même, pas six jours après, ni sous un « Bravo à tous »
-  const last = UI.cmOpen === e.id || UI.justCheer === e.id ? null : commentsOf(e.id, c).pop(), go = e.kind === 'session' && e.user_id !== me && exOf(e.data).length > 0;   // v0.10.365 : les boutons sous l'image, puis qui a dit bravo, puis le dernier mot
+  const last = UI.cmOpen === e.id || UI.justCheer === e.id || e.kind === 'challenge' ? null : commentsOf(e.id, c).filter((x) => x.user_id === me || x.user_id === e.user_id || known(x.user_id, c)).pop(), go = canRedo(e, me);   // v0.10.365 : les boutons sous l'image, puis qui a dit bravo, puis le dernier mot
   return `<div class="am-foot">${bravoBtn(e, cheers, me, false, c)}
     <button class="am-cm${UI.cmOpen === e.id ? ' on' : ''}${go ? ' ico' : ''}" data-action="cm-open" data-id="${e.id}" aria-label="${n ? tr(pl(n) ? '{n} commentaires, commenter' : '{n} commentaire, commenter', { n }) : tr('Commenter')}">${ic('chat')}<span>${n ? tr(pl(n) ? '{n} commentaires' : '{n} commentaire', { n }) : tr('Commenter')}</span>${go && n ? `<b aria-hidden="true">${n}</b>` : ''}</button>${go ? `<button class="am-do" data-action="post-do" data-id="${e.id}">${ic('play')}${tr('La faire')}</button>` : ''}</div>${cheers.length ? bravoWho(e, cheers, c, me) : txt ? `<p class="am-said">${txt}</p>` : ''}
     ${last ? `<button class="am-last" data-action="cm-open" data-id="${e.id}"><b>${esc(last.user_id === me ? tr('Toi') : nameOf(last.user_id, c))}</b> ${esc(sayShown(last.body, last.user_id === e.user_id))}</button>` : ''}`;
@@ -383,7 +385,7 @@ export function friendExtrasHTML(f, c = cloudCache()) {
   const say = (e) => { const v = feedNums(e.data); return `${dayOf(e.created_at)} · ${v.min} min${e.kind === 'session' ? !v.sets ? '' : ` · ${tr(pl(v.sets) ? '{n} séries' : '{n} série', { n: v.sets })}` : v.km ? ` · ${distT(v.km)}` : ''}`; };
   const e0 = last[0], A = e0 ? postArt(e0) : null;
   const big = e0 ? `<div class="card am-post fr-top"><button class="am-open${A!.html ? ' vis' : ''}"${A!.html ? ` style="--c:${A!.hex}"` : ''} data-action="post-open" data-id="${e0.id}">${A!.html ? `<span class="am-art">${A!.html}</span>` : ''}<span class="am-cap"><span class="am-t">${name(e0)}</span><small class="am-st">${say(e0)}</small></span></button>
-    ${e0.kind === 'session' && exOf(e0.data).length ? `<button class="tinted block with-ic" data-action="post-do" data-id="${e0.id}">${ic('play')}${tr('La faire')}</button>` : ''}</div>` : '';
+    ${canRedo(e0, cloudUser()?.id) ? `<button class="tinted block with-ic" data-action="post-do" data-id="${e0.id}">${ic('play')}${tr('La faire')}</button>` : ''}</div>` : '';
   const recent = last.length ? `<div class="section-label">${tr('Sa dernière séance')}</div>${big}${last.length > 1 ? `<div class="card fr-last">${last.slice(1).map((e) => `<button data-action="post-open" data-id="${e.id}"><span class="grow"><b>${name(e)}</b><small>${say(e)}</small></span>${feedNums(e.data).rec ? `<span class="pd-rec">${tr('Record')}</span>` : ''}${ic('chevR', 'chev')}</button>`).join('')}</div>` : ''}` : '';
   // v0.9.87 · médailles des défis (les 12 dernières, envoyées dans le résumé)
   const md = (Array.isArray(s.md) ? s.md : []).filter((m) => m && typeof m === 'object').slice(-12).reverse();
@@ -396,7 +398,7 @@ export function friendExtrasHTML(f, c = cloudCache()) {
 export function friendNums(f) {
   const s = f.sum; if (!s) return '';
   const n = (x) => Math.max(0, Math.round(+x || 0)), t = (x, one, many) => `<span><b>${n(x)}</b><small>${tr(pl(n(x)) ? many : one)}</small></span>`;
-  return `<div class="fr-nums">${t(s.m28, 'séance en 28 j', 'séances en 28 j')}${t(s.ws, 'semaine d\'affilée', 'semaines d\'affilée')}${t(s.rec, 'record', 'records')}</div>`;
+  return `<div class="fr-nums">${t(s.m28, 'séance en 28 j', 'séances en 28 j')}${n(s.ws) > 1 ? t(s.ws, 'semaine d\'affilée', 'semaines d\'affilée') : ''}${t(s.rec, 'record', 'records')}</div>`;
 }
 /** Ligne sous le nom : niveau et dernière séance. */
 export function friendLine(f) {

@@ -136,8 +136,8 @@ export function postCard(e, c, me, opts: any = {}) {
       ? `<button class="am-photo thumb nothumb ready" data-action="pub-photo" data-full="${esc(feedPhotoPath(e.user_id, d.u))}">${ic('camera')}${tr('Voir la photo')}</button>`
       : `<button class="am-photo thumb" data-action="pub-photo" data-ph="${esc(feedThumbPath(e.user_id, d.u))}" data-full="${esc(feedPhotoPath(e.user_id, d.u))}" aria-label="${tr('Photo de la séance de {x}, toucher pour l\'agrandir', { x: esc(who) })}"></button>`)
       : d.ph ? `<div class="am-photo" data-ph="${esc(feedPhotoPath(e.user_id, d.u))}" role="img" aria-label="${tr('Photo de la séance de {x}', { x: esc(mine ? tr('toi') : who) })}"></div>` : ''}
-    <button class="am-open${art.html ? ' vis' : ''}"${art.html ? ` style="--c:${art.hex}"` : ''} data-action="post-open" data-id="${e.id}" aria-label="${tr('Voir le détail de « {x} »', { x: esc(tr(cleanStr(d.n, 40)) || tr('la séance')) })}">
-      ${art.html ? `<span class="am-art">${art.html}</span>` : ''}${rec}
+    <button class="am-open${art.html ? ' vis' : ''}"${art.html ? ` style="--c:${art.hex}"` : ''} data-action="post-open" data-id="${e.id}">
+      ${art.html ? `<span class="am-art" aria-hidden="true">${art.html}</span>` : ''}${rec}
       <span class="am-cap"><span class="am-t">${esc(tr(cleanStr(d.n, 40)) || (cardio ? 'Cardio' : tr('Séance')))}</span>
       <small class="am-st">${stats.map((x) => esc(String(x))).join(' · ')}</small>
       ${groups.length ? `<small class="am-mus">${esc([...new Set<any>(groups.map(shortGroup))].map((g) => tr(g)).join(' · '))}</small>` : ''}</span></button>
@@ -379,9 +379,9 @@ export function amisFeedHTML() {
   const src = feedSrc(c), F = feedList(c, me, src), seen = UI.feedMark.seen, fresh = F.list.filter((e) => dk(new Date(e.created_at)) >= addDays(dk(), -1) || (seen > 0 && e.user_id !== me && Date.parse(e.created_at) > seen)).length, shown = F.list.slice(0, UI.feedAll ? 40 : Math.min(8, Math.max(3, fresh)));   // v0.10.269 : aujourd'hui, hier et ce que je n'ai pas encore vu, trois cartes au moins (le fil faisait quatre écrans)
   const empty = src === 'clubs' ? tr('Pas encore de séance dans tes clubs.') : tr('Rien pour l\'instant. La prochaine séance de chacun apparaîtra ici.');
   // v0.10.264 : les demandes d'amis sont en tête d'« À toi de jouer »
-  // v0.10.365 : les séances d'abord. « À toi de jouer » reste en tête si quelqu'un attend une réponse, sinon il vient après deux séances
-  const am = friendsOnly(c).length, mv = movesCard(c, me, am && src !== 'discover' ? shown.find((e) => e.user_id !== me)?.id : 0), low = am && src !== 'discover' && shown.length > 0 && !movesWait();
-  return `${am ? `${weekRings(c, me)}${low ? '' : mv}` : `${mv}${weekRings(c, me)}`}
+  // v0.10.365 : les séances d'abord. « À toi de jouer » reste en tête si quelqu'un attend une réponse, sinon il vient après deux séances. Les anneaux d'abord : ils disent si le bandeau de la série à deux est déjà là
+  const am = friendsOnly(c).length, rings = am ? weekRings(c, me) : '', mv = movesCard(c, me, am && src !== 'discover' ? shown.find((e) => e.user_id !== me)?.id : 0), low = am && src !== 'discover' && shown.length > 0 && !movesWait();
+  return `${am ? `${rings}${low ? '' : mv}` : `${mv}${weekRings(c, me)}`}
     ${feedChips(c)}
     ${src === 'discover' ? pubFeedHTML(c, me) : F.list.length || friendsOnly(c).length || src === 'clubs' ? `${shown.length ? feedByDay(shown, F.c, me, F.opts, low ? mv : '') : `<div class="card"><p class="small muted center">${empty}</p></div>`}
       ${F.list.length > shown.length || UI.feedAll ? `<button class="plain block soc-more" data-action="more" data-k="feedAll">${UI.feedAll ? tr('Moins') : tr('Voir plus')}</button>` : ''}` : `<p class="small muted center am-none">${tr('Tes séances et celles de tes amis s\'afficheront ici.')}</p>`}`;

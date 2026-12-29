@@ -6,7 +6,7 @@ import { actCounts } from './rank.ts';
 import { inSess, dropSession } from './pace.ts';
 import { LANGS, getLang, pl, tr } from './i18n.ts';
 import { AV_COLORS, amisFeedHTML, avatar, dropSessionPhoto, loadFeedPhotos, weeksOf } from './amis.ts';
-import { cleanEmail, CLOUD, cloudAddFriend, cloudAnswerFriend, cloudBlock, cloudBoot, cloudCache, cloudCheer, cloudDeleteAccount, cloudGoogle, cloudInvitePreview, cloudJoinChallenge, cloudMsg, cloudNonce, cloudNudge, cloudOn, cloudPostSession, cloudPushScores, cloudPushSummary, cloudPut, cloudQueue, cloudRefresh, cloudRemoveFriend, cloudReport, cloudRpc, cloudSendCode, cloudSignOut, cloudState, cloudUnpost, cloudUser, cloudVerify, foreignData, validEmail, lateOnline, cloudLate } from './cloud.ts';
+import { cleanEmail, CLOUD, cloudAddFriend, cloudAnswerFriend, cloudBlock, noteBlock, cloudBoot, cloudCache, cloudCheer, cloudDeleteAccount, cloudGoogle, cloudInvitePreview, cloudJoinChallenge, cloudMsg, cloudNonce, cloudNudge, cloudOn, cloudPostSession, cloudPushScores, cloudPushSummary, cloudPut, cloudQueue, cloudRefresh, cloudRemoveFriend, cloudReport, cloudRpc, cloudSendCode, cloudSignOut, cloudState, cloudUnpost, cloudUser, cloudVerify, foreignData, validEmail, lateOnline, cloudLate } from './cloud.ts';
 import { confirmClubJoin } from './clubs.ts';
 import { $, S, UI, addDays, daysBetween, defaults, dk, esc, exName, fmtDate, forgetLocal, fromKey, round1, save, setS, weekStart, pct } from './core.ts';
 import { cyc } from './cycle.ts';
@@ -743,7 +743,7 @@ export const ACTIONS_FRIENDS = {
   'fr-block': async (el) => {
     const f = cloudCache()?.friends.find((x) => x.id === el.dataset.id);
     if (!f || !confirm(tr('Bloquer {x} ? Vous ne serez plus amis et aucune demande ne sera possible entre vous. Son pseudo sera signalé à l\'équipe de Stedy.', { x: f.name }))) return;
-    try { await cloudBlock(f.id); await cloudReport(f.id, null, 'bloqué depuis l\'app'); closeSheet(); toast(tr('Bloqué')); await onlineSync(true); render(); } catch (e) { toast(cloudMsg(e)); }
+    try { await cloudBlock(f.id); noteBlock(f.id); await cloudReport(f.id, null, 'bloqué depuis l\'app'); closeSheet(); toast(tr('Bloqué')); await onlineSync(true); render(); } catch (e) { toast(cloudMsg(e)); }
   },
   'fr-nudge': async (el) => {
     busy(el);

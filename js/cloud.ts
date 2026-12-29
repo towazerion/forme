@@ -436,6 +436,8 @@ export const cloudNudges = () => cloudGet('nudges', 'select=id,from_user,to_user
 export const cloudComments = () => cloudGet('comments', 'select=id,event_id,user_id,to_user,body,created_at&order=created_at.desc&limit=500');
 export const cloudNudge = (id) => cloudRpc('nudge', { p_other: id });
 export const cloudBlock = (id) => cloudRpc('block_user', { p_other: id });
+/** v0.10.366 · Retenu sur ce téléphone : les commentaires des amis communs ne filtrent pas encore une personne bloquée côté serveur. */
+export const noteBlock = (id) => { const o = cloudState(); o.blocked = [...new Set([...(Array.isArray(o.blocked) ? o.blocked : []), String(id)])]; cloudPut(o); };
 /** Défis en ligne que je peux voir : les miens, ceux où je suis, ceux lancés par mes amis. */
 export const cloudChallenges = () => cloudGet('challenges', 'select=id,owner,t,g,s,e,n,x,team,guild,created_at&order=e.desc&limit=100');
 export const cloudMembers = () => cloudGet('challenge_members', 'select=challenge_id,user_id,value,updated_at&limit=1000');
