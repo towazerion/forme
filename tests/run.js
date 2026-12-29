@@ -539,6 +539,16 @@ test('Progrès sans séance : un mot d\'accueil, pas un mur de zéros', () => {
   const full = T.activityTab();
   if (full.includes('empty-hero') || !full.includes('data-s="recap"') || !full.includes('data-s="history"') || !T.recapCard().includes('Cette semaine, depuis lundi') || !T.historyCard().includes('hist-list')) throw new Error('écran rempli inattendu');
 });
+test('Progrès (v0.10.368) : la plus belle progression, sur trois mois ; ni un raté, ni délaissé, ni malade ; les mois ne se chevauchent pas', () => {
+  const keep = JSON.stringify(T.S), r = (name, w, outcome = 'done') => ({ name, w, reps: 10, sets: 3, outcome }), s = (d, ...L) => ({ id: `g${d}`, date: T.addDays(today, -d), name: 'A', results: L });
+  try {
+    T.S.care = null; T.S.rankPauses = []; T.S.cycle = undefined; T.S.sessions = [s(80, r('Chest press', 40), r('Leg press', 50)), s(60, r('Chest press', 45), r('Leg press', 120)), s(40, r('Leg press', 100, 'fail')), s(2, r('Chest press', 50), r('Leg press', 200, 'fail'))].reverse().sort((a, b) => a.date.localeCompare(b.date));
+    expect([T.bestGain()?.n, T.bestGain()?.p, T.activityTab().includes('+25')], ['Chest press', 25, true], 'une charge ratée ne compte pas');
+    T.S.sessions = T.S.sessions.filter((x) => x.date < T.addDays(today, -45)); expect(T.bestGain(), null, 'délaissé, trop peu de séances');
+    T.S.sessions = [s(80, r('Chest press', 40)), s(60, r('Chest press', 45)), s(2, r('Chest press', 50))]; T.S.care = { zones: [], sick: { s: today, k: 'heavy' }, after: 0 }; expect([T.bestGain(), T.activityTab().includes('pg-gain')], [null, false], 'malade');
+    const L = [...T.activityGrid().matchAll(/class="ag-m">([^<]*)</g)].map((m) => m[1]); expect(L.some((x, i) => x && (L[i + 1] || L[i + 2])), false, 'deux noms de mois à trois colonnes au moins');
+  } finally { T.setS(JSON.parse(keep)); }
+});
 test('Nutrition : une ligne par repas, sans croix de suppression ; une seule carte de suivi', () => {
   T.S.meals = { [today]: [{ id: 'm1', name: 'Riz <b>', kcal: 260, p: 5, slot: 'Déjeuner' }] };
   const html = T.VIEWS.food();

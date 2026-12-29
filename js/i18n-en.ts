@@ -1659,6 +1659,9 @@ export default {
   'Ton coach de salle': 'Your gym coach',
   '{n} semaines d\'affilée': '{n} weeks in a row',
   'exercices': 'exercises',
+  // Plus belle progression (v0.10.368)
+  'Ta plus belle progression': 'Your best progress',
+  'de {a} à {b} en {t}': 'from {a} to {b} in {t}',
   // Défis en images (v0.10.367)
   'Sortir bouger': 'Get moving',
   'Voir ma séance': 'See my workout',

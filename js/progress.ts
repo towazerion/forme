@@ -18,7 +18,8 @@ import { cloudPut, cloudState, cloudUser } from './cloud.ts';
 import { sessOf, MUSCLES, bodySvg, catalogOf, muscleColor, timed, $, addDays, avg7, BU, bwN, daysBetween, dec, distT, distV, dk, DU, esc, fmtDate, fmtMin, foodStatus, fromKey, groupOf, kg, LB, LEN, lenK, lenV, muscleBadge, norm, num, progressList, round1, S, save, stagnation, targetAt, U, UI, weekStart, weightStatus, weightTxt, bwv, actsOf, glue, ld, clockT, topW, ALSO, shortGroup } from './core.ts';
 import { PHASES, cycleDay, cycleTracks, cycleUsual, cycleWater } from './cycle.ts';
 import { demoSvg } from './demo.ts';
-import { has3d, sides3d, slot3d } from './demo3d.ts';
+import { has3d, musHex, sides3d, slot3d, thumb3d } from './demo3d.ts';
+import { mamaIn } from './review.ts';
 import { howtoHTML } from './howto.ts';
 import { glassSlot } from './home.ts';
 import { levelLine } from './level.ts';
@@ -47,6 +48,33 @@ VIEWS.progress = () => {
 };
 
 /** v0.9.55 : le niveau de force vit en haut de Force (js/level.ts) ; Activité garde la régularité. */
+/** v0.10.368 · L'exercice dont la charge a le plus monté : sur trois mois, sinon depuis le début. Charges réussies seulement ; ni poids du corps, ni exercice délaissé depuis 45 jours,
+    ni quand on est malade, en pause ou enceinte, ni sur une période de grossesse. */
+export function bestGain(today = dk()): { n: string, from: number, to: number, p: number, days: number } | null {
+  if (calm(today)) return null;
+  const by = new Map<string, { n: string, L: { d: string, w: number }[] }>();
+  for (const s of S.sessions) for (const r of s.results || []) {
+    if (!(r.w > 0) || (r.outcome !== 'done' && r.outcome !== 'easy') || catalogOf(r.name)?.bw || timed(r.name)) continue;
+    const k = norm(r.name), e = by.get(k) || { n: r.name, L: [] }; e.L.push({ d: s.date, w: topW(r) }); by.set(k, e);
+  }
+  const pick = (since: string) => {
+    let best: ReturnType<typeof bestGain> = null;
+    for (const { n, L: all } of by.values()) {
+      const L = all.filter((x) => x.d >= since).sort((a, b) => a.d.localeCompare(b.d)), a = L[0], late = L.filter((x) => x.d >= addDays(today, -45));
+      if (!a || L.length < 3 || !late.length) continue;
+      const top = late.reduce((x, y) => (y.w > x.w ? y : x)), days = daysBetween(a.d, top.d), p = Math.round(((top.w - a.w) / a.w) * 100);
+      if (days >= 14 && p > 0 && p < 400 && (!best || p > best.p) && !mamaIn(a.d, today)) best = { n, from: a.w, to: top.w, p, days };
+    }
+    return best;
+  };
+  return pick(addDays(today, -91)) || pick('');
+}
+function gainHero() {
+  const g = bestGain(); if (!g) return '';
+  const m = Math.round(g.days / 30.4), w = Math.round(g.days / 7), t = m >= 2 ? tr('{n} mois', { n: m }) : tr('{n} semaines', { n: w }), pic = has3d(g.n);
+  return `<div class="card am-post pg-gain"><button class="am-open vis" style="--c:${musHex(g.n)}" data-action="ex-sheet" data-name="${esc(g.n)}"><span class="pg-t">${tr('Ta plus belle progression')}</span>
+    ${pic ? `<span class="am-art" aria-hidden="true">${thumb3d(g.n, 'xl')}</span>` : ''}<span class="pg-b"><span class="grow"><b>${esc(tr(g.n))}</b><small>${tr('de {a} à {b} en {t}', { a: ld(g.from), b: `${ld(g.to)} ${U()}`, t })}</small></span><strong>+${g.p}${tr(' %')}</strong></span></button></div>`;
+}
 export function activityTab() {
   const ws = weekStreak();
   // nouvel utilisateur : un mot d'accueil plutôt qu'un mur de zéros (les badges montrent déjà ce qui l'attend)
@@ -56,13 +84,12 @@ export function activityTab() {
     <button class="plain block" data-action="he-past">${tr('Ajouter une séance passée')}</button></div>${cardioCard()}`;
   // le calendrier d'abord : c'est la vue la plus parlante (régularité d'un coup d'œil). v0.10.341 : le mois en trois chiffres et les trois dernières séances ; bilans et historique ont leur page
   const paused = pauseOn();
-  return `<div class="card">
+  return `${gainHero()}${monthStrip()}<div class="card">
     <div class="row between" style="margin-bottom:12px"><h2>${tr('Régularité')}</h2>${ws ? `<span class="pill green with-ic">${ic('flame')}${tr('{n} sem. d\'affilée', { n: ws })}</span>` : ''}</div>
     ${activityGrid()}
     <div class="ag-legend small muted"><span><i class="l2"></i>${tr('séance')}</span><span><i class="l1"></i>${tr('autre activité')}</span></div>
     ${paused ? `<div class="ag-pause small muted"><span class="grow">${tr('Série en pause jusqu\'à ta prochaine séance, au plus tard le {d}.', { d: fmtDate(pauseCap(), { day: 'numeric', month: 'long' }) })}</span><button class="plain" data-action="rank-pause">${tr('Reprendre')}</button></div>` : ''}
   </div>
-  ${monthStrip()}
   <div class="section-label tr-h"><span>${tr('Dernières séances')}</span><button class="plain mini with-ic" data-action="sub-open" data-s="history">${tr('Tout voir')}${ic('chevR')}</button></div>
   <div class="card hist-card last">${histAll().slice(0, 3).map(histRow).join('')}</div>
   ${cardioCard()}

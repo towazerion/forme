@@ -224,7 +224,8 @@ export function activityGrid(weeks = 18) {
       days.push(`<i class="${cls}" title="${tip}"></i>`);
     }
     const first = addDays(start, w * 7);
-    const label = (w === 0 || first.slice(8) <= '07') && w < weeks - 2 ? fmtDate(first, { month: 'short' }).replace('.', '') : '';
+    const soon = w === 0 && [7, 14].some((d) => addDays(first, d).slice(8) <= '07');   // v0.10.368 : « août » écrivait sur « sept »
+    const label = ((w === 0 && !soon) || first.slice(8) <= '07') && w < weeks - 2 ? fmtDate(first, { month: 'short' }).replace('.', '') : '';
     const nb = Array.from({ length: 7 }, (_, d) => addDays(first, d)).reduce((t, k) => t + (byDay[k] || (k <= today && actOf(k) ? 1 : 0)), 0);
     // v0.10.297 : la semaine entière se touche (une case faisait 15 px : on ouvrait la voisine) ; la feuille passe d'une semaine à l'autre
     cols.push(`<div class="ag-col" role="button" tabindex="${w === weeks - 1 ? 0 : -1}" data-action="ag-week" data-d="${first}" aria-label="${tr('Semaine du {d}', { d: fmtDate(first, { day: 'numeric', month: 'long' }) })} · ${tr(pl(nb) ? '{n} séances' : '{n} séance', { n: nb })}"><span class="ag-m">${label}</span>${days.join('')}</div>`);
