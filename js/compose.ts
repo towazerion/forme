@@ -5,7 +5,7 @@ import { foodTile, kcalP } from './foodobj.ts';
 import { SLOTS, eats, slotNow } from './home.ts';
 import { nf, tr } from './i18n.ts';
 import { pregInfo } from './mama.ts';
-import { PREG_CARE, againFits, foodFits } from './menu.ts';
+import { PREG_CARE, againFits, foodFits, wmNowHTML } from './menu.ts';
 import { fitDock, pickFood } from './qty.ts';
 import { render } from './render.ts';
 import { streak, streakAfter } from './session.ts';
@@ -32,6 +32,8 @@ export const FAMILIES: [string, string, Fam[]][] = [
   ['boisson', 'Boissons', [['Jus d\'orange', 'Jus d\'orange'], ['Lait demi-écrémé', 'Lait', 'd'], ['Soda (cola)', 'Soda'], ['Smoothie', 'Smoothie'], ['Chocolat chaud', 'Chocolat chaud', 'd'], ['Whey (poudre)', 'Whey', 'd'], ['Jus de pomme', 'Jus de pomme']]],
   ['plat', 'Plats', [['Pâtes bolognaise', 'Pâtes bolognaise', 'mg'], ['Pizza margherita', 'Pizza', 'dg'], ['Burger classique', 'Burger', 'mdg'], ['Lasagnes', 'Lasagnes', 'mdg'], ['Poulet curry et riz', 'Poulet curry et riz', 'md'], ['Chili con carne', 'Chili con carne', 'm'], ['Couscous au poulet', 'Couscous', 'mg'], ['Quiche lorraine', 'Quiche', 'mkdeg'], ['Wrap au poulet', 'Wrap', 'mg'], ['Sushis', 'Sushis', 'fgx'], ['Salade César', 'Salade César', 'mdegx'], ['Hachis parmentier', 'Hachis parmentier', 'md'], ['Taboulé', 'Taboulé', 'g'], ['Omelette nature', 'Omelette', 'e'], ['Riz cantonais', 'Riz cantonais', 'mke']]],
 ];
+/** Les plats tout prêts qui conviennent à la personne. */
+export const readyDishes = () => FAMILIES.find((x) => x[0] === 'plat')![2].filter(famOk).map((x) => x[0]);
 /** L'onglet d'une famille : son image et un mot court. */
 export const FAM_TAB: Record<string, [string, string]> = { viande: ['poulet', 'Viandes'], feculent: ['riz', 'Féculents'], legume: ['brocoli', 'Légumes'], laitage: ['part', 'Laitages'], sauce: ['sauce', 'Sauces'], fruit: ['fraises', 'Fruits'], sucre: ['amandes', 'Sucré'], boisson: ['jus', 'Boissons'], plat: ['pizza', 'Plats'] };
 export const famTab = (on: boolean | null, a: string, i: string, t: string, attr = '', pic = false) => `<button class="${on ? 'on' : ''}" ${on == null ? '' : `aria-pressed="${on}" `}data-action="${a}"${attr}><i>${pic ? foodPic(i) : ic(i)}</i><span>${t}</span></button>`;
@@ -174,7 +176,7 @@ const againTile = (x: Again, to: string, edit = false) => `<div class="cp-re">${
 /** v0.10.352 · Tout « + » arrive ici : un repas déjà prêt, ou l'assiette aliment par aliment ; dessous, ses repas de ce moment, en un appui. */
 export function wayHTML(day: string, slot: string) {
   const L = againList(slot, day).filter((x) => x.items.every((i) => againFits(i.n || i.name))), ready = eats('dg') ? 'Pizza margherita' : 'Soupe de légumes', card = (v: string, pic: string, t: string, s: string) => `<button data-action="add-way" data-v="${v}">${pic}<b>${tr(t)}</b><small>${tr(s)}</small></button>`;
-  return `<div id="add-way"><div class="aw-2">${card('meal', plateHTML([{ n: ready }], '', true), 'Ajouter un repas', 'Tes repas et plats')}${card('mix', plateHTML(['Riz blanc cuit', 'Brocoli', 'Carottes'].map((n) => ({ n })), '', true), 'Composer', 'Aliment par aliment')}</div>
+  return `<div id="add-way"><div id="aw-m">${wmNowHTML(day, slot)}</div><div class="aw-2">${card('meal', plateHTML([{ n: ready }], '', true), 'Ajouter un repas', 'Tes repas et plats')}${card('mix', plateHTML(['Riz blanc cuit', 'Brocoli', 'Carottes'].map((n) => ({ n })), '', true), 'Composer', 'Aliment par aliment')}</div>
     ${L.length ? `<div class="aw-r"><small>${tr('Refaire')}</small>${L.map((x) => `${againBtn(x, slot)}${plateHTML(x.items.map(bite), '', true)}<span>${esc(x.name)}</span></button>`).join('')}</div>` : ''}
     <button class="cp-lk aw-k" data-action="meal-custom-open">${ic('flame')}<b>${tr('Entrer juste les calories')}</b>${ic('chevR', 'chev')}</button></div>`;
 }

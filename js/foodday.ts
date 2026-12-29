@@ -13,6 +13,7 @@ import { SLOTS, slotNow } from './home.ts';
 import { mamaKcal } from './mama.ts';
 import { dayCopyBtn, fmtActMin, goalCardHTML } from './nutrition.ts';
 import { GOALS } from './plan.ts';
+import { shopList } from './recipes.ts';
 import { render } from './render.ts';
 import { obj3 } from './objets.ts';
 import { buzz, closeSheet, ic, showSheet } from './ui.ts';
@@ -87,8 +88,8 @@ export function extrasCard(day: string) {
 
 /* ---------- Les lignes du bas : une porte chacune ---------- */
 function links(day: string) {
-  const w = foodWeek(), up = (GOALS[S.settings.goal] || GOALS.muscle).dir > 0, line = (a: string, i: string, t: string, v = '') => `<button class="cp-lk" data-action="${a}">${ic(i)}<b>${tr(t)}</b>${v ? `<em>${v}</em>` : ''}${ic('chevR', 'chev')}</button>`;
-  return `<nav class="card cp-li" aria-label="${tr('Recettes et courses')}">${foodRow(day)}${line('rc-open', 'food', 'Recettes')}${line('shop-open', 'check', 'Courses')}${up ? line('snacks-open', 'plus', 'Collations') : ''}${line('nu-weeks', 'progress', 'Ta semaine', tr(pl(w.ok) ? '{n} jours sur 7' : '{n} jour sur 7', { n: w.ok }))}</nav>`;
+  const buys = shopList().filter((x) => !x.ok).length, w = foodWeek(), up = (GOALS[S.settings.goal] || GOALS.muscle).dir > 0, line = (a: string, i: string, t: string, v = '') => `<button class="cp-lk" data-action="${a}">${ic(i)}<b>${tr(t)}</b>${v ? `<em>${v}</em>` : ''}${ic('chevR', 'chev')}</button>`;
+  return `<nav class="card cp-li" aria-label="${tr('Recettes et courses')}">${foodRow(day)}${line('wm-open', 'calendar', 'Menu de la semaine')}${line('shop-open', 'check', 'Courses', buys ? String(buys) : '')}${line('rc-open', 'food', 'Recettes')}${up ? line('snacks-open', 'plus', 'Collations') : ''}${line('nu-weeks', 'progress', 'Ta semaine', tr(pl(w.ok) ? '{n} jours sur 7' : '{n} jour sur 7', { n: w.ok }))}</nav>`;
 }
 
 VIEWS.food = () => {

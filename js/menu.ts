@@ -3,9 +3,10 @@ import { sickOn } from './care.ts';
 import { $, S, UI, actKcalOf, addDays, dk, esc, fday, fmtDate, fold, foodStatus, fromKey, kcalBaseAt, kcalGoalOf, kcalOf, mealsOf, norm, protOf, round1, save, weightStatus } from './core.ts';
 import { RECIPES, contentOk, loadContent, withContent } from './content.ts';
 import { cycleRedFlag } from './cycle.ts';
-import { foodLow, mealSets, trayAdd, trayStart } from './foodlog.ts';
+import { dishItems, favOn, favRecs, goesAt, setEaten } from './dishes.ts';
+import { foodLow, mealSets, newDish, trayAdd, trayStart } from './foodlog.ts';
 import { foodTile, kcalP } from './foodobj.ts';
-import { plateHTML } from './plate.ts';
+import { emptyHTML, plateHTML } from './plate.ts';
 import { placeObjets } from './objets.ts';
 import { BASE } from './foods.ts';
 import { AVOID, DIETS, DIET_TAGS, FOODS, SLOTS, SLOT_CODE, SNACKS, eats, mealListHTML, recentMeals, slotNow } from './home.ts';
@@ -25,11 +26,13 @@ import { buzz, closeSheet, ic, showSheet, srSay, toast } from './ui.ts';
       Sans Stedy+ : la journée d'aujourd'hui, entière et ajoutable. Un menu déjà fait reste lisible et utilisable après l'arrêt.
    Règles, sur tous les chemins : `wmFits` est la seule porte d'entrée d'une recette (régime, allergies, grossesse, moins de 18 ans) ; le contenu d'un plat
    perso qu'on ne connaît pas n'est jamais proposé à qui a un régime ou une allergie ; `wmGoal` ne descend jamais sous le plancher ; aucun texte ne dit de ne pas manger.
-   S.menu = { s : premier jour, g : date de création, at : dernier changement (fusion), d : { jour : { P | D | C | S : [recette, portions] } }, sh : les repas déjà partis dans la liste de courses, même forme que d }.
+   S.menu = { s : premier jour, g : date de création, at : dernier changement (fusion), d : { jour : { P | D | C | S : [plat, portions, 1 si choisi par la personne] } }, sh : les repas déjà partis dans la liste de courses, même forme que d }.
    Tout se calcule sur le téléphone, rien n'est envoyé. */
 
-type Code = 'P' | 'D' | 'C' | 'S';
-export type WeekMenu = { s: string; g: number; at: number; d: Record<string, Partial<Record<Code, [string, number]>>>; sh?: WeekMenu['d'] };
+export type Code = 'P' | 'D' | 'C' | 'S';
+/** Un repas du menu ; le 1 : la personne l'a choisi, « Autre menu » le garde. */
+export type Slot = [string, number, number?];
+export type WeekMenu = { s: string; g: number; at: number; d: Record<string, Partial<Record<Code, Slot>>>; sh?: WeekMenu['d'] };
 const CODES: Code[] = ['P', 'D', 'C', 'S'], SLOT: Record<Code, string> = { P: 'Petit-déj', D: 'Déjeuner', C: 'Collation', S: 'Dîner' };
 /** Part de la journée de chaque repas. */
 const SHARE: Record<Code, number> = { P: 0.24, D: 0.33, C: 0.11, S: 0.32 };
@@ -105,7 +108,7 @@ export function wmTags(name: string): string | null {
   return r ? recTags(forme(r)) : null;
 }
 /** Recette perso : ce que disent son nom et ses étapes compte aussi (« arrose de sauce soja », « ajoute la crème »). Large exprès : au moindre doute, le plat n'est pas proposé à qui l'évite ; il reste dans Recettes. */
-const PLANT = /\b(lait|creme|yaourt|boisson|fromage) (de |d'|au |a la |a l'|aux |vegetale? )?(coco|soja|amandes?|avoine|riz|noisettes?|cajou)\b|\b(coconut|soy|almond|oat|rice|cashew) (milk|cream|yogurt|drink|butter)\b|\bbeurres? (de |d')?(cacahuetes?|cacao|amandes?|cajou)\b|\bpeanut butter\b|\b\w+ (vegan|vegane|vegetal|vegetale|vegetaux|vegetales)\b|\b(vegan|plant-based) \w+/g;
+const PLANT = /\b(?!(lait|creme|yaourt|fromage) (a la |a l'|aux? )(coco|amandes?|avoine|riz|noisettes?|cajou)\b)(lait|creme|yaourt|boisson|fromage) (de |d'|au |a la |a l'|aux |vegetale? )?(coco|soja|amandes?|avoine|riz|noisettes?|cajou)\b|\b(coconut|soy|almond|oat|rice|cashew) (milk|cream|yogurt|drink|butter)\b|\bbeurres? (de |d')?(cacahuetes?|cacao|amandes?|cajou)\b|\bpeanut butter\b|\b\w+ (vegan|vegane|vegetal|vegetale|vegetaux|vegetales)\b|\b(vegan|plant-based) \w+/g;
 const SAYS: [string, RegExp][] = [
   ['g', /\b(sauce soja|soja sucree|soy sauce|shoyu|teriyaki|farine|flour|chapelure|panure|panko|breadcrumbs?|pains?|bread|toasts?|baguette|brioche|pates?|pasta|spaghettis?|lasagnes?|nouilles?|noodles?|semoule|couscous|boulgour|bulgur|ble|wheat|seitan|bouillon|stock cube|broth|bieres?|beer|biscuits?|cookies?|tortillas?|wraps?|gnocchis?|avoine|oats?|orge|barley|seigle|rye|croutons?|muesli|granola|crepes?|pancakes?)\b/],
   ['d', /\b(lait|milk|cremes?|cream|beurre|butter|fromages?|cheese|yaourts?|yogh?urts?|parmesan|mozzarella|feta|skyr|whey|mascarpone|ricotta|emmental|comte|gruyere|chevre|camembert|roquefort|raclette|reblochon|cheddar|halloumi|burrata|bechamel|ghee|kefir|petits?-suisses?)\b/],
@@ -126,7 +129,7 @@ export function recTags(r: Rec): string | null {
 const ALCOHOL = /\b(biere|vin|champagne|whisky|vodka|rhum|cocktail|alcool\w*|cidre|pastis|liqueur|aperitif|beer|wine)\b/;
 const NEVER = /\b(cola|coke|soda|limonade|energisante|cafe|coffee|the|tea|eau|water|huile|oil|sucre|sugar|ketchup|mayonnaise|vinaigrette|moutarde|sauce tomate)\b|^beurre$/;
 /** Enceinte (Santé.fr, mêmes repères que mamaFoodTips et recPreg) : charcuterie, poisson fumé ou cru, thon, fromages à croûte, foie, œufs crus (carbonara comprise), rôti de bœuf servi rosé. */
-const PREG_NO = /jambon|tranches|saucisson|fume|surimi|thon|camembert|chevre|sushi|foie|boudin|rillette|pate\b|huitre|moule|cesar|mayonnaise|tartare|carpaccio|carbonara|roti de boeuf|roast beef|cordon bleu/;
+const PREG_NO = /jambon|tranches|saucisson|\bfume|surimi|thon|camembert|chevre|sushi|foie|boudin|rillette|pate\b|huitre|moule|cesar|mayonnaise|tartare|carpaccio|carbonara|roti de boeuf|roast beef|cordon bleu/;
 /** Dans le texte d'une recette perso : ce qui reste cru ou coulant. */
 const PREG_RAW = /\b(crue?s?|raw|a la coque|mollets?|coulants?|rosee?s?|saignante?s?|mi-cuit|tartare|carpaccio|carbonara|mayonnaise|mousse au chocolat|tiramisu|lait cru|alcool|vin (blanc|rouge)|rhum|biere)\b/;
 /** Poudres protéinées : pas proposées enceinte, en allaitant ni avant 18 ans (pas de complément sans avis médical). */
@@ -142,6 +145,7 @@ const okNames = (names: string[]) => {
 };
 /** La seule porte : cette recette convient-elle à cette personne, aujourd'hui ? */
 export function wmFits(r: Rec): boolean {
+  if (r.kind) return r.ing.every((x) => againFits(x[0]));   // v0.10.363 : un repas gardé ou un plat tout prêt, choisi par la personne, suit la règle de « Refaire »
   const t = recTags(r); if (t == null ? strict() : !eats(t)) return false;
   if (!okNames([r.name, ...r.ing.map((x) => x[0])])) return false;
   if (r.mine && ((vegan() && /\b(miel|honey)\b/.test(saidIn(r))) || (pregInfo() && PREG_RAW.test(saidIn(r))))) return false;
@@ -151,8 +155,21 @@ export function wmFits(r: Rec): boolean {
 /** Un aliment ou un plat noté par la personne : convient-il ? Le café d'un repas type passe ; seul, il n'est pas une idée (NEVER). */
 export const foodFits = (name: string) => { const t = wmTags(name); return !ALCOHOL.test(fold(name)) && (t == null ? !strict() : eats(t)) && okNames([name]) && !(vegan() && !!t?.includes('h')); };
 
+/** v0.10.363 · Un aliment inconnu de l'app, jugé sur son nom : « Gâteau aux noix », « Rôti de porc », « Verre de vin ». « Sans gluten » et « sans lactose » sont crus. */
+const PREG_SAID = /\b(crevettes?|gambas|shrimps?|prawns?|fruits de mer|roquefort|gorgonzola|bleu|blue cheese|reblochon|brie|munster|livarot|epoisses|maroilles|pont l'eveque|raclette|chorizo|saucissons?|salami|coppa|prosciutto|pancetta|bresaola|speck|ceviche|sashimi|poke|gravlax|rosette|viande des grisons|mojito|kir|punch|sangria|spritz|espadon|requin)\b/;
+/** Ce que le nom dit sans que ce soit dedans : steak végétal ou de soja, crème de marrons, farine de riz, lait délactosé, bière sans alcool, biscuit apéritif. */
+const NOT_IT = /\b(steaks?( haches?)?|saucisses?|boulettes?|nuggets|escalopes?|hache|jambon|lardons?|viande) (vegetale?s?|vegetaux|vegane?s?|de (soja|tofu|pois|seitan|lentilles?|legumes))\b|\bcoeurs? de boeuf\b|\bcremes? de (marrons?|chataignes?|cassis)\b|\b(lait|boisson|creme) (d'|de |au (?=soja))(soja|coco|amandes?|epeautre|riz|avoine|noisettes?|chanvre)\b|\b(yaourt|dessert)s?( nature)? (au |de )?soja\b|\bsans alcool\b|\bvinaigre de (vin|cidre)( \w+)?\b|\b(biscuits?|crackers?) aperitifs?\b/g;
+/** Farine, nouilles ou pâtes sans blé. */
+const GRAIN = /\b(farine|nouilles?|pates?|vermicelles?|galettes?|spaghettis?|semoule|tortillas?) (de |d'|aux? )(riz|mais|lentilles?|pois chiches?|sarrasin|coco|chataignes?|konjac|amandes?)( corail)?\b/g;
+const DRINK = /^((verre|coupe|pinte|demi|bouteille|shot) )?(de |d')?(biere|vin|champagne|whisky|vodka|rhum|cocktail|cidre|pastis|liqueur|aperitif|beer|wine)\b/;
+const saidFits = (name: string) => {
+  const f0 = fold(name).replace(/œ/g, 'oe').replace(/’/g, '\''), f = f0.replace(NOT_IT, ' '), sans = [/\bsans gluten\b|\bgluten[- ]free\b/.test(f0) ? 'g' : '', /\bsans lactose\b|\bdelactose|\blactose[- ]free\b/.test(f0) && !vegan() ? 'd' : ''].join('');
+  const wheat = f0.replace(GRAIN, ' '), t = [...[...textTags(f)].filter((x) => x !== 'g' && x !== 'n'), /g/.test(textTags(wheat)) || /\b(epeautre|spelt|kamut)\b/.test(wheat) ? 'g' : '', /n/.test(textTags(f0)) ? 'n' : ''].filter((x) => x && !sans.includes(x)).join('');   // le lait d'amande garde ses fruits à coque, celui d'avoine son gluten
+  if (!/\bsans alcool\b/.test(f0) && ((pregInfo() || nursing() || isMinor(profileOf())) ? ALCOHOL.test(f) : DRINK.test(f))) return false;   // un coq au vin reste un repas pour les autres
+  return eats(t) && !(pregInfo() && (PREG_RAW.test(/[mfed]/.test(t) ? f : f.replace(/\b(crue?s?|raw)\b/g, ' ')) || PREG_SAID.test(f)));   // des carottes crues ne sont pas de la viande crue
+};
 /** v0.10.350 · Refaire son propre repas : un aliment que l'app ne connaît pas passe, le reste suit la même règle que les idées. */
-export const againFits = (name: string) => (wmTags(name) == null && !PREG_CARE.test(name) ? okNames([name]) : foodFits(name) && !(pregInfo() && PREG_CARE.test(name)));
+export const againFits = (name: string) => (wmTags(name) == null && !PREG_CARE.test(name) ? okNames([name]) && saidFits(name) : foodFits(name) && !(pregInfo() && PREG_CARE.test(name)));
 /** Enceinte : bon seulement sous condition (crevettes à cuire soi-même, lait pasteurisé), donc jamais proposé sans explication. */
 export const PREG_CARE = /^(Crevettes|Feta|Mozzarella|Camembert|Fromage de chèvre|Fromage râpé)/;
 /** Enceinte : ce qu'il faut savoir d'un aliment noté tel quel (fromage au lait pasteurisé, bœuf bien cuit), comme sur une recette. */
@@ -186,13 +203,19 @@ interface Cand { id: string; r: Rec; v: { k: number; p: number; c: number; f: nu
 /** Les poudres protéinées ne s'achètent pas exprès : seulement chez qui en prend déjà. */
 const hasPowder = () => Array.from({ length: 60 }, (_, i) => mealsOf(addDays(dk(), -i))).some((L) => L.some((m) => POWDER.test(fold(m.name))));
 /** Les recettes possibles pour un repas : celles de Stedy, les repas simples et les siennes. Tofu, tempeh et seitan : à qui ne mange pas de viande, comme dans « Ajouter un repas ». */
-export function wmPool(code: Code): Cand[] {
+export function wmPool(code: Code, own = false): Cand[] {
   const mine = mineRecs().filter((r) => { const v = perPortion(r); return code === 'D' || code === 'S' ? v.k >= 300 && v.k <= 1000 : code === 'C' && v.k >= 80 && v.k <= 280; });
   const half = new Set(RECIPES.slice(Math.ceil(RECIPES.length / 2)).map((r) => r.id));   // les plus courantes sont en tête du fichier : elles passent un peu devant
   const meat = eats('m'), powder = hasPowder();
-  return [...RECIPES.filter((r) => r.slots.includes(code) && !(code !== 'P' && / du matin/.test(r.name))).map(forme), ...wmEasy().filter((r) => r.slots.includes(code)), ...mine].filter((r) => recOpen(r) && wmFits(r) && (r.mine || (!(meat && famOf(r)[0] === 't') && (powder || !r.ing.some(([n]) => POWDER.test(fold(n)))))))
-    .map((r) => ({ id: r.id, r, v: perPortion(r), fam: famOf(r), min: r.min || 25, g: r.ing.reduce((n, x) => n + (+x[1] || 0), 0) / Math.max(1, r.n), far: half.has(r.id) ? 1 : 0 })).filter((c) => c.v.k > 0);
+  const sets = own ? favRecs().filter((r) => r.kind === 's' && goesAt(r, code) && r.ing.every((x) => foodFits(x[0]))).filter((r) => { const k = perPortion(r).k; return code === 'C' ? k >= 60 && k <= 450 : k >= (code === 'P' ? 150 : 300) && k <= 1300; }) : [];   // v0.10.363 : ses repas gardés, dans le menu
+  return [...sets, ...RECIPES.filter((r) => r.slots.includes(code) && !(code !== 'P' && / du matin/.test(r.name))).map(forme), ...wmEasy().filter((r) => r.slots.includes(code)), ...mine].filter((r) => recOpen(r) && wmFits(r) && (r.mine || (!(meat && famOf(r)[0] === 't') && (powder || !r.ing.some(([n]) => POWDER.test(fold(n)))))))
+    .map((r) => ({ ...cand(r), far: half.has(r.id) ? 1 : 0 })).filter((c) => c.v.k > 0);
 }
+const cand = (r: Rec): Cand => ({ id: r.id, r, v: perPortion(r), fam: famOf(r), min: r.min || 25, g: r.ing.reduce((n, x) => n + (+x[1] || 0), 0) / Math.max(1, r.n), far: 0 });
+/** Un plat choisi à la main : seulement ce qui lui convient encore. */
+export const candOf = (id: string): Cand | null => { const r = contentOk ? recOf(id) : null, c = r && wmFits(r) ? cand(r) : null; return c && c.v.k > 0 ? c : null; };
+/** Un repas gardé ou un plat tout prêt se sert tel quel : c'est déjà sa portion. */
+const portion = (x: Cand, T: number, max: number): [number, number] => (x.r.kind ? [1, Math.abs(x.v.k - T) / T] : fitQ(x.v.k, T, max) as [number, number]);
 const nameOf = (r: Rec) => (r.mine ? r.name : tr(r.name));
 /** La portion qui tombe le plus près de T kcal. */
 const fitQ = (k: number, T: number, max = 2) => [0.5, 1, 1.5, 2, 2.5, 3].filter((q) => q <= max).map((q) => [q, Math.abs(k * q - T) / T + ODD[q]]).sort((a, b) => a[1] - b[1])[0];
@@ -302,8 +325,8 @@ function lfMake(s: string, n = 0) {
   UI.lf = { slot: s, n, day: dk(), list, pages: [...pages, ids], more: lfIdeas(s, n + 1, dk(), ids).some((x) => !ids.includes(x.id)) }; UI.mealSlot = s;   // une recette ouverte d'ici s'ajoute à ce moment-là
 }
 /** Le chemin de tous les ajouts d'ici : un repas ordinaire dans la journée, et « Annuler ». */
-function putMeal(items: any[], slot: string, name: string, day = dk(), after?: () => void) {
-  const was = foodStatus(day) === 'ok', ids = addMeals(items.map((x) => ({ ...x, slot })), day, true), k = items.reduce((n, x) => n + Math.round(x.kcal * (x.q || 1)), 0);
+export function putMeal(items: any[], slot: string, name: string, day = dk(), after?: () => void) {
+  const was = foodStatus(day) === 'ok', ids = addMeals(items.map((x) => ({ ...x, slot })), day, true, newDish()), k = items.reduce((n, x) => n + Math.round(x.kcal * (x.q || 1)), 0);
   buzz(14); toast(!was && foodStatus(day) === 'ok' ? tr('Objectif calories atteint !') : tr('{x} : +{k} kcal', { x: name, k: nf(k) }), () => { S.meals[day] = mealsOf(day).filter((m) => !ids.includes(m.id)); save(); render(); after?.(); });
   return ids;
 }
@@ -334,42 +357,54 @@ const wantsSnack = (G: { k: number }) => G.k >= 1800 || fragile() || (GOALS[S.se
 const shareOf = (c: Code, snack: boolean) => (snack ? SHARE[c] : c === 'C' ? 0 : SHARE[c] / (1 - SHARE.C));
 const maxQ = (G: { k: number; s?: number }) => (G.k - (G.s || 0) > 3000 ? 3 : 2);   // v0.10.314 : l'objectif sans le sport du jour, sinon un gros vélo mettait 3 portions de pâtes au dîner
 /** Les portions d'une journée, réglées ensemble : au plus près de l'objectif, jamais sous le plancher, assez de protéines, des repas équilibrés entre eux. */
-export function wmTune(day: Partial<Record<Code, Cand>>, G: { k: number; p: number }, keep: Partial<Record<Code, number>> = {}) {
+export function wmTune(day: Partial<Record<Code, Cand>>, G: { k: number; p: number }, keep: Partial<Record<Code, number>> = {}, part = 1) {   // part : la part de la journée prévue, quand il manque des repas
   const over = pregInfo() ? (r: number) => Math.max(0, r - 1.1) * 4 + Math.max(0, 0.95 - r) * 6 : (r: number) => Math.max(0, r - 1.25);   // enceinte : ses protéines, ni bien plus ni bien moins
-  const cs = CODES.filter((c) => day[c]), snack = !!day.C, floor = kcalFloor() || 1200, qs = [0.5, 1, 1.5, 2, 2.5, 3].filter((q) => q <= maxQ(G)); let best: { s: number; q: number[] } = { s: Infinity, q: [] };
+  const cs = CODES.filter((c) => day[c]), snack = !!day.C, floor = (kcalFloor() || 1200) * part, aim = G.k * part, aimP = G.p * part, qs = [0.5, 1, 1.5, 2, 2.5, 3].filter((q) => q <= maxQ(G)); let best: { s: number; k: number; q: number[] } = { s: Infinity, k: 0, q: [] }, own = [1];
   const go = (i: number, q: number[], k: number, p: number, s: number) => {
     if (s >= best.s) return;
-    if (i === cs.length) { const t = s + (Math.abs(k - G.k) / G.k) * (k < G.k ? 13 : 10) + (k < floor ? 5 : 0) + Math.max(0, (G.p - p) / G.p) * 2 + over(p / G.p); if (t < best.s) best = { s: t, q }; return; }
-    const c = cs[i], v = day[c].v; for (const x of keep[c] ? [keep[c]] : qs) go(i + 1, [...q, x], k + v.k * x, p + v.p * x, s + ODD[x] + (Math.abs(v.k * x - shareOf(c, snack) * G.k) / G.k) * 1.5);
+    if (i === cs.length) { const t = s + (Math.abs(k - aim) / aim) * (k < aim ? 13 : 10) + (k < floor ? 5 : 0) + Math.max(0, (aimP - p) / aimP) * 2 + over(p / aimP); if (t < best.s) best = { s: t, k, q }; return; }
+    const c = cs[i], v = day[c].v; for (const x of keep[c] ? [keep[c]] : day[c].r.kind ? own : qs) go(i + 1, [...q, x], k + v.k * x, p + v.p * x, s + ODD[x] + (Math.abs(v.k * x - shareOf(c, snack) * G.k) / G.k) * 1.5);
   };
   go(0, [], 0, 0, 0);
+  if (best.k < Math.max(floor, aim * 0.85) && cs.some((c) => day[c].r.kind && !keep[c])) { own = [1, 1.5, 2].filter((q) => q <= maxQ(G)); best = { s: Infinity, k: 0, q: [] }; go(0, [], 0, 0, 0); }   // ses plats tels quels ne nourrissent pas assez : on en sert plus
   return { s: best.s, q: Object.fromEntries(cs.map((c, i) => [c, best.q[i]])) as Partial<Record<Code, number>> };
 }
-/** Compose 7 jours à partir de `from`. Même graine, même menu : l'aperçu ne change pas d'une ouverture à l'autre. */
-export function wmMake(from = dk(), seed = ''): WeekMenu | null {
-  const pool = Object.fromEntries(CODES.map((c) => [c, wmPool(c)])) as Record<Code, Cand[]>; if (!pool.P.length || !pool.D.length || !pool.S.length) return null;
-  const G = wmGoal(from, false), snack = wantsSnack(G) && pool.C.length > 0, T = (c: Code) => shareOf(c, snack) * G.k, preg = !!pregInfo();
-  let best: { s: number; d: Record<string, Partial<Record<Code, [string, number]>>> } | null = null;
+/** Compose 7 jours à partir de `from`. Même graine, même menu : l'aperçu ne change pas d'une ouverture à l'autre.
+    want (v0.10.363) : les plats choisis par la personne. Chacun a sa place dans la semaine, jamais à un moment déjà passé ; Stedy complète autour. */
+export function wmMake(from = dk(), seed = '', want: string[] = []): WeekMenu | null {
+  const pool = Object.fromEntries(CODES.map((c) => [c, wmPool(c, true)])) as Record<Code, Cand[]>, W = want.map(candOf).filter((x): x is Cand => !!x), wish = new Set(W.map((x) => x.id)), fits = (x: Cand, c: Code) => goesAt(x.r, c) || (c === 'D' || c === 'S') && (goesAt(x.r, 'D') || goesAt(x.r, 'S'));
+  for (const x of W) for (const c of CODES) if (fits(x, c) && !pool[c].some((y) => y.id === x.id)) pool[c].push(x);
+  const nowAt = new Date().getHours() < 4 ? -1 : CODES.indexOf(SLOT_CODE[slotNow(dk())] as Code), gone = (x: number, c: Code) => from === dk() && x === 0 && CODES.indexOf(c) < nowAt;
+  if (!pool.P.length || !pool.D.length || !pool.S.length) return null;
+  const G = wmGoal(from, false), snack = (wantsSnack(G) || W.some((x) => x.r.slots === 'C')) && pool.C.length > 0, T = (c: Code) => shareOf(c, snack) * G.k, preg = !!pregInfo();
+  let best: { s: number; d: WeekMenu['d'] } | null = null;
   for (let a = 0; a < 5; a++) {
     let i = 0, total = 0; const rnd = () => hash(`${from}${seed}|${a}|${i++}`), used = new Map<string, number>(), ing = new Map<string, number>(), fams: string[][] = [[], [], [], [], [], [], [], []]; let cold = 0, eggs = 0;
     const take = (c: Code, day: number, need: (x: Cand) => boolean, minMax: number, two = false) => {
       const Tc = T(c), Tp = G.p * shareOf(c, snack), main = c === 'D' || c === 'S', L = pool[c].filter(need), M = L.length ? L : pool[c], cap = (f: string) => fams.flat().filter((x) => x === f).length >= (f === 'b' ? 3 : f === 'f' ? (preg ? 2 : 3) : 5);
-      const s = (x: Cand) => { const [q, off] = fitQ(x.v.k, Tc, maxQ(G)); return off * 1.2 + (Math.max(0, Tp - x.v.p * q) / Tp) * 0.9 + (preg ? Math.max(0, x.v.p * q / Tp - 1.2) * 2 : Math.max(0, x.v.p * q / Tp - 1.3) * 0.5) + rnd() * 0.6 + (used.get(x.id) || 0) * 1.6 + Math.max(0, x.min - minMax) / 40 - (x.r.mine ? 0.25 : 0) + x.far * 0.2 + x.r.ing.filter(([n]) => !ing.has(n)).length * 0.05
+      const s = (x: Cand) => { const [q, off] = portion(x, Tc, maxQ(G)); return (wish.has(x.id) && !used.has(x.id) && !gone(day, c) ? -9 : 0) - (x.r.kind || favOn(x.id) ? 0.5 : 0) + off * 1.2 + (Math.max(0, Tp - x.v.p * q) / Tp) * 0.9 + (preg ? Math.max(0, x.v.p * q / Tp - 1.2) * 2 : Math.max(0, x.v.p * q / Tp - 1.3) * 0.5) + rnd() * 0.6 + (used.get(x.id) || 0) * 1.6 + Math.max(0, x.min - minMax) / 40 - (x.r.mine ? 0.25 : 0) + x.far * 0.2 + x.r.ing.filter(([n]) => !ing.has(n)).length * 0.05
         + (main ? [...x.fam].reduce((n, f) => n + (fams[day].includes(f) ? 0.5 : 0) + (day && fams[day - 1].includes(f) ? 0.2 : 0) + (cap(f) ? 1.2 : 0), 0) + (porkCold(x.r) && cold ? 1.2 : 0) : x.fam.includes('e') ? 0.25 + eggs * 0.7 : 0); };
       let b = M[0], bs = Infinity; for (const x of M) { const v = s(x); if (v < bs) { bs = v; b = x; } }
       used.set(b.id, (used.get(b.id) || 0) + 1); for (const [n] of b.r.ing) ing.set(n, 1); if (main) { fams[day].push(...b.fam); if (two) fams[day + 1]?.push(...b.fam); if (porkCold(b.r)) cold++; } else if (b.fam.includes('e')) eggs++; total += bs; return b;
     };
+    const mains = () => W.filter((x) => (goesAt(x.r, 'D') || goesAt(x.r, 'S')) && !used.has(x.id)).length;
     const we = (d: number) => [0, 6].includes(fromKey(addDays(from, d)).getDay()), d: Partial<Record<Code, Cand>>[] = Array.from({ length: 7 }, () => ({}));
     const B = [0, 1, 2].map((x) => take('P', x, () => true, 12)), Cs = snack ? [0, 1, 2].map((x) => take('C', x, () => true, 12)) : [];
     for (let x = 0; x < 7; x++) {
       // un soir sur deux, on cuisine pour le lendemain midi : moins de cuisine, moins de courses
       if (!d[x].D) d[x].D = take('D', x, () => true, we(x) ? 45 : 18);
-      const two = x % 2 === 0 && x < 6; d[x].S = take('S', x, (y) => y.id !== d[x].D.id && (!two || (y.r.n >= 2 && pool.D.some((z) => z.id === y.id))), we(x) ? 50 : 30, two);
+      const two = x % 2 === 0 && x < 6 && mains() < (6 - x) * 2; d[x].S = take('S', x, (y) => y.id !== d[x].D.id && (!two || (wish.has(y.id) && !used.has(y.id)) || (y.r.n >= 2 && pool.D.some((z) => z.id === y.id))), we(x) ? 50 : 30, two);
       if (two && (d[x].S.r.n >= 2 || d[x].S.r.mine) && pool.D.some((z) => z.id === d[x].S.id)) d[x + 1].D = d[x].S;
       d[x].P = B[x % 3]; if (snack) d[x].C = Cs[(x + 1) % 3];
     }
-    const o: Record<string, Partial<Record<Code, [string, number]>>> = {};
-    for (let x = 0; x < 7; x++) { const day = addDays(from, x), t = wmTune(d[x], wmGoal(day, false)); total += t.s * 1.5; o[day] = Object.fromEntries(CODES.filter((c) => d[x][c]).map((c) => [c, [d[x][c].id, t.q[c]]])); }
+    // un plat choisi n'a pas trouvé sa place : il prend celle d'un plat que personne n'a demandé
+    for (const w of W) {
+      if (d.some((y, x) => CODES.some((c) => y[c]?.id === w.id && !gone(x, c)))) continue;
+      const free = [...Array(7).keys()].flatMap((x) => CODES.filter((c) => d[x][c] && fits(w, c) && !gone(x, c) && !wish.has(d[x][c].id) && !CODES.some((z) => d[x][z]?.id === w.id)).map((c): [number, Code] => [x, c])), at = free.find(([x, c]) => d.flatMap((y) => CODES.map((z) => y[z]?.id)).filter((id) => id === d[x][c].id).length > 1) || free[0];
+      if (at) d[at[0]][at[1]] = w;
+    }
+    const o: WeekMenu['d'] = {};
+    for (let x = 0; x < 7; x++) { const day = addDays(from, x), t = wmTune(d[x], wmGoal(day, false)); total += t.s * 1.5; o[day] = Object.fromEntries(CODES.filter((c) => d[x][c]).map((c) => [c, [d[x][c].id, t.q[c], ...(wish.has(d[x][c].id) && !(c === 'D' && d[x - 1]?.S?.id === d[x][c].id) ? [1] : [])] as Slot])); }
     if (!best || total < best.s) best = { s: total, d: o };
   }
   const M: WeekMenu = { s: from, g: Date.now(), at: Date.now(), d: best.d }; return wmGoal(from).s || mealsOf(from).length ? wmHeal(M) : M;   // les plats se choisissent sans le sport du jour (l'aperçu ne change pas quand on en note un), les portions d'aujourd'hui le suivent
@@ -377,19 +412,24 @@ export function wmMake(from = dk(), seed = ''): WeekMenu | null {
 const daysOf = (M: WeekMenu) => Object.keys(M.d).sort();
 /** Le menu enregistré, s'il couvre encore aujourd'hui. */
 export const wmLive = (): WeekMenu | null => { const M = S.menu; return M && daysOf(M).some((d) => d >= dk()) && M.s <= dk() ? M : null; };
+/** v0.10.363 · Les 7 jours qui viennent, aujourd'hui compris : le menu avance avec la semaine, un jour pas encore prévu s'affiche vide. */
+export const wmWindow = (M?: WeekMenu | null) => (M && M !== S.menu && !wmLive() ? daysOf(M) : Array.from({ length: 7 }, (_, i) => addDays(dk(), i)));
+const PLAN: Code[] = ['P', 'D', 'S'];
+/** Les repas à venir qui manquent (la collation est facultative). */
+const blanks = (M: WeekMenu) => wmWindow(M).flatMap((d) => PLAN.filter((c) => !M.d[d]?.[c] && !(d === dk() && new Date().getHours() >= 4 && CODES.indexOf(c) < CODES.indexOf(SLOT_CODE[slotNow(dk())] as Code))).map((c): [string, Code] => [d, c]));
 /** Le même plat que la veille au soir : déjà cuisiné. */
 const isLeft = (M: WeekMenu, day: string, c: Code) => c === 'D' && !!M.d[day]?.D && M.d[addDays(day, -1)]?.S?.[0] === M.d[day].D[0];
 const cooksTwo = (M: WeekMenu, day: string, c: Code) => c === 'S' && isLeft(M, addDays(day, 1), 'D');
 /** Remplace un repas. Un dîner cuisiné pour deux jours change aussi le lendemain midi. skip : ce qu'on vient déjà de voir passer. */
-export function wmSwapIn(M: WeekMenu, day: string, c: Code, skip: string[] = [], seed = ''): WeekMenu | null {
-  const N: WeekMenu = { ...M, at: Date.now(), d: Object.fromEntries(Object.entries(M.d).map(([k, x]) => [k, { ...x }])) }, two = cooksTwo(M, day, c), next = addDays(day, 1);
-  const all = Object.values(M.d).flatMap((x) => [x.D?.[0], x.S?.[0]]), here = CODES.map((x) => M.d[day]?.[x]?.[0]), D = wmPool('D'), ok = wmPool(c).filter((x) => !here.includes(x.id));
-  let L = ok.filter((x) => !skip.includes(x.id)); if (!L.length) L = ok; if (two) { const T = L.filter((x) => x.r.n >= 2 && D.some((z) => z.id === x.id)); if (T.length) L = T; } if (!L.length) return null;
-  const room = (k: string, code: Code) => { const G = wmGoal(k), others = sumOf(CODES.filter((x) => x !== code).map((x) => entry(N.d[k]?.[x])).filter(Boolean)), sh = shareOf(code, !!N.d[k]?.C) * G.k; return { G, T: Math.min(sh * 1.5, Math.max(sh * 0.7, G.k - others.k)), Tp: Math.max(5, G.p - others.p) }; };
-  const R = room(day, c), s = (x: Cand) => { const [q, off] = fitQ(x.v.k, R.T, maxQ(R.G)); return off * 1.8 + (Math.max(0, R.Tp - x.v.p * q) / R.Tp) * 0.8 + hash(`${seed}${day}${c}${x.id}`) * 0.5 + all.filter((y) => y === x.id).length * 0.7 + Math.max(0, x.min - 35) / 60; };
-  const b = L.reduce((x, y) => (s(y) < s(x) ? y : x)), fit = (k: string, code: Code): [string, number] => { const Q = room(k, code); return [b.id, fitQ(b.v.k, Q.T, maxQ(Q.G))[0]]; };
-  N.d[day][c] = fit(day, c); if (two && N.d[next]) N.d[next].D = D.some((z) => z.id === b.id) ? fit(next, 'D') : N.d[next].D;
-  if (two && N.d[next] && N.d[next].D[0] === M.d[day][c][0]) { const X = wmSwapIn({ ...N, d: { ...N.d } }, next, 'D', [...skip, b.id, M.d[day][c][0]], seed); if (X) return X; }   // pas gardable pour le lendemain midi : un autre déjeuner, jamais l'ancien plat qu'on ne cuisine plus
+export function wmSwapIn(M: WeekMenu, day: string, c: Code, skip: string[] = [], seed = '', want: Cand | null = null): WeekMenu | null {
+  const N: WeekMenu = { ...M, at: Date.now(), d: Object.fromEntries(Object.entries(M.d).map(([k, x]) => [k, { ...x }])) }, two = cooksTwo(M, day, c) && !(want && M.d[addDays(day, 1)]!.D![2]), next = addDays(day, 1); N.d[day] ||= {};
+  const all = Object.values(M.d).flatMap((x) => [x.D?.[0], x.S?.[0]]), here = CODES.map((x) => M.d[day]?.[x]?.[0]), D = [...wmPool('D', true), ...(want && goesAt(want.r, 'D') ? [want] : [])], ok = wmPool(c, true).filter((x) => !here.includes(x.id));
+  let L = ok.filter((x) => !skip.includes(x.id)); if (!L.length) L = ok; if (two) { const T = L.filter((x) => x.r.n >= 2 && D.some((z) => z.id === x.id)); if (T.length) L = T; } if (want) L = [want]; if (!L.length) return null;
+  const room = (k: string, code: Code) => { const G = wmGoal(k), others = sumOf(CODES.filter((x) => x !== code).map((x) => entry(N.d[k]?.[x])).filter(Boolean)), blank = PLAN.filter((x) => x !== code && !N.d[k]?.[x]).reduce((n, x) => n + shareOf(x, !!N.d[k]?.C), 0), sh = shareOf(code, !!N.d[k]?.C) * G.k; return { G, T: Math.min(sh * 1.5, Math.max(sh * 0.7, G.k * (1 - blank) - others.k)), Tp: Math.max(5, G.p * (1 - blank) - others.p) }; };
+  const R = room(day, c), s = (x: Cand) => { const [q, off] = portion(x, R.T, maxQ(R.G)); return off * 1.8 + (Math.max(0, R.Tp - x.v.p * q) / R.Tp) * 0.8 + hash(`${seed}${day}${c}${x.id}`) * 0.5 + all.filter((y) => y === x.id).length * 0.7 + Math.max(0, x.min - 35) / 60; };
+  const b = L.reduce((x, y) => (s(y) < s(x) ? y : x)), fit = (k: string, code: Code): Slot => { const Q = room(k, code); return [b.id, portion(b, Q.T, maxQ(Q.G))[0], ...(want && k === day ? [1] : [])] as Slot; }, big = b.r.kind && two && b.v.k > room(next, 'D').T * 1.3;   // un très gros repas ne se mange pas deux jours de suite
+  N.d[day][c] = fit(day, c); if (two && N.d[next]) N.d[next].D = D.some((z) => z.id === b.id) && !big && !(want && b.r.n < 2 && !b.r.mine) ? fit(next, 'D') : N.d[next].D;
+  if (two && N.d[next] && N.d[next].D[0] === M.d[day][c][0] && b.id !== M.d[day][c][0]) { const X = wmSwapIn({ ...N, d: { ...N.d } }, next, 'D', [...skip, b.id, M.d[day][c][0]], seed); if (X) return X; }   // pas gardable pour le lendemain midi : un autre déjeuner, jamais l'ancien plat qu'on ne cuisine plus
   return N;
 }
 /** À l'ouverture : ce qui ne convient plus (régime ou allergie changés, grossesse, recette supprimée) est remplacé, et les portions suivent un nouvel objectif. Rend le même objet s'il n'y a rien à faire. */
@@ -399,8 +439,9 @@ export function wmHeal(M: WeekMenu): WeekMenu {
     for (const c of CODES) { const e = N.d[day][c]; if (!e) continue; const r = recOf(e[0]); if (r && wmFits(r)) continue; const X = wmSwapIn(N, day, c, [e[0]], 'heal'); if (X) N = X; else { N = { ...N, at: Date.now(), d: { ...N.d, [day]: { ...N.d[day] } } }; delete N.d[day][c]; } }
     const G = wmGoal(day), L = Object.fromEntries(CODES.map((c) => [c, entry(N.d[day][c])]).filter(([, x]) => x)) as Partial<Record<Code, Cand & { q: number }>>;
     const E: Partial<Record<Code, number>> = {}; if (day === dk()) for (const c of CODES) { const q = L[c] && eatenQ(L[c].r, L[c].v.k); if (q) E[c] = L[c].q = q; }   // v0.10.314 : la portion vraiment notée, même sans menu gardé
-    const k = sumOf(Object.values(L)).k, off = k && (Math.abs(k - G.k) / G.k > (G.s ? 0.08 : 0.15) || k < (kcalFloor() || 1200) * 0.97), q: Partial<Record<Code, number>> = off ? wmTune(L, G, E).q : Object.fromEntries(Object.entries(L).map(([c, x]) => [c, x.q]));
-    if (off || Object.keys(E).length) { const o = Object.fromEntries(Object.keys(L).map((c) => [c, [L[c].id, q[c]]])); if (JSON.stringify(o) !== JSON.stringify(Object.fromEntries(Object.keys(L).map((c) => [c, N.d[day][c]])))) N = { ...N, at: Date.now(), d: { ...N.d, [day]: o } }; }
+    const part = 1 - PLAN.filter((c) => !L[c]).reduce((n, c) => n + shareOf(c, !!L.C), 0), aim = G.k * part;   // v0.10.363 : un repas laissé vide ne se rattrape pas sur les autres
+    const k = sumOf(Object.values(L)).k, off = k && part > 0 && (Math.abs(k - aim) / aim > (G.s ? 0.08 : 0.15) || k < (kcalFloor() || 1200) * part * 0.97), q: Partial<Record<Code, number>> = off ? wmTune(L, G, E, part).q : Object.fromEntries(Object.entries(L).map(([c, x]) => [c, x.q]));
+    if (off || Object.keys(E).length) { const o = Object.fromEntries(Object.keys(L).map((c) => [c, [L[c].id, q[c], ...(N.d[day][c]?.[2] ? [1] : [])]])); if (JSON.stringify(o) !== JSON.stringify(Object.fromEntries(Object.keys(L).map((c) => [c, N.d[day][c]])))) N = { ...N, at: Date.now(), d: { ...N.d, [day]: o } }; }
   }
   return N;
 }
@@ -411,27 +452,33 @@ export function wmShown(): WeekMenu | null {
   // v0.10.315 : la journée qu'on vient de voir en aperçu reste celle d'aujourd'hui quand on active Stedy+ (il y a d'un coup plus de recettes à choisir)
   const M = wmMake(dk()); if (M && plusOn()) { if (UI.wmPrev?.k === dk() && UI.wmPrev.x) M.d[dk()] = UI.wmPrev.x; UI.wmPrev = null; const H = wmHeal(M); S.menu = H; save(); return H; } if (M) UI.wmPrev = { k: dk(), x: M.d[dk()] }; return M;
 }
-const isIt = (m, r: Rec) => norm(m.name) === norm(nameOf(r)) || norm(m.name) === norm(r.name), eatenToday = (r: Rec) => mealsOf(dk()).some((m) => isIt(m, r));
+const isIt = (m, r: Rec) => norm(m.name) === norm(nameOf(r)) || norm(m.name) === norm(r.name), eatenToday = (r: Rec) => (r.kind === 's' ? setEaten(r) > 0 : mealsOf(dk()).some((m) => isIt(m, r)));
 /** La portion d'un plat notée aujourd'hui, à la demie près ; 0 : pas mangé. */
-const eatenQ = (r: Rec, k: number) => { const L = mealsOf(dk()).filter((m) => isIt(m, r)), t = L.reduce((n, m) => n + (+m.kcal || 0), 0); return L.length ? Math.min(3, Math.max(0.5, Math.round((t / (k || 1)) * 2) / 2)) : 0; };
+const eatenQ = (r: Rec, k: number) => { const L = r.kind === 's' ? [] : mealsOf(dk()).filter((m) => isIt(m, r)), t = r.kind === 's' ? setEaten(r) : L.reduce((n, m) => n + (+m.kcal || 0), 0); return L.length || (r.kind === 's' && t) ? Math.min(3, Math.max(0.5, Math.round((t / (k || 1)) * 2) / 2)) : 0; };
 /** Repas du jour déjà noté, ou dont le moment est passé : plus rien à acheter pour lui. */
 const behind = (r: Rec, day: string, c: Code) => day < dk() || (day === dk() && (eatenToday(r) || (new Date().getHours() >= 4 && CODES.indexOf(c) < CODES.indexOf(SLOT_CODE[slotNow(dk())] as Code))));   // de minuit à 4 h, « Dîner » est celui d'hier
 /** Un repas (du menu, ou déjà parti aux courses) qui reste à manger. */
-const ahead = (e: [string, number], day: string, c: Code) => { const r = recOf(e[0]); return !!r && !behind(r, day, c); };
+const ahead = (e: Slot, day: string, c: Code) => { const r = recOf(e[0]); return !!r && !behind(r, day, c); };
 /** Ce qui manque aux courses, en portions par recette : les repas qui viennent, moins ceux déjà partis dans la liste (M.sh). Négatif : parti dans la liste et plus au menu (repas remplacé, « Autre menu »). */
 export function wmNeed(M: WeekMenu): Map<string, number> {
   const m = new Map<string, number>();
   for (const [D, k] of [[M.d, 1], [M.sh || {}, -1]] as [WeekMenu['d'], number][]) for (const day of Object.keys(D)) for (const c of CODES) { const e = D[day][c]; if (e && ahead(e, day, c)) m.set(e[0], round1((m.get(e[0]) || 0) + e[1] * k)); }
   return new Map([...m].filter(([, q]) => Math.abs(q) >= 0.25));
 }
+/** v0.10.363 · Un repas gardé qu'on supprime sort aussi des courses déjà envoyées : après, plus personne ne sait ce qu'il contenait. */
+export function wmGone(r: Rec | null) {
+  const M = S.menu, sh = M?.sh; if (!r || !sh) return; let q = 0; const o = Object.fromEntries(Object.entries(sh).map(([d, x]) => [d, Object.fromEntries(Object.entries(x).filter(([c, e]) => { if (e?.[0] !== r.id) return true; if (!behind(r, d, c as Code)) q += e[1]; return false; }))]));
+  if (q) { shopMove([[r, -q]]); setMenu({ ...M, sh: o, at: Date.now() }); }
+}
 /** Les repas du menu réglés aux courses, à garder avec lui. */
 const wmSent = (M: WeekMenu): WeekMenu['d'] => Object.fromEntries(daysOf(M).map((day): [string, WeekMenu['d'][string]] => [day, Object.fromEntries(CODES.filter((c) => M.d[day][c] && ahead(M.d[day][c], day, c)).map((c) => [c, M.d[day][c]]))]).filter(([, x]) => Object.keys(x).length));
 const free = () => !S.menu || !wmLive();   // aperçu : seul aujourd'hui s'ouvre sans Stedy+
 function mealRow(M: WeekMenu, day: string, c: Code) {
-  const x = entry(M.d[day][c]); if (!x) return '';
+  const x = entry(M.d[day]?.[c]), at = `data-d="${day}" data-s="${c}"`;
+  if (!x) return `<button class="wm-row wm-none" data-action="wm-pick" ${at} aria-label="${esc(tr('Choisir : {x}', { x: tr(SLOT[c]).toLowerCase() }))}">${emptyHTML(SLOT[c])}<b class="grow">${tr(SLOT[c])}</b><span class="nu-plus">${ic('plus')}</span></button>`;
   const name = nameOf(x.r), left = isLeft(M, day, c), two = cooksTwo(M, day, c), done = day === dk() && eatenToday(x.r);
-  return `<div class="wm-row"><button class="wm-meal" data-action="rc-view" data-id="${esc(x.id)}" data-q="${x.q}" data-s="${SLOT[c]}"><small>${tr(SLOT[c])}${x.r.min && !left ? ` · ${x.r.min} min` : ''}</small><b>${esc(name)}</b><span class="small muted">${nb(`${qTxt(x.q)} · ${kcalP(Math.round(x.v.k * x.q), Math.round(x.v.p * x.q))}`)}</span>${left || two ? `<span class="wm-two">${ic(left ? 'check' : 'copy')}<span>${tr(left ? 'Déjà cuisiné la veille' : 'Cuisine le double : au frais, c\'est ton déjeuner de demain')}</span></span>` : ''}</button>
-    <span class="wm-acts">${day < dk() ? '' : `<button class="icon" data-action="wm-swap" data-d="${day}" data-s="${c}" aria-label="${esc(tr('Remplacer {x}', { x: name }))}">${ic('swap')}</button>`}${day === dk() ? `<button class="icon food-plus ${done ? 'done' : ''}" data-action="wm-add" data-s="${c}" data-d="${day}" data-id="${esc(x.id)}" data-q="${x.q}" ${done ? 'disabled' : ''} aria-label="${esc(done ? tr('{x} : déjà dans ta journée', { x: name }) : tr('Ajouter {x}', { x: name }))}">${ic(done ? 'check' : 'plus')}</button>` : ''}</span></div>`;
+  return `<div class="wm-row"><button class="wm-meal" data-action="rc-view" data-id="${esc(x.id)}" data-q="${x.q}" data-s="${SLOT[c]}">${recPlate(x.r)}<span class="grow"><small>${tr(SLOT[c])}${x.r.min && !left ? ` · ${x.r.min} min` : ''}${x.q === 1 ? '' : ` · ${qTxt(x.q).replace(/ /g, '\u00a0')}`}</small><b>${esc(name)}</b><span class="small muted">${nb(kcalP(Math.round(x.v.k * x.q), Math.round(x.v.p * x.q)))}</span>${left || two ? `<span class="wm-two">${ic(left ? 'check' : 'copy')}<span>${tr(left ? 'Déjà cuisiné la veille' : 'Fais-en deux : demain midi est prêt')}</span></span>` : ''}</span></button>
+    <span class="wm-acts"><button class="icon" data-action="wm-pick" ${at} aria-label="${esc(tr('Remplacer {x}', { x: name }))}">${ic('swap')}</button>${day === dk() ? `<button class="icon food-plus ${done ? 'done' : ''}" data-action="wm-add" data-s="${c}" data-d="${day}" data-id="${esc(x.id)}" data-q="${x.q}" ${done ? 'disabled' : ''} aria-label="${esc(done ? tr('{x} : déjà dans ta journée', { x: name }) : tr('Ajouter {x}', { x: name }))}">${ic(done ? 'check' : 'plus')}</button>` : ''}</span></div>`;
 }
 /** v0.10.319 · Le menu tel qu'il s'ouvrirait, pour l'aperçu de Stedy+ : les 7 jours, ceux déjà ouverts sans abonnement, et les plats d'un jour. Rien n'est gardé. Enceinte : seulement les plats sans précaution à lire. */
 export function wmPeek(day = dk()) {
@@ -440,37 +487,59 @@ export function wmPeek(day = dk()) {
   return { rows, days: [...Array(7)].map((_, i) => addDays(day, i)).map((d) => ({ d, on: d === day || !!L?.d[d] })) };
 }
 function wmHTML(M: WeekMenu, day: string) {
-  const G = wmGoal(day), T = sumOf(CODES.map((c) => entry(M.d[day][c])).filter(Boolean)), on = plusOn(), prev = free(), todo = prev ? 0 : wmNeed(M).size, sent = Object.keys(M.sh || {}).length > 0, low = day < dk() ? '' : wmProt(T.p, G.p);
-  const d = S.settings.diet && S.settings.diet !== 'all' ? tr(DIETS[S.settings.diet]?.name || '') : '', av = (S.settings.avoid || []).map((a) => tr(AVOID[a] || '')).filter(Boolean), notes = pregInfo() ? [...new Set(CODES.flatMap((c) => { const x = entry(M.d[day][c]); return x ? recPreg(x.r) : []; }))] : [];
+  const G = wmGoal(day), T = sumOf(CODES.map((c) => entry(M.d[day]?.[c])).filter(Boolean)), on = plusOn(), prev = free(), todo = prev ? 0 : wmNeed(M).size, sent = Object.keys(M.sh || {}).length > 0, low = day < dk() || PLAN.some((c) => !M.d[day]?.[c]) ? '' : wmProt(T.p, G.p), holes = prev ? 0 : blanks(M).length, light = day >= dk() && !sickOn() && PLAN.every((c) => M.d[day]?.[c]) && T.k < (kcalFloor() || 1200) * 0.97;
+  const d = S.settings.diet && S.settings.diet !== 'all' ? tr(DIETS[S.settings.diet]?.name || '') : '', av = (S.settings.avoid || []).map((a) => tr(AVOID[a] || '')).filter(Boolean), notes = pregInfo() ? [...new Set(CODES.flatMap((c) => { const x = entry(M.d[day]?.[c]); return x ? recPreg(x.r) : []; }))] : [];
   const label = day === dk() ? tr('Aujourd\'hui') : day === addDays(dk(), 1) ? tr('Demain') : fmtDate(day, { weekday: 'long', day: 'numeric', month: 'long' });
-  return `<p class="small muted wm-for">${nb(tr(G.s ? 'Aujourd\'hui, sport compris : {k} kcal et {p} g de protéines' : 'Pour {k} kcal et {p} g de protéines par jour', { k: nf(G.k), p: nf(G.p) }))}${d || av.length ? `<br>${[d, ...av].filter(Boolean).join(' · ')}` : ''}</p>
-    <div class="chips days wm-days" role="group" aria-label="${tr('Les jours du menu')}">${daysOf(M).map((x) => { const lock = prev && !on && x !== dk(); return `<button class="chip ${x === day ? 'on' : ''} ${lock ? 'lock' : ''}" data-action="wm-day" data-d="${x}" aria-pressed="${x === day}" aria-label="${fmtDate(x, { weekday: 'long', day: 'numeric', month: 'long' })}${lock ? ', Stedy+' : ''}"><small>${fmtDate(x, { weekday: 'short' }).replace('.', '')}</small><b>${fromKey(x).getDate()}</b></button>`; }).join('')}</div>
-    <div class="wm-head"><b>${esc(label)}</b><span class="small muted">${nf(Math.round(T.k))} kcal · ${tr('{n} g de protéines', { n: Math.round(T.p) })}</span></div>
+  const say = `<p class="small muted wm-for">${nb(tr(G.s ? 'Aujourd\'hui, sport compris : {k} kcal et {p} g de protéines' : 'Pour {k} kcal et {p} g de protéines par jour', { k: nf(G.k), p: nf(G.p) }))}${d || av.length ? `<br>${[d, ...av].filter(Boolean).join(' · ')}` : ''}</p>`;
+  return `<button class="tinted block with-ic wm-choose" data-action="wm-pick">${ic('heart')}${tr('Choisir mes plats')}${prev && !on ? plusTag() : ''}</button>
+    <div class="chips days wm-days" role="group" aria-label="${tr('Les jours du menu')}">${wmWindow(M).map((x) => { const lock = prev && !on && x !== dk(); return `<button class="chip ${x === day ? 'on' : ''} ${lock ? 'lock' : ''}" data-action="wm-day" data-d="${x}" aria-pressed="${x === day}" aria-label="${fmtDate(x, { weekday: 'long', day: 'numeric', month: 'long' })}${lock ? ', Stedy+' : ''}"><small>${fmtDate(x, { weekday: 'short' }).replace('.', '')}</small><b>${fromKey(x).getDate()}</b></button>`; }).join('')}</div>
+    <div class="wm-head"><b>${esc(label)}</b><span class="small muted">${kcalP(Math.round(T.k), Math.round(T.p))}</span></div>
     ${sickOn() ? `<p class="note info">${tr('Malade, ne te force pas : mange ce qui passe, en petites quantités, et bois souvent.')}</p>` : ''}
-    <div class="wm-list">${CODES.map((c) => (M.d[day][c] ? mealRow(M, day, c) : '')).join('')}</div>
-    ${low ? `<p class="small muted wm-lbl wm-low">${esc(low)}</p>` : ''}
+    <div class="wm-list">${CODES.map((c) => mealRow(M, day, c)).join('')}</div>${say}
+    ${holes ? `<button class="tinted block with-ic wm-fill" data-action="wm-fill">${ic('plus')}${tr(pl(holes) ? 'Remplir les {n} repas vides' : 'Remplir le repas vide', { n: holes })}</button>` : ''}
+    ${light ? `<p class="note info wm-light">${tr('Journée légère : ajoute une collation ou un plat plus copieux.')}</p>` : ''}
+    ${low && !light ? `<p class="small muted wm-lbl wm-low">${esc(low)}</p>` : ''}
     ${notes.length ? `<div class="hint with-ic wm-preg">${ic('heart')}<span><b>${tr('Pendant ta grossesse')}</b><br>${notes.map((x) => esc(tr(x))).join('<br>')}</span></div>` : ''}
     ${(S.settings.avoid || []).length ? `<p class="small muted wm-lbl">${tr('Vérifie toujours l\'étiquette : un plat peut contenir des traces.')}</p>` : ''}
     ${prev && !on ? `<button class="primary block" data-action="wm-week">${tr('Voir toute la semaine')}${plusTag('on-btn')}</button><p class="small muted center wm-lbl">${tr('Les 7 jours, chaque repas remplaçable, et les courses prêtes.')}</p>`
       : `<button class="primary block" data-action="wm-shop">${tr(todo ? (sent ? 'Mettre à jour les courses' : 'Préparer la liste de courses') : 'Voir la liste de courses')}</button>${todo && sent ? `<p class="small muted center wm-lbl wm-chg">${tr('Des repas ont changé : la liste suivra, sans toucher à ce que tu as coché.')}</p>` : ''}`}
-    <div class="grid2 wm-more"><button class="tinted with-ic" data-action="wm-new">${ic('swap')}${tr('Autre menu')}</button><button class="tinted with-ic" data-action="rc-open">${ic('food')}${tr('Recettes')}</button></div>`;
+    <button class="plain block" data-action="wm-new">${tr('Autre menu')}</button>`;
 }
 export function openMenu(day = '') {
   if (!contentOk) return withContent(() => openMenu(day));
   const M = wmShown(); $('#sheet-title').textContent = tr('Menu de la semaine');
   if (!M) { $('#sheet-body').innerHTML = `<p class="empty">${tr('Pas assez de recettes pour ton régime. Ajoute les tiennes, elles entreront dans le menu.')}</p><button class="tinted block" data-action="rc-open">${tr('Voir les recettes')}</button>`; showSheet(); return; }
-  const open = !free() || plusOn(); UI.wmDay = open && M.d[day] ? day : M.d[dk()] ? dk() : daysOf(M)[0];
+  const open = !free() || plusOn(); UI.wmDay = open && wmWindow(M).includes(day) ? day : dk();
   $('#sheet-body').innerHTML = wmHTML(M, UI.wmDay); showSheet();
 }
+/** Un nouveau menu à l'écran, enregistré, avec « Annuler ». */
+export function wmLand(M: WeekMenu, was: WeekMenu | null, say: string) { setMenu({ ...M, at: Date.now() }); openMenu(UI.wmDay); toast(say, was ? backTo(was) : undefined); }
+/** v0.10.363 · Met un plat choisi à un repas. Un dîner cuisiné pour deux jours suit le lendemain midi, sauf s'il a été choisi à part. */
+export function wmPlace(M: WeekMenu, day: string, c: Code, id: string): WeekMenu | null { const x = candOf(id); return x && wmWindow(M).includes(day) ? wmSwapIn(M, day, c, [], '', x) : null; }
+/** Complète un menu avec un autre : keep dit quels repas restent. */
+function blend(M: WeekMenu, B: WeekMenu, keep: (e: Slot | undefined, d: string, c: Code) => boolean): WeekMenu {
+  const d: WeekMenu['d'] = { ...M.d }; for (const k of wmWindow(M)) { const o: Partial<Record<Code, Slot>> = {}; for (const c of CODES) { const e = M.d[k]?.[c], x = keep(e, k, c) ? e : B.d[k]?.[c]; if (x) o[c] = x; } d[k] = o; }
+  return wmHeal({ ...M, g: B.g, at: B.at, d });
+}
+/** Un menu autour des plats choisis. Ce qui est déjà parti aux courses se garde. */
+export function wmBuild(ids: string[]): WeekMenu | null { const M = wmMake(dk(), String(Date.now()), ids), was = wmLive(); return M && (was ? { ...M, d: { ...past(was), ...M.d }, ...(was.sh ? { sh: was.sh } : {}) } : M); }
+const past = (M: WeekMenu) => Object.fromEntries(Object.entries(M.d).filter(([d]) => d < dk()));
 const here = () => !!$('.wm-list') && !$('#sheet')?.hidden;
 /** Redessine sans remonter en haut ni perdre le bouton touché. */
 function wmAgain(sel = '') { const b = $('#sheet-body'), y = b?.scrollTop; openMenu(UI.wmDay); if (b && y) b.scrollTop = y; if (sel) document.querySelector<HTMLElement>(sel)?.focus?.({ preventScroll: true }); }
-const setMenu = (M: WeekMenu) => { S.menu = M; save(); };
+const setMenu = (M: WeekMenu) => { const y = addDays(dk(), -1), trim = (D?: WeekMenu['d']) => Object.fromEntries(Object.entries(D || {}).filter(([d, x]) => d >= y && (d === dk() || Object.keys(x).length))) as WeekMenu['d'], sh = trim(M.sh); S.menu = { s: M.s, g: M.g, at: M.at, d: trim(M.d), ...(Object.keys(sh).length ? { sh } : {}) }; save(); };   // hier reste : son dîner est peut-être le déjeuner d'aujourd'hui
 /** « Annuler » : le menu d'avant, avec une date neuve pour gagner aussi sur l'autre appareil. */
 const backTo = (M: WeekMenu) => () => { setMenu({ ...M, at: Date.now() }); if (here()) wmAgain(); };
 
 /** En tête des recettes et de la liste de courses (recipes.ts). */
-export const wmShopHTML = () => `<button class="snack-btn wm-line" data-action="wm-open">${ic('calendar')}<span class="grow">${tr(wmLive() ? 'Menu de la semaine' : 'Remplir avec un menu')}</span>${wmLive() ? '' : plusTag()}${ic('chevR', 'chev')}</button>`;
+/** Le plat prévu pour ce moment, en tête de la feuille de choix. Vide : rien au menu, ou déjà mangé. */
+export function wmNowHTML(day: string, slot: string) {
+  const c = SLOT_CODE[slot] as Code, e = day === dk() ? S.menu?.d?.[day]?.[c] : null; if (!e) return '';
+  if (!contentOk) { loadContent().then(() => { const b = $('#aw-m'); if (b && UI.tray?.day === day && UI.mealSlot === slot) b.innerHTML = wmNowHTML(day, slot); }).catch(() => {}); return ''; }
+  const x = entry(e); if (!x || !wmFits(x.r) || eatenToday(x.r) || (pregInfo() && recPreg(x.r).some((n) => !/^Lave bien/.test(n)))) return '';   // enceinte, une précaution à lire : elle est sur le menu
+  return `<button class="aw-m" data-action="wm-now" data-s="${c}" aria-label="${esc(tr('Ajouter {x}', { x: nameOf(x.r) }))}">${recPlate(x.r)}<span class="grow"><small>${tr('Au menu')}</small><b>${esc(nameOf(x.r))}</b><small>${kcalP(Math.round(x.v.k * x.q), Math.round(x.v.p * x.q))}</small></span><span class="nu-plus">${ic('plus')}</span></button>`;
+}
+export const wmShopHTML = () => wmLive() && !free() && contentOk && wmNeed(wmLive()!).size ? `<button class="primary block with-ic wm-get" data-action="wm-shop">${ic('calendar')}${tr(Object.keys(S.menu!.sh || {}).length ? 'Mettre à jour avec mon menu' : 'Ajouter les courses de mon menu')}</button>` : `<button class="snack-btn wm-line" data-action="wm-open">${ic('calendar')}<span class="grow">${tr(wmLive() ? 'Menu de la semaine' : 'Remplir avec un menu')}</span>${wmLive() ? '' : plusTag()}${ic('chevR', 'chev')}</button>`;
 
 export const ACTIONS_MENU: Record<string, (el: any) => any> = {
   'lf-open': (el) => { buzz(6); if (el?.back && UI.lf) return openLeft(UI.lf.slot, UI.lf.n); openLeft(el?.dataset?.s || ''); },
@@ -501,18 +570,23 @@ export const ACTIONS_MENU: Record<string, (el: any) => any> = {
   'wm-swap': (el) => {
     const { d, s } = el.dataset as { d: string; s: Code };
     plusAsk('menu', () => {
-      const M = wmShown(); if (!M?.d[d]?.[s]) return openMenu(d);
-      const k = `${d}${s}`, seen = (UI.wmSeen ||= {})[k] || [], N = wmSwapIn(M, d, s, [...seen, M.d[d][s][0]], String(seen.length)); if (!N) { toast(tr('Pas d\'autre recette pour ce repas')); return; }
-      UI.wmSeen[k] = [...seen, M.d[d][s][0]].slice(-12); setMenu(N); buzz(10); UI.wmDay = d; wmAgain(`[data-action="wm-swap"][data-s="${s}"]`);
+      const M = wmShown(); if (!M || !wmWindow(M).includes(d)) return openMenu(d);
+      const cur = M.d[d]?.[s], k = `${d}${s}`, seen = (UI.wmSeen ||= {})[k] || [], N = wmSwapIn(M, d, s, [...seen, ...(cur ? [cur[0]] : [])], String(seen.length)); if (!N) { toast(tr('Pas d\'autre recette pour ce repas')); return; }
+      UI.wmSeen[k] = [...seen, ...(cur ? [cur[0]] : [])].slice(-12); setMenu(N); buzz(10); UI.wmDay = d; wmAgain(`[data-action="wm-swap"][data-s="${s}"]`);
       toast(tr('Au menu : {x}', { x: nameOf(recOf(N.d[d][s][0])) }), backTo(M));
     });
   },
   'wm-new': () => plusAsk('menu', () => {
     const was = wmLive(), M = wmMake(dk(), String(Date.now())); if (!M) return openMenu();
-    setMenu(was?.sh ? { ...M, sh: was.sh } : M); UI.wmSeen = {}; buzz(12); openMenu(); if (was) toast(tr('Nouveau menu pour 7 jours'), backTo(was));
+    setMenu(was ? blend(was, M, (e) => !!e?.[2]) : M); UI.wmSeen = {};   // v0.10.363 : les plats choisis restent
+    buzz(12); openMenu(); if (was) toast(tr('Nouveau menu pour 7 jours'), backTo(was));
   }),
-  'wm-add': (el) => { const { s, d, id, q } = el.dataset, c = s as Code, x = entry(id ? [id, +q] : wmShown()?.d[dk()]?.[c]); if (!x) return; putMeal([{ name: nameOf(x.r), kcal: x.v.k, p: x.v.p, c: x.v.c, f: x.v.f, q: x.q }], SLOT[c], nameOf(x.r), d || dk(), () => { if (here()) wmAgain(); }); wmAgain(); },   // feuille restée ouverte après minuit : le plat et le jour affichés
-  'wm-tray': (el) => { const c = el.dataset.s as Code, x = entry(S.menu?.d?.[dk()]?.[c]); if (x) { trayAdd([{ name: nameOf(x.r), kcal: x.v.k, p: x.v.p, c: x.v.c, f: x.v.f, q: x.q, slot: SLOT[c] }]); } },   // la tuile reste, avec son nombre et son « − »
+  'wm-fill': () => plusAsk('menu', () => { const M = wmLive(), B = M && wmMake(dk(), String(Date.now())); if (!M || !B) return openMenu(); const no = new Set(blanks(M).map(([d, c]) => d + c)); buzz(12); wmLand(blend(M, B, (e, d, c) => !!e || !no.has(d + c)), M, tr('Ta semaine est complète')); }),
+  'wm-none': (el) => plusAsk('menu', () => { const { d, s } = el.dataset as { d: string; s: Code }, M = wmShown(); if (!M?.d[d]?.[s]) return openMenu(d); const N: WeekMenu = { ...M, d: { ...M.d, [d]: { ...M.d[d] } } }; delete N.d[d]![s]; UI.wmDay = d; buzz(8); wmLand(N, M, tr('Repas retiré du menu')); }),
+  // depuis « Ajouter un repas » : le plat prévu, en un appui
+  'wm-now': (el) => { const c = el.dataset.s as Code, x = entry(S.menu?.d?.[dk()]?.[c]); if (!x) return; closeSheet(); putMeal(dishItems(x.r, x.q), SLOT[c], nameOf(x.r)); },
+  'wm-add': (el) => { const { s, d, id, q } = el.dataset, c = s as Code, x = entry(id ? [id, +q] : wmShown()?.d[dk()]?.[c]); if (!x) return; putMeal(dishItems(x.r, x.q), SLOT[c], nameOf(x.r), d || dk(), () => { if (here()) wmAgain(); }); wmAgain(); },   // feuille restée ouverte après minuit : le plat et le jour affichés
+  'wm-tray': (el) => { const c = el.dataset.s as Code, x = entry(S.menu?.d?.[dk()]?.[c]); if (x) { trayAdd(dishItems(x.r, x.q).map((y) => ({ ...y, slot: SLOT[c] })), '', nameOf(x.r)); } },   // la tuile reste, avec son nombre et son « − »
   'wm-shop': () => {
     const go = () => {
       const M = wmShown(); if (!M) return; const need = wmNeed(M), first = !Object.keys(M.sh || {}).length; if (!need.size) return openShop();

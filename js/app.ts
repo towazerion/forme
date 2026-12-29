@@ -64,6 +64,8 @@ import './plusui.ts';   // v0.10.318 : ce qui montre la différence entre gratui
 import './made.ts';   // v0.10.311 : « Séance sur mesure » (Stedy+)
 import './focus.ts';   // v0.10.318 : « Mes priorités », les règles
 import './focusview.ts';   // v0.10.318 : « Mes priorités », l'écran
+import './aisle.ts';   // v0.10.363 : les courses par rayon
+import './dishes.ts';   // v0.10.363 : choisir ses plats, favoris
 import './menu.ts';   // v0.10.311 : « Que manger maintenant ? » et menu de la semaine
 import './spend.ts';   // v0.10.311 : « Ta vraie dépense »
 import './review.ts';   // v0.10.311 : bilan du mois et de l'année

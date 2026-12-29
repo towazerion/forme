@@ -55,6 +55,7 @@ export const SPOTS: Go[] = [
   ['food', 'Ajouter un repas', 'Nutrition', 'meal-add', {}, 'manger aliment calories noter food meal log'],
   ['heart', 'Tes repas', 'Nutrition', 'cp-all', {}, 'refaire repas garde gardes enregistre favoris reprendre composer assiette saved meals again plate'],
   ['camera', 'Scanner un produit', 'Nutrition › Ajouter un repas', 'meal-add', {}, 'code barres barcode scan'],
+  ['heart', 'Choisir mes plats', 'Nutrition › Menu de la semaine', 'wm-pick', {}, 'favoris prefere sauvegarde plat recette menu semaine favorite dishes meals pick choose'],
   ['food', 'Recettes et courses', 'Nutrition', 'rc-open', {}, 'cuisine liste ingredients recipe groceries shopping'],
   ['drop', 'Eau', 'Nutrition', 'water-open', {}, 'boire verre hydratation water drink'],
   ['activity', 'Noter un sport', 'Entraînement › Autre séance', 'act-other', {}, 'autre activite sport foot natation velo tennis yoga ski activity swimming football'],

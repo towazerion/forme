@@ -8,8 +8,9 @@ import { ic, showSheet } from './ui.ts';
    Une pastille sur l'avatar tant qu'on ne l'a pas ouvert (seulement si on a déjà utilisé l'app), jamais de fenêtre qui s'impose.
    n : numéro de la dernière livraison de nouveautés ; à augmenter quand on ajoute une ligne en tête de liste.
    a : le bouton qui y mène [data-action, attributs]. */
-export const NEWS_N = 22;
+export const NEWS_N = 23;
 export const NEWS: { ic: string; t: string; d: string; a: [string, Record<string, string>?] }[] = [
+  { ic: 'calendar', t: 'Ton menu, avec tes plats', d: 'Coche ce qui te fait envie : ta semaine se remplit autour, et les courses suivent, rangées par rayon.', a: ['wm-open'] },
   { ic: 'food', t: 'Ajouter un repas, plus vite', d: 'Refais un repas d\'un appui ou compose le tien. La quantité se règle dès l\'ajout, et tout se supprime d\'un geste.', a: ['meal-add'] },
   { ic: 'dumbbell', t: 'Séance : un seul exercice à l\'écran', d: 'Le mouvement en 3D, ta série, ton repos. Tout le reste est dans les options, en haut à droite.', a: ['goto', { tab: 'home' }] },
   { ic: 'sliders', t: 'Règle ta séance avec − et +', d: 'Une seule liste, et chaque exercice se règle d\'un geste. Pour en ajouter un, choisis le muscle en images.', a: ['prog-go'] },

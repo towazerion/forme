@@ -5961,9 +5961,9 @@ test('ma recette et mes courses (v0.10.209) : calcul par portion, quantités cru
   const r = T.saveRecipe();
   expect([T.perPortion(T.recOf(r.id)), r.steps, T.S.recipes.length], [{ k: 505, p: 51, c: 62, f: 5 }, ['a', 'b'], 1]);
   T.shopAdd(T.recOf(r.id), 2); T.shopAdd(T.recOf(r.id), 1);
-  expect(T.S.shop.map((x) => [x.n, x.g]), [['Riz cru', 240], ['Blanc de poulet', 610]]);
+  expect(T.S.shop.map((x) => [x.n, x.g]), [['Riz', 240], ['Blanc de poulet', 610]]);
   T.S.shop[0].ok = true; T.shopAdd(T.recOf(r.id), 2);
-  expect([T.S.shop.length, T.shopTxt().split('\n').length], [3, 2]);
+  expect([T.S.shop.length, T.shopTxt().split('\n').filter((l) => l.startsWith('- ')).length], [3, 2]);
   expect([T.qtyTxt('Œuf entier', 165), T.qtyTxt('Avocat', 75), T.qtyTxt('Riz cru', 163)], ['3', '½', '165\u00a0g']);
   const d = T.sanitize(JSON.parse(JSON.stringify({ ...T.S, recipes: [...T.S.recipes, null, { id: 'x', ing: [['a', 'z'], 5] }], shop: 'non' })));
   expect([d.recipes.length, d.recipes[1].ing, d.shop, T.perPortion(T.recOf(r.id)).k], [2, [['a', 0, 0, 0, 0, 0]], [], 505]);
@@ -7791,7 +7791,7 @@ test('une classe ne change pas de mise en page selon l\'ordre du fichier (v0.10.
 test('2e passage de la débutante (v0.10.265) : ce qui est en cours d\'abord, recettes variées, rien de « nouveau » pour une nouvelle personne', () => {
   const am = fs.readFileSync(path.join(root, 'js/amis.ts'), 'utf8'), d = am.slice(am.indexOf('export function defisHTML')); expect(d.indexOf("tr('En cours')") < d.indexOf('weekBlock(c, me)') && d.indexOf('weekBlock(c, me)') < d.indexOf('chTemplatesHTML()') && d.indexOf('chTemplatesHTML()') < d.indexOf('duoBlock(c, me)'), true);
   const keep = JSON.stringify(T.S.settings); T.S.settings.diet = 'all'; T.S.settings.avoid = []; T.UI.rcF = '';
-  const h = T.recListHTML(''), first = h.slice(0, h.indexOf('Recettes de Stedy')), ids = [...first.matchAll(/data-id="([^"]+)"/g)].map((m) => m[1]); expect([ids.length, new Set(ids).size], [4, 4], 'quatre idées différentes');
+  const h = T.recListHTML(''), first = h.slice(0, h.indexOf('Recettes de Stedy')), ids = [...first.matchAll(/rc-view" data-id="([^"]+)"/g)].map((m) => m[1]); expect([ids.length, new Set(ids).size], [4, 4], 'quatre idées différentes');
   const L = ids.map((id) => T.RECIPES.find((r) => r.id === id)); expect(L.filter((r) => r.min <= 20).length >= 2, true, 'au moins deux rapides'); T.S.settings = JSON.parse(keep);
   T.S.sessions = [mkS(T.dk(), [{ name: 'Squat barre', w: 40, reps: 8, sets: 3, outcome: 'done' }])]; expect(T.VIEWS.home().includes('cette semaine'), true);
 });
@@ -11067,7 +11067,7 @@ test('menu, relecture (v0.10.311) : les courses suivent le menu : un repas déj�
   const got = T.S.shop.find((x) => x.g > 200); got.ok = true; const bought = got.g, before = list();
   appui311('wm-new'); expect(list(), before, 'un nouveau menu ne touche pas la liste tout seul :'); const undo = send(), M = T.S.menu;
   // chaque aliment non coché : ce que demande le nouveau menu, aux arrondis près
-  const sum = (days) => { const m = {}; for (const d of days) for (const e of Object.values(M.d[d])) { const r = T.recOf(e[0]); for (const [a, g] of r.ing) { const [nm, w] = T.rawOf(a, (g * e[1]) / r.n); m[nm] = (m[nm] || 0) + w; } } return m; }, all = sum(Object.keys(M.d));
+  const sum = (days) => { const m = {}; for (const d of days) for (const e of Object.values(M.d[d])) { const r = T.recOf(e[0]); for (const [a, g] of r.ing) { const [nm, w] = T.buyOf(a, (g * e[1]) / r.n); m[nm] = (m[nm] || 0) + w; } } return m; }, all = sum(Object.keys(M.d));
   for (const x of T.S.shop.filter((y) => y.g && !y.ok)) expect(x.g <= (all[x.n] || 0) * 1.1 + 25, true, `${x.n} : ${x.g} g dans la liste, ${Math.round(all[x.n] || 0)} g au menu`);
   const later = sum(Object.keys(M.d).filter((d) => d > today)); for (const [n, w] of Object.entries(later)) if (n !== got.n) expect((T.S.shop.find((x) => x.n === n && !x.ok)?.g || 0) >= w * 0.9 - 25, true, `${n} manque, ${Math.round(w)} g :`);
   expect([T.S.shop.some((x) => x.n === 'Piles'), T.S.shop.find((x) => x.ok)?.g, T.wmNeed(M).size], [true, bought, 0]);
@@ -11733,13 +11733,72 @@ test('séance sur mesure (v0.10.313) : « Refaire cette séance » et « S\'entr
   fresh(false); const t2 = T.smKeep(smOpen({ mode: 'low', min: 45 }), 'low', 45), o2 = T.duoData(t2); expect([o2.n, o2.ex.length], [t2.name, Math.min(8, t2.exercises.length)]); T.startSession(t2.id, { ok: true }); const [a, d1] = fin(); T.repeatSession(a.id); const d2 = fin()[1]; expect([d2.n, d2.ex], [d1.n, d1.ex], 'sans blessure :');
 }));
 
+// ---------- v0.10.363 : choisir ses plats, favoris, courses par rayon ----------
+const garde363 = (id, slot, L) => ({ id, name: `Mon plat ${id}`, slot, items: L.map(([n, k, p, g]) => ({ n, k, p, c: 10, f: 5, q: 1, ...(g ? { g, u: 'g' } : {}) })) });
+const plein363 = { plus: { on: true, at: 1 } }, tous363 = (M) => Object.values(M.d).flatMap((x) => Object.values(x));
+const appuiD363 = (a, d = {}) => feuille311(() => T.ACTIONS_DISHES[a]({ dataset: d, closest: () => null }));
+test('mes plats au menu (v0.10.363) : recette, repas gardé et plat tout prêt ont chacun leur place, marqués, sans fausser les calories', () => menu311(plein363, () => {
+  T.S.mealSets = [garde363('s1', 'Dîner', [['Blanc de poulet cuit', 212, 45, 150], ['Riz blanc cuit', 310, 6, 200]]), garde363('s2', 'Petit-déj', [['Flocons d\'avoine', 221, 7, 60], ['Banane', 106, 1, 120]])];
+  const want = ['chili-aux-haricots-rouges', 'set:s1', 'set:s2', 'f:Pâtes bolognaise', 'bol-poulet-riz-et-brocoli'];
+  for (let i = 0; i < 12; i++) { const M = T.wmMake(day(-1), `g${i}`, want), pins = tous363(M).filter((e) => e[2]).map((e) => e[0]); expect(want.filter((w) => !pins.includes(w)), [], `graine ${i}`);
+    for (const x of jours311(M)) expect(x.k > 2300 * .8 && x.k < 2300 * 1.2, true, `jour ${x.d} : ${Math.round(x.k)}`); }
+  const gros = T.wmPool('D').slice(0, 12).map((x) => x.id), M = T.wmMake(day(-1), 'z', gros), ids = tous363(M).map((e) => e[0]); expect(gros.filter((w) => !ids.includes(w)), [], 'douze plats, tous placés');
+}));
+test('mes plats au menu (v0.10.363) : « Autre menu » et la relecture de la sauvegarde gardent les plats choisis', () => menu311(plein363, () => {
+  T.S.favs = { 'chili-aux-haricots-rouges': 5, 'x y<': 3, bad: 'non' }; T.S.menu = T.wmMake(today, 'a'); const d = day(-2), M = T.wmPlace(T.S.menu, d, 'S', 'chili-aux-haricots-rouges'); expect([M.d[d].S[0], M.d[d].S[2]], ['chili-aux-haricots-rouges', 1]); T.S.menu = M;
+  appui311('wm-new'); expect([T.S.menu.d[d].S[0], T.S.menu.d[d].S[2]], ['chili-aux-haricots-rouges', 1]);
+  const s = T.sanitize(JSON.parse(JSON.stringify(T.S))); expect([s.menu.d[d].S[2], s.favs], [1, { 'chili-aux-haricots-rouges': 5 }]);
+  appuiD363('rc-fav', { id: 'chili-aux-haricots-rouges' }); expect(T.favOn('chili-aux-haricots-rouges'), false); appuiD363('rc-fav', { id: 'chili-aux-haricots-rouges' }); expect(T.favOn('chili-aux-haricots-rouges'), true);
+}));
+test('mes plats au menu (v0.10.363) : un repas laissé vide ne gonfle pas les autres ; « Remplir » ne touche que les vides', () => menu311(plein363, () => {
+  T.S.menu = T.wmMake(today, 'a'); const d = day(-3), M0 = JSON.parse(JSON.stringify(T.S.menu)); appui311('wm-none', { d, s: 'S' }); const x = T.S.menu.d[d]; expect(x.S, undefined); expect(x.P, M0.d[d].P, 'petit-déj inchangé'); expect(x.D, M0.d[d].D, 'déjeuner inchangé');
+  expect(appui311('wm-open').h.includes('wm-fill'), true); appui311('wm-fill'); expect([!!T.S.menu.d[d].S, T.S.menu.d[d].P[0], T.S.menu.d[d].D[0]], [true, M0.d[d].P[0], M0.d[d].D[0]]); expect(appui311('wm-open').h.includes('wm-fill'), false);
+}));
+test('mes plats au menu (v0.10.363) : allergie, régime et grossesse valent aussi pour les repas gardés et les plats tout prêts', () => {
+  const S = [garde363('s1', 'Dîner', [['Saumon cuit', 249, 29, 125], ['Pâtes cuites', 260, 9, 200]]), garde363('s2', 'Dîner', [['Riz blanc cuit', 310, 6, 200], ['Lentilles cuites', 230, 18, 200]])];
+  menu311({ ...plein363, avoid: ['g'] }, () => { T.S.mealSets = S; expect([!!T.candOf('set:s1'), !!T.candOf('set:s2'), T.wmPlace(T.wmMake(today, 'a'), today, 'S', 'set:s1')], [false, true, null]); });
+  menu311({ ...plein363, diet: 'vegan' }, () => { T.S.mealSets = S; expect([!!T.candOf('set:s1'), !!T.candOf('f:Pâtes bolognaise'), !!T.candOf('set:s2')], [false, false, true]); });
+  menu311({ ...plein363 }, () => { T.S.mealSets = S; T.S.menu = T.wmPlace(T.wmMake(today, 'a'), day(-1), 'S', 'set:s1'); T.S.settings.avoid = ['g']; appui311('wm-open'); expect(tous363(T.S.menu).some((e) => e[0] === 'set:s1'), false, 'allergie ajoutée après : le plat sort du menu'); });
+});
+test('courses (v0.10.363) : le nom et le poids du magasin, l\'ancienne ligne reconnue, le rayon', () => menu311(plein363, () => {
+  expect([T.buyOf('Riz cru', 100), T.buyOf('Pâtes cuites', 100)[0], T.buyOf('Pâtes cuites', 100)[1] < 60], [['Riz', 100], 'Pâtes', true]);
+  T.S.shop = [{ id: 'a', n: 'Riz cru', g: 100, u: 'g' }]; T.shopAdd({ id: 'q', name: 'q', n: 1, steps: [], ing: [['Riz cru', 50, 1, 1, 1, 1], ['Gâteau de mamie', 100, 1, 1, 1, 1, 1]] }, 1); expect([T.S.shop.length, T.S.shop[0].g, T.S.shop[1].c, T.S.shop[1].g], [2, 150, 1, undefined]);
+  const A = (n) => T.AISLES[T.aisleOf(n)]; expect(['Brocoli', 'Pommes de terre', 'Blanc de poulet', 'Œufs', 'Riz', 'Riz au lait', 'Sauce tomate', 'Lait de coco', 'Pizza margherita', 'Piles', 'Haricots verts', 'Beurre de cacahuète', 'Thon au naturel'].map(A), ['Fruits et légumes', 'Fruits et légumes', 'Viandes et poissons', 'Frais', 'Épicerie', 'Frais', 'Épicerie', 'Épicerie', 'Plats prêts', 'Autres', 'Fruits et légumes', 'Épicerie', 'Épicerie']);
+  const L = [{ id: '1', n: 'Piles' }, { id: '2', n: 'Riz', g: 200 }, { id: '3', n: 'Banane', g: 240 }]; expect(T.byAisle(L).map(([t, l]) => [t, l.length]), [['Fruits et légumes', 1], ['Épicerie', 1], ['Autres', 1]]); expect(T.shopQty(L[2]), '2');
+}));
+test('mes plats au menu (v0.10.363, relecture) : un aliment inconnu est jugé sur son nom, partout', () => {
+  const non = (set, L) => menu311({ ...plein363, ...set }, () => expect(L.filter((n) => { T.S.mealSets = [garde363('z', 'Dîner', [['Riz blanc cuit', 310, 6, 200], [n, 300, 10, 200]])]; return T.candOf('set:z') || T.againFits(n); }), []));
+  non({ avoid: ['n'] }, ['Pad thaï aux cacahuètes', 'Gâteau aux noix']); non({ diet: 'vegan' }, ['Rôti de porc de mamie', 'Œufs mimosa']); non({ avoid: ['g'] }, ['Pain de mamie']); non({}, ['Verre de vin blanc']);
+  const oui = (set, L) => menu311({ ...plein363, ...set }, () => expect(L.filter((n) => !T.againFits(n)), [], JSON.stringify(set)));
+  oui({}, ['Coq au vin', 'Bœuf bourguignon au vin rouge', 'Vinaigre de vin', 'Biscuit apéritif']); oui({ avoid: ['g'] }, ['Pain sans gluten', 'Curry de mamie', 'Farine de riz', 'Nouilles de riz', 'Pâtes de lentilles corail', 'Pâte d\'amande']);
+  oui({ diet: 'vegan' }, ['Steak haché végétal', 'Steak de soja', 'Saucisse de tofu', 'Tomates cœur de bœuf', 'Yaourt nature au soja', 'Crème de marrons', 'Lait d\'épeautre']); oui({ avoid: ['l'] }, ['Lait délactosé', 'Lait sans lactose', 'Yaourt nature au soja']);
+  const enc = (n) => menu311(plein363, () => { T.S.settings.profile = { ...T.S.settings.profile, sex: 'f', age: 30, height: 168 }; T.S.cycle = { on: true, asked: true, mode: 'preg', periods: [], log: {}, preg: { due: T.addDays(today, 85) } }; return T.againFits(n); });
+  expect(['Carottes crues', 'Riz parfumé', 'Curry de mamie', 'Vinaigre de vin'].filter((n) => !enc(n)), []); expect(['Lait cru', 'Bœuf cru', 'Saumon fumé maison', 'Roquefort', 'Chorizo', 'Rosette', 'Salade aux crevettes', 'Œufs mollets', 'Coupe de champagne', 'Mojito', 'Coq au vin'].filter(enc), []);
+  non({ avoid: ['l'] }, ['Yaourt de brebis', 'Gratin à la crème', 'Yaourt aux noisettes', 'Crème dessert noisette']); non({ avoid: ['g'] }, ['Farine de blé', 'Pâtes au pesto', 'Lait d\'avoine', 'Lait d\'épeautre', 'Escalope de seitan']); non({ avoid: ['n'] }, ['Pâte d\'amande', 'Lait d\'amande', 'Boisson aux noisettes']);
+});
+test('mes plats au menu (v0.10.363, relecture) : jamais sous le plancher sans le dire ; un très gros repas n\'est pas resservi le lendemain ; le déjeuner recopié n\'est pas « choisi »', () => menu311({ ...plein363, kcal: 2000 }, () => {
+  T.S.mealSets = [garde363('b', 'Petit-déj', [['Banane', 106, 1, 120]]), garde363('g', 'Dîner', [['Riz blanc cuit', 2600, 60, 1500]])]; const M = T.wmMake(today, 'a'), d = day(-2); M.d[d] = { P: ['set:b', 1, 1], D: ['f:Taboulé', 1, 1], S: ['f:Omelette nature', 1, 1] }; const H = T.wmHeal(M), t = Object.values(H.d[d]).reduce((n, e) => n + T.perPortion(T.recOf(e[0])).k * e[1], 0); T.S.menu = H;
+  expect(t > 1300, true, `${Math.round(t)}`); expect(appui311('wm-open').t !== '' && (t >= (T.kcalFloor() || 1200) * .97 || appui311('wm-day', { d }).h.includes('wm-light')), true);
+  const N = T.wmMake(today, 'a'), two = Object.keys(N.d).find((x) => N.d[T.addDays(x, 1)]?.D?.[0] === N.d[x].S?.[0]); const G = T.wmPlace(N, two, 'S', 'set:g'); expect(G.d[T.addDays(two, 1)].D[0] === 'set:g', false); const C = T.wmPlace(N, two, 'S', 'chili-aux-haricots-rouges'); expect([C.d[two].S[2], C.d[T.addDays(two, 1)].D[2]], [1, undefined]);
+}));
+test('courses (v0.10.363, relecture) : une ancienne ligne en poids cuit est convertie une fois ; un repas gardé supprimé quitte la liste', () => menu311(plein363, () => {
+  const s = T.sanitize({ ...j278(T.S), shop: [{ id: 'a', n: 'Pâtes cuites', g: 500, u: 'g' }, { id: 'b', n: 'Pâtes cuites' }] }); expect(s.shop.map((x) => [x.n, x.g]), [['Pâtes', 230], ['Pâtes cuites', undefined]]); expect(T.sanitize(j278(s)).shop, s.shop);
+  T.S.mealSets = [garde363('s1', 'Dîner', [['Tarte de mamie', 500, 20, 0]])]; T.S.menu = T.wmPlace(T.wmMake(today, 'a'), day(-3), 'S', 'set:s1'); T.S.shop = []; appui311('wm-shop'); expect(T.S.shop.some((x) => x.n === 'Tarte de mamie'), true); T.wmGone(T.recOf('set:s1')); expect([T.S.shop.some((x) => x.n === 'Tarte de mamie'), JSON.stringify(T.S.menu.sh).includes('set:s1')], [false, false]);
+  const A = (n) => T.AISLES[T.aisleOf(n)]; expect(['Huile d\'olive (1 c. à soupe)', 'Purée de tomates', 'Thon frais', 'Noix de Saint-Jacques', 'Pâte brisée', 'Spaghetti', 'Laitue', 'Soupe de légumes', 'Purée de pommes de terre'].map(A), ['Épicerie', 'Épicerie', 'Viandes et poissons', 'Viandes et poissons', 'Frais', 'Épicerie', 'Fruits et légumes', 'Plats prêts', 'Plats prêts']);
+}));
+test('courses (v0.10.363) : envoyer le menu deux fois n\'ajoute rien, et un plat changé corrige la liste', () => menu311(plein363, () => {
+  T.S.mealSets = [garde363('s1', 'Dîner', [['Blanc de poulet cuit', 212, 45, 150], ['Tarte de mamie', 300, 5, 0]])]; T.S.menu = T.wmPlace(T.wmMake(today, 'a'), day(-3), 'S', 'set:s1'); T.S.shop = []; appui311('wm-shop'); const un = JSON.stringify(T.S.shop.map((x) => [x.n, x.g, x.c])); expect(un.includes('Tarte de mamie'), true); appui311('wm-shop'); expect(JSON.stringify(T.S.shop.map((x) => [x.n, x.g, x.c])), un);
+  for (const [d, x] of Object.entries(T.S.menu.d)) for (const c of Object.keys(x)) if (x[c][0] === 'set:s1') appui311('wm-none', { d, s: c });
+  expect(tous363(T.S.menu).some((e) => e[0] === 'set:s1'), false); appui311('wm-shop'); expect(T.S.shop.some((x) => x.n === 'Tarte de mamie'), false);
+}));
+
 test('menu de la semaine (v0.10.313) : un sport noté après le petit-déjeuner ne change pas la portion déjà mangée ; un jour passé ne donne pas de conseil', () => {
   menu311({ plus: { on: true, at: 1 }, kcal: 2300, protein: 0 }, () => {
     const M = T.wmMake(today); T.S.menu = M; const [id, q] = M.d[today].P, v = T.perPortion(T.recOf(id)); T.S.meals[today] = [{ id: 'p', name: T.recOf(id).name, kcal: Math.round(v.k * q), p: v.p * q, slot: 'Petit-déjeuner', q: 1 }];
     T.S.activities[today] = [{ id: 'v', sport: 'velo', name: 'Vélo', min: 90, int: 'mid', kcal: 1100 }]; appui311('wm-open'); expect([T.S.menu.d[today].P, JSON.stringify(T.S.menu.d[today]) !== JSON.stringify(M.d[today])], [[id, q], true]);
   });
   menu311({ plus: { on: true, at: 1 }, diet: 'vegan', kcal: 1900, protein: 150 }, () => {
-    const M = T.wmMake(today), same = M.d[Object.keys(M.d).find((d) => T.wmProt(Object.values(M.d[d]).reduce((n, e) => n + T.perPortion(T.recOf(e[0])).p * e[1], 0), 150))]; T.S.menu = { ...M, s: day(1), d: { ...M.d, [day(1)]: same, [today]: same } }; appui311('wm-open'); const h = (d) => appui311('wm-day', { d }).h; expect([h(day(1)).includes('wm-low'), h(today).includes('wm-low')], [false, true]);
+    const M = T.wmMake(today), same = M.d[Object.keys(M.d).find((d) => T.wmProt(Object.values(M.d[d]).reduce((n, e) => n + T.perPortion(T.recOf(e[0])).p * e[1], 0), 150))]; T.S.menu = { ...M, s: day(1), d: { ...M.d, [day(1)]: same, [today]: same } }; appui311('wm-open'); const h = () => appui311('wm-open').h; expect([h().includes(`data-d="${day(1)}"`), h().includes('wm-low')], [false, true]);
   });
 });
 

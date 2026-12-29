@@ -5238,3 +5238,18 @@ button.nu-bars { grid-template-columns: minmax(0, 1fr); gap: 9px; } .nu-bars .k 
 @media (max-height: 40em) { .fg-ph { margin-top: 0; } .fg-ph span { font-size: 1.125rem; padding: 6px 18px; } }
 @media (prefers-reduced-motion: reduce) { .fg-ph span, .fg-scene > .d3, .fg-n b { animation: none !important; } }
 .flow.steps.paused::before { opacity: 0; }
+
+/* ---------- v0.10.363 · Le menu avec ses plats (dishes.ts, menu.ts), les courses par rayon (aisle.ts) ---------- */
+#sheet-body > .wm-choose { margin: 8px 0 12px; }
+button.wm-meal { grid-template-columns: 66px minmax(0, 1fr); align-items: center; gap: 8px; padding: 8px 0; } .wm-meal .pl { width: 70px; margin-left: -4px; } .wm-meal > .grow { display: grid; gap: 1px; min-width: 0; } .wm-meal b { overflow-wrap: anywhere; }
+.wm-row { gap: 4px; } .wm-acts { gap: 2px; } .wm-acts button.icon { width: 42px; height: 42px; } .wm-acts button.icon:not(.food-plus) { background: none; box-shadow: none; color: var(--muted); }
+button.wm-row.wm-none { width: 100%; min-height: 68px; margin: 0; padding: 4px 7px 4px 0; gap: 8px; background: none; box-shadow: none; border-radius: 0; color: var(--muted); text-align: left; font-weight: 620; } .wm-none .pl { flex: none; width: 66px; margin-left: -4px; opacity: .42; }
+.wm-list + .wm-for { margin: 10px 4px 12px; } #sheet-body > .wm-fill { margin: 0 0 10px; }
+.pk-top { margin: 8px 0 12px; } .pk-say { margin: 4px 2px 10px; } #pk-q { margin: 0; } .pk-tabs { margin: 10px 0 12px; } .pk-lbl { margin: 16px 4px 6px; } .pk-lbl:first-child { margin-top: 0; }
+.pk-ok { position: absolute; top: 6px; left: 6px; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--green); pointer-events: none; } .pk-ok .ic { width: 15px; height: 15px; margin: 0; color: #fff; }
+.nu-tiles .nu-tile.on > .nu-edit.pk-fav { display: grid; place-items: center; } .pk .nu-tap b { hyphens: auto; overflow-wrap: break-word; } .nu-tiles .pk .nu-tap { padding-inline: 7px; } button.pk-fav { color: var(--muted); } button.pk-fav.on.on { color: #ff375f; } .pk-fav.on .ic, .pk-fav.on .ic path { fill: currentColor; }
+.rc-val { position: relative; } .rc-val > .pk-fav { position: absolute; top: -4px; right: 0; width: 44px; height: 44px; margin: 0; }
+button.aw-m { display: flex; align-items: center; gap: 10px; width: 100%; margin: 14px 0 0; padding: 8px 14px 8px 8px; border-radius: 24px; background: var(--fill); box-shadow: none; color: var(--text); text-align: left; } .aw-m .pl { flex: none; width: 84px; } .aw-m .grow { display: grid; gap: 1px; min-width: 0; } .aw-m b { font-size: 1rem; font-weight: 700; line-height: 1.2; } .aw-m small { font-size: 0.8125rem; font-weight: 560; color: var(--muted); }
+#sheet-body > .wm-get { margin: 8px 0 4px; } .shop-lbl { margin: 16px 4px 0; } .shop-row { gap: 10px; min-height: 52px; padding: 4px; } .shop-pic { flex: none; display: grid; place-items: center; width: 44px; height: 38px; } .shop-pic img { width: 50px; max-width: none; height: auto; } .shop-pic:empty { display: none; }
+@media (max-width: 21.8em) { button.wm-meal { grid-template-columns: 52px minmax(0, 1fr); gap: 6px; } .wm-meal .pl { width: 56px; } .wm-meal .muted { font-size: 0.8125rem; } .nu-tiles .pk .nu-tap b { font-size: 0.875rem; } .aw-m .pl { width: 68px; } .pk-top .tinted { font-size: 0.875rem; padding-inline: 4px; gap: 5px; } }
+@media (max-width: 18em) { .pk-top { grid-template-columns: minmax(0, 1fr); } }

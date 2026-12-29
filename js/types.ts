@@ -8,6 +8,7 @@ export interface UiState {
   pcA?: string; pcB?: string; pcSide?: string; pcX?: number;   // v0.10.311 : photos comparées, celle qu'on change, place du curseur
   plusPlan?: string; plusFrom?: string;   // v0.10.311 : formule choisie, fonction qui a ouvert l'offre
   lf?: any; wmDay?: string; wmSeen?: Record<string, string[]>;   // v0.10.311 : idées de repas montrées, jour ouvert du menu, plats déjà vus en remplaçant (js/menu.ts)
+  wmPk?: any;   // v0.10.363 : plats en train d'être choisis (js/dishes.ts)
   wmPrev?: { k: string; x: any } | null;   // v0.10.315 : journée du menu vue en aperçu
   rcQ?: { id: string; q: number } | null;   // v0.10.311 : portion prévue par le menu pour la recette ouverte
   rcF?: string; rcN?: { id: string; n: number } | null; rcE?: any;   // v0.10.209 : recettes (filtre, portions affichées, saisie)
@@ -316,8 +317,9 @@ export interface State {
   steps?: Record<string, { s?: number; o?: number; l?: number[] }>;   // v0.10.238 : crans de chaque machine (nom normalisé), dans l'unité des charges ; {} : demandé, inconnu
   scans?: Record<string, any>;   // v0.10.237 : codes-barres retenus (js/foodlog.ts)
   mealSets?: any[];              // v0.10.237 : repas types
-  shop?: { id: string; n: string; g?: number; u?: string; ok?: boolean }[];   // liste de courses
-  menu?: { s: string; g: number; at: number; d: Record<string, Partial<Record<'P' | 'D' | 'C' | 'S', [string, number]>>>; sh?: Record<string, Partial<Record<'P' | 'D' | 'C' | 'S', [string, number]>>> };   // v0.10.311 : menu de la semaine (js/menu.ts)
+  favs?: Record<string, number>;   // v0.10.363 : recettes au cœur, { identifiant : date } (js/dishes.ts)
+  shop?: { id: string; n: string; g?: number; u?: string; ok?: boolean; c?: number }[];   // liste de courses
+  menu?: { s: string; g: number; at: number; d: Record<string, Partial<Record<'P' | 'D' | 'C' | 'S', [string, number, number?]>>>; sh?: Record<string, Partial<Record<'P' | 'D' | 'C' | 'S', [string, number, number?]>>> };   // v0.10.311 : menu de la semaine (js/menu.ts)
   mob?: Record<string, { id: string; r: string; min: number }[]>;   // v0.10.206 : routines de mobilité faites, par jour
   social: { pid: string; challenges: any[]; friends: any[]; chLeft?: Record<string, string>, duos?: Record<string, string>, meetOk?: Record<string, string> };
   cycle: Cycle;

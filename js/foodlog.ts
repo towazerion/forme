@@ -11,6 +11,8 @@ import { offered, refreshBack } from './saisie.ts';
 import { hereAny, hereK, mealName, setsBack, stageDraw } from './compose.ts';
 import { placeObjets } from './objets.ts';
 import { buzz, closeSheet, ic, showSheet, srSay, toast } from './ui.ts';
+import { dishRec } from './dishes.ts';
+import { wmGone } from './menu.ts';
 
 /* Stedy · foodlog.ts (v0.10.237) : noter ses repas plus vite, et lire sa semaine.
    - le + ajoute tout de suite et la liste reste ouverte : l'assiette du bas compte les aliments ajoutés ;
@@ -214,5 +216,5 @@ export const ACTIONS_FOODLOG: Record<string, (el: any) => any> = {
   'mset-open': (el) => openSet(el.dataset.id),   // v0.10.243 : « set-open » ouvre déjà les groupes des Réglages
   'set-item-del': (el) => { const i = +el.dataset.i, name = $('#set-n')?.value?.trim(); S.mealSets = mealSets().map((s) => (s.id === el.dataset.id ? { ...s, name: name || s.name, items: s.items.filter((_, j) => j !== i) } : s)); save(); buzz(8); openSet(el.dataset.id); },
   'set-save': (el) => { const n = $('#set-n')?.value?.trim(); S.mealSets = mealSets().map((s) => (s.id === el.dataset.id ? { ...s, name: (n || s.name).slice(0, 40) } : s)); save(); buzz(8); setsBack(); },
-  'set-del': (el) => { const gone = mealSets().find((s) => s.id === el.dataset.id); if (!gone) return; S.mealSets = mealSets().filter((s) => s !== gone); save(); setsBack(); toast(tr('Repas type supprimé'), () => { if (mealSets().some((s) => s.id === gone.id)) return; S.mealSets = [...mealSets(), gone]; save(); if ($('#meal-list') && !$('#sheet').hidden && !$('#sheet').classList.contains('closing')) openMealSheet(); }); },
+  'set-del': (el) => { const gone = mealSets().find((s) => s.id === el.dataset.id); if (!gone) return; wmGone(dishRec(`set:${gone.id}`)); S.mealSets = mealSets().filter((s) => s !== gone); save(); setsBack(); toast(tr('Repas type supprimé'), () => { if (mealSets().some((s) => s.id === gone.id)) return; S.mealSets = [...mealSets(), gone]; save(); if ($('#meal-list') && !$('#sheet').hidden && !$('#sheet').classList.contains('closing')) openMealSheet(); }); },
 };

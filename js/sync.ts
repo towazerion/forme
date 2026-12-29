@@ -388,7 +388,7 @@ export const phoneIsEmpty = () => !S.sessions.length && !S.weights.length && !Ob
 export const phoneHasPrivate = () => !!(S.cycle?.on || S.cycle?.periods?.length || S.measures?.length);
 /** v0.10.233 · le reste de ce qu'on peut avoir noté sans séance, ni pesée, ni repas : sport, recettes, objectifs, défis solo, fiches… */
 export const phoneHasMore = () => phoneHasPrivate() || Object.values(S.activities || {}).some((l: any) => l?.length > 0)
-  || ['mob', 'water', 'food', 'recipes', 'shop', 'goals', 'skills', 'customEx', 'exMemo', 'scans', 'mealSets', 'menu', 'off'].some((k) => { const v = (S as any)[k]; return v && typeof v === 'object' && (Array.isArray(v) ? v.length : Object.keys(v).length) > 0; });
+  || ['mob', 'water', 'food', 'recipes', 'favs', 'shop', 'goals', 'skills', 'customEx', 'exMemo', 'scans', 'mealSets', 'menu', 'off'].some((k) => { const v = (S as any)[k]; return v && typeof v === 'object' && (Array.isArray(v) ? v.length : Object.keys(v).length) > 0; });
 export const backupCount = (d) => (Array.isArray(d?.sessions) ? d.sessions.length : 0);
 
 /** Remplace les données du téléphone par la sauvegarde en ligne. Une copie de l'état d'avant reste à part. */

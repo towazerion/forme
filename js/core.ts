@@ -17,6 +17,7 @@ import { IC, ic, showSheet, toast } from './ui.ts';
 import { IMPORT_ALIAS } from './importcsv.ts';
 import { LIB, MORE } from './library.ts';
 import type { State, UiState } from './types.ts';
+import { buyOf } from './aisle.ts';
 
 /* Stedy · core.ts : Données, programme de départ, calculs (progression, échauffement, disques, repas).
    Module ES : il importe ce qu'il utilise des autres fichiers de js/ (point d'entrée : js/app.ts). */
@@ -29,7 +30,7 @@ import type { State, UiState } from './types.ts';
 
 export const KEY = 'forme.v3';
 /** Version de l'app, affichée en bas du Profil : majeure.mineure.correctif (à monter à chaque mise en ligne ; la construction en tire la VERSION du service worker). */
-export const APP_VERSION = '0.10.362';
+export const APP_VERSION = '0.10.363';
 export const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 
 /** Premier élément qui correspond (typé comme un champ : value, checked, dataset… sont disponibles). */
@@ -1031,13 +1032,17 @@ export function sanitize(d) {
   }
   // v0.10.311 · menu de la semaine : des jours, des identifiants et des portions, rien d'autre ; illisible, il s'oublie
   if (out.menu !== undefined) {
-    const m = out.menu, days = (D) => { const d = {}; if (obj(D)) for (const k of Object.keys(D).filter((x) => day(x) && obj(D[x])).sort().slice(-7)) { const o = {}; for (const c of ['P', 'D', 'C', 'S']) { const e = D[k][c]; if (Array.isArray(e) && typeof e[0] === 'string' && e[0] && num(e[1]) > 0) o[c] = [e[0].slice(0, 80), Math.min(6, num(e[1]))]; } if (Object.keys(o).length) d[k] = o; } return d; };
+    const m = out.menu, days = (D) => { const d = {}; if (obj(D)) for (const k of Object.keys(D).filter((x) => day(x) && obj(D[x])).sort().slice(-8)) { const o = {}; if (D === m?.d && k >= dk() && !Object.keys(D[k]).length) d[k] = o; for (const c of ['P', 'D', 'C', 'S']) { const e = D[k][c]; if (Array.isArray(e) && typeof e[0] === 'string' && e[0] && num(e[1]) > 0) o[c] = [e[0].slice(0, 80), Math.min(6, num(e[1])), ...(e[2] ? [1] : [])]; } if (Object.keys(o).length) d[k] = o; } return d; };
     const d = obj(m) ? days(m.d) : {}, sh = obj(m) ? days(m.sh) : {};
     if (day(m?.s) && Object.keys(d).length) out.menu = { s: m.s, g: num(m.g), at: num(m.at), d, ...(Object.keys(sh).length ? { sh } : {}) }; else delete out.menu;
   }
+  // v0.10.363 · recettes au cœur : des identifiants et des dates
+  if (out.favs !== undefined) out.favs = obj(out.favs) ? Object.fromEntries(Object.entries<any>(out.favs).filter(([k, v]) => /^[\w-]{1,80}$/.test(k) && num(v) > 0).map(([k, v]) => [k, num(v)]).slice(-300)) : {};
   for (const k of ['recipes', 'shop'] as const) if (out[k] !== undefined) out[k] = Array.isArray(out[k]) ? out[k].filter(obj) : [];
   if (out.recipes) out.recipes = out.recipes.map((r) => ({ id: typeof r.id === 'string' && r.id ? r.id : uid(), name: typeof r.name === 'string' ? r.name : '', n: Math.max(1, num(r.n)), ing: (Array.isArray(r.ing) ? r.ing : []).filter((x) => Array.isArray(x) && typeof x[0] === 'string').map((x) => [x[0], ...[1, 2, 3, 4, 5].map((i) => num(x[i]))]), steps: (Array.isArray(r.steps) ? r.steps : []).filter((x) => typeof x === 'string') }));
   if (out.shop) out.shop = out.shop.filter((x) => typeof x.n === 'string').map((x) => ((x.g === undefined || Number.isFinite(x.g)) && typeof x.id === 'string' ? x : { ...x, g: num(x.g), id: typeof x.id === 'string' ? x.id : uid() }));
+  // v0.10.363 · une ligne d'avant notée en poids cuit (« Pâtes cuites 500 g ») prend son nom et son poids au magasin, une seule fois
+  if (out.shop) out.shop = out.shop.map((x) => { if (!(x.g > 0)) return x; const [n, g] = buyOf(x.n, x.g); return n === x.n ? x : { ...x, n, g: Math.round(g) }; });
   if (obj(out.mob)) out.mob = dayList(out.mob, (a) => (typeof a.min === 'number' && Number.isFinite(a.min) && typeof a.r === 'string' ? a : { ...a, min: num(a.min), r: typeof a.r === 'string' ? a.r : '' }));
   // v0.10.274 · zones ménagées et maladie (viennent aussi d'un fichier) : des dates lisibles, sinon oubliées
   if (out.care != null) {

@@ -2,6 +2,7 @@
 
 La plus récente en haut. Le fonctionnement de l'app est décrit dans le [README](README.md).
 
+- **Ton menu, avec tes plats (v0.10.363)** : Menu de la semaine : coche tes plats (recettes au cœur, repas gardés, plats tout prêts), Stedy complète autour. Courses rangées par rayon, en images, avec les quantités du magasin.
 - **Prépare-toi, vas-y (v0.10.362)** : Échauffement et étirements : gris et mannequin immobile pour se placer, 3-2-1, puis vert et en mouvement quand c'est à toi.
 - **Une vaisselle par moment (v0.10.361)** : Nutrition : tant que rien n'est noté, un bol et sa cuillère au petit-déj, une planche en bois et son couteau à la collation, l'assiette et ses couverts au déjeuner et au dîner.
 - **Une assiette et ses couverts (v0.10.360)** : Nutrition : tant que rien n'est noté, une assiette vide avec sa fourchette et son couteau, au lieu d'un plat d'exemple.
