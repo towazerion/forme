@@ -29,7 +29,7 @@ import type { State, UiState } from './types.ts';
 
 export const KEY = 'forme.v3';
 /** Version de l'app, affichée en bas du Profil : majeure.mineure.correctif (à monter à chaque mise en ligne ; la construction en tire la VERSION du service worker). */
-export const APP_VERSION = '0.10.350';
+export const APP_VERSION = '0.10.351';
 export const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 
 /** Premier élément qui correspond (typé comme un champ : value, checked, dataset… sont disponibles). */
@@ -775,7 +775,7 @@ export function defaults() {
     lastBackup: null,
     library: {},    // progression des exercices hors programme (remplacements)
     off: [],        // entraînements faits sans l'app (offapp.ts) : { id, d, at, x: [{ name, inc, bw, p }] }, jamais comptés comme des séances
-    meals: {},      // { 'AAAA-MM-JJ': [{ id, name, kcal, p, slot }] }
+    meals: {},      // { 'AAAA-MM-JJ': [{ id, name, kcal, p, slot, pl }] } (pl : le repas dans ce moment)
     measures: [],   // { date, arm, chest, waist, thigh, hips, calf } en cm, une fois par mois environ
     activities: {}, // { 'AAAA-MM-JJ': [{ id, sport, name, min, int, kcal, own }] } : sports en plus du programme
     social: { pid: uid(), challenges: [], friends: [] },   // défis et résumés d'amis reçus par lien (voir social.ts)
@@ -917,7 +917,7 @@ function deepClean(out) {
   });
   if (obj(out.active)) { out.active = N(out.active, ['start']); if (Array.isArray(out.active.items)) out.active = { ...out.active, items: out.active.items.map(item) }; if (out.active.src !== undefined) { const { src, ...a } = out.active; out.active = Array.isArray(src) ? { ...a, src: src.filter(obj).map(item) } : a; } }
   const MEAL = ['kcal', 'p', 'c', 'f', 'q', 'g', 'bk', 'bp', 'bc', 'bf'];
-  if (obj(out.meals)) { const m = {}; for (const [k, L] of Object.entries<any>(out.meals)) m[k] = Array.isArray(L) ? L.map((x) => { x = ID(N(x, MEAL)); if (obj(x) && x.u != null && x.u !== 'g' && x.u !== 'ml') x = (({ u, ...y }) => y)(x); if (obj(x) && x.m != null && x.m !== 'q' && x.m !== 'g') x = (({ m: _, ...y }) => y)(x); return x; }) : L; out.meals = m; }
+  if (obj(out.meals)) { const m = {}; for (const [k, L] of Object.entries<any>(out.meals)) m[k] = Array.isArray(L) ? L.map((x) => { x = ID(N(x, MEAL)); if (obj(x) && x.u != null && x.u !== 'g' && x.u !== 'ml') x = (({ u, ...y }) => y)(x); if (obj(x) && x.m != null && x.m !== 'q' && x.m !== 'g') x = (({ m: _, ...y }) => y)(x); if (obj(x) && x.pl != null && !(typeof x.pl === 'string' && /^[\w-]{1,24}$/.test(x.pl))) x = (({ pl, ...y }) => y)(x); return x; }) : L; out.meals = m; }
   if (obj(out.activities)) { const m = {}; for (const [k, L] of Object.entries<any>(out.activities)) m[k] = Array.isArray(L) ? L.map((x) => ID(N(x, ['kcal', 'min', 'km']))) : L; out.activities = m; }
   if (Array.isArray(out.goals)) out.goals = out.goals.map(ID);
   if (out.skills !== undefined) {   // v0.10.230 : défis solo (js/skills.ts)

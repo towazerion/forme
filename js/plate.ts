@@ -1,6 +1,6 @@
 import { BASE } from './foods.ts';
 import { fold } from './core.ts';
-/* Stedy · plate.ts (v0.10.350) : l'assiette en images. D'un nom d'aliment aux images (img/aliments, rendues dans Blender : docs/3d/repas), puis leur place dans l'assiette ou le bol.
+/* Stedy · plate.ts (v0.10.350, dressée depuis la 0.10.351) : l'assiette en images. D'un nom d'aliment aux images (img/aliments, rendues dans Blender : docs/3d/repas), puis leur place dans l'assiette ou le bol.
    Un repère pour l'œil : aucune calorie ne vient d'ici. Un nom inconnu a l'image d'un plat mijoté.
    Module ES : il importe ce qu'il utilise des autres fichiers de js/ (point d'entrée : js/app.ts). */
 
@@ -28,7 +28,7 @@ const PARTS: [string, RegExp][] = [
   ['pot', /\b(riz|semoule) au lait\b/], ['choco', /\bpate a tartiner\b/], ['cacahuete', /\b(beurre|puree) de cacahuetes?\b|\bpeanut butter\b/], ['creme', /\bfromages? (a tartiner|frais)\b|\btzatziki\b/],
   ['croissant', /\bpains? (au chocolat|aux raisins)\b|\bcroissants?\b|\bchaussons?\b|\bviennoiseries?\b/], ['brioche', /\bbrioches?\b/], ['pain', /\bpains?( complets?| de mie( complet)?| aux cereales)?\b|\bbaguettes?\b|\bbiscottes?\b|\btartines?\b|\btoasts?\b|\bgalettes? de (riz|mais)\b|\bbread\b|\bpitas?\b|\bnaans?\b|\bsandwichs?\b|\bpaninis?\b/],
   ['biscuit', /\bpetits?.beurres?\b|\bbarres?( de cereales| proteinees?)?\b|\bbiscuits?\b|\bcookies?\b|\bgateaux?\b|\bmadeleines?\b|\bmuffins?\b|\bbrownies?\b|\bcakes?\b|\bsables?\b/],
-  ['frites', /\b(pommes? )?frites?\b|\bfrench fries\b|\bpotatoes\b|\bchips\b/], ['pdt', /\bpommes? de terre( vapeur)?\b(?!.*puree)|\bpatates?( douces?)?\b|\bgnocchis?\b|\bpotato\b/], ['potfruit', /\bcompotes?\b/], ['puree', /\bpurees?( de pommes? de terre)?\b/],
+  ['frites', /\b(pommes? )?frites?\b|\bfrench fries\b|\bpotatoes\b|\bchips\b/], ['puree', /\bpurees? de (pommes? de terre|patates?( douces?)?)\b/], ['pdt', /\bpommes? de terre( vapeur)?\b(?!.*puree)|\bpatates?( douces?)?\b|\bgnocchis?\b|\bpotato\b/], ['potfruit', /\bcompotes?\b/], ['puree', /\bpurees?( de pommes? de terre)?\b/],
   ['sauce', /\bsauce tomate\b|\bbolognaise\b|\bketchup\b|\bcoulis\b|\bcurry\b/], ['pesto', /\bpesto\b|\bguacamole\b/], ['mayo', /\bmayonnaise\b|\bmoutarde\b|\baioli\b|\bhoumous\b|\bhummus\b|\bbearnaise\b/],
   ['huile', /\bhuiles?\b(?! d.olive en plus)|\bvinaigrette\b|\bvinaigre\b|\bsauce soja\b|\boil\b/], ['creme', /\bcarbonara\b|\bcreme (fraiche|liquide|entiere)\b|\blait de coco\b/],
   ['haricotsrouges', /\bharicots? rouges?\b/], ['poischiches', /\bharicots? blancs?\b|\bpois chiches?\b|\bfalafels?\b/], ['petitspois', /\bpetits? pois\b|\bedamames?\b|\bfeves?\b/], ['haricots', /\bharicots?( verts?)?\b|\basperges?\b|\bpoireaux?\b/], ['lentilles', /\blentilles?\b|\blentils?\b/],
@@ -67,9 +67,31 @@ type Bit = { k: string; r: number };
 type Put = [string, number, number, number, number];   // image, x, y, taille, hauteur
 const SPOTS: [number, number, number][][] = [[], [[0, 0, 1.36]], [[-.40, .16, 1], [.44, .06, 1.02]], [[-.40, .16, .95], [.44, .14, 1.02], [.06, -.50, .86]], [[-.44, .28, .86], [.44, .26, .9], [-.36, -.42, .8], [.44, -.42, .78]],
   [[-.54, .22, .76], [.54, .18, .78], [0, .44, .74], [-.32, -.44, .74], [.36, -.46, .74]], [[-.58, .16, .7], [.58, .14, .72], [0, .46, .7], [-.44, -.42, .68], [.46, -.44, .68], [0, -.10, .68]]];
-const BOWLS: [number, number, number][] = [[-.12, .18, .85], [.38, -.12, .72], [-.24, -.34, .68], [.14, -.46, .58], [.34, .32, .6]];
-const lay = (n: Put, bowl: boolean) => { const [k, x, y, s, h] = n, flat = CEREAL.has(k) || k === 'yaourt' || k === 'soupe', U = bowl ? 2.4 : 3, H = bowl ? .86 : .84, Z = bowl ? .2 : .02, z = flat ? .02 : .1 * s, up = (bowl ? .36 : .036) + h; return foodPic(k, `style="width:${(((flat ? 1.9 : 1.5) * s) / U * 100).toFixed(1)}%;left:${(50 + (x / U) * 100).toFixed(1)}%;top:${(50 - ((y * .766 + (up + z - Z) * .643) / (U * H)) * 100).toFixed(1)}%"`); };
-const draw = (L: Put[], bowl: boolean) => foodPic(bowl ? 'bol' : 'assiette', 'class="b"') + [...L].sort((a, b) => a[4] * 9 - a[2] - (b[4] * 9 - b[2])).map((x) => lay(x, bowl)).join('');
+/** Sur un bol : un seul fruit au milieu, deux face à face, plusieurs en couronne. */
+const BOWL: [number, number, number][][] = [[], [[0, .02, 1.3]], [[-.24, .16, 1.14], [.30, -.22, 1.04]], [[-.12, .26, 1.1], [.38, -.12, .96], [-.28, -.32, .94], [.16, -.52, .74], [.48, .34, .7]]];
+/** Aliments dressés (docs/3d/repas/dresse.py) : « riz-g » couvre la moitié gauche de l'assiette, « brocoli-d » la droite, « riz-p » tout le creux. Toutes ces images se posent au même endroit. */
+export const DRESSED: Record<'g' | 'd' | 'p', Set<string>> = { g: set('riz pates semoule quinoa puree frites pdt lentilles poischiches haricotsrouges brocoli choufleur tomates epinards carottes courgette concombre champignons mais salade legumes haricots petitspois'), d: set('brocoli choufleur tomates epinards carottes courgette concombre champignons mais salade legumes haricots petitspois'), p: set('riz pates semoule quinoa puree frites pdt lentilles poischiches haricotsrouges salade') };
+const BREAD = set('pain brioche crepe croissant biscuit');
+const part = (b: Bit, z: 'g' | 'd' | 'p'): Put => { const s = Math.max(.88, Math.min(1.07, grow(b.r))), c = z === 'g' ? -.44 : z === 'd' ? .44 : 0; return [`${b.k}-${z}`, c * (1 - s), 0, s, 0]; };
+/** Dresser comme en cuisine : le féculent d'un côté, le légume de l'autre, la viande posée devant, sur les deux ; la sauce sur le féculent ; une salade composée sur son lit de feuilles. Rend les images de l'arrière vers l'avant. Vide : rien à dresser (petit-déj, plat seul). */
+function dress(all: Bit[]): Put[] | null {
+  if (all.some((b) => BREAD.has(b.k)) || all.length > 8) return null;
+  const S = all.filter((b) => STARCH.has(b.k)), M = all.filter((b) => MEAT.has(b.k) || DISH.has(b.k)), V = all.filter((b) => DRESSED.d.has(b.k)), T = all.filter((b) => TOP.has(b.k)), O = all.filter((b) => ![S, M, V, T].some((L) => L.includes(b))), at = (b: Bit, x: number, y: number, s: number, h = 0): Put => [b.k, x, y, s * grow(b.r), h];
+  if (!S.length && !V.length) return null;
+  const leaf = V.find((b) => b.k === 'salade');
+  if (leaf && !S.length && all.length > 2) { const R = [...M, ...V.filter((b) => b !== leaf), ...O, ...T].slice(0, 6), P = SPOTS[R.length]!; return [part(leaf, 'p'), ...R.map((b, i) => at(b, P[i]![0] * .82, P[i]![1] * .82, P[i]![2] * .92, .13)).sort((a, b) => b[2] - a[2])]; }
+  const base = S[0] || V[0]!, rest = [...S.slice(1), ...V].filter((b) => b !== base), solo = !rest.length && !M.length && !O.length;
+  if (solo && !DRESSED.p.has(base.k)) return T.length ? [at(base, 0, 0, 1.36), ...T.slice(0, 2).map((b, i) => at(b, 0, .02, i ? .45 : .75, .24 + i * .08)), ...T.slice(2, 5).map((b, i) => at(b, [-.6, .6, 0][i]!, [-.36, -.36, .5][i]!, .5, .03))] : null;
+  const L: Put[] = [part(base, solo ? 'p' : 'g')], x0 = solo ? 0 : -.46;
+  T.slice(0, 2).forEach((b, i) => L.push(at(b, x0, solo ? .06 : .14, (solo ? [1.2, .66] : [.68, .42])[i]!, solo ? .16 + i * .1 : .17 + i * .08)));
+  const side = rest.find((b) => DRESSED.d.has(b.k)) || rest[0], more = [...rest.filter((b) => b !== side), ...O, ...M.slice(2), ...T.slice(2)];
+  if (side) L.push(DRESSED.d.has(side.k) ? part(side, 'd') : at(side, .44, .04, 1.12)); else if (!M.length && more.length) L.push(at(more.shift()!, .44, .04, 1.1));
+  const big = M[0] && DISH.has(M[0].k) ? 1.12 : 1, F: [number, number, number][] = side ? (M.length > 1 ? [[-.20, -.32, .92], [.32, -.42, .88]] : [[0, -.34, 1.08]]) : M.length > 1 ? [[.44, .22, 1], [.26, -.30, 1]] : [[.38, -.06, 1.24]];
+  const X: [number, number, number][] = M.length ? [[.54, -.44, .6], [-.52, -.48, .58], [.04, .46, .58], [-.66, .02, .5], [.68, .02, .5]] : [[0, -.42, .84], [.02, .44, .6], [.6, -.46, .56], [-.6, -.46, .56], [.68, .06, .5]];
+  return [...L, ...[...M.slice(0, 2).map((b, i) => at(b, ...F[i]!, .05)).map((p): Put => [p[0], p[1], p[2], p[3] * big, p[4]]), ...more.slice(0, X.length).map((b, i) => at(b, ...X[i]!, .03))].sort((a, b) => b[2] - a[2])];
+}
+const lay = (n: Put, bowl: boolean) => { const [k, x, y, s, h] = n; if (/-[gdp]$/.test(k)) return foodPic(k, `style="width:${(70 * s).toFixed(1)}%;left:${(50 + (x / 3) * 100).toFixed(1)}%;top:48.6%"`); const flat = CEREAL.has(k) || k === 'yaourt' || k === 'soupe', U = bowl ? 2.4 : 3, H = bowl ? .86 : .84, Z = bowl ? .2 : .02, z = flat ? .02 : .1 * s, up = (bowl ? .36 : .036) + h; return foodPic(k, `style="width:${(((flat ? 1.9 : 1.5) * s) / U * 100).toFixed(1)}%;left:${(50 + (x / U) * 100).toFixed(1)}%;top:${(50 - ((y * .766 + (up + z - Z) * .643) / (U * H)) * 100).toFixed(1)}%"`); };
+const draw = (L: Put[], bowl: boolean) => foodPic(bowl ? 'bol' : 'assiette', 'class="b"') + L.map((x) => lay(x, bowl)).join('');
 const grow = (r: number) => Math.max(.74, Math.min(1.16, Math.cbrt(r || 1)));
 
 /** Ce qu'il y a sur la table : l'assiette ou le bol, et ce qui se pose à côté (verre, tasse, pot, fruit entier). */
@@ -80,16 +102,17 @@ export function tableOf(items: Bite[]) {
   const cereal = all.find((b) => CEREAL.has(b.k)), sweet = all.filter((b) => SWEET.has(b.k) && !(SPREAD.has(b.k) && has('pain'))), base = cereal ? cereal.k : has('pot') && sweet.length ? 'yaourt' : '';
   let left = all.filter((b) => !DRINK.has(b.k)), bowl: Put[] | null = null;
   for (const b of all) if (DRINK.has(b.k) && !(b.k === 'lait' && cereal)) side.push(b.k);
-  if (base) { const T = sweet.slice(0, 5); bowl = [[base, 0, 0, .98, 0], ...T.map((b, i): Put => [b.k, BOWLS[i]![0], BOWLS[i]![1], BOWLS[i]![2] * Math.min(1.05, grow(b.r)), .05])]; left = left.filter((b) => !CEREAL.has(b.k) && !sweet.includes(b) && !(b.k === 'pot' && base === 'yaourt')); } else if (has('soupe')) { bowl = [['soupe', 0, 0, .98, 0]]; left = left.filter((b) => b.k !== 'soupe'); }
+  if (base) { const T = sweet.slice(0, 5), BOWLS = BOWL[Math.min(T.length, 3)]!; bowl = [[base, 0, 0, .98, 0], ...T.map((b, i): Put => [b.k, BOWLS[i]![0], BOWLS[i]![1], BOWLS[i]![2] * Math.min(1.05, grow(b.r)), .05]).sort((a, b) => b[2] - a[2])]; left = left.filter((b) => !CEREAL.has(b.k) && !sweet.includes(b) && !(b.k === 'pot' && base === 'yaourt')); } else if (has('soupe')) { bowl = [['soupe', 0, 0, .98, 0]]; left = left.filter((b) => b.k !== 'soupe'); }
   const apart = left.filter((b) => POT.has(b.k) || (WHOLEF.has(b.k) && left.length > 1)); left = left.filter((b) => !apart.includes(b));
   if (left.length === 1 && WHOLEF.has(left[0]!.k)) { apart.push(left[0]!); left = []; }
   for (const b of apart) side.push(b.k);
-  let main: Put[] | null = bowl; if (left.length) {
-    if (bowl) side.unshift(bowl);
+  let main: Put[] | null = bowl; const nice = left.length ? dress(left)?.map(([k, x, y, s, h]): Put => [k, x * 1.1, y * 1.1, s * 1.1, h]) : null; if (left.length && bowl) side.unshift(bowl);
+  if (nice) main = nice; else if (left.length) {
     const rank = (b: Bit) => (DISH.has(b.k) || STARCH.has(b.k) ? 0 : MEAT.has(b.k) ? 1 : 2), under = left.find((b) => STARCH.has(b.k)) || null, bread = left.find((b) => b.k === 'pain' || b.k === 'brioche' || b.k === 'crepe') || null;
     const onTop = left.filter((b) => (bread && SPREAD.has(b.k)) || (under && TOP.has(b.k))), solid = left.filter((b) => !onTop.includes(b)).sort((a, b) => rank(a) - rank(b)).slice(0, 6), P = SPOTS[solid.length]!;
     main = solid.map((b, i): Put => [b.k, P[i]![0], P[i]![1], P[i]![2] * grow(b.r) * (solid.length === 1 && b.k === 'pizza' ? 1.22 : 1), 0]); const up = new Map<Bit, number>();
     for (const b of onTop) { const t = bread && SPREAD.has(b.k) ? bread : under!, i = solid.indexOf(t); if (i < 0) continue; const n = up.get(t) || 0, m = main[i]!; if (n > 1) continue; up.set(t, n + 1); main.push([b.k, m[1] + (t === bread && n ? .2 * m[3] : 0), m[2], m[3] * (t === bread ? .55 : n ? .4 : .56), (t === bread ? .07 : n ? .33 : .22) * m[3]]); }
+    main.sort((a, b) => a[4] * 9 - a[2] - (b[4] * 9 - b[2]));
   }
   return { main, bowl: !!main && main === bowl, side };
 }

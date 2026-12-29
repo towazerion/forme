@@ -1,7 +1,7 @@
 import { foodRow, plusLine } from './plusui.ts';
-import { againCard, bite, macroRow } from './compose.ts';
+import { againCard, bite, macroRow, mealName, mealSum } from './compose.ts';
 import { foodPic, picOf, plateHTML } from './plate.ts';
-import { setKeepBtn, weekAvgHTML } from './foodlog.ts';
+import { dishOf, dishesOf, setKeepBtn, weekAvgHTML } from './foodlog.ts';
 import { waterRow } from './water.ts';
 import { nf, pl, tr } from './i18n.ts';
 import { VIEWS } from './consts.ts';
@@ -49,10 +49,11 @@ function topCard(day: string) {
   const bar = (x: string, of: string, pct: number, color: string) => `<span><span><b>${x}</b> <small>${of}</small></span><span class="bar thin"><i style="width:${Math.min(100, Math.round(pct * 100))}%;background:${color}"></i></span></span>`;
   // l'assiette : celle du repas à composer, vide ; journée faite, celle du dernier repas
   const last = done || !next ? [...SLOTS].reverse().map((s) => F.meals.filter((m) => m.slot === s)).find((L) => L.length) || F.meals : [];
+  const at = done && last.length ? dishesOf(last).at(-1)!.ms : last;
   return `<div class="card hero cp-top">
     <div class="nu-head"><div><span class="nu-day">${dayName(day)}</span><span class="nu-num${/\d/.test(num) ? '' : ' word'}${F.over ? ' over' : ''}">${num}</span><span class="nu-met">${met}</span></div>
       <div class="nu-nav"><button class="icon" data-action="food-day" data-d="${addDays(day, -1)}" aria-label="${tr('Jour précédent')}">${ic('chevL')}</button><button class="icon" data-action="food-day" data-d="${addDays(day, 1)}" ${day >= today ? 'disabled' : ''} aria-label="${tr('Jour suivant')}">${ic('chevR')}</button></div></div>
-    ${plateHTML(last.map(bite), '', true)}
+    ${plateHTML(at.map(bite), '', true)}
     <button class="nu-bars" data-action="nu-detail" aria-label="${tr('{a} kcal sur {b}, {p} g de protéines sur {q}. Voir le détail', { a: kc, b: goal, p: pr, q: prot })}">${bar(String(kc), `/\u00a0${goal}\u00a0kcal`, kc / goal, F.over ? 'var(--orange-ink)' : 'var(--orange)')}${bar(`${pr}${F.pu ? '+' : ''}`, `/\u00a0${prot}\u00a0g ${tr('protéines')}`, pr / prot, 'var(--blue)')}</button>
     <div class="nu-go"><button class="${done ? 'tinted' : 'primary'} big with-ic food-add" data-action="meal-add"${next ? ` data-s="${next}"` : ''}>${ic('plus')}<span>${tr(done || !next ? 'Ajouter un repas' : GO[next])}</span></button><button class="icon scan-btn" data-action="nu-scan"${next ? ` data-s="${next}"` : ''} aria-label="${tr('Scanner un code-barres')}">${ic('barcode')}</button></div>
     ${(F.full || F.over) && !F.v ? '' : `<div class="cp-day"><small>${tr('Ou ma journée')}${tr(' :')}</small>${rateTiles(day)}</div>`}</div>`;   // les repas notés disent déjà « atteint » : rien à demander
@@ -63,8 +64,8 @@ function mealsCard(day: string) {
   const { meals, rated } = foodState(day), next = nextSlot(day), free = meals.filter((m) => !slotOf(m));
   const row = (slot: string) => {
     const ms = meals.filter((m) => slotOf(m) === slot), name = tr(slot || 'Autre'); if (!ms.length) return `<button class="nu-meal off ${slot === next && !rated ? 'next' : ''}" data-action="meal-add" data-s="${slot}" aria-label="${esc(tr('Ajouter : {x}', { x: name.toLowerCase() }))}">${plateHTML([])}<span class="grow"><b>${esc(name)}</b></span><span class="nu-plus">${ic('plus')}</span></button>`;
-    const k = ms.reduce((a, m) => a + m.kcal, 0);
-    return `<button class="nu-meal" data-action="meal-slot-open" data-s="${slot}" aria-label="${esc(name)}, ${k} kcal${tr(' :')} ${tr('voir ou modifier')}">${plateHTML(ms.map(bite), '', true)}<span class="grow"><b>${esc(name)}</b><small>${ms.map((m) => esc(tr(m.name))).join(', ')}</small></span><span class="nu-k">${k}<small>kcal</small></span>${ic('chevR', 'chev')}</button>`;
+    const k = ms.reduce((a, m) => a + m.kcal, 0), D = dishesOf(ms), n = D.length;
+    return `<div class="nu-mrow"><button class="nu-meal" data-action="meal-slot-open" data-s="${slot}" aria-label="${esc(name)}, ${k} kcal${tr(' :')} ${tr('voir ou modifier')}">${n > 1 ? `<span class="nu-duo">${D.slice(-2).map((d) => plateHTML(d.ms.map(bite), '', true)).join('')}</span>` : plateHTML(ms.map(bite), '', true)}<span class="grow"><span class="nu-mt"><b>${esc(name)}</b><span class="nu-k">${k}<small>kcal</small></span></span><small>${n > 1 ? tr('{n} repas', { n }) : ms.map((m) => esc(tr(m.name))).join(', ')}</small></span></button>${slot ? `<button class="nu-add" data-action="meal-add" data-s="${slot}" aria-label="${esc(tr('Ajouter un autre repas : {x}', { x: name.toLowerCase() }))}"><span class="nu-plus">${ic('plus')}</span></button>` : ''}</div>`;
   };
   return `<div class="card nu-meals">${SLOTS.map(row).join('')}${free.length ? row('') : ''}${dayCopyBtn(day, dk(), meals)}</div>`;
 }
@@ -94,14 +95,25 @@ VIEWS.food = () => {
 /** Ses aliments, à compter un par un ; toucher un nom ouvre la quantité exacte, le moment, les valeurs. */
 export function openSlot(slot, day = fday()) {
   UI.slotDay = day;   // v0.10.183 : le jour de la feuille, pour un toucher après minuit
-  const ms = mealsOf(UI.slotDay).filter((m) => slotOf(m) === slot);
+  let ms = mealsOf(UI.slotDay).filter((m) => slotOf(m) === slot);
   if (!ms.length) { closeSheet(); return; }
-  const keep = setKeepBtn(slot, ms);
+  // v0.10.351 : plusieurs repas dans ce moment : la liste, puis chacun à part. Un seul : le voilà
+  const D = dishesOf(ms), one = D.length === 1 ? D[0]! : D.find((d) => d.pl === UI.slotPl), more = slot ? `<button class="tinted block big with-ic nu-other" data-action="meal-add" data-s="${slot}">${ic('plus')}${tr('Ajouter un autre repas')}</button>` : '';
+  if (!one) return slotList(slot, D, more);
+  ms = one.ms; const keep = setKeepBtn(slot, ms), pl = `data-s="${slot}" data-pl="${esc(one.pl)}"`;
   $('#sheet-title').textContent = tr(slot || 'Autre');
   $('#sheet-body').innerHTML = `<div class="cp-p end">${plateHTML(ms.map(bite))}</div><div class="nu-total"><b>${ms.reduce((a, m) => a + m.kcal, 0)}</b><small>kcal</small></div>${macroRow(ms)}
     <div class="slot-list">${ms.map((m) => `<div class="nu-line"><button class="nu-lt" data-action="meal-edit" data-id="${m.id}" aria-label="${esc(tr(m.name))}, ${m.kcal} kcal${tr(' :')} ${tr('modifier ou supprimer')}">${foodPic(picOf(m.name), 'class="cp-ri"')}<span class="grow"><b>${esc(tr(m.name))}</b><small>${m.kcal} kcal · ${m.pu ? tr('protéines inconnues') : tr('{n} g prot.', { n: m.p || 0 })}</small></span></button>
       <span class="nu-step"><button data-action="nu-q" data-id="${m.id}" data-d="-1" aria-label="${esc(tr('{x} : moins', { x: tr(m.name) }))}">${ic('minus')}</button><i>${mealQty(m).replace('× ', '') || 1}</i><button data-action="nu-q" data-id="${m.id}" data-d="1" aria-label="${esc(tr('{x} : plus', { x: tr(m.name) }))}">${ic('plus')}</button></span></div>`).join('')}</div>
-    ${slot ? `<div class="grid2 nu-foot"><button class="tinted with-ic" data-action="meal-add" data-s="${slot}">${ic('plus')}${tr('Ajouter')}</button>${keep}</div>` : ''}`;
+    ${slot ? `<div class="grid2 nu-foot"><button class="tinted with-ic" data-action="meal-add" ${pl}>${ic('plus')}${tr('Compléter')}</button>${keep}</div>` : ''}${D.length > 1 ? `<button class="plain block" data-action="meal-slot-open" data-s="${slot}">${tr('Voir les {n} repas', { n: D.length })}</button>` : more}`;
+  showSheet();
+}
+/** Les repas d'un moment, l'un sous l'autre : son assiette, son nom, ses calories. */
+function slotList(slot: string, D: { pl: string; ms: any[] }[], more: string) {
+  const all = D.flatMap((d) => d.ms);
+  $('#sheet-title').textContent = tr(slot || 'Autre');
+  $('#sheet-body').innerHTML = `<div class="nu-total"><b>${all.reduce((a, m) => a + m.kcal, 0)}</b><small>kcal</small></div>${macroRow(all)}
+    <div class="nu-dishes">${D.map(({ pl, ms }) => { const T = mealSum(ms), n = mealName(ms.map((m) => m.name)); return `<button class="nu-dish" data-action="meal-slot-open" data-s="${slot}" data-pl="${esc(pl)}" aria-label="${esc(n)}, ${T.k} kcal${tr(' :')} ${tr('voir ou modifier')}">${plateHTML(ms.map(bite), '', true)}<span class="grow"><b>${esc(n)}</b><small>${nf(T.k)} kcal · ${tr('{n} g prot.', { n: `${Math.round(T.p)}${T.pu ? '+' : ''}` })}</small></span>${ic('chevR', 'chev')}</button>`; }).join('')}</div>${more}`;
   showSheet();
 }
 /** Un cran de quantité : une demi-portion, ou 10 grammes (5 sous 50 g) pour un aliment pesé. Rend la nouvelle quantité en portions, 0 : à retirer. */
@@ -150,8 +162,8 @@ export const ACTIONS_FOODDAY: Record<string, (el: any) => any> = {
   'nu-q': (el) => {
     const day = UI.slotDay || fday(), L = mealsOf(day), i = L.findIndex((x) => x.id === el.dataset.id), m = L[i]; if (!m) return; const q = stepQty(m, +el.dataset.d), slot = slotOf(m); buzz(8);
     if (!(q > 0)) {
-      S.meals[day] = L.filter((x) => x.id !== m.id); save(); render(); if (S.meals[day].some((x) => slotOf(x) === slot)) redo(() => openSlot(slot, day)); else closeSheet();
-      return toast(tr('{x} : retiré', { x: tr(m.name) }), () => { const now = mealsOf(day); if (now.some((x) => x.id === m.id)) return; now.splice(Math.min(i, now.length), 0, m); S.meals[day] = now; save(); render(); if ($('#sheet')?.hidden === false && $('#sheet-body')?.querySelector?.('.nu-line')) redo(() => openSlot(slot, day)); });
+      S.meals[day] = L.filter((x) => x.id !== m.id); save(); render(); if (!S.meals[day].some((x) => slotOf(x) === slot && dishOf(x) === dishOf(m))) UI.slotPl = null; if (S.meals[day].some((x) => slotOf(x) === slot)) redo(() => openSlot(slot, day)); else closeSheet();
+      return toast(tr('{x} : retiré', { x: tr(m.name) }), () => { const now = mealsOf(day); if (now.some((x) => x.id === m.id)) return; now.splice(Math.min(i, now.length), 0, m); S.meals[day] = now; save(); render(); if ($('#sheet')?.hidden === false && $('#sheet-body')?.querySelector?.('.nu-line, .nu-dish')) redo(() => openSlot(slot, day)); });
     }
     const bk = m.bk ?? m.kcal / (m.q || 1), bp = m.bp ?? (m.p || 0) / (m.q || 1);
     S.meals[day] = L.map((x) => (x.id === m.id ? { ...m, bk, bp, q, kcal: Math.round(bk * q), p: Math.round(bp * q), ...(m.bc != null ? { c: Math.round(m.bc * q), f: Math.round((m.bf || 0) * q) } : m.c != null ? { bc: m.c / (m.q || 1), bf: (m.f || 0) / (m.q || 1), c: Math.round((m.c * q) / (m.q || 1)), f: Math.round(((m.f || 0) * q) / (m.q || 1)) } : {}) } : x));

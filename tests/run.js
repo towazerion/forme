@@ -3568,7 +3568,7 @@ test('fusion (v0.10.119) : une vieille séance sans id ne fait plus perdre les s
 });
 test('repas (v0.10.110) : annuler une suppression ne fait rien perdre, protéines inconnues copiées, valeurs bornées', () => {
   const src = fs.readFileSync(path.join(root, 'js/main.ts'), 'utf8');
-  expect([/now\.splice\(Math\.min\(i, now\.length\), 0, gone\)/.test(src), /m: m\.m, pu: m\.pu \}\)\), day\);   \/\/ v0\.10\.110/.test(src),
+  expect([/now\.splice\(Math\.min\(i, now\.length\), 0, gone\)/.test(src), /m: m\.m, pu: m\.pu, pl: m\.pl \}\)\), day\);   \/\/ v0\.10\.110/.test(src),
     /Math\.min\(1000, x\)/.test(fs.readFileSync(path.join(root, 'js/foodlog.ts'), 'utf8')), /const k = P\.day \|\| fday\(\)/.test(src)], [true, true, true, true]);
 });
 test('deux fenêtres : celle restée derrière ne réécrit pas par-dessus l\'autre (v0.10.107)', () => {
@@ -6860,7 +6860,7 @@ test('repas (v0.10.237) : assiette, codes-barres retenus, étiquette pour 100 g,
   // sauvegarde abîmée : codes et repas types nettoyés
   const h = T.hydrate({ ...T.defaults(), scans: { '3017620422003': { n: '<b>', k: '539', p: -3, g: 1e9 }, abc: { n: 'x' }, '12345678': null }, mealSets: [{ id: '"><i>', name: 'Mon petit-déj', slot: 'x', items: [{ n: 'Riz', k: 100, p: 2, q: 0 }, null] }, { name: 3 }, { id: 'v', name: 'vide', items: [] }] }); expect([Object.keys(h.scans), h.scans['3017620422003'].k, h.scans['3017620422003'].p, h.scans['3017620422003'].g, h.mealSets.length, h.mealSets[0].slot, /^[\w-]+$/.test(h.mealSets[0].id)], [['3017620422003'], 539, 0, 3000, 1, 'Déjeuner', true]);
   // repas type : gardé depuis un moment de la journée, ajouté en un appui
-  T.S.mealSets = []; T.S.meals = { [today]: [] }; T.addMeals([{ name: 'Flocons', kcal: 220, p: 8, slot: 'Petit-déj', g: 60, u: 'g', m: 'g' }, { name: 'Banane', kcal: 100, p: 1, slot: 'Petit-déj', q: 2 }]); T.UI.slotDay = today; expect(/Garder comme/.test(T.setKeepBtn('Petit-déj', T.S.meals[today])), true); T.ACTIONS['set-keep']({ dataset: { s: 'Petit-déj' }, remove() {} }); const s = T.S.mealSets[0]; expect([s.name, s.items.length, T.setKeepBtn('Petit-déj', T.S.meals[today]), /420 kcal/.test(T.setsHTML('Petit-déj')), T.setsHTML('Dîner')], ['Mon petit-déj', 2, '', true, '']);
+  T.S.mealSets = []; T.S.meals = { [today]: [] }; T.addMeals([{ name: 'Flocons', kcal: 220, p: 8, slot: 'Petit-déj', g: 60, u: 'g', m: 'g' }, { name: 'Banane', kcal: 100, p: 1, slot: 'Petit-déj', q: 2 }]); T.UI.slotDay = today; expect(/Garder comme/.test(T.setKeepBtn('Petit-déj', T.S.meals[today])), true); T.ACTIONS['set-keep']({ dataset: { s: 'Petit-déj', pl: T.S.meals[today][0].pl }, remove() {} }); const s = T.S.mealSets[0]; expect([s.name, s.items.length, T.setKeepBtn('Petit-déj', T.S.meals[today]), /420 kcal/.test(T.setsHTML('Petit-déj')), T.setsHTML('Dîner')], ['Mon petit-déj', 2, '', true, '']);
   T.S.meals = {}; T.UI.mealSlot = 'Petit-déj'; T.trayStart(); T.ACTIONS['set-add']({ dataset: { id: s.id } }); expect(T.S.meals[today].map((m) => [m.name, m.kcal, m.slot]), [['Flocons', 220, 'Petit-déj'], ['Banane', 200, 'Petit-déj']]); T.UI.tray = null;
   // moyenne : un jour à moitié noté est montré, pas compté ; un écart ne casse pas la semaine
   T.S.meals = {}; [2000, 1900, 2900, 1700, 1800, 600].forEach((k, i) => { T.S.meals[day(6 - i)] = [{ id: 'k' + i, name: 'x', kcal: k, p: 100 }]; }); const W = T.weekAvg(today); expect([W.n, W.kcal, W.aim, W.prot], [5, 2060, 2000, 100]); expect([/reste dans l'objectif/.test(T.weekAvgHTML(today)), T.weekAvgHTML(day(40))], [true, '']);
@@ -13984,6 +13984,34 @@ test('composeur (v0.10.350, relecture) : un poids tapé puis « Pesé cru » res
   const cru = (typed) => { T.UI.portion = { name: 'Riz blanc cuit', kcal: 310, p: 6, g: 200, q: typed ? .4 : 1, typed, unit: 'g' }; try { T.ACTIONS_COMPOSE['cp-cru']({ dataset: { v: '1' } }); } catch (e) { /* sans écran */ } return [T.shownGrams(T.UI.portion), Math.round(T.UI.portion.q * 310)]; };
   expect(cru(true)[0], 80); expect(Math.abs(cru(true)[1] - 280) < 3, true); expect(cru(false)[1], 310); T.UI.portion = null;
 }));
+
+test('repas d\'un moment (v0.10.351) : deux repas au déjeuner restent à part ; compléter va dans le bon ; déplacer emporte tout le repas', () => smKeepS(() => {
+  T.S.cycle = { on: false }; T.S.meals = {}; T.S.activities = {}; T.UI.foodDay = null; T.UI.mealSlot = 'Déjeuner'; const L = () => T.S.meals[today], x = (name) => ({ name, kcal: 100, p: 5 }), groupes = (s = 'Déjeuner') => T.dishesOf(L().filter((m) => m.slot === s)).map((d) => d.ms.map((m) => m.name).join('+'));
+  T.trayStart(); T.trayAdd([x('Riz')]); T.trayAdd([x('Poulet')]); T.UI.tray = null;
+  T.trayStart(); T.trayAdd([x('Skyr')]); expect(/Riz|Poulet/.test(T.stageHTML()), false, 'la nouvelle assiette est vide :'); T.UI.tray = null;
+  expect(groupes(), ['Riz+Poulet', 'Skyr']); expect(T.kcalOf(today), 300, 'la journée compte tout :');
+  T.trayStart(L()[0].pl); T.trayAdd([x('Brocoli')]); expect(groupes(), ['Riz+Poulet+Brocoli', 'Skyr'], 'compléter :');
+  T.ACTIONS['meal-slot']({ dataset: { s: 'Dîner' } }); expect([groupes(), groupes('Dîner')], [['Skyr'], ['Riz+Poulet+Brocoli']], 'déplacer :'); T.UI.tray = null;
+  // avant la 0.10.351 : sans repère, tout le moment est un repas ; un ajout en fait un autre
+  T.UI.mealSlot = 'Déjeuner'; T.S.meals = { [today]: [{ id: 'a', name: 'Pain', kcal: 1, p: 0, slot: 'Déjeuner' }, { id: 'b', name: 'Thon', kcal: 1, p: 0, slot: 'Déjeuner' }] }; T.addMeals([x('Kiwi')]); expect(groupes(), ['Pain+Thon', 'Kiwi']);
+  T.trayStart(''); T.trayAdd([x('Maïs')]); expect(groupes(), ['Pain+Thon+Maïs', 'Kiwi'], 'compléter un ancien repas :'); T.UI.tray = null;
+  // une copie garde ses repas séparés, et ne se mélange pas à ceux déjà là
+  T.S.meals[today] = [{ id: 'z', name: 'Soupe', kcal: 1, p: 0, slot: 'Déjeuner', pl: 'aa' }]; T.addMeals([{ ...x('Riz'), pl: 'aa' }, { ...x('Œuf'), pl: 'aa' }, { ...x('Pomme'), pl: 'bb' }]); expect(groupes(), ['Soupe', 'Riz+Œuf', 'Pomme'], 'copie :');
+  T.S.meals = { [today]: [] }; T.addMeals([{ ...x('Riz'), slot: 'Déjeuner' }, { ...x('Soupe'), slot: 'Dîner' }]); expect(L()[0].pl === L()[1].pl, false, 'deux moments copiés, deux repas :');
+  // « Pour hier soir » : tout le repas complété part, pas le dernier ajout seul ; et il revient
+  T.UI.mealSlot = 'Dîner'; T.S.meals = { [today]: [{ id: 'a', name: 'Riz', kcal: 1, p: 0, slot: 'Dîner' }], [day(1)]: [{ id: 'v', name: 'Pizza', kcal: 1, p: 0, slot: 'Dîner' }] }; T.trayStart(''); T.trayAdd([x('Kiwi')]);
+  const hier = () => T.dishesOf(T.S.meals[day(1)]).map((d) => d.ms.map((m) => m.name).join('+')); T.ACTIONS['meal-eve']({ dataset: {} }); expect([hier(), L().length], [['Pizza', 'Riz+Kiwi'], 0], 'hier soir :'); T.ACTIONS['meal-eve']({ dataset: {} }); expect([hier(), groupes('Dîner')], [['Pizza'], ['Riz+Kiwi']], 'et retour :'); T.UI.tray = null;
+  // « Refaire un repas » propose chaque repas, pas le mélange du moment
+  T.S.mealSets = []; T.S.meals = { [day(1)]: [it350('Riz blanc cuit', 200, { pl: 'a' }), it350('Brocoli', 150, { pl: 'a' }), it350('Pizza margherita', 300, { pl: 'b', kcal: 700 })] }; expect(T.againList('Dîner', today).map((a) => a.items.length), [2, 1], 'refaire :');
+  expect(['ok1', '"><i>', 3].map((pl) => T.hydrate({ ...T.defaults(), meals: { [today]: [{ id: 'q', name: 'x', kcal: 1, p: 1, pl }] } }).meals[today][0].pl), ['ok1', undefined, undefined], 'repère abîmé :');
+}));
+test('assiette dressée (v0.10.351) : chaque image existe ; féculent à gauche, légume à droite, viande devant ; rien ne disparaît', () => {
+  const files = new Set(fs.readdirSync(path.join(root, 'img/aliments')).map((f) => f.replace('.webp', ''))); expect(Object.entries(T.DRESSED).flatMap(([z, S]) => [...S].map((k) => `${k}-${z}`).filter((k) => !files.has(k))), []);
+  const t = (...n) => T.tableOf(n.map((x) => ({ n: x }))).main.map((p) => p[0]); expect(t('Blanc de poulet cuit', 'Brocoli', 'Riz blanc cuit'), ['riz-g', 'brocoli-d', 'poulet']); expect(t('Riz blanc cuit'), ['riz-p']); expect([t('Purée de pommes de terre', 'Saumon cuit'), T.picsOf('Pommes de terre vapeur')], [['puree-g', 'saumon'], ['pdt']], 'purée :'); expect(t('Salade verte', 'Tomate', 'Thon au naturel (boîte)', 'Maïs')[0], 'salade-p');
+  const F = ['Riz blanc cuit', 'Lentilles cuites', 'Blanc de poulet cuit', 'Saumon cuit', 'Brocoli', 'Tomate', 'Salade verte', 'Fromage râpé', 'Avocat', 'Pizza margherita', 'Baguette'];
+  for (const a of F) for (const b of F) for (const c of F) { const w = new Set([a, b, c].map(T.picOf)), g = new Set(t(a, b, c).map((k) => k.replace(/-[gdp]$/, ''))); const no = [...w].filter((k) => !g.has(k)); if (no.length) throw new Error(`${a} + ${b} + ${c} : ${no} absent`); }
+  for (const l of [['Brocoli', 'Carottes', 'Tomate', 'Concombre', 'Maïs', 'Avocat'], ['Riz blanc cuit', 'Brocoli', 'Avocat', 'Feta', 'Amandes', 'Tomate'], ['Blanc de poulet cuit', 'Brocoli', 'Fromage râpé', 'Crème fraîche', 'Beurre']]) expect(new Set(t(...l)).size, l.length, l.join(' + '));
+});
 
 (async () => {
   for (const [name, fn] of atests) {

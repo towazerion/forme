@@ -1,8 +1,8 @@
 import { plusDot } from './plusui.ts';
 import { foodPic, picOf } from './plate.ts';
-import { FAMILIES, cruOf, pieceOf, setShown, shownGrams, sizesHTML, stageHTML } from './compose.ts';
+import { FAMILIES, cruOf, pieceOf, setShown, shownGrams, sizesHTML, stageHTML, FAM_TAB, famTab } from './compose.ts';
 import { lfTabOn } from './menu.ts';
-import { customHTML, eveHTML, keepScan, openKnown, scanLinks, scanOf, trayHTML } from './foodlog.ts';
+import { customHTML, eveHTML, keepScan, newDish, openKnown, scanLinks, scanOf, trayHTML } from './foodlog.ts';
 import { nf, pl, tr } from './i18n.ts';
 import { cloudPushScores, cloudPushSummary, cloudUser } from './cloud.ts';
 import { $, INTENSITY, S, SPORT, SPORTS, UI, actsOf, addDays, bwT, daysBetween, dec, dk, esc, fday, fmtDate, foodStatus, kcalGoalOf, mealsOf, num, round1, save, sportKcal, uid, hm } from './core.ts';
@@ -183,7 +183,7 @@ export function openMealSheet() {
     <div id="cp-top">${stageHTML()}</div>
     <div class="row nowrap nu-find"><input id="meal-q" enterkeyhint="search" aria-label="${tr('Rechercher un aliment')}" class="grow" type="search" placeholder="${tr(plusOn() ? 'Poulet, 200 g de riz…' : 'Poulet ou 200 g de riz…')}" autocomplete="off">
       <button class="icon scan-btn" data-action="scan" aria-label="${tr('Scanner un code-barres')}">${ic('barcode')}</button></div>
-    <div class="nu-tabs">${chip(!UI.mealTab, 'meal-tab', tr('Habitudes'), ' data-v=""')}${FAMILIES.map(([k, t]) => chip(UI.mealTab === k, 'meal-tab', tr(t), ` data-v="${k}"`)).join('')}${lfTabOn() ? chip(UI.mealTab === 'idea', 'meal-tab', `${tr('Idées')}${plusDot()}`, ' data-v="idea"') : ''}${chip(null, 'rc-open', tr('Recettes'))}${chip(null, 'meal-custom-open', tr('J\'ai l\'étiquette'))}</div>
+    <div class="nu-tabs cp-f">${famTab(!UI.mealTab, 'meal-tab', 'heart', tr('Habitudes'), ' data-v=""')}${FAMILIES.map(([k, t]) => famTab(UI.mealTab === k, 'meal-tab', FAM_TAB[k]![0], tr(FAM_TAB[k]![1]), ` data-v="${k}" aria-label="${tr(t)}"`, true)).join('')}${lfTabOn() ? famTab(UI.mealTab === 'idea', 'meal-tab', 'bulb', `${tr('Idées')}${plusDot()}`, ' data-v="idea"') : ''}${famTab(null, 'rc-open', 'food', tr('Recettes'))}${famTab(null, 'meal-custom-open', 'copy', tr('Étiquette'), ` aria-label="${tr('J\'ai l\'étiquette')}"`)}</div>
     <div class="meal-wrap"><div id="meal-tray" class="meal-tray" role="status" ${trayHTML() ? '' : 'hidden'}>${trayHTML()}</div>
     <div id="meal-list" class="food-list meals">${mealListHTML()}</div></div>`;
   showSheet();
@@ -200,14 +200,15 @@ export function openCustomMeal(name = '', code = '', v: any = {}, fix: { id: str
 
 /** Ajoute un ou plusieurs repas du jour (q = nombre de portions), avec fête si l'objectif est atteint. */
 /** quiet (v0.10.237) : sans message (l'assiette le dira à la fin) ; rend les identifiants ajoutés. */
-export function addMeals(list, on = '', quiet = false) {
+/** pl (v0.10.351) : le repas où vont ces aliments ; sans lui, chaque appel crée un repas à part, et une copie garde ses repas séparés (foodlog.ts › dishesOf). */
+export function addMeals(list, on = '', quiet = false, pl?: string) {
   if (!list.length) return [];   // v0.10.146 : « Comme hier » vide après minuit plantait
   const k = on || fday(), sBefore = streak().n, wasOk = foodStatus(k) === 'ok';
   S.meals = S.meals || {};
-  const day = (S.meals[k] = S.meals[k] || []), n0 = day.length;
+  const day = (S.meals[k] = S.meals[k] || []), n0 = day.length, own = new Map<string, string>(), dish = (m) => { if (pl != null) return pl; const x = `${m.slot || ''}|${m.pl || ''}`; if (!own.has(x)) own.set(x, newDish()); return own.get(x)!; };
   for (const m of list) {
     const q = m.q || 1;
-    day.push({ id: uid(), name: m.name, bk: Math.round(m.kcal), bp: round1(m.p || 0), q, kcal: Math.round(m.kcal * q), p: Math.round((m.p || 0) * q), slot: m.slot || UI.mealSlot || slotNow(k),
+    day.push({ id: uid(), name: m.name, bk: Math.round(m.kcal), bp: round1(m.p || 0), q, kcal: Math.round(m.kcal * q), p: Math.round((m.p || 0) * q), slot: m.slot || UI.mealSlot || slotNow(k), ...(dish(m) ? { pl: dish(m) } : {}),
       ...(m.g ? { g: m.g, u: m.u || 'g', m: m.m || 'q' } : {}), ...(m.pu ? { pu: 1 } : {}),
       ...(m.c != null ? { bc: round1(m.c), bf: round1(m.f || 0), c: Math.round(m.c * q), f: Math.round((m.f || 0) * q) } : {}) });
   }

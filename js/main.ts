@@ -13,7 +13,7 @@ import { ACTIONS_SHEET, shutsSheet } from './sessheet.ts';
 import { enterNext, keepTyping, sheetBack } from './saisie.ts';
 import { ACTIONS_PACE, backToEx, inSess, quitExtra, dropSession, markPace, toOpenEx } from './pace.ts';
 import { ACTIONS_COMPOSE, setShown, shownGrams, stageDraw } from './compose.ts';
-import { ACTIONS_FOODLOG, keepScan, readCustom, scanOf, trayAdd, trayDraw, trayStart } from './foodlog.ts';
+import { ACTIONS_FOODLOG, dishOf, keepScan, newDish, readCustom, scanOf, trayAdd, trayDraw, trayStart } from './foodlog.ts';
 import { ACTIONS_DAY, askAdapt, remindSet, remindTime } from './day.ts';
 import { merge3 } from './merge.ts';
 import { ACTIONS_STEPS, stepInput, stepsAsk } from './steps.ts';
@@ -1389,10 +1389,12 @@ export const ACTIONS = {
   'meal-tab': (el) => { UI.mealTab = el.dataset.v; buzz(6); const q = $('#meal-q'), l = $('#meal-list'); if (q) q.value = ''; document.querySelectorAll<HTMLElement>('[data-action="meal-tab"]').forEach((c) => { const on = c.dataset.v === UI.mealTab; c.classList.toggle('on', on); c.setAttribute('aria-pressed', String(on)); }); if (l) { l.innerHTML = mealListHTML(); placeObjets(); } $('#sheet-body').scrollTop = 0; },
   'celeb-close': () => closeCeleb(),
   'celeb-share': () => { const sh = CELEB[0]?.share; closeCeleb(); if (sh) openCard('moment', sh, tr(sh.kind === 'rank' ? 'Partager ton niveau' : 'Partager ta série')); },
-  'meal-add': (el) => { if (UI.tab !== 'food') UI.foodDay = null; UI.mealSlot = el?.dataset?.s || slotNow(); trayStart(); openMealSheet(); },
+  'meal-add': (el) => { if (UI.tab !== 'food') UI.foodDay = null; UI.mealSlot = el?.dataset?.s || slotNow(); trayStart(el?.dataset?.pl); if (el?.closest?.('#sheet') && el.closest('.nu-foot, .nu-other') && UI.slotDay) { UI.tray.day = UI.slotDay; UI.tray.ok = foodStatus(UI.slotDay) === 'ok'; } openMealSheet(); },   // v0.10.351 : data-pl, compléter ce repas ; sans lui, un nouveau repas
   'food-day': (el) => { const d = el.dataset.d; if (!d || d > dk()) return; if (el.closest?.('#sheet')) closeSheet(); UI.foodDay = d === dk() ? null : d; buzz(10); render(false, d < (UI.lastFoodDay || dk()) ? 'back' : 'fwd'); UI.lastFoodDay = d; },
   'meal-slot': (el) => {
-    UI.mealSlot = el.dataset.s; buzz(10);
+    const T0 = UI.tray, was = UI.mealSlot; UI.mealSlot = el.dataset.s; buzz(10);
+    // v0.10.351 : le titre dit de quel moment est CE repas ; en changer le déplace en entier
+    if (T0 && was !== UI.mealSlot) { const mv = mealsOf(T0.day).filter((m) => m.slot === was && dishOf(m) === (T0.pl || '')); if (!T0.pl) { T0.pl = newDish(); mv.forEach((m) => { m.pl = T0.pl; }); } if (mv.length) { mv.forEach((m) => { m.slot = UI.mealSlot; }); save(); render(); toast(tr('Repas déplacé : {x}', { x: tr(UI.mealSlot).toLowerCase() })); } }
     const T = $('#sheet-title'), row = $('#meal-slots'); document.querySelectorAll<HTMLInputElement>('[data-action="meal-slot"]').forEach((c) => { c.classList.toggle('on', c.dataset.s === UI.mealSlot); c.setAttribute?.('aria-pressed', String(c.dataset.s === UI.mealSlot)); });
     if (T?.querySelector?.('.nu-when')) { T.innerHTML = mealTitle(UI.mealSlot); T.querySelector('.nu-when')?.focus?.({ preventScroll: true }); } if (row) row.hidden = true;
     const l = $('#meal-list'); if (l) { l.innerHTML = mealListHTML($('#meal-q')?.value || ''); l.scrollTop = 0; l.classList.remove('swap'); void l.offsetWidth; l.classList.add('swap'); placeObjets(); } stageDraw();
@@ -1402,7 +1404,7 @@ export const ACTIONS = {
   'meal-custom-open': () => openCustomMeal($('#meal-q')?.value.trim() || ''),
   'scan': () => openScanner(),
   'scan-lookup': () => lookupBarcode($('#scan-code')?.value || ''),
-  'meal-slot-open': (el) => openSlot(el.dataset.s || ''),
+  'meal-slot-open': (el) => { UI.slotPl = el.dataset.pl ?? null; openSlot(el.dataset.s || '', el.closest?.('#sheet') && UI.slotDay ? UI.slotDay : fday()); },
   'meal-edit': (el) => {
     // v0.10.183 : depuis la feuille d'un moment ouverte avant minuit, le jour de la feuille (sinon le repas n'était plus trouvé)
     const day = UI.tray ? UI.tray.day : el.closest('#sheet') && UI.slotDay ? UI.slotDay : fday();
@@ -1450,15 +1452,15 @@ export const ACTIONS = {
     // v0.10.245 : seulement les moments encore vides (le petit-déj déjà noté était compté deux fois), et un appui pour annuler
     const k = el.dataset.to || dk(), have = new Set(mealsOf(k).map((m) => m.slot || '')), add = list.filter((m) => !have.has(m.slot || ''));
     if (!add.length) { toast(tr('Ces repas sont déjà notés aujourd\'hui')); return; }
-    const ids = addMeals(add.map((m) => ({ name: m.name, kcal: m.bk ?? m.kcal, p: m.bp ?? m.p, c: m.bc, f: m.bf, q: m.q || 1, slot: m.slot, g: m.g, u: m.u, m: m.m, pu: m.pu })), k, true);
+    const ids = addMeals(add.map((m) => ({ name: m.name, kcal: m.bk ?? m.kcal, p: m.bp ?? m.p, c: m.bc, f: m.bf, q: m.q || 1, slot: m.slot, g: m.g, u: m.u, m: m.m, pu: m.pu, pl: m.pl })), k, true);
     toast(tr(pl(ids.length) ? '{n} aliments copiés' : '{n} aliment copié', { n: ids.length }), () => { S.meals[k] = mealsOf(k).filter((m) => !ids.includes(m.id)); save(); render(); });
   },
   'meal-copy': (el) => {
     const day = UI.tray?.day || fday(), from = mealsOf(addDays(day, -1)).filter((m) => m.slot === el.dataset.s);   // v0.10.237 : le jour de la feuille, même après minuit
     // v0.10.283 : « Pour hier soir » : par l'assiette, la fermeture dit où c'est rangé
-    const put = UI.tray?.eve ? (L, d) => { trayAdd(L, d); closeSheet(); } : (L, d) => { closeSheet(); addMeals(L, d); };
+    const put = UI.tray?.eve ? (L, d) => { UI.tray.ids.push(...addMeals(L, d, true)); closeSheet(); } : (L, d) => { closeSheet(); addMeals(L, d); };
     if (!from.length) { closeSheet(); return; }
-    put(from.map((m) => ({ name: m.name, kcal: m.bk ?? m.kcal, p: m.bp ?? m.p, c: m.bc, f: m.bf, q: m.q || 1, slot: m.slot, g: m.g, u: m.u, m: m.m, pu: m.pu })), day);   // v0.10.110 : protéines inconnues gardées, comme pour la journée
+    put(from.map((m) => ({ name: m.name, kcal: m.bk ?? m.kcal, p: m.bp ?? m.p, c: m.bc, f: m.bf, q: m.q || 1, slot: m.slot, g: m.g, u: m.u, m: m.m, pu: m.pu, pl: m.pl })), day);   // v0.10.110 : protéines inconnues gardées, comme pour la journée
   },  'meal-custom': () => {
     const x = readCustom(); if (!x) return;   // v0.10.237 : par portion ou pour 100 g, macros facultatives (js/foodlog.ts)
     if (UI.cmFix) {

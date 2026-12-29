@@ -2,6 +2,7 @@
 
 La plus récente en haut. Le fonctionnement de l'app est décrit dans le [README](README.md).
 
+- **Plusieurs repas dans un même moment, et de vraies assiettes (v0.10.351)** : Le déjeuner peut contenir plusieurs repas, chacun avec son assiette. Les aliments sont dressés comme dans une vraie assiette : le féculent d'un côté, les légumes de l'autre, la viande devant. Un bouton + sur chaque moment, et l'objet 3D de l'accueil est recentré.
 - **Composer son repas (v0.10.350)** : Compose ton repas : touche les aliments, l'assiette se remplit et tout se calcule. Quantité petite, normale, grande ou au gramme, pesé cuit ou cru. Garde un repas et refais-le d'un geste. Écran Nutrition plus simple.
 - **Nutrition : un chiffre, un bouton, et des images (v0.10.349)** : L'écran Nutrition montre ce qu'il te reste à manger, ton prochain repas et tes quatre moments en images. « Atteint, Presque, Non » valide la journée d'un appui. Les quantités se règlent avec − et +. Lumi garde toujours ses couleurs.
 - **Carte de séance (v0.10.348)** : « Séance faite » et la prochaine séance s'écrivent à droite du titre, plus au-dessus.
