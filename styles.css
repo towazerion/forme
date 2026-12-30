@@ -4991,7 +4991,7 @@ button.am-who { display: flex; align-items: center; gap: 8px; width: 100%; min-h
 .bw-list { padding: 2px 16px; } .bw-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 58px; margin: 0; padding: 7px 0; border: 0; border-radius: 0; background: none; box-shadow: none; color: var(--text); text-align: left; } .bw-row + .bw-row { border-top: 1px solid var(--hair); }
 .bw-row .grow { min-width: 0; } .bw-row b { display: block; font-size: 1rem; font-weight: 650; overflow-wrap: anywhere; } .bw-row small { display: block; margin-top: 1px; font-size: 0.8438rem; color: var(--muted); } .bw-row .chev { flex: none; width: 16px; height: 16px; margin: 0; color: var(--faint); }
 .tr-set > .stage-fold { margin: 0; } .tr-set > .stage-fold > summary { min-height: 56px; padding: 0; border-radius: 0; background: none; gap: 12px; } .tr-set > .stage-fold > summary .ic:first-child { width: 20px; height: 20px; }
-.tr-two > button { font-size: 0.9375rem; }
+.tr-two > button { font-size: 0.9375rem; } .tr-two > .with-ic { gap: 5px; padding-inline: 8px; }
 .jour > .rec-note, .jour > .soft-offer, .jour > .note, .jour > .hero-cardio, .jour > [class*="note"] { text-align: left; } .jour > .hero-muscles ~ .rec-note, .jour > .hero-muscles ~ .soft-offer, .jour > .hero-muscles ~ .note { margin-top: 12px; }
 .jour-top .fold-chev { background: linear-gradient(var(--fill), var(--fill)), var(--bg); } html.dark .jour-top :is(.hero-title, .hero-meta, .sub) { text-shadow: 0 0 3px rgba(12, 12, 16, .7), 0 0 8px rgba(12, 12, 16, .5); }
 /* v0.10.339 · accueil resserré sous la séance du jour et les trois portes : tout y est, sur moins de hauteur */
