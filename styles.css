@@ -2363,6 +2363,7 @@ html.dark .cy-alert { color: #6fb1ff; } html.dark .cy-alert.warn { color: #ffb35
 .fr-row .grow, .fd-row .grow { display: grid; gap: 2px; min-width: 0; }
 .fr-row b, .fd-who b { font-weight: 680; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fr-row small { color: var(--muted); font-size: 0.7812rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fr-row.req small { white-space: normal; }
 .fr-row button.mini { min-height: 42px; padding: 0 12px; font-size: 0.8438rem; border-radius: 12px; flex-shrink: 0; }
 .fr-row button.plain.mini { display: grid; place-items: center; width: 42px; padding: 0; color: var(--muted); }
 .fr-row button.plain.mini .ic { margin: 0; width: 16px; height: 16px; }
@@ -2599,7 +2600,7 @@ button.card.duel { display: block; width: 100%; text-align: center; padding: 16p
 .notif-bell .ic { width: 21px; height: 21px; margin: 0; }
 .notif-bell .bell-n { position: absolute; top: -2px; right: -3px; min-width: 19px; height: 19px; padding: 0 5px; border-radius: 99px; background: linear-gradient(135deg, #ff6b6b, #e8456f);
   color: #fff; font-size: 0.6875rem; font-weight: 800; display: grid; place-items: center; box-shadow: 0 0 0 2px var(--bg, #000); }
-.nt-list { display: flex; flex-direction: column; gap: 2px; margin-top: 6px; }
+.nt-list { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
 .nt-row { display: flex; align-items: center; gap: 10px; padding: 10px 6px; border-radius: 16px; }
 .nt-row.new { background: rgba(47, 107, 255, .08); }
 .nt-ic { width: 36px; height: 36px; flex-shrink: 0; border-radius: 50%; display: grid; place-items: center; background: var(--fill-2); }

@@ -1657,6 +1657,11 @@ export default {
   'Ton coach de salle': 'Your gym coach',
   '{n} semaines d\'affilée': '{n} weeks in a row',
   'exercices': 'exercises',
+  // duel refusé (v0.10.385)
+  '{x} ne peut pas faire ce duel cette fois': '{x} can\'t do this duel this time',
+  '{x} ne peut pas faire ce duel cette fois. Tu peux en proposer un à quelqu\'un d\'autre.': '{x} can\'t do this duel this time. You can challenge someone else.',
+  'Duel refusé. {x} le saura, sans la raison.': 'Duel declined. {x} will know, but not why.',
+  'refusé': 'declined',
   // programmes pour confirmés (v0.10.384)
   'Haut / Bas et Push / Pull / Legs': 'Upper / Lower plus Push / Pull / Legs',
   'du lourd et du volume': 'heavy work and volume',

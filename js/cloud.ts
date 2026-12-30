@@ -304,6 +304,8 @@ export async function cloudDeleteAccount() {
 /* ---------- File d'envoi : ce qui peut attendre le réseau (résumé, scores, fil) ----------
    Gardée dans forme.cloud, envoyée dès que possible, dans l'ordre. Une même clé remplace l'envoi précédent
    (inutile d'envoyer trois résumés de suite). Un refus définitif du serveur retire l'envoi ; une panne le garde. */
+/** Retire de la file ce qui n'est pas encore parti. */
+export function cloudUnqueue(...keys: string[]) { const o = cloudState(); o.queue = o.queue.filter((q) => !keys.includes(q.key)); cloudPut(o); }
 export function cloudQueue(fn, args, key = '') {
   if (!cloudUser()) return false;
   const o = cloudState();
@@ -480,6 +482,10 @@ export async function cloudRefresh() {
   return cache;
 }
 export const cloudCache = () => cloudState().cache || null;
+/** v0.10.385 · Duel refusé. Le serveur ne connaît que « membre, avec un score » : qui refuse y entre avec 0,01, un score que l'app ne calcule jamais (toujours un entier).
+    Seul celui qui a proposé le duel peut le lire. Pas de raison, ni envoyée ni devinée. */
+export const DUEL_NO = 0.01;
+export const saidNo = (m) => +m?.value === DUEL_NO;
 /** v0.10.264 · ce que le serveur ne date pas : une invitation acceptée, un duel accepté, un défi rejoint. On compare ce qu'on savait à ce
     qu'on vient de lire ; sans lecture d'avant (premier démarrage, autre compte), on n'en déduit rien. 30 lignes au plus, 14 jours. */
 export function cloudLoc(old, now, me, log = [], at = Date.now()) {
@@ -487,11 +493,17 @@ export function cloudLoc(old, now, me, log = [], at = Date.now()) {
   if (!old || !Array.isArray(old.friends) || gap > 14 * 864e5) return L;   // rouvert après deux semaines : ce n'est plus une nouvelle
   const add = (k, id, u) => { if (!L.some((x) => x.k === k && x.id === id && x.u === u)) L.unshift({ k, id, u, at: iso }); };
   for (const f of now.friends || []) if (f.status === 'friend') { const p = old.friends.find((x) => x.id === f.id); if (p && p.status !== 'friend') add('friend', p.status, f.id); }
-  const had = new Set((old.members || []).map((m) => `${m.challenge_id}|${m.user_id}`)), known = new Set((old.challenges || []).map((x) => x.id));
+  const mk = (m) => `${m.challenge_id}|${m.user_id}|${saidNo(m) ? 1 : 0}`, had = new Set((old.members || []).map(mk)), known = new Set((old.challenges || []).map((x) => x.id));
   for (const m of now.members || []) {
-    if (m.user_id === me || had.has(`${m.challenge_id}|${m.user_id}`)) continue;
-    const c = (now.challenges || []).find((x) => x.id === m.challenge_id); if (c && c.owner === me && !c.guild && (known.has(c.id) || Date.parse(c.created_at) > (+old.at || 0) - 3e5)) add(c.t === 'p' ? 'duel' : 'join', c.id, m.user_id);
+    if (m.user_id === me || had.has(mk(m))) continue;
+    const c = (now.challenges || []).find((x) => x.id === m.challenge_id); if (c && c.owner === me && !c.guild && (known.has(c.id) || Date.parse(c.created_at) > (+old.at || 0) - 3e5)) {
+      const k = c.t !== 'p' ? 'join' : saidNo(m) ? 'noduel' : 'duel', i = L.findIndex((x) => x.id === c.id && x.u === m.user_id && x.k !== k); if (i >= 0) L.splice(i, 1);   // il a changé d'avis : la dernière réponse compte
+      add(k, c.id, m.user_id);
+    }
   }
+  // refus annulé (« Annuler ») : il n'est plus dans le duel, et moi si
+  const inn = (id, u) => (now.members || []).some((m) => m.challenge_id === id && m.user_id === u);
+  for (let i = L.length - 1; i >= 0; i--) if (L[i].k === 'noduel' && inn(L[i].id, me) && !inn(L[i].id, L[i].u)) L.splice(i, 1);
   return L.slice(0, 30);
 }
 

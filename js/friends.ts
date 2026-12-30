@@ -7,7 +7,7 @@ import { actCounts } from './rank.ts';
 import { inSess, dropSession } from './pace.ts';
 import { LANGS, getLang, pl, tr } from './i18n.ts';
 import { AV_COLORS, amisFeedHTML, avatar, dropSessionPhoto, loadFeedPhotos, weeksOf } from './amis.ts';
-import { cleanEmail, CLOUD, cloudAddFriend, cloudAnswerFriend, cloudBlock, noteBlock, cloudBoot, cloudCache, cloudCheer, cloudDeleteAccount, cloudGoogle, cloudInvitePreview, cloudJoinChallenge, cloudMsg, cloudNonce, cloudNudge, cloudOn, cloudPostSession, cloudPushScores, cloudPushSummary, cloudPut, cloudQueue, cloudRefresh, cloudRemoveFriend, cloudReport, cloudRpc, cloudSendCode, cloudSignOut, cloudState, cloudUnpost, cloudUser, cloudVerify, foreignData, validEmail, lateOnline, cloudLate } from './cloud.ts';
+import { cleanEmail, CLOUD, cloudAddFriend, cloudAnswerFriend, cloudBlock, noteBlock, cloudBoot, cloudCache, cloudCheer, cloudDeleteAccount, cloudFlush, cloudGoogle, cloudUnqueue, DUEL_NO, saidNo, cloudInvitePreview, cloudJoinChallenge, cloudMsg, cloudNonce, cloudNudge, cloudOn, cloudPostSession, cloudPushScores, cloudPushSummary, cloudPut, cloudQueue, cloudRefresh, cloudRemoveFriend, cloudReport, cloudRpc, cloudSendCode, cloudSignOut, cloudState, cloudUnpost, cloudUser, cloudVerify, foreignData, validEmail, lateOnline, cloudLate } from './cloud.ts';
 import { confirmClubJoin } from './clubs.ts';
 import { place3d } from './demo3d.ts';
 import { landing } from './guest.ts';
@@ -23,7 +23,7 @@ import { avOf, heroHTML, monthYear, showcaseHTML, syncProfile } from './profile.
 import { PDB, setPhotos, PHOTOS } from './progress.ts';
 import { PUB, friendFollowHTML, isAdult, isPubEvent, modLineHTML, myPub, pubCheer, pubForMe, pubOn, pubSettingsHTML, refreshFollowBtn, reportItem, resetPub, syncAdult } from './public.ts';
 import { PAGES, canRerender, render } from './render.ts';
-import { CH_TYPES, activeDuel, addChallenge, appUrl, chGoal, chName, chPeriodTxt, chVal, challengeState, cleanStr, isDay, myName, openShareLink, parseChallenge, parseTemplate, readLink, social, myShown, duelStart, deadDuel, deadTxt, spanTxt, duelOn, settleChallenges } from './social.ts';
+import { CH_TYPES, activeDuel, addChallenge, appUrl, chGoal, chName, chPeriodTxt, chVal, challengeState, cleanStr, isDay, myName, openShareLink, parseChallenge, parseTemplate, readLink, social, myShown, duelStart, deadDuel, deadTxt, spanTxt, duelOn, duelGone, settleChallenges } from './social.ts';
 import { BACKUP_MAX, backupNow, backupShare, backupSoon, clearBase, forgetVault, hasSecret, healthOk, healthToAsk, moTxt, onlyHere, phoneHasMore, phoneIsEmpty, photoSync, restoreBackup, setOnSynced, slimMeals, syncAfterSignIn, unlockVault, photoKnown } from './sync.ts';
 import { buzz, closeSheet, ic, openChoices, showSheet, toast, setModal } from './ui.ts';
 
@@ -98,13 +98,23 @@ export function onlineSync(force = false) {
 export function syncChallenges(c) {
   if (!c) return;
   const me = cloudUser()?.id;
-  joinClubChallenges(c, me);
+  joinClubChallenges(c, me); let ch = false;
   for (const x of social().challenges) {
     const late = x.e < addDays(dk(), -3); if (!x.online || (late && x.md)) continue;   // v0.10.266 : réglé, son classement ne bouge plus. Pas encore réglé : on relit, sinon une app rouverte le jeudi jugeait le duel sur un vieux score
     const peers = {};
-    for (const m of c.members.filter((m) => m.challenge_id === x.id && m.user_id !== me)) peers[m.user_id] = { n: nameOf(m.user_id, c, true), v: +m.value || 0, at: String(m.updated_at || '').slice(0, 10) };
+    const L = c.members.filter((m) => m.challenge_id === x.id && m.user_id !== me), no = x.t === 'p' && !!x.mine && L.some(saidNo);
+    if (no !== !!x.no) { if (no) x.no = 1; else delete x.no; ch = true; }   // v0.10.385 : refusé (js/cloud.ts › saidNo) : personne en face, et on le dit
+    for (const m of L.filter((m) => x.t !== 'p' || !saidNo(m))) peers[m.user_id] = { n: nameOf(m.user_id, c, true), v: +m.value || 0, at: String(m.updated_at || '').slice(0, 10) };
     x.peers = late ? { ...(x.peers || {}), ...peers } : peers;   // ceux qui s'en vont après la fin y restent
+    // v0.10.385 : l'ami est parti pendant le duel : pas de médaille contre quelqu'un qui n'est plus là. Parti après la fin : le résultat reste
+    if (x.t === 'p' && x.e >= dk()) { const gone = duelGone(x); if (gone !== !!x.gone) { if (gone) x.gone = 1; else delete x.gone; ch = true; } }
   }
+  if (ch) save();
+  dropNo(c, me);
+}
+/** v0.10.385 · Mes refus finis depuis deux semaines, ou d'un ami qui ne l'est plus : je quitte ces duels (50 défis par personne au plus ; et partager un défi laisse voir le profil). */
+function dropNo(c, me) {
+  for (const m of c.members.filter((y) => y.user_id === me && saidNo(y)).slice(0, 20)) { const x = (c.challenges || []).find((y) => y.id === m.challenge_id); if (x && x.t === 'p' && x.owner !== me && (x.e < addDays(dk(), -14) || !(c.friends || []).some((f) => f.id === x.owner && f.status === 'friend'))) cloudQueue('leave_challenge', { p_id: x.id }, `leave:${x.id}`); }
 }
 /** Défis de mes clubs : j'y suis inscrit d'office (sauf si je l'ai quitté), sur ce téléphone et en ligne. */
 export function joinClubChallenges(c, me = cloudUser()?.id, today = dk()) {
@@ -215,11 +225,11 @@ export function friendChallengeRows(open, c) {
 export const RECRUIT = 3;   // badge « Recruteur » : 3 amis inscrits avec mon lien
 export function duelProposals(c, me) {
   const left = social().chLeft || {}, mine = new Set<any>(social().challenges.map((x) => x.id));
-  return (c?.challenges || []).filter((x) => x.t === 'p' && x.x === me && x.owner !== me && x.e >= dk() && !mine.has(x.id) && !left[x.id]
+  return (c?.challenges || []).filter((x) => x.t === 'p' && x.x === me && x.owner !== me && x.e >= dk() && !mine.has(x.id) && !left[x.id] && !(c.members || []).some((m) => m.challenge_id === x.id && m.user_id === me && saidNo(m))
     && (c.friends || []).some((f) => f.id === x.owner && f.status === 'friend'));
 }
 export function duelPropsHTML(c, me) {
-  return duelProposals(c, me).map((x) => `<div class="fr-row req">${avatar(x.owner, nameOf(x.owner, c))}<span class="grow"><b>${esc(nameOf(x.owner, c))}</b><small>${tr('te propose un duel')} · ${spanTxt(x.s, x.e)}</small></span>
+  return duelProposals(c, me).map((x) => `<div class="fr-row req">${avatar(x.owner, nameOf(x.owner, c))}<span class="grow"><b>${esc(nameOf(x.owner, c))}</b><small>${tr('te propose un duel')}</small><small>${spanTxt(x.s, x.e)}</small></span>
       <button class="primary mini" data-action="fr-join" data-id="${esc(x.id)}">${tr('Accepter')}</button><button class="plain mini" data-action="duel-no" data-id="${esc(x.id)}" aria-label="${tr('Refuser le duel')}">${ic('x')}</button></div>`).join('');
 }
 /** label = false (onglet Défis, v0.9.48) : la carte seule ; les propositions vont dans « À rejoindre ». */
@@ -667,7 +677,16 @@ export const ACTIONS_FRIENDS = {
     // « Annuler » relit d'abord le compte : l'autre vient peut-être d'accepter, le duel tient alors et on le dit
     toast(tr('Duel proposé à {x}', { x: nameOf(el.dataset.id) }), async () => { await onlineSync(true); const o = social(); if (Object.keys(o.challenges.find((x) => x.id === d.id)?.peers || {}).length) { render(); toast(tr('{x} a accepté ton duel', { x: nameOf(d.x) })); return; } o.challenges = o.challenges.filter((x) => x.id !== d.id); if (d.online) cloudQueue('leave_challenge', { p_id: d.id }, `leave:${d.id}`); save(); render(); });
   },
-  'duel-no': (el) => { const o = social(); o.chLeft = o.chLeft || {}; o.chLeft[el.dataset.id] = dk(); save(); render(); },
+  // v0.10.385 : l'autre l'apprend (avant, il attendait deux jours pour rien). « Annuler » reprend tout
+  'duel-no': (el) => {
+    const id = el.dataset.id, x = cloudCache()?.challenges?.find((y) => y.id === id), o = social(); o.chLeft = { ...(o.chLeft || {}), [id]: dk() }; save(); render();
+    if (!x) return;
+    cloudQueue('join_challenge', { p_id: id }, `join:${id}`); cloudQueue('set_score', { p_id: id, p_value: DUEL_NO }, `score:${id}`);
+    toast(tr('Duel refusé. {x} le saura, sans la raison.', { x: nameOf(x.owner) }), () => {
+      const s = social(); if (s.chLeft) delete s.chLeft[id]; save(); cloudUnqueue(`join:${id}`, `score:${id}`); cloudQueue('leave_challenge', { p_id: id }, `leave:${id}`);
+      const k = cloudState(); if (k.cache?.members) { k.cache.members = k.cache.members.filter((m) => m.challenge_id !== id || m.user_id !== cloudUser()?.id); cloudPut(k); } render();
+    });
+  },
   'acc-vis': (el) => { S.settings.feedVis = ['f', 'p'].includes(el.dataset.k) ? el.dataset.k : 'a'; save(); render(); },
   'fr-signin': () => openSignIn(),
   'si-back': () => openSignIn('email'),
@@ -796,9 +815,10 @@ export const ACTIONS_FRIENDS = {
     if (!x) return;
     busy(el); if (x.t === 'p') await dropDead();
     if (x.t === 'p' && duelOn(x.s, x.e)) { busy(el, false); toast(tr('Tu as déjà un duel pour ces dates')); return; }   // deux duels croisés le même jour
-    busy(el);
+    busy(el); let undo = false;
     try {
-      await cloudJoinChallenge(x.id);
+      if (x.t === 'p') { await cloudFlush(); undo = cloudState().queue.some((q) => q.key === `leave:${x.id}`); cloudUnqueue(`leave:${x.id}`, `join:${x.id}`, `score:${x.id}`); }   // un refus tout juste annulé part d'abord ; resté en file (panne), il ne doit pas partir après l'accord
+      await cloudJoinChallenge(x.id); undo = false;
 
       const o = social();
       if (!o.challenges.some((y) => y.id === x.id)) o.challenges.push({ id: x.id, t: x.t, g: +x.g, s: x.s, e: x.e, n: x.n, x: exName(x.x || ''), team: !!x.team, ...(x.guild ? { guild: x.guild } : {}), by: nameOf(x.owner, c, true), mine: false, online: true, peers: {}, at: dk() });
@@ -806,7 +826,7 @@ export const ACTIONS_FRIENDS = {
       save(); cloudPushScores(); toast(x.t === 'p' ? tr('Duel accepté, {p}', { p: chPeriodTxt(x.s, x.e) }) : tr('Défi rejoint. À toi de jouer !')); buzz([30, 40, 60]);
       if (el.closest?.('.nt-row')) { busy(el, false); el.disabled = true; el.textContent = tr('C\'est fait'); }
       await onlineSync(true); render();
-    } catch (e) { toast(cloudMsg(e)); busy(el, false); }
+    } catch (e) { if (undo) cloudQueue('leave_challenge', { p_id: x.id }, `leave:${x.id}`); toast(cloudMsg(e)); busy(el, false); }   // l'accord n'est pas passé : l'annulation du refus reste à envoyer
   },
   // v0.10.0 · alléger : chaque jour de repas de plus d'un an devient une seule ligne (mêmes calories, même série)
   'acc-slim': () => {

@@ -11579,6 +11579,57 @@ test('duel : l\'ami n\'est plus dans mes amis : terminé, dit pourquoi, et ne bl
   } finally { fin(); }
 });
 
+test('duel refusé (v0.10.385) : celui qui l\'a proposé l\'apprend, sans vainqueur ni médaille, et peut en proposer un autre ; « Annuler » reprend tout', () => {
+  const ds = T.weekStart(today), de = T.addDays(ds, 6), { F, set, txt, fin, nt, iso } = R282, tom = F('u2', 'Tom'), kar = F('u3', 'Karim'), S0 = T.S.sessions;
+  const srv = (owner, x) => ({ id: 'du1', t: 'p', g: 100, s: ds, e: de, x, n: 'Duel · Moi contre Tom', owner, created_at: iso(5) }), mb = (user_id, value = 0) => ({ challenge_id: 'du1', user_id, value });
+  const D = () => ({ id: 'du1', t: 'p', g: 100, s: ds, e: de, x: 'u2', n: 'Duel · Moi contre Tom', by: '', mine: true, online: true, peers: {}, at: today });
+  try {
+    // chez moi, qui l'ai proposé
+    const me = (members) => { set({ friends: [tom, kar], challenges: [srv('me', 'u2')], members }); T.S.social.challenges = [D()]; T.syncChallenges(T.cloudCache()); return T.S.social.challenges[0]; };
+    let d = me([mb('me'), mb('u2', 33)]); expect([d.no, Object.keys(d.peers), T.deadDuel(d)], [undefined, ['u2'], false], 'accepté :');
+    d = me([mb('me')]); expect([d.no, T.deadDuel(d), !!T.duelOn(ds, de)], [undefined, false, true], 'en attente :');
+    d = me([mb('me'), mb('u2', T.DUEL_NO)]); expect([d.no, Object.keys(d.peers), T.deadDuel(d), T.duelOn(ds, de), T.challengeLine()], [1, [], true, null, ''], 'refusé :');
+    expect(/Tom ne peut pas faire ce duel cette fois/.test(txt(T.defisHTML(T.cloudCache(), 'me'))), true, 'dit dans Défis :');
+    T.syncChallenges({ ...T.cloudCache(), members: [mb('me'), mb('u2', 0)] }); expect([d.no, Object.keys(d.peers)], [undefined, ['u2']], 'il accepte finalement :');
+    // la cloche : refusé, puis accepté, puis refus annulé
+    const at = Date.now() - 6e5, step = (a, b, log = []) => T.cloudLoc({ at, friends: [], challenges: [srv('me', 'u2')], members: a }, { friends: [], challenges: [srv('me', 'u2')], members: b }, 'me', log), no = [mb('me'), mb('u2', T.DUEL_NO)], L = step([mb('me')], no);
+    expect([L.map((x) => x.k), step(no, no, L).map((x) => x.k), step(no, [mb('me'), mb('u2')], L).map((x) => x.k), step(no, [mb('me')], L).length, step([mb('me'), mb('u2')], no, [{ k: 'duel', id: 'du1', u: 'u2', at: iso(1) }]).map((x) => x.k)], [['noduel'], ['noduel'], ['duel'], 0, ['noduel']]);
+    set({ friends: [tom], challenges: [srv('me', 'u2')], members: no }, { loc: L }); expect([!!nt(/Tom<\/b> ne peut pas faire ce duel/), !!nt(/a accepté ton duel/)], [true, false], 'la cloche :');
+    // fini : ni médaille ni résultat
+    T.S.sessions = [{ id: 'z', date: today, name: 'x', duration: 60, results: [] }]; set({ friends: [tom], members: no, at: Date.now() }); T.S.social.challenges = [{ ...D(), no: 1, s: T.addDays(ds, -14), e: T.addDays(ds, -8) }]; T.settleChallenges(); expect([T.S.social.challenges.length, T.medals().length], [0, 0], 'fini :');
+    // chez lui, qui refuse
+    set({ friends: [tom], challenges: [srv('u2', 'me')], members: [mb('u2')] }); T.S.social.challenges = []; expect(T.duelProposals(T.cloudCache(), 'me').length, 1); T.ACTIONS['duel-no']({ dataset: { id: 'du1' } });
+    expect([T.duelProposals(T.cloudCache(), 'me').length, T.cloudState().queue.map((q) => [q.fn, q.args.p_id, q.args.p_value])], [0, [['join_challenge', 'du1', undefined], ['set_score', 'du1', 0.01]]], 'envoyé :');
+    T.S.social.chLeft = {}; set({ friends: [tom], challenges: [srv('u2', 'me')], members: [mb('u2'), mb('me', T.DUEL_NO)] }); expect(T.duelProposals(T.cloudCache(), 'me').length, 0, 'mon autre téléphone :');
+    // un vrai score ne ressemble jamais à un refus
+    for (let p = 1; p <= 7; p++) for (let n = 0; n <= 7; n++) if (T.saidNo({ value: T.duelPct([...Array(n)].map((_, i) => String(i)), p) })) throw new Error(`${n}/${p}`);
+    set({ friends: [tom], challenges: [{ ...srv('u2', 'me'), s: T.addDays(ds, -28), e: T.addDays(ds, -22) }], members: [mb('u2'), mb('me', T.DUEL_NO)] }); T.syncChallenges(T.cloudCache()); expect(T.cloudState().queue.map((q) => q.fn), ['leave_challenge'], 'vieux refus rangé :');
+    set({ friends: [tom], challenges: [srv('u2', 'me')], members: [mb('u2'), mb('me', T.DUEL_NO)] }); T.syncChallenges(T.cloudCache()); expect(T.cloudState().queue.length, 0, 'refus en cours gardé :');
+    set({ friends: [kar], challenges: [srv('u2', 'me')], members: [mb('u2'), mb('me', T.DUEL_NO)] }); T.syncChallenges(T.cloudCache()); expect(T.cloudState().queue.map((q) => q.fn), ['leave_challenge'], 'plus amis, plus rien en commun :');
+  } finally { T.S.sessions = S0; T.S.social = { pid: 'p1', challenges: [], friends: [] }; fin(); }
+});
+atest('duel refusé, annulé, puis accepté pendant une panne (v0.10.385) : l\'annulation restée en file ne défait pas l\'accord', async () => {
+  const { F, set, fin } = R282, ds = T.weekStart(today), row = { id: 'du1', t: 'p', g: 100, s: ds, e: T.addDays(ds, 6), x: 'me', n: 'Duel', owner: 'u2' };
+  const go = async (join) => {
+    set({ friends: [F('u2', 'Tom')], challenges: [row], members: [{ challenge_id: 'du1', user_id: 'u2', value: 0 }] }); T.S.social.challenges = []; const seen = [];
+    fakeServer({ '/rest/v1/rpc/leave_challenge': () => { seen.push('leave'); return [503, null]; }, '/rest/v1/rpc/join_challenge': () => { seen.push('join'); return join; }, '/rest/v1/': () => [503, null] });
+    T.cloudQueue('leave_challenge', { p_id: 'du1' }, 'leave:du1'); await T.ACTIONS['fr-join']({ dataset: { id: 'du1' }, classList: { toggle() {}, add() {}, remove() {} }, setAttribute() {}, removeAttribute() {} });
+    return [seen.lastIndexOf('leave') < seen.lastIndexOf('join'), seen.includes('join'), T.cloudState().queue.filter((q) => q.key === 'leave:du1').length, T.S.social.challenges.length];
+  };
+  try { expect(await go([204, null]), [true, true, 0, 1], 'accordé :'); expect((await go([503, null])).slice(1), [true, 1, 0], 'accord en panne, l\'annulation reste à envoyer :'); } finally { T.S.social = { pid: 'p1', challenges: [], friends: [] }; fin(); }
+});
+test('duel (v0.10.385) : ami parti pendant le duel, aucune médaille ; parti après la fin, le résultat reste', () => {
+  const { F, set, fin } = R282, S0 = T.S.sessions, ds = T.weekStart(today), tom = F('u2', 'Tom'), kar = F('u3', 'Karim'), mb = [{ challenge_id: 'du1', user_id: 'me', value: 0 }, { challenge_id: 'du1', user_id: 'u2', value: 0 }];
+  const D = (s) => ({ id: 'du1', t: 'p', g: 100, s, e: T.addDays(s, 6), x: 'u2', n: 'Duel · Moi contre Tom', by: '', mine: true, online: true, peers: { u2: { n: 'Tom', v: 0 } }, at: s });
+  const old = T.addDays(ds, -14), settle = (x) => { T.S.sessions = [{ id: 'z', date: x.s, name: 'x', duration: 60, results: [] }]; T.S.social = { pid: 'p1', challenges: [x], friends: [] }; T.settleChallenges(); return [T.S.social.challenges[0]?.md, T.medals().map((m) => m.k), T.challengeState(x).won, T.chWhen(x)]; };
+  try {
+    const go = (friends, x) => { set({ friends, members: mb }); T.S.social.challenges = [x]; T.syncChallenges(T.cloudCache()); return x.gone; };
+    const x = D(ds); expect([go([tom, kar], x), go([kar], x), go([tom, kar], x)], [undefined, 1, undefined], 'pendant, puis redevenu ami :');
+    expect([go([kar], D(old))], [undefined], 'parti après la fin :');
+    set({ friends: [kar], members: mb }); expect(settle({ ...D(old), gone: 1 }), ['rien', [], false, 'terminé'], 'parti pendant :'); expect(settle(D(old)), ['or', ['or'], true, 'réussi'], 'parti après :');
+  } finally { T.S.sessions = S0; T.S.social = { pid: 'p1', challenges: [], friends: [] }; fin(); }
+});
+
 test('séance supprimée : « Retirer aussi du fil » seulement si elle y est et que je suis connecté, jamais tout seul', () => {
   const { set, ses, fin } = R282, doc = ctx.document, cf = ctx.confirm, F0 = ctx.fetch; let btn = null, el = null; const node = () => { const n = { classList: { add() {}, remove() {}, toggle() {}, contains: () => false }, style: { setProperty() {} }, append: (a, b) => { btn = b; }, querySelectorAll: () => [], remove() {}, set textContent(v) { this.t = v; if (this === el) btn = null; }, get textContent() { return this.t; } }; return n; };
   el = node(); ctx.document = new Proxy(stub, { get: (t, k) => (k === 'querySelector' ? (s) => (s === '#toast' ? el : stub) : k === 'createElement' ? () => node() : k === 'activeElement' ? null : stub[k]) }); ctx.confirm = () => true; ctx.fetch = () => new Promise(() => {});

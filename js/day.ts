@@ -203,7 +203,7 @@ export function weekFacts(ws, today = dk()): WeekFacts {
 export function goalFit(today = dk()): { n: number; a: number; b: number } | null {
   const g = perWeekOf(), A = addDays(weekStart(today), -14), B = addDays(A, 7), ask = S.settings.goalAsk || '', first = S.sessions[0]?.date || '';
   if (g < 3 || calm(today) || !first || first > A || (ask && daysBetween(ask, today) < 56) || perWeekAt(A) !== g || perWeekAt(B) !== g) return null;
-  const D = activeDuel(today); if (D && D.s <= today) return null;   // un duel est jugé sur mon objectif de la semaine : le baisser en route me ferait gagner (2 séances sur 3 devenaient 100 %)
+  const D = activeDuel(today); if (D && !D.no && D.s <= today) return null;   // un duel est jugé sur mon objectif de la semaine : le baisser en route me ferait gagner (2 séances sur 3 devenaient 100 %)
   const log = weekLog(today), [a, b] = [A, B].map((ws) => log.find((w) => w.ws === ws)); if (!a || !b || a.status === 'pause' || b.status === 'pause') return null;
   const cur = log.find((w) => w.ws === weekStart(today))?.n || 0;
   if (a.n < 1 || b.n < 1 || a.n >= g || b.n >= g || cur >= g) return null;

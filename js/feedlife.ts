@@ -425,6 +425,7 @@ export function notifs(c = cloudCache(), me = cloudUser()?.id) {
   for (const x of cloudState().loc || []) {
     const n = b(nameOf(x.u, c)), ch = (c.challenges || []).find((y) => y.id === x.id);
     if (x.k === 'friend') { if (x.id === 'sent') out.push({ at: x.at, ic: 'users', txt: tr('{x} a accepté ton invitation', { x: n }), act: 'fr-open', id: x.u }); }
+    else if (x.k === 'noduel') out.push({ at: x.at, ic: 'swords', txt: tr('{x} ne peut pas faire ce duel cette fois', { x: n }), act: 'am-tab', k: 'challenges' });
     else if (ch) out.push({ at: x.at, ic: x.k === 'duel' ? 'swords' : 'flag', txt: x.k === 'duel' ? tr('{x} a accepté ton duel', { x: n }) : tr('{x} a rejoint « {c} »', { x: n, c: esc(chName(ch)) }), act: 'ch-open', id: x.id });
   }
   // v0.10.266 · le résultat d'un duel, pour les deux (réglé le mardi, quand les deux scores sont arrivés)

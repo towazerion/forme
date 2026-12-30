@@ -2,6 +2,7 @@
 
 La plus récente en haut. Le fonctionnement de l'app est décrit dans le [README](README.md).
 
+- **Duels : le refus prévient, pas de médaille contre un ami parti (v0.10.385)** : Duels : si un ami refuse, tu le sais tout de suite et tu peux en proposer un autre. Un ami parti pendant le duel : terminé, sans médaille.
 - **Des programmes pour confirmés (v0.10.384)** : Quatre programmes tout prêts de plus : salle 5 séances, haltères 5 séances, barre de traction et sans matériel. Un exercice remplacé garde des répétitions adaptées, et les mouvements à risque de chute sont remplacés dès le 2e trimestre de grossesse.
 - **App Android plus sûre (v0.10.383)** : App Android d'essai : les fichiers exportés sont effacés du téléphone à la réouverture et quand tu effaces tes données, une sauvegarde annulée n'est plus comptée comme faite, « Enregistrer » fonctionne, les vieilles alertes de séance ne sonnent plus.
 - **Prête pour une vraie app (v0.10.382)** : Préparation de l'app installée sur Android : partage, notifications, écran allumé, bouton Retour et connexion Google passent par le téléphone. Rien ne change dans le navigateur.

@@ -142,7 +142,7 @@ export function challengeState(c, today = dk()) {
   const mine = challengeValue(c), v = c.team ? teamTotal(c, mine) : mine;   // défi d'équipe : on additionne (js/friends.ts)
   if (c.t === 'p') {   // duel : gagné à la fin de la semaine si je fais mieux que l'autre (en % de nos programmes)
     // v0.10.263 : sans réponse, pas de vainqueur (avant : médaille d'or et victoire publiée). Les deux à 100 % : match parfait, gagné à deux
-    const P = Object.values<any>(c.peers || {}), other = Math.max(0, ...P.map((p) => +p.v || 0)), over = today > c.e, end = over && P.length > 0, perfect = end && v >= 100 && other >= 100;
+    const P = Object.values<any>(c.peers || {}), other = Math.max(0, ...P.map((p) => +p.v || 0)), over = today > c.e, end = over && P.length > 0 && !c.gone, perfect = end && v >= 100 && other >= 100;
     return { v, other, pct: Math.min(1, v / 100), won: end && (v > other || perfect), tie: end && v === other && !perfect, perfect, alone: !P.length, soon: today < c.s, over, left: Math.max(0, daysBetween(today, c.e)) };
   }
   return { v, pct: Math.max(0, Math.min(1, v / c.g)), won: v >= c.g, soon: today < c.s, over: today > c.e, left: Math.max(0, daysBetween(today, c.e)) };
@@ -174,8 +174,8 @@ const duelFoe = (d) => (d.mine ? d.x : Object.keys(d.peers || {})[0]) || '';
 /** Son nom du jour du duel : le compte ne donne plus celui de quelqu'un qui m'a retiré ou bloqué (« Quelqu'un n'est plus dans tes amis »). */
 export const duelFoeName = (d) => { const n = (d.mine ? / contre (.+)$/.exec(d.n || '')?.[1] : d.by) || nameOf(duelFoe(d)); return ['Un ami', 'Quelqu\'un'].includes(n) ? tr(n) : n; };
 /** v0.10.266 · proposé, jamais accepté, et la semaine est entamée : ne bloque plus un autre duel. */
-export const deadDuel = (d, today = dk()) => !!d && !Object.keys(d.peers || {}).length && (d.mine ? today >= addDays(String(d.at || '') > d.s ? d.at : d.s, 2) : !!d.online && !!cloudCache()?.members?.some((m) => m.challenge_id === d.id));   // accepté, puis annulé en face : le compte ne connaît plus que moi dans ce duel
-export const deadTxt = (d, x) => tr(d.mine ? 'Sans réponse de {x}. Tu peux proposer un duel à quelqu\'un d\'autre.' : '{x} a annulé ce duel. Tu peux en proposer un autre.', { x: esc(x) });
+export const deadDuel = (d, today = dk()) => !!d && !Object.keys(d.peers || {}).length && (d.no ? true : d.mine ? today >= addDays(String(d.at || '') > d.s ? d.at : d.s, 2) : !!d.online && !!cloudCache()?.members?.some((m) => m.challenge_id === d.id));   // accepté, puis annulé en face : le compte ne connaît plus que moi dans ce duel
+export const deadTxt = (d, x) => tr(d.no ? '{x} ne peut pas faire ce duel cette fois. Tu peux en proposer un à quelqu\'un d\'autre.' : d.mine ? 'Sans réponse de {x}. Tu peux proposer un duel à quelqu\'un d\'autre.' : '{x} a annulé ce duel. Tu peux en proposer un autre.', { x: esc(x) });
 export const activeChallenges = () => social().challenges.filter((c) => dk() <= c.e && !duelGone(c)).sort((a, b) => a.e.localeCompare(b.e));
 
 /** Défi → contenu du lien : [1, id, type, objectif, début, fin, titre, exercice, qui envoie (id, prénom), son score]. */
@@ -298,7 +298,7 @@ export function challengeRow(c) {
   const st = challengeState(c), mine = c.team ? challengeValue(c) : st.v, peers = Object.keys(c.peers || {}).length, pace = chPace(c, st);
   const hush = calm() && !st.over && !st.won;   // v0.10.280 : ni place ni meneur pendant une pause, une grossesse, une reprise
   let line;
-  if (c.t === 'p') line = `${tr('Toi')} ${pct(st.v)} · ${peers ? pct(st.other) : tr('en attente')} · ${chWhen(c, st)}`;
+  if (c.t === 'p') line = `${tr('Toi')} ${pct(st.v)} · ${peers ? pct(st.other) : tr(c.no ? 'refusé' : 'en attente')} · ${chWhen(c, st)}`;
   else if (c.team) line = `${tr('Équipe')} ${chVal(c, st.v)} / ${chGoal(c)} · ${tr('toi')} ${chVal(c, mine)}${pace ? '' : ` · ${chWhen(c, st)}`}`;
   else if (peers && !hush) { const b = chBoard(c, mine); line = `${chVal(c, mine)} / ${chGoal(c)} · ${b.find((x) => x.me).pos === 1 ? tr('tu mènes') : tr('{x} mène', { x: esc(b[0].n) })}${pace ? '' : ` · ${chWhen(c, st)}`}`; }
   else line = `${chVal(c, st.v)} / ${chGoal(c)} · ${chWhen(c, st)}`;
@@ -343,6 +343,7 @@ export function challengeLine() {
   if (over) return `<button class="ch-line warn" data-action="ch-open" data-id="${over.c.id}">${ic('flag')}<span class="grow">${tr('<b>{x}</b> t\'a dépassé', { x: esc(over.n) })} · ${esc(chName(over.c))}</span>${ic('chevR', 'chev')}</button>`;
   const live = activeChallenges().filter((x) => dk() >= x.s && !(x.t === 'p' && calm())), pend = (x) => x.t === 'p' && x.mine && !Object.keys(x.peers || {}).length, c = live.find((x) => !pend(x)) || live[0];
   if (!c) return '';
+  if (c.no) return '';   // refusé : dit dans Défis et dans la cloche, pas à l'accueil
   if (pend(c)) return `<button class="ch-line" data-action="ch-open" data-id="${esc(c.id)}">${ic('swords')}<span class="grow">${tr('Duel avec {x} : en attente', { x: esc(nameOf(c.x)) })}</span>${ic('chevR', 'chev')}</button>`;   // « 33 % · 0 % » accusait quelqu'un qui n'avait rien vu
   const st = challengeState(c);
   return `<button class="ch-line" data-action="friends-open" data-k="challenges">${ic(st.won ? 'check' : 'flag')}<span class="grow">${esc(chName(c))}</span><b>${c.t === 'p' ? `${pct(st.v)} · ${pct(st.other)}` : c.t === 's' ? `${st.v} / ${c.g}` : c.t === 'v' ? `${kg(st.v)} / ${kg(c.g)} t` : c.t === 'c' ? `${st.v} / ${c.g} min` : `+${kg(st.v)} / ${pct(kg(c.g))}`}</b></button>`;
@@ -370,7 +371,7 @@ export function openChallenge(id) {
   const c = social().challenges.find((x) => x.id === id); if (!c) return;
   const st = challengeState(c), mine = challengeValue(c), pace = chPace(c, st), board = chBoard(c, mine), cc = cloudCache();
   chSeen(c);
-  const gone = !st.over && duelGone(c), note = gone ? tr('{x} n\'est plus dans tes amis : ce duel est terminé. Tu peux en proposer un autre.', { x: esc(duelFoeName(c)) }) : c.online ? (board.length > 1 ? `${tr('Les scores se mettent à jour tout seuls après chaque séance.')}${c.team ? ` ${tr('En équipe, on additionne : chaque séance compte pour tous.')}` : ''}` : c.t === 'p' ? deadDuel(c) ? deadTxt(c, c.mine ? nameOf(c.x) : c.by || tr('Ton ami')) : c.mine ? tr('{x} doit accepter. Chacun en % de son programme, sur la même semaine.', { x: esc(nameOf(c.x)) }) : tr('Les scores se mettent à jour tout seuls après chaque séance.') : tr('Tes amis le voient dans l\'onglet Défis et peuvent le rejoindre. Les scores se mettent à jour tout seuls.'))
+  const gone = (!st.over && duelGone(c)) || (c.t === 'p' && !!c.gone), note = gone ? tr('{x} n\'est plus dans tes amis : ce duel est terminé. Tu peux en proposer un autre.', { x: esc(duelFoeName(c)) }) : c.online ? (board.length > 1 ? `${tr('Les scores se mettent à jour tout seuls après chaque séance.')}${c.team ? ` ${tr('En équipe, on additionne : chaque séance compte pour tous.')}` : ''}` : c.t === 'p' ? deadDuel(c) ? deadTxt(c, c.mine ? nameOf(c.x) : c.by || tr('Ton ami')) : c.mine ? tr('{x} doit accepter. Chacun en % de son programme, sur la même semaine.', { x: esc(nameOf(c.x)) }) : tr('Les scores se mettent à jour tout seuls après chaque séance.') : tr('Tes amis le voient dans l\'onglet Défis et peuvent le rejoindre. Les scores se mettent à jour tout seuls.'))
     : board.length > 1 ? tr('Chacun calcule son score sur son téléphone. Pour mettre le classement à jour, renvoyez-vous le lien.') : tr('Envoie le lien à un ami : le défi s\'ajoute chez lui, avec ton score. Quand il te renvoie le sien, le classement se met à jour.');
   const top = Math.max(c.t === 'p' ? 100 : c.team ? mine : c.g, ...board.map((p) => p.v), 0.0001);
   const isFriend = (id) => !!cc?.friends.some((f) => f.id === id && f.status === 'friend');
@@ -393,7 +394,7 @@ export function openChallenge(id) {
     ${c.t === 'p' && board.length < 2 ? '' : `<div class="section-label">${c.team ? tr('Qui a fait quoi') : tr('Classement')}</div>
     <div class="card ch-board">${rows}</div>`}
     <p class="small muted" style="margin:10px 2px 14px">${note}</p>
-    ${gone || (st.over && !st.won) ? '' : `<button class="primary block with-ic" data-action="ch-share" data-id="${c.id}">${ic('share')}${st.won ? tr('Partager la victoire') : tr('Partager le défi')}</button>`}
+    ${gone || c.no || (st.over && !st.won) ? '' : `<button class="primary block with-ic" data-action="ch-share" data-id="${c.id}">${ic('share')}${st.won ? tr('Partager la victoire') : tr('Partager le défi')}</button>`}
     <button class="plain block danger-text" data-action="ch-del" data-id="${c.id}">${c.online && !c.mine ? tr('Quitter ce défi') : tr('Supprimer ce défi')}</button>`;
   showSheet();
 }
@@ -418,6 +419,7 @@ export function settleChallenges(today = dk()) {
     }
     const st = challengeState(c, today), mine = challengeValue(c);
     if (c.t === 'p' && st.over && (st as any).alone) { alone.push(c.id); continue; }
+    if (c.t === 'p' && c.gone) { if (st.over) { c.md = 'rien'; n++; } continue; }   // v0.10.385 : l'ami est parti pendant le duel : terminé, sans médaille
     const k = st.won && (c.t !== 'p' || st.over) ? 'or' : st.over && mine > 0 ? 'fini' : '';
     if (!k) { if (c.online && today > addDays(c.e, 7)) { c.md = 'rien'; n++; } continue; }   // réglé sans médaille : il pourra être quitté (limite de 50 défis)
     const b = Object.keys(c.peers || {}).length && !c.team && c.t !== 'p' ? chBoard(c, mine) : null;
