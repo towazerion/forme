@@ -185,6 +185,7 @@ function lossHero(I, k) {
 }
 /* Exercices à adapter. Repères : OMS 2020 (pas d'exercice sur le dos après le 1er trimestre ; sports avec risque de
    chute), recommandation canadienne 2019, et le bon sens du ventre qui grossit (équilibre, abdos en flexion). */
+const EQUI = /^(?:nordic curl|pistol squat|pompes (?:piquées pieds surélevés|déclinées)|soulevé de terre roumain une jambe)/i;
 export const MAMA_FLAGS = [
   // v0.10.318 : le cou ne se renforce pas pendant la grossesse ni juste après (js/care.ts › neckShut le retire de la séance)
   { c: 'N', re: /^$/, preg: 0, post: 'rebuild', swap: true, txt: 'Cou : on laisse de côté pour l\'instant.' },
@@ -209,8 +210,9 @@ export const MAMA_FLAGS = [
   { c: 'P', re: /^$/, preg: 14, swap: true,
     txt: 'À plat ventre : à partir du 2e trimestre, prends une version assise ou debout.' },
   // v0.10.211 : équilibre (HAS 2022 : éviter les activités à risque de chute) et charge posée sur le bas-ventre
-  { c: 'E', re: /^$/, preg: 14, swap: true,
-    txt: 'Équilibre : prends un appui ou une version à deux jambes.' },
+  // v0.10.384 : descendre d'un bloc vers le sol, tenir sur une jambe pliée ou la tête en bas, pieds surélevés
+  { c: 'E', re: EQUI, preg: 14, swap: true,
+    txt: 'Risque de chute : prends un appui ou une version plus stable.' },
   { c: 'S', re: /^$/, preg: 0, post: 'rebuild', swap: true,
     txt: 'Mouvement explosif : prends plutôt un soulevé de terre léger et contrôlé.' },
   // v0.10.218 : quitter une chaise suspendue à la barre, ou se tenir dans un élastique tendu
@@ -231,7 +233,7 @@ export function mamaFlag(name, k = dk(), G = pregInfo(k), I = postInfo(k)) {
   if ((G || I) && (catalogOf(name)?.pattern === 'lunge' || ONE_LEG.test(name) || (lib ? (lib.f || '').includes('J') : MAMA_FLAGS.some((f) => f.c === 'J' && f.re.test(name)))) && pelvisOn(k)) return PELVIS;
   let soft = null;   // un simple conseil laisse la place à un remplacement, s'il y en a un aussi
   for (const f of MAMA_FLAGS) {
-    if (lib ? !(lib.f || '').includes(f.c) : !f.re.test(name)) continue;
+    if (lib ? !(lib.f || '').includes(f.c) && !(f.c === 'E' && EQUI.test(name)) : !f.re.test(name)) continue;
     // v0.10.236 : terme pas encore donné : prudence du 2e trimestre (rien sur le dos), et après la naissance, celle des premières semaines
     if (G && f.preg != null && (G.sa ?? 14) >= f.preg) { if (f.swap) return f; soft ||= f; continue; }
     if (I && f.post && (!I.birth || I.stage === 'rest' || I.stage === f.post || (I.leak && (f.c === 'J' || f.c === 'S')))) { if (f.swap) return f; soft ||= f; }

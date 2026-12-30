@@ -6064,7 +6064,10 @@ test('relecture (v0.10.211) : programme reçu ou tout prêt, la charge suit la n
     for (const P of T.PROGS) for (const x of T.fitProg(P).tpls.flatMap((q) => q.ex)) if (!T.catalogOf(x.name).bw && (x.min < 6 || (p.age === 70 && x.sets > 3))) throw new Error(`${JSON.stringify(p)} ${P.id} ${x.name} ${x.sets}×${x.min}`);
   }
   T.S.settings.profile = { ...T.defaultProfile(), age: 70, ageAt: T.dk(), level: 'adv' };
-  expect(T.PROGS.filter((P) => !T.progOk(P)).map((P) => P.id), ['pb4', 'ppl6']);
+  expect(T.PROGS.filter((P) => !T.progOk(P)).map((P) => P.id), ['pb4', 'ppl6', 'ulp5', 'dbb5', 'cali4', 'bwx3']);
+  expect(['gym', 'home', 'bw'].map((pl) => T.PROGS.some((P) => P.place === pl && P.lv === 'adv')), [true, true, true], 'un programme pour confirmés partout :');
+  // v0.10.384 : un remplaçant au poids du corps garde sa fourchette (avant : « squat, 4 à 10 reps » à la place d'un pistol squat)
+  for (const lv of ['new', 'adv']) { T.S.settings.profile = { ...T.defaultProfile(), equip: 'bw', place: 'bw', level: lv, age: 30, ageAt: T.dk() }; for (const P of T.PROGS) T.fitProg(P).tpls.forEach((q, i) => q.ex.forEach((x) => { const c = T.catalogOf(x.name); if (c.bw && !P.s[i][1].some((l) => l.startsWith(`${x.name}|`)) && (x.min !== c.min || x.max !== c.max)) throw new Error(`${lv} ${P.id} ${x.name} ${x.min}-${x.max}`); })); }
 });
 test('relecture (v0.10.211) : secondes, chrono des deux côtés, recette abîmée, note d\'une séance libre', () => {
   const p = T.nextPrescription(ex({ name: 'Marche du fermier haltères (secondes)', min: 20, reps: 30, max: 45, w: 20, inc: 2, firstW: true, outcome: 'easy', actual: 60 }));
@@ -11731,11 +11734,23 @@ test('séance sur mesure gardée puis relancée (v0.10.313) : les exercices choi
   expect([T.madeHid({ id: 'q', name: 'Jambes', own: true, exercises: [T.E('Presse à cuisses', 3, [8, 10, 12], 40, 5, 90)] }), T.madeHid(T.S.templates[0])], [[], []]);
 }));
 
-test('Stedy+ (v0.10.313) : l\'offre dit le nombre de programmes que la personne voit vraiment (13 à 15 ans et à 70 ans, pas 15)', () => {
+test('programmes pour confirmés (v0.10.384) : enceinte dès 14 SA, ni Nordic curl, ni pistol squat, ni pieds surélevés, même en remplaçant ; débutant et barre absente prévenus', () => {
+  const S0 = T.S; try {
+    for (const equip of ['gym', 'home', 'bw']) for (const id of ['ulp5', 'dbb5', 'cali4', 'bwx3', 'cali3']) for (const sa of [16, 29]) {
+      T.S = T.defaults(); T.S.onboarded = true; T.S.settings.profile = { ...T.defaultProfile(), sex: 'f', level: 'adv', age: 30, ageAt: T.dk(), equip, place: equip, pbar: true, bench: true };
+      T.takeProg(id); T.S.cycle = { on: true, mode: 'preg', preg: { due: T.addDays(T.dk(), 287 - sa * 7), term: 287, since: day(60), ok: true } };
+      for (const t of T.S.templates.filter((q) => q.rotation && q.exercises.length)) for (const x of T.todayItems(t)) if (/nordic|pistol|pompes piquées pieds|déclinées|roumain une jambe/i.test(x.name)) throw new Error(`${equip} ${id} ${sa} SA ${t.name} : ${x.name}`);
+    }
+    const see = (id, p) => { T.S.settings.profile = { ...T.defaultProfile(), age: 30, ageAt: T.dk(), ...p }; const h = feuille311(() => T.openProg(id)).h; return [/plus de 2 ans d.entraînement\. Pour commencer/.test(h), /Il faut une barre de traction/.test(h)]; };
+    expect([see('cali4', { level: 'new', equip: 'bw', place: 'bw' }), see('cali4', { level: 'adv', equip: 'bw', place: 'bw', pbar: true }), see('cali4', { level: 'adv', equip: 'gym' }), see('bwx3', { level: 'mid', equip: 'bw', place: 'bw' })], [[true, true], [false, false], [false, false], [false, false]]);
+  } finally { T.S = S0; }
+});
+
+test('Stedy+ (v0.10.313) : l\'offre dit le nombre de programmes que la personne voit vraiment (13 à 15 ans et à 70 ans, pas 19)', () => {
   const S0 = T.S; try {
     T.S = T.defaults(); T.S.onboarded = true; T.applyPlan({ sex: 'm', age: 30, height: 178, level: 'mid', goal: 'muscle', days: 3, minutes: 60, equip: 'gym', cardio: 'none' }, 75, null, 6);
     const see = () => { let n = 0; for (const p of ['gym', 'home', 'bw']) { T.UI.plPlace = p; n += (feuille311(() => T.openProgs()).h.match(/data-action="pl-open"/g) || []).length; } return n; };
-    for (const [age, want] of [[30, 15], [15, 13], [70, 13]]) for (const on of [false, true]) {
+    for (const [age, want] of [[30, 19], [15, 13], [70, 13]]) for (const on of [false, true]) {
       T.S.settings.profile.age = age; T.S.settings.plus = on ? { on, plan: 'year', since: T.dk(), at: 1 } : LOCK(); expect(see(), want, `${age} ans, dans la liste :`);
       T.UI.poTab = 'train'; const h = feuille311(() => T.openPlus('')).h; T.UI.poTab = undefined; expect([h.includes(on ? `${want} au lieu de 3` : `${want} programmes tout prêts`), /\{n\}/.test(h)], [true, false], `${age} ans, dans l'offre :`);
       if (!on) { expect(feuille311(() => T.openPlus('programs')).h.includes(`Les ${want} programmes`), true); }

@@ -1657,6 +1657,22 @@ export default {
   'Ton coach de salle': 'Your gym coach',
   '{n} semaines d\'affilée': '{n} weeks in a row',
   'exercices': 'exercises',
+  // programmes pour confirmés (v0.10.384)
+  'Haut / Bas et Push / Pull / Legs': 'Upper / Lower plus Push / Pull / Legs',
+  'du lourd et du volume': 'heavy work and volume',
+  'Deux séances lourdes d\'abord, puis trois avec plus de répétitions. Pour qui s\'entraîne depuis plus de 2 ans et peut venir 5 fois.': 'Two heavy workouts first, then three with higher reps. For people with over 2 years of training who can come 5 times.',
+  'Haut lourd': 'Heavy upper',
+  'Bas lourd': 'Heavy lower',
+  'Haltères, niveau confirmé': 'Dumbbells, advanced',
+  'avec un banc réglable': 'with an adjustable bench',
+  'Pour qui s\'entraîne chez soi depuis plus de 2 ans : beaucoup de travail sur une jambe, pour que des haltères moyens restent difficiles.': 'For people with over 2 years of home training: plenty of single-leg work, so medium dumbbells stay challenging.',
+  'Tractions et pistols': 'Pull-ups and pistols',
+  'avec une barre de traction': 'with a pull-up bar',
+  'Prévu pour plus de 2 ans d\'entraînement. Pour commencer, prends plutôt un programme « Débutant ».': 'Made for people with over 2 years of training. To start, pick a “Beginner” program instead.',
+  'Tu fais déjà 8 tractions et 20 pompes d\'affilée. Une barre de traction, et des variantes sur un bras ou une jambe.': 'You can already do 8 pull-ups and 20 push-ups in a row. A pull-up bar, plus harder one-arm and one-leg variations.',
+  'Sans matériel, niveau confirmé': 'No equipment, advanced',
+  'corps entier, variantes dures': 'full body, hard variations',
+  'Les pompes et les squats classiques sont devenus faciles : ici, place aux variantes dures, souvent sur un bras ou une jambe. Il te faut une table solide, une chaise, une porte et une serviette.': 'Regular push-ups and squats have become easy: here, the hard variations take over, often on one arm or one leg. You need a sturdy table, a chair, a door and a towel.',
   // app installée (v0.10.383)
   'Connexion Google non terminée': 'Google sign-in not completed',
   // app installée (v0.10.383)
@@ -5976,7 +5992,7 @@ export default {
   'Mélange la whey, l\'œuf et le lait dans une tasse, avec un peu de levure chimique.': 'Mix the whey, egg and milk in a mug with a pinch of baking powder.',
   '60 à 80 secondes au micro-ondes : le centre doit être pris.': 'Microwave for 60 to 80 seconds: the center should be set.',
   // Relecture santé (v0.10.211)
-  'Équilibre : prends un appui ou une version à deux jambes.': 'Balance: hold on to something or use a two-leg version.',
+  'Risque de chute : prends un appui ou une version plus stable.': 'Risk of falling: hold on to something or pick a more stable version.',
   'Pas de barre ni de ceinture sur le ventre : prends la version sans charge.': 'No bar or belt on your belly: use the unloaded version.',
   'Mouvement explosif : prends plutôt un soulevé de terre léger et contrôlé.': 'Ballistic movement: choose a light, controlled deadlift instead.',
   'Pendant ta grossesse': 'During your pregnancy',
