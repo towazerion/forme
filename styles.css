@@ -4036,7 +4036,7 @@ body.kb .minibar { opacity: 0; pointer-events: none; }
 /* v0.10.269 */
 .meet-line { display: flex; align-items: center; gap: 10px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--hair); }
 .meet-line > .ic { width: 18px; height: 18px; margin: 0; flex: none; color: var(--muted); }
-.meet-line > .grow { min-height: 0; padding: 0; background: none; border: 0; box-shadow: none; text-align: left; font-size: 0.8438rem; line-height: 1.35; font-weight: 520; color: var(--text); }
+.meet-line > .grow { min-height: 44px; margin: -4px 0; padding: 0; background: none; border: 0; box-shadow: none; text-align: left; font-size: 0.8438rem; line-height: 1.35; font-weight: 520; color: var(--text); }
 .meet-line .mini { flex: none; }
 .am-seen { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 16px 0 2px; color: var(--muted); font-size: 0.8125rem; font-weight: 620; }
 .am-seen .ic { width: 15px; height: 15px; margin: 0; }

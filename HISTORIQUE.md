@@ -2,6 +2,7 @@
 
 La plus récente en haut. Le fonctionnement de l'app est décrit dans le [README](README.md).
 
+- **Rendez-vous plus facile à toucher (v0.10.395)** : la ligne d'un rendez-vous de club, dans Amis, a une zone d'appui plus haute.
 - **Mannequin : postures corrigées (v0.10.394)** : allongé, sa tête repose au sol ou sur le banc. Élastiques et câbles passent devant le corps, les mains se posent vraiment sur la tête, les dossiers touchent le dos, et seul le bras qui travaille est coloré.
 - **3D plus fluide, mises à jour plus légères (v0.10.393)** : le matériel des démos n'est plus recalculé à chaque image : sur un téléphone modeste, la fiche d'un exercice ne bloque presque plus. Une mise à jour ne télécharge plus que les textes de sa langue.
 - **Le mannequin partout, plus aucun bonhomme dessiné (v0.10.392)** : chaque exercice, étirement et échauffement a son image du mannequin, affichée tout de suite dans les listes, sans attendre le moteur 3D. Circuits, défis solo et exercices créés par toi passent aussi en 3D. En thème sombre, il est mieux éclairé. Les images vues restent sur le téléphone, d'une version à l'autre.
