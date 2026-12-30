@@ -7638,6 +7638,16 @@ test('anglais : loupe et repas (v0.10.259)', async () => {
     const p = (q) => T.pickOf(T.parseMeal(q, true)[0] || { hits: [] })?.name; expect([p('a veggie pizza'), p('vegetable lasagna'), p('a glass of rice milk')], ['Pizza aux légumes', 'Lasagnes aux légumes', 'Boisson au riz']); } finally { T.setLang('fr'); }
 });
 
+test('courbe du poids (v0.10.373) : dix jours sans pesée ne la coupent pas, et une vieille pesée qui sort de la moyenne ne la fait pas bouger', () => {
+  const keep = JSON.stringify(T.S);
+  try {
+    T.S.weights = [[16, 65], [14, 66.4], [11, 66.2], [1, 67.5], [0, 67.7]].map(([n, kg]) => ({ date: T.addDays(today, -n), kg })); T.save();
+    const days = Array.from({ length: 20 }, (_, i) => T.addDays(today, i - 16)), L = T.weightLine(days, today);
+    expect(L.map((v, i) => (v == null ? null : i)).filter((v) => v != null), [0, 2, 5, 15, 16], 'un point par pesée, rien dans le futur');
+    expect(T.kg(L[16]), T.kg(T.avg7(today)), 'le dernier point est le chiffre affiché');
+    T.S.weights.pop(); T.S.weights.pop(); T.save(); expect(T.weightLine(days, today)[16], null, 'pas de moyenne inventée aujourd\'hui');
+  } finally { T.setS(JSON.parse(keep)); T.save(); }
+});
 test('Progrès (v0.10.371) : trois parties, une seule liste d\'exercices, rien de perdu', () => {
   expect(T.PTABS.map(([k]) => k), ['activity', 'strength', 'body']);
   T.S.sessions = [mkS(T.addDays(today, -9), [{ name: 'Presse à cuisses', w: 60, reps: 10, sets: 3, outcome: 'done' }, { name: 'Pompes', w: null, reps: 14, sets: 3, outcome: 'done' }]), mkS(T.addDays(today, -2), [{ name: 'Presse à cuisses', w: 80, reps: 10, sets: 3, outcome: 'done' }])];

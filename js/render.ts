@@ -102,9 +102,11 @@ export function chart(id, o, pick = -1) {
     if (s.dash) g.setLineDash([5, 5]);
     if (s.line !== false) {   // v0.9.99 : line false = des points seuls (les pesées sous la moyenne)
       g.beginPath();
-      let on = false;
-      s.data.forEach((v, i) => { if (v == null) { on = false; return; } if (!on) { g.moveTo(Xp(i), Yp(v)); on = true; } else g.lineTo(Xp(i), Yp(v)); });
-      g.stroke();
+      let on = false, last = -1;
+      // link n : les jours vides sont reliés ; au-delà de n jours sans mesure, le trait est plus clair
+      if (s.link) s.data.forEach((v, i) => { if (v == null) return; if (last >= 0) { g.globalAlpha = i - last > s.link ? 0.4 : 1; g.beginPath(); g.moveTo(Xp(last), Yp(s.data[last])); g.lineTo(Xp(i), Yp(v)); g.stroke(); } g.globalAlpha = 1; last = i; });
+      else s.data.forEach((v, i) => { if (v == null) { on = false; return; } if (!on) { g.moveTo(Xp(i), Yp(v)); on = true; } else g.lineTo(Xp(i), Yp(v)); });
+      if (!s.link) g.stroke();
     }
     g.setLineDash([]);
     if (s.faint) g.globalAlpha = 0.38;

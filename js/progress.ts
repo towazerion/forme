@@ -537,6 +537,12 @@ const statPts = () => curvePts(S.sessions.flatMap((s) => s.results.filter((r) =>
 /** v0.10.309 · Une courbe, un point par séance : le même exercice deux fois (léger puis lourd) compte pour sa meilleure série, comme le chiffre affiché au-dessus. Deux séances le même jour restent deux points. */
 export const curvePts = (L: { date: string; id?: string; r: any }[]) => { const by = new Map<string, any>(), v = (r) => e1rm(r) || topW(r) || 0; for (const p of L) { const k = p.id ?? p.date, o = by.get(k); if (!o || v(p.r) > v(o.r)) by.set(k, p); } return [...by.values()]; };
 
+/** v0.10.373 · La courbe du poids : la moyenne 7 jours, aux jours de pesée (et aujourd'hui, comme le chiffre au-dessus). Entre deux pesées, un trait droit :
+    une vieille pesée qui sort de la moyenne ne fait plus bouger la courbe, et une semaine sans pesée ne la coupe plus. */
+export function weightLine(days: string[], today = dk()) {
+  const on = new Set(S.weights.map((w) => w.date));
+  return days.map((d) => (d <= today && (d === today || on.has(d)) ? avg7(d) : null));
+}
 export function weightChart(id) {
   const today = dk();
   const W = weightStatus();
@@ -552,7 +558,7 @@ export function weightChart(id) {
     series: [
       // v0.9.99 : en livres, la courbe est convertie sans arrondi (sinon elle fait des marches)
       { data: days.map((d) => (mamaNoGoal() || d < from ? null : cv(targetAt(d)))), color: '--faint', dash: true, dots: false, width: 1.5 },
-      { data: days.map((d) => (d <= today ? cv(avg7(d)) : null)), color: '--blue', dots: false, lastDot: true, width: 2.6 },
+      { data: weightLine(days, today).map(cv), link: 7, color: '--blue', dots: false, lastDot: true, width: 2.6 },
     ],
   });
 }
