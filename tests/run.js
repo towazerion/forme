@@ -10042,6 +10042,11 @@ test('cartes qui se rangent (v0.10.292) : une carte qui raccourcit entraîne les
   expect(T.settlePlan(M({ a: [0, 100], b: [114, 50] }), A({ a: [0, 101], b: [115, 50] })), [], 'un pixel : rien :');
   expect(T.settle({}, null), undefined);
 });
+test('onglets (v0.10.374) : la pastille ne clignote plus à l\'arrivée ; la barre collée en haut a un fond assez plein pour se lire sur une couleur', () => {
+  const css = fs.readFileSync(path.join(root, 'styles.css'), 'utf8'), g = fs.readFileSync(path.join(root, 'js/glide.ts'), 'utf8');
+  expect(/const end = \(\) => \{[^\n]*transition = 'none'[^\n]*remove\('gliding'\)[^\n]*getComputedStyle[^\n]*transition = ''/.test(g), true, 'transition coupée le temps du relais');
+  expect([...css.matchAll(/--seg: rgba\([^)]*, (\.\d+)\)/g)].map((m) => +m[1] >= 0.8), [true, true]); expect((css.match(/background: var\(--seg\)/g) || []).length, 2, 'Progrès et Amis');
+});
 test('onglets (v0.10.292) : Progrès et Amis ont la même pastille ; le glissement s\'arrête si l\'animation est réduite', () => {
   const css = fs.readFileSync(path.join(root, 'styles.css'), 'utf8'), g = fs.readFileSync(path.join(root, 'js/glide.ts'), 'utf8');
   expect([/\.ptabs button\.on, \.am-seg button\.on \{ background: #fff;/.test(css), (css.match(/\.ptabs button\.on/g) || []).length, (g.match(/prefers-reduced-motion: reduce/g) || []).length], [true, 2, 2]);

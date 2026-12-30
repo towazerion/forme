@@ -30,7 +30,8 @@ function glide(m: Mark) {
   const c = getComputedStyle(on), th = document.createElement('i'); th.className = 'glide'; th.setAttribute('aria-hidden', 'true');
   Object.assign(th.style, { background: c.background, borderRadius: c.borderRadius, boxShadow: c.boxShadow });
   const box = boxIn(bar, on); bar.classList.add('gliding'); bar.append(th);
-  const end = () => { th.remove(); bar.classList.remove('gliding'); };
+  // v0.10.374 : la pastille de passage s'en va, celle du bouton prend sa place dans la même image. Sans couper la transition, le bouton rallumait son fond en 0,3 s : la pastille clignotait à l'arrivée
+  const end = () => { const L: any[] = [...bar.children].filter((x) => x !== th); L.forEach((x) => { x.style.transition = 'none'; }); th.remove(); bar.classList.remove('gliding'); void getComputedStyle(on).backgroundColor; requestAnimationFrame(() => L.forEach((x) => { x.style.transition = ''; })); };
   // Progrès, Amis : le contenu arrive du côté où l'on va
   if (bar.matches('.ptabs, .am-seg')) for (let n: any = bar.nextElementSibling, k = 0; n && k < 6; n = n.nextElementSibling, k++) n.animate?.([{ opacity: 0, transform: `translateX(${i > m.i ? 26 : -26}px)` }, { opacity: 1, transform: 'none' }], { duration: 300, easing: 'cubic-bezier(.2, .8, .2, 1)' });
   const a = th.animate(glideFrames(m.box, box), { duration: 300, easing: 'cubic-bezier(.3, .9, .3, 1)', fill: 'both' }); a.onfinish = end; a.oncancel = end;

@@ -2,6 +2,7 @@
 
 La plus récente en haut. Le fonctionnement de l'app est décrit dans le [README](README.md).
 
+- **Des onglets plus nets (v0.10.374)** : Dans Amis et Progrès, la pastille ne clignote plus quand on change d'onglet, et la barre reste lisible quand une carte de couleur passe dessous.
 - **Une courbe de poids sans trou (v0.10.373)** : Quelques jours sans te peser ne coupent plus la courbe : un trait plus clair relie les pesées. Et elle ne bouge plus les jours où tu ne t'es pas pesé.
 - **Corps : tes muscles d'abord (v0.10.372)** : Dans Progrès, la récupération de tes muscles et « Mes priorités » passent au-dessus du poids. Depuis l'accueil, toucher ton poids mène droit à sa courbe.
 - **Progrès en trois parties (v0.10.371)** : Séances, Force, Corps : une question chacune. Ta plus belle progression porte sa courbe, tes exercices tiennent dans une seule liste (progrès, records, à surveiller), et les muscles rejoignent Corps avec « Mes priorités » à portée de doigt.
