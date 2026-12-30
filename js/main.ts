@@ -579,7 +579,7 @@ function restNext() {
   if (!n.rp) T.label = n.it.setsDone ? tr('Repos · série {i}/{n}', { i: n.it.setsDone + 1, n: n.it.sets }) : tr('{x} ensuite', { x: tr(n.it.name) });
 }
 export const ACTIONS = {
-  goto: (el) => { if (el.closest?.('#sheet')) closeSheet(); if (el.dataset.p) { UI.pTab = el.dataset.p === 'muscles' ? 'body' : el.dataset.p; goTo(el.dataset.tab); if (el.dataset.p === 'muscles') setTimeout(() => document.querySelector('.recovery')?.scrollIntoView({ behavior: smooth(), block: 'center' }), 160); } else go(el.dataset.tab); },
+  goto: (el) => { if (el.closest?.('#sheet')) closeSheet(); if (el.dataset.p) { UI.pTab = el.dataset.p === 'muscles' ? 'body' : el.dataset.p; goTo(el.dataset.tab); if (el.dataset.p === 'muscles') setTimeout(() => window.scrollTo({ top: 0 }), 160); if (el.dataset.p === 'body') setTimeout(() => document.querySelector('#view .recovery + .w-card')?.scrollIntoView({ behavior: smooth(), block: 'center' }), 160); } else go(el.dataset.tab); },
   'badges-go': () => { closeSheet(); UI.badgesAll = true; UI.sTab = 'me'; UI.editTpl = null; goTo('settings'); setTimeout(() => (document.querySelector('.badges')?.closest('.card') || document.querySelector('[data-k="badgesAll"]'))?.scrollIntoView({ behavior: smooth(), block: 'start' }), 160); },
   // v0.10.266 : âge et taille, sans refaire tout le parcours (« Indique ta taille dans les réglages » n'avait pas de réglage)
   'pf-edit': () => {

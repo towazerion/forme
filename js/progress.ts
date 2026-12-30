@@ -211,7 +211,8 @@ export function bodyTab() {
   const free = mamaNoGoal();   // v0.10.246 : enceinte ou tout juste maman, rien à viser
   // v0.10.341 : la même lecture que sur l'accueil (où j'en suis à gauche, l'objectif à droite), la courbe, se peser ; le reste est une ligne chacun, avec sa page
   const delta = `${round1(gained) > 0 ? '+' : ''}${bwN(gained)} ${BU()}`, M = [...(S.measures || [])].map((m) => m.date).sort().at(-1), day = (d) => fmtDate(d, { day: 'numeric', month: 'long' });
-  return `<div class="card">
+  // v0.10.371 : les muscles d'abord (demande du propriétaire) : la récupération sert avant chaque séance, le poids bouge lentement
+  return `${S.sessions.length ? musclesCard() : ''}<div class="card w-card">
     <div class="wc-top"><span>${noKg ? `<b class="wc-none">${tr('Pas encore de pesée')}</b>` : `<span class="metric">${bwN(W.now)}<small>${BU()}</small></span>`}<span class="sub">${tr(S.weights.length > 1 && avg7(dk()) != null ? 'Poids · moyenne 7 jours' : 'Poids')}</span></span>
       ${free ? '' : `<span class="wc-aim">${noKg ? '' : `<b style="color:${{ good: 'var(--green-ink)', warn: 'var(--orange-ink)' }[weightTxt(W).tone] || 'inherit'}">${weightTxt(W).text || (toGo ? '' : tr('{a} depuis le départ', { a: delta }))}</b>`}${W.final ? `<span class="sub">${tr('Objectif')} ${bwN(W.final.kg)} ${BU()}</span>` : ''}</span>`}</div>
     ${free ? (pregInfo() ? '' : `<p class="small muted" style="margin-top:8px">${tr('Rien à viser pour l\'instant : la récupération d\'abord.')}</p>`) : noKg || !toGo ? '' : `${bar(gained, toGo)}<p class="small muted wc-d">${tr('{a} sur {b}', { a: delta, b: `${toGo > 0 ? '+' : ''}${bwN(toGo)}` })}</p>`}
@@ -221,7 +222,6 @@ export function bodyTab() {
     ${mamaGainNote()}
     ${cycleWater() ? `<p class="note info cy-water">${ic('drop')}<span>${tr('Jours de rétention d\'eau (avant et au début des règles) : le poids peut monter sans que ce soit du gras.')}</span></p>` : ''}
   </div>
-  ${S.sessions.length ? musclesCard() : ''}
   <div class="card tr-set">${S.sessions.length ? '' : focusRow()}${S.weights.length > 1 ? rowLine('sub-open', 'history', 'Mes pesées', tr('{n} pesées', { n: nf(S.weights.length) }), ' data-s="weighs"') : ''}${rowLine('sub-open', 'ruler', 'Mensurations', M ? tr('dernières le {d}', { d: day(M) }) : tr('bras, poitrine, taille, cuisse'), ' data-s="measures"')}${rowLine('sub-open', 'camera', 'Photos', PHOTOS.length ? tr(pl(PHOTOS.length) ? '{n} photos' : '{n} photo', { n: PHOTOS.length }) : tr('avant / après'), ' data-s="photos"')}${spendRow('tr')}
   ${cycleTracks() ? rowLine('cycle-open', 'drop', 'Mon cycle', (() => { const U = cycleUsual(), C = cycleDay(); return C && !C.hormonal ? `${tr(PHASES[C.phase].name)} · ${tr('jour {n}', { n: C.day })} · ${tr('cycle de {n} j', { n: U.len })}${U.n ? '' : ` (${tr('réglage')})`}` : tr('{n} règles notées', { n: U.known }); })()) : ''}</div>`;
 }

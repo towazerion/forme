@@ -2,6 +2,7 @@
 
 La plus récente en haut. Le fonctionnement de l'app est décrit dans le [README](README.md).
 
+- **Corps : tes muscles d'abord (v0.10.372)** : Dans Progrès, la récupération de tes muscles et « Mes priorités » passent au-dessus du poids. Depuis l'accueil, toucher ton poids mène droit à sa courbe.
 - **Progrès en trois parties (v0.10.371)** : Séances, Force, Corps : une question chacune. Ta plus belle progression porte sa courbe, tes exercices tiennent dans une seule liste (progrès, records, à surveiller), et les muscles rejoignent Corps avec « Mes priorités » à portée de doigt.
 - **Les clubs, refaits (v0.10.370)** : Un club s'ouvre sur une grande carte à ses couleurs : la semaine de tous sur une ligne, puis les membres, le défi et les séances.
 - **Défis, plus simple (v0.10.369)** : L'onglet Défis tient en trois blocs : ton défi en grand, ceux à lancer en images, et ton défi à toi.

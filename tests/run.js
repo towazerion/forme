@@ -7647,7 +7647,7 @@ test('Progrès (v0.10.371) : trois parties, une seule liste d\'exercices, rien d
   T.UI.myEx = 'best'; h = T.strengthTab();
   expect([/80 kg/.test(h.replace(/\u00a0/g, ' ')), h.includes('Pompes') && h.includes('14 répétitions')], [true, true], 'records, poids du corps compris');
   T.UI.myEx = null;
-  const b = T.bodyTab(); expect([b.includes('recovery'), b.includes('data-action="fo-open"'), b.includes('data-s="muscles"'), T.strengthTab().includes('recovery')], [true, true, true, false], 'les muscles sont dans Corps, « Mes priorités » à une touche');
+  const b = T.bodyTab(); expect([b.includes('recovery'), b.includes('data-action="fo-open"'), b.includes('data-s="muscles"'), T.strengthTab().includes('recovery'), b.indexOf('recovery') < b.indexOf('wc-top')], [true, true, true, false, true], 'les muscles sont dans Corps, « Mes priorités » à une touche');
   { const k = T.S.sessions; T.S.sessions = []; expect([T.bodyTab().includes('fo-open'), T.bodyTab().includes('recovery')], [true, false], 'les priorités aussi avant la première séance'); T.S.sessions = k; }
   T.UI.statEx = 'disparu'; T.strengthTab(); expect(T.UI.statEx, 'Presse à cuisses', 'un exercice effacé ne laisse pas la carte vide');
   expect([T.activityTab().includes('mob-list'), T.activityTab().includes('sk-list')], [false, false], 'rien de vide dans Activité');
