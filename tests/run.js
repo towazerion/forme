@@ -5777,6 +5777,42 @@ test('présentation (v0.10.201) : unités selon le fuseau, étapes, textes tous 
   T.setLang('fr');
   expect(miss, []);
 });
+test('premier démarrage (v0.10.389) : programme collé, lu sans rien inventer ; son programme d\'abord, la question du matériel saute avec une machine', () => {
+  T.setUnits(false);
+  const P = T.readProgram('Push :\n- Développé couché 4x8 60,5 kg\n• Dév militaire haltères 3 x 10\n1. Dips 3x12-8\nMachin bidule 3x10\n\nPull\nTractions : 4 séries de 6\nCurl marteau 3×12 @ 22 lb\nSquat\n\nNote perso.\n3x10');
+  expect(P.map((t) => [t.name, t.ex.map((x) => [x.name, x.sets, x.min, x.max, x.w, x.known])]), [
+    ['Push', [['Développé couché barre', 4, 8, 8, 60.5, true], ['Développé militaire haltères', 3, 10, 10, null, true], ['Dips', 3, 8, 12, null, true], ['Machin bidule', 3, 10, 10, null, false]]],
+    ['Pull', [['Tractions', 4, 6, 6, null, true], ['Curl marteau', 3, 12, 12, 9.98, true], ['Squat barre', 0, null, null, null, true]]]].map((t, i) => (i ? [t[0], [...t[1]]] : t)));
+  expect([T.readProgram(''), T.readProgram('bonjour'), T.readProgram('x\n'.repeat(50) + 'Squat 99x999').at(-1).ex[0].sets, T.readProgram(Array.from({ length: 12 }, (_, i) => `J${'abcdefghijkl'[i]}\nSquat 3x8`).join('\n')).length], [[], [], 0, 7]);
+  const seen = {}; for (const n of ['dc', 'sdt', 'Squat', 'Presse', 'Rowing barre', 'Leg press']) seen[n] = T.readEx(n); expect(seen, { dc: 'Développé couché barre', sdt: 'Soulevé de terre', Squat: 'Squat barre', Presse: 'Presse à cuisses', 'Rowing barre': 'Rowing barre buste penché', 'Leg press': 'Presse à cuisses' });
+  const d = T.UI.obP = { ...T.obDraft(), own: true, mine: [{ id: 'a', name: 'A', ex: [] }] }, X = (name) => T.ACTIONS['x-pick']({ dataset: { name } }); T.UI.pickFor = 'ob'; T.UI.obPick = 0; T.UI.obMiss = null;
+  X('Pompes'); expect(T.obSteps(d), ['hello', 'mine', 'goal', 'you', 'level', 'equip', 'rhythm', 'plan']); X('Chest press'); expect([T.UI.pickFor, T.obSteps(d).includes('equip')], ['ob', false], 'la liste reste ouverte :'); X('Chest press'); expect(d.mine[0].ex.map((x) => x.name), ['Pompes'], 'un deuxième appui retire :');
+  d.mine[0].miss = [{ name: 'Machin', sets: 5, min: 4, max: 6, w: 70 }]; T.UI.obMiss = 0; X('Squat barre'); const q = d.mine[0].ex[1]; expect([q.name, q.sets, q.min, q.max, q.w, d.mine[0].miss.length, T.UI.obMiss], ['Squat barre', 5, 4, 6, 70, 0, null]);
+  expect(/ob-coach[\s\S]*ob-own/.test(T.obStepHTML('hello', d)), true, 'le coach d\'abord :'); T.UI.obP = null; T.UI.pickFor = null;
+});
+test('programme collé (v0.10.389) : dans le doute, aucun chiffre faux ; aucune ligne perdue sans le dire', () => {
+  T.setUnits(false); const R = (l) => { const x = T.readProgram(l)[0]?.ex[0]; return x ? [x.known, x.sets, x.min, x.max, x.w, x.chk] : null; }, none = [true, 0, null, null, null, true];
+  for (const l of ['Développé couché 60 kg x 8 x 3', 'Squat 4x8 - 60', 'Squat 4x8/60', 'Squat 4x8x60', 'Planche 3 x 1:30', 'Planche 3x1 min', 'Presse 1200 kg', 'Presse 1 200 kg 3x10', 'Presse 3x10 1200 kg']) expect([l, R(l)], [l, none]);
+  for (const [l, want] of Object.entries({ 'Développé couché haltères 2x20 kg 3x10': [3, 10, 10, 20], 'Squat 3 x 8 (échauffement 2x10 40 kg)': [3, 8, 8, null], 'Squat 60kg 8 reps 3 séries': [3, 8, 8, 60], 'Squat 8 reps x 4 séries': [4, 8, 8, null], 'Squat 12-10-8-6': [4, 6, 12, null],
+    'Squat 4x8 60 kg repos 90 s': [4, 8, 8, 60], 'Squat 60 kg 4x8': [4, 8, 8, 60], 'Squat 4x8x60kg': [4, 8, 8, 60], 'Squat 5x5 100 kg': [5, 5, 5, 100], 'Squat 4x8 (60 kg)': [4, 8, 8, 60], 'Squat 5x5 @ 80%': [5, 5, 5, null], 'Squat 4x8 RPE 8': [4, 8, 8, null], 'Squat 4x15-20 60 kg': [4, 15, 20, 60], 'Squat 135lbs 3x5': [3, 5, 5, 61.24] })) expect([l, R(l)?.slice(1, 5)], [l, l.includes('12-10') ? [4, 6, 12, null] : want]);
+  for (const l of ['Squat 60x8', 'Squat 100 x 5', 'Squat 20x20', 'Squat 4x12,10,8,6', 'Squat 5x5 +2,5kg/semaine', 'Squat 3x8 20kg de chaque côté']) { const x = R(l); expect([l, x[0], x[4], x[5]], [l, true, null, true]); }
+  for (const l of ['Tractions 3x8 (-20kg)', 'Dips 3x8 -15 kg', 'Squat 3x8 2x20kg']) expect([l, R(l)], [l, [true, 3, 8, 8, null, true]], 'une aide n\'est pas un lest :');
+  for (const l of ['Squat 60 kg 4x8', 'Squat 4x8 - 60 kg', 'A1. Squat 4x8 60 kg', 'B2) Squat 4x8 60 kg 90s', 'Squat 4 fois 8 à 60 kg', 'Squat 4x8 @60kg', 'Squat\n4x8 60kg', 'Squat :\n4x8 60kg']) expect([l, R(l)], [l, [true, 4, 8, 8, 60, false]]);
+  for (const [l, want] of Object.entries({ 'Squat 5x5 RPE 8': [5, 5, 5, null, false], 'Leg curl 3x10 RIR 2': [3, 10, 10, null, false], 'Leg curl 3x10 2 RIR': [3, 10, 10, null, false], 'Leg curl 12,10,8': [3, 8, 12, null, false], 'Leg curl 40 kg: 10, 10, 8': [3, 8, 10, 40, false] })) expect([l, R(l).slice(1)], [l, want]);
+  for (const l of ['Squat 100x5x3', 'Leg press 100x10x3', 'Squat 60kgx8x3', 'Squat 1RM 140 kg 5x3', 'Squat 5x5 PR 140 kg', 'Tractions 3x8 aide 20 kg', 'Squat 4x8 60-70 kg', 'Squat 4x8 30/35/40 kg', 'Squat 8x60', 'Squat 5x5 +2,5kg', 'Leg curl 3x30s', 'Squat 3x8 60kg\n4x10', 'Truc 4x8 60 kg']) expect([l, R(l)[5]], [l, true], 'à vérifier :');
+  expect(['Tractions 3x8 aide 20 kg', 'Squat 1RM 140 kg 5x3', 'Squat 4x8 60-70 kg', 'Tractions 3x8 +10 kg'].map((l) => R(l)[4]), [null, null, null, 10]);
+  const L = T.readProgram('Legs\nSquat 3x8\nLeg press 3 fois 10\nLeg curl 12,10,8\nLeg extension 40 kg\nChest press\nMollets debout 3x15'); expect(L.map((t) => [t.name, t.ex.length]), [['Legs', 6]], 'un nom qui commence comme un titre :');
+  for (const h of ['Haut du corps', 'Bas du corps', 'Full body', 'Upper body', 'Dos biceps', 'Dos et biceps', 'Pecs triceps', 'Chest and triceps', 'Back & biceps', 'Leg day', 'Push day', 'Pull A', 'Jambes / fessiers', 'Épaules et bras', 'Séance 1 - Push', 'Shoulders and arms', 'Legs and glutes', 'Lundi 5 janvier', 'Semaine 2']) expect([h, T.readProgram(`${h}\nSquat 3x8`).map((t) => t.ex.length)], [h, [1]], 'un titre reste un titre :');
+  expect(T.readProgram('Lundi : Squat 3x8, Dips 3x10\nEpaules : 3x10 élévations latérales').map((t) => [t.name, t.ex.map((x) => x.known)]), [['Lundi', [true, true, true]]]);
+  { const t0 = Date.now(); T.readProgram('(échauff'.repeat(1500)); T.readProgram('warm('.repeat(2400)); T.readProgram('1 '.repeat(6000)); if (Date.now() - t0 > 3000) throw new Error('lecture trop lente'); }
+  expect(R('Dips 3xmax'), [true, 3, null, null, null, true]); expect(R('Rameur 1x20 min').slice(0, 4), [false, 0, null, null]);
+  for (const n of ['Press', 'Pull', 'Développé', 'Rowing', 'Élévations']) expect([n, T.readEx(n)], [n, null], 'plusieurs sens :'); expect(T.readEx('Bench'), 'Développé couché barre');
+  const P = T.readProgram('Push\nDéveloppé couché 4x8\nDips 3xmax\nÉlévations 3x15\nTempo 3-1-1\nCurl marteau 3x12\nrepos 2 min\nSquat 4x8\nJour 2\nRowing\nTractions 4x6'); expect(P.map((t) => [t.name, t.ex.length]), [['Push', 5], ['Jour 2', 2]], 'une seule séance par titre :');
+  const d = T.UI.obP = { ...T.obDraft(), own: true, mine: [{ id: 'a', name: 'A', ex: [{ name: 'Pompes', sets: 3, min: 8, max: 12, w: 100 }], miss: [{ name: 'Machin', w: 100 }] }] };
+  T.mineConvert(d, 'lb'); expect([d.mine[0].ex[0].w, d.mine[0].miss[0].w], [220.5, 220.5], 'unité changée : la ligne à choisir suit aussi :');
+  expect([T.mineOk(d), T.mineOk(d)], [false, true], 'prévenu une fois :');
+  d.mine[0].ex = [{ name: 'Chest press' }]; expect([T.obSteps({ ...d, place: 'gym', equip: 'gym' }).includes('equip'), T.obSteps({ ...d, place: 'home', equip: 'home' }).includes('equip')], [false, true]); T.UI.obP = null;
+});
 test('présentation (v0.10.201) : séries et reps en clair, jamais une unité de poids', () => {
   const d = { ...T.obDraft(), weight: 72, days: 4, minutes: 60, openTpl: 0 }, html = T.obStepHTML('plan', d), rows = html.match(/<div class="ob-exs">[\s\S]*?<p class/)[0];
   expect([/\d séries · \d+ à \d+ reps/.test(rows), /× \d/.test(rows), />kg</.test(rows), (rows.match(/ob-swap/g) || []).length >= 5], [true, false, false, true]);

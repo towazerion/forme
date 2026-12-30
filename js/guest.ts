@@ -130,7 +130,7 @@ export const ACTIONS_GUEST = {
   'pair-open': (el) => { UI.pairClub = el?.dataset?.club === '1'; openPair(el?.dataset?.id || ''); },   // le club n'est coché d'avance que depuis « Inviter dans le club »
   'tpl-club': () => { const P = UI.incomingTpl; if (!P?.club) return; if (!P.program) gotTpl(P); UI.incomingTpl = null; confirmClubJoin(P.club); },
   'tpl-friend': (el) => { const P = UI.incomingTpl; if (!P?.by) return; el.disabled = true; onlineInvite(P.by); },
-  'guest-go': () => { const o = cloudState(); o.skip = true; cloudPut(o); UI.gateOpen = false; UI.gate = null; syncGate(); if (!S.onboarded) UI.ob = Math.max(UI.ob || 0, 1); renderOnboard(); },
+  'guest-go': () => { const o = cloudState(); o.skip = true; cloudPut(o); UI.gateOpen = false; UI.gate = null; syncGate(); if (!S.onboarded) UI.ob = UI.ob || 0; renderOnboard(); },
   'guest-join': () => { const o = cloudState(), G = o.guest; if (!G) return; if (isFriendCode(G.c)) o.invite = G.c; if (isFriendCode(G.g)) { o.clubInvite = G.g; o.clubInviter = G.c; } delete o.guest; cloudPut(o); UI.gate = { step: 'new' }; openSignIn(); render(); },
   'guest-no': () => { const o = cloudState(); delete o.guest; cloudPut(o); render(); },
   'tpl-now': () => startGot(),

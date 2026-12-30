@@ -17,12 +17,13 @@ function ranked(t: any): string[] {
   const L = Object.keys(n).sort((a, b) => n[b]! - n[a]!); return [...L.map((e) => FAM[e]![0]!), ...L.flatMap((e) => FAM[e]!.slice(1))];
 }
 /** L'objet d'une séance. Deux séances du programme n'ont pas le même tant qu'il reste du choix dans leur matériel : on les reconnaît d'un coup d'œil. */
-export function objetOf(t: any): string {
+export function objetOf(t: any, list?: any): string {   // list : les séances d'un brouillon (présentation)
+  const L: any[] = Array.isArray(list) && list.includes(t) ? list : S.templates;
   if (!t) return 'disques';
   if (t.cardio) return ACT[trackOf(t.cardio.track)?.act] || 'course';
   if (t.emergency) return 'chrono';
   const used = new Set<string>();
-  for (const x of S.templates) { if (x.cardio || x.emergency) continue; const R = ranked(x), o = R.find((k) => !used.has(k)) || R[0] || 'disques'; if (x.id === t.id) return o; used.add(o); }
+  for (const x of L) { if (x.cardio || x.emergency) continue; const R = ranked(x), o = R.find((k) => !used.has(k)) || R[0] || 'disques'; if (x.id === t.id) return o; used.add(o); }
   return ranked(t)[0] || 'disques';
 }
 

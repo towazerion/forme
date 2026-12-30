@@ -1,5 +1,5 @@
 import { natBoot, natif } from './natif.ts';
-import { placeObjets } from './objets.ts';
+import { obj3, objetOf, placeObjets } from './objets.ts';
 import { ACTIONS_PLUSUI } from './plusui.ts';
 import { ACTIONS_CLUBMEET } from './clubmeet.ts';
 import { ACTIONS_MEET } from './meet.ts';
@@ -29,11 +29,11 @@ import { CARDIO, CARDIO_LV, CARDIO_MODES, cardioPlan, cardioTemplate, cdGo, cdPa
 import { ACTIONS_CARDS_LAZY, cardChange, openCard } from './cardsLazy.ts';
 import { noNeck } from './focus.ts';
 import { ACTIONS_CARE, ACTIONS_NECK, NECK_NO, careLoad, neckAsk, neckAsked, neckNo, neckShut, sickOn } from './care.ts';
-import { CLOUD, CloudError, cloudMsg, cloudOn, cloudPushScores, cloudPushSummary, cloudState, cloudUser, dropLost, resetOnline, isPosted } from './cloud.ts';
+import { CLOUD, CloudError, cloudMsg, cloudPushScores, cloudPushSummary, cloudState, cloudUser, dropLost, resetOnline, isPosted } from './cloud.ts';
 import { ACTIONS_CLUBS } from './clubs.ts';
 import { ACTIONS_RECAP } from './clubrecap.ts';
 import { ACTIONS_GUEST, pairChange } from './guest.ts';
-import { timed, $, actsOf, addDays, APP_VERSION, avg7, BU, bwk, bwN, bwT, bwv, capacityOf, CATALOG, convertLoads, daysBetween, defaults, distK, dk, DU, equipPickHTML, esc, equipSet, exerciseSetup, exFiltersHTML, exListHTML, fits, equipTxt, fday, fmtDate, foodStatus, forgetLocal, gear, groupOf, haveToggle, kg, LEN, mealsOf, MODELS, muscleBadge, newExercise, nextTemplate, norm, pickWho, num, nutritionAdvice, phoneImperial, setUnits, openCustomEx, openExPicker, openGear, openPlates, placeDefaults, placeOf, PLATES, PLATES_LB, platesList, RESTORED, round1, round2, S, save, saveCustomEx, setKcal, setPerWeek, setS, smooth, SWAP_RESET, tplById, U, UI, uid, weightStatus, summarySession, dbGear, catalogOf, onePair, addToRotation, moveRotation, setRotation, pickedTxt, againFrom, neckEx } from './core.ts';
+import { timed, $, PLACES, actsOf, addDays, APP_VERSION, avg7, BU, bwk, bwN, bwT, bwv, capacityOf, CATALOG, convertLoads, daysBetween, defaults, distK, dk, DU, equipPickHTML, esc, equipSet, exerciseSetup, exFiltersHTML, exListHTML, fits, equipTxt, fday, fmtDate, foodStatus, forgetLocal, gear, groupOf, haveToggle, kg, LEN, mealsOf, MODELS, muscleBadge, newExercise, nextTemplate, norm, pickWho, num, nutritionAdvice, phoneImperial, setUnits, openCustomEx, openExPicker, openGear, openPlates, placeDefaults, placeOf, PLATES, PLATES_LB, platesList, RESTORED, round1, round2, S, save, saveCustomEx, setKcal, setPerWeek, setS, smooth, SWAP_RESET, tplById, U, UI, uid, weightStatus, summarySession, dbGear, catalogOf, onePair, addToRotation, moveRotation, setRotation, pickedTxt, againFrom, neckEx } from './core.ts';
 import { ACTIONS_CYCLE, CY, cyPeriods, cyc, periodStart } from './cycle.ts';
 import { errorsBoot, logAppError } from './errors.ts';
 import { ACTIONS_FEEDLIFE, findPost, refreshPost, setPostPhoto } from './feedlife.ts';
@@ -119,14 +119,14 @@ function obPost() {
   return { birth: P.birth || '', csec: P.csec == null ? null : P.csec ? '1' : '0', breast: P.breast == null ? null : P.breast ? '1' : '0' };
 }
 export const obSay = {
-  hello: 'Réponds à 6 questions : je te prépare un programme et une nutrition à ta mesure, prêts à l\'emploi.',
+  hello: 'Moi c\'est Lumi, ton coach. Choisis ton point de départ, tout se change ensuite.',
   goal: 'On commence par le plus important : qu\'est-ce que tu veux ?',
   you: 'Quelques repères pour calculer tes calories et ton objectif de poids. Rien ne quitte ton téléphone.',
   youC: 'Quelques repères pour calculer tes calories et ton objectif de poids. Tes amis n\'en voient rien.',   // avec un compte, les données y sont sauvegardées
   level: 'Pour choisir des exercices à ta portée et le bon nombre de séries.',
   equip: 'Je ne te proposerai que des exercices que tu peux vraiment faire.',
   cardio: 'Le cardio complète la muscu : le cœur, le souffle, et des calories en plus. Quelle place lui donner ?',
-  mine: 'Recopie tes séances comme tu les fais : je garde tes exercices et je m\'occupe du suivi et des repos.',
+  mine: 'Garde tes exercices et ton ordre. Moi, je retiens tes charges et tes repos.',
   rhythm: 'Sois réaliste : un rythme tenu vaut mieux qu\'un rythme rêvé.',
   plan: 'Voilà ton plan ! Tout se modifie ensuite dans Profil.',
 };
@@ -156,10 +156,13 @@ export function manualHint(n) {
 }
 /** « Ton cycle » dès 60 ans : seulement Ménopause et Pas maintenant (les autres choix restent dans Profil › Cycle, et ce qui est déjà choisi reste affiché). */
 const cyHide = (v, d) => +d.age >= 60 && d.cycle !== v && v !== 'meno' && v !== 'off';
+const OB_OBJ: Record<string, string> = { muscle: 'halteres', fat: 'course', fit: 'mobilite', strength: 'barre' };
 export function obStepHTML(step, d) {
-  if (step === 'hello') return `<div class="ob-hello"><div class="ob-lumi" data-lumi>${lumi('happy', 150, 'bob')}</div></div>
-    <div class="seg mini portion-mode ob-lang" role="group" aria-label="${tr('Langue')}">${LANGS.map(([v, l]) => `<button class="${getLang() === v ? 'on' : ''}" data-action="lang-set" data-l="${v}" lang="${v}">${l}</button>`).join('')}</div>`;
-  if (step === 'goal') return `<div class="ob-grid">${Object.entries<any>(GOALS).map(([k, g]) => obChoice('goal', k, d.goal, `<span class="ob-ic">${ic(g.icon)}</span><b>${tr(g.name)}</b>`)).join('')}</div>
+  // v0.10.389 : deux portes d'entrée ; le coach d'abord, en grand
+  if (step === 'hello') return `<div class="ob-doors">
+      <button class="primary ob-door" data-action="ob-coach"><span class="ob-door-ic">${ic('zap')}</span><span class="grow"><b>${tr('Créer mon programme')}</b><small>${tr('Avec Lumi : 6 questions, et tout est prêt.')}</small></span>${ic('chevR', 'chev')}</button>
+      <button class="card ob-door" data-action="ob-own"><span class="ob-door-ic">${ic('copy')}</span><span class="grow"><b>${tr('J\'ai déjà mon programme')}</b><small>${tr('Colle-le ou choisis tes exercices : je m\'occupe du suivi.')}</small></span>${ic('chevR', 'chev')}</button></div>`;
+  if (step === 'goal') return `<div class="ob-grid">${Object.entries<any>(GOALS).map(([k, g]) => obChoice('goal', k, d.goal, `${obj3(OB_OBJ[k], 'ob-o3')}<b>${tr(g.name)}</b>`)).join('')}</div>
     <p class="ob-note">${esc(tr(GOALS[d.goal].desc))}</p>`;
   if (step === 'you') return `<div class="ob-form">
       <input id="ob-name" aria-label="${tr('Ton prénom ou pseudo')}" maxlength="20" placeholder="${tr('Ton prénom ou pseudo')}" value="${esc(d.name)}" autocomplete="nickname">
@@ -185,7 +188,7 @@ export function obStepHTML(step, d) {
       </div><p class="ob-note">${tr('Une estimation suffit : Stedy apprend ensuite de tes vrais cycles.')}</p>` : ''}
       <p class="ob-note">${tr(d.cycle && d.cycle !== 'off' ? 'Stedy adaptera ta séance à ton ressenti, t\'aidera pour le fer et l\'assiette, et te signalera ce qui mérite un médecin. Données de santé : elles ne quittent pas ton téléphone sans ton accord.' : 'Facultatif : Stedy peut tenir compte de ton cycle (séance du jour, assiette, signaux de santé). Modifiable dans Profil.')}</p>` : ''}</div>`;
   if (step === 'level') return `<div class="ob-list">${Object.entries<any>(LEVELS).map(([k, l]) => obChoice('level', k, d.level, `<span class="grow"><b>${tr(l.name)}</b><small>${tr(l.sub)}</small></span>`)).join('')}</div>`;
-  if (step === 'equip') return `${equipPickHTML(d, 'ob-place', 'ob-have')}${obDumbbells(d)}`;   // v0.10.4 : le lieu, puis ce qu'on a
+  if (step === 'equip') return `${Object.entries({ gym: 'poulie', home: 'maison', bw: 'barrefixe' }).reduce((h, [k, o]) => h.replace(`data-v="${k}">${ic(PLACES[k].icon)}`, `data-v="${k}">${obj3(o, 'ob-p3')}`), equipPickHTML(d, 'ob-place', 'ob-have'))}${obDumbbells(d)}`;   // v0.10.4 : le lieu, puis ce qu'on a
   if (step === 'mine') return mineHTML(d);   // v0.10.201 : « J'ai déjà mon programme »
   if (step === 'cardio') {
     const mode = obCardio(d), act = CARDIO[d.cardioAct] ? d.cardioAct : 'walk', pf = obProfile(d);
@@ -234,9 +237,9 @@ export function obStepHTML(step, d) {
   return `<div class="ob-plan">
     ${capacityOf(pf).senior ? `<p class="ob-note ob-doc">${ic('heart')}<span>${tr('Tension, cœur ou chute récente ? Parles-en à ton médecin avant de commencer.')}</span></p>` : ''}
     <div class="ob-sec"><div class="ob-lab">${tr('{n} séances par semaine', { n: d.own ? d.days : tpls.length })} · ${esc(tr(d.kb && d.equip !== 'home' && placeOf(d) === 'home' ? 'Kettlebell et poids du corps' : EQUIPS[d.equip].name).toLowerCase())}</div>
-      ${tpls.map((t, i) => (t.cardio ? `<button class="ob-tpl ${d.openTpl === i ? 'open' : ''}" data-action="ob-tpl" data-i="${i}" aria-expanded="${d.openTpl === i}"><span class="grow"><b>${esc(tr(t.name))}</b><small>${tr('cardio')} · ${stageLabel(t.cardio)} · ${tplDuration(t)} min</small></span><span class="mrow"><span class="cd-ic sm">${ic(CARDIO[trackOf(t.cardio.track).act].icon)}</span></span>${ic('chevR', 'chev')}</button>
+      ${tpls.map((t, i) => (t.cardio ? `<button class="ob-tpl ${d.openTpl === i ? 'open' : ''}" data-action="ob-tpl" data-i="${i}" aria-expanded="${d.openTpl === i}">${obj3(objetOf(t, tpls), 'ob-t3')}<span class="grow"><b>${esc(tr(t.name))}</b><small>${tr('cardio')} · ${stageLabel(t.cardio)} · ${tplDuration(t)} min</small></span><span class="mrow"><span class="cd-ic sm">${ic(CARDIO[trackOf(t.cardio.track).act].icon)}</span></span>${ic('chevR', 'chev')}</button>
         ${d.openTpl === i ? `<div class="ob-exs"><div><span class="grow">${esc(stageTxt(t.cardio.track, t.cardio.stage))}</span></div>${timelineHTML(trackBlocks(t.cardio.track, t.cardio.stage))}</div>` : ''}`
-        : `<button class="ob-tpl ${d.openTpl === i ? 'open' : ''}" data-action="ob-tpl" data-i="${i}" aria-expanded="${d.openTpl === i}"><span class="grow"><b>${esc(tr(t.name))}</b><small>${tr(pl(t.exercises.length) ? '{n} exercices' : '{n} exercice', { n: t.exercises.length })} · ~${Math.round(tplMinutes(t.exercises) / 5) * 5} min</small></span><span class="mrow">${[...new Set<any>(t.exercises.map((x) => groupOf(x.name)).filter(Boolean))].slice(0, 4).map((gr) => muscleBadge(gr, 22)).join('')}</span>${ic('chevR', 'chev')}</button>
+        : `<button class="ob-tpl ${d.openTpl === i ? 'open' : ''}" data-action="ob-tpl" data-i="${i}" aria-expanded="${d.openTpl === i}">${obj3(objetOf(t, tpls), 'ob-t3')}<span class="grow"><b>${esc(tr(t.name))}</b><small>${tr(pl(t.exercises.length) ? '{n} exercices' : '{n} exercice', { n: t.exercises.length })} · ~${Math.round(tplMinutes(t.exercises) / 5) * 5} min</small></span><span class="mrow">${[...new Set<any>(t.exercises.map((x) => groupOf(x.name)).filter(Boolean))].slice(0, 4).map((gr) => muscleBadge(gr, 22)).join('')}</span>${ic('chevR', 'chev')}</button>
         ${d.openTpl === i ? obExRows(t, d) : ''}`)).join('')}
       ${d.own ? `<p class="ob-note">${tr('Touche une séance pour la voir.')}</p>` : tpls.some((t) => !t.cardio) ? `<p class="ob-note">${tr('{x} : {y}', { x: esc(tr(LEVELS[d.level].name)), y: tr(d.level === 'adv' ? '3 à 4 séries, barres et haltères d\'abord' : d.level === 'mid' ? '3 séries' : d.equip === 'gym' ? '2 à 3 séries, machines et mouvements simples' : '2 à 3 séries, mouvements simples') })} · ${((L) => { const a = Math.min(...L), b = Math.max(...L); return a === b ? tr('{n} exercices par séance', { n: a }) : tr('{a} à {b} exercices par séance', { a, b }); })(tpls.filter((t) => !t.cardio && t.exercises.length).map((t) => t.exercises.length))}${d.goal === 'strength' ? ' · ' + tr('force : séries courtes et longs repos sur les gros mouvements') : ''}. ${tr('Touche une séance pour la voir ou changer un exercice.')}</p>` : `<p class="ob-note">${tr('Touche une séance pour la voir.')}</p>`}</div>
     ${focusOb(d)}
@@ -285,6 +288,7 @@ export function renderOnboard(soft = false) {
   let el = $('#onboard');
   const prevCard = el?.querySelector('.ob-scroll'), keepScroll = soft && prevCard ? prevCard.scrollTop : 0;
   if ((S.onboarded && !UI.obOpen) || gateNeeded()) {   // compte d'abord (friends.ts)
+    document.body.classList?.remove('ob-on');
     if (el) { el.classList.add('closing'); setModal(false); ambient(); setTimeout(() => el.remove(), 350); }
     // v0.10.104 · lien reçu avant la présentation : ouvert dès que l'app est prête, après la présentation OU après le retour
     // d'une sauvegarde (compte existant, la présentation est alors sautée et le lien était perdu)
@@ -298,26 +302,29 @@ export function renderOnboard(soft = false) {
   // iPhone : le clavier de l'étape d'avant laisse parfois la page décalée vers le haut (bouton Retour hors de l'écran)
   if (!soft) { try { (document.activeElement as HTMLElement)?.matches?.('#onboard input') && (document.activeElement as HTMLElement).blur(); window.scrollTo?.(0, 0); } catch (e) { /* hors navigateur */ } }
   const d = UI.obP, steps = obSteps(d), k = Math.min(UI.ob || 0, steps.length - 1), step = steps[k], last = k === steps.length - 1;
-  const title = tr({ hello: 'Bienvenue sur Stedy', goal: 'Ton objectif', you: 'Toi', level: 'Ton niveau', equip: 'Ton matériel', cardio: 'Le cardio', mine: 'Ton programme', rhythm: 'Ton rythme', plan: 'Ton plan' }[step]);
-  el.innerHTML = `<div class="ob-card card ob-step-${step}" role="dialog" aria-modal="true" aria-labelledby="ob-title">
-    <div class="ob-top">${k > (cloudOn() ? 1 : 0) ? `<button class="plain ob-back" data-action="ob-back">${ic('chevL')}${tr('Retour')}</button>` : ''}
-    ${(step === 'hello' || (k === 1 && !S.onboarded)) && !UI.obOpen ? `<button class="plain ob-skip" data-action="ob-skip">${tr('Passer')}</button>` : UI.obOpen ? `<button class="plain ob-skip" data-action="ob-close">${tr('Fermer')}</button>` : ''}</div>
+  document.body.classList?.add('ob-on');   // v0.10.389 : une vraie page, sur le fond de l'app ; l'écran derrière est caché
+  const first = UI.obOpen ? 1 : 0, back = UI.obWas != null && k < UI.obWas; if (!soft) UI.obWas = k;
+  const title = tr({ hello: 'On prépare ton programme ?', goal: 'Ton objectif', you: 'Toi', level: 'Ton niveau', equip: 'Ton matériel', cardio: 'Le cardio', mine: 'Ton programme', rhythm: 'Ton rythme', plan: 'Ton plan' }[step]);
+  const say = d.own && step === 'goal' ? 'Ton programme est noté. Ton objectif sert maintenant à calculer tes calories.' : step === 'you' && cloudUser() ? obSay.youC : obSay[step];
+  el.innerHTML = `<div class="ob-page ob-step-${step}${back ? ' back' : ''}" role="dialog" aria-modal="true" aria-labelledby="ob-title">
+    <div class="ob-top">${k > first ? `<button class="icon ob-back" data-action="ob-back" aria-label="${tr('Retour')}">${ic('chevL')}</button>` : step === 'hello' ? `<div class="seg mini portion-mode ob-lang" role="group" aria-label="${tr('Langue')}">${LANGS.map(([v, l]) => `<button class="${getLang() === v ? 'on' : ''}" data-action="lang-set" data-l="${v}" lang="${v}">${l}</button>`).join('')}</div>` : ''}
+    ${step === 'hello' ? '' : `<div class="ob-bar" role="progressbar" aria-label="${tr('Étape')}" aria-valuemin="1" aria-valuemax="${steps.length - 1}" aria-valuenow="${k}"><i style="--p:${k / (steps.length - 1)}"></i></div>`}
+    ${UI.obOpen ? `<button class="plain ob-skip" data-action="ob-close">${tr('Fermer')}</button>` : step === 'hello' ? `<button class="plain ob-skip" data-action="ob-skip">${tr('Passer')}</button>` : ''}</div>
     <div class="ob-scroll"><div class="ob-slide" key="${k}">
-      ${step !== 'hello' ? `<div class="ob-say">${lumi(step === 'plan' ? 'cheer' : step === 'goal' ? 'think' : 'happy', 56)}<p>${esc(tr(d.own && step === 'goal' ? 'Très bien, tu gardes ton programme : tu le recopieras dans un instant. D\'abord, ton objectif : il sert à tes calories.' : step === 'you' && cloudUser() ? obSay.youC : obSay[step]))}</p></div>` : ''}
-      <h2 class="ob-title" id="ob-title">${step === 'hello' ? tr('Salut, moi c\'est Lumi') : title}</h2>
-      ${step === 'hello' ? `<p class="ob-text">${esc(tr(obSay.hello))}</p>` : ''}
+      ${step === 'hello' ? `<div class="ob-hello"><div class="ob-lumi" data-lumi>${lumi('happy', 150, 'bob')}</div></div>` : ''}
+      <div class="ob-head"><div class="grow"><h1 class="ob-title" id="ob-title">${title}</h1><p class="ob-text">${esc(tr(say))}</p></div>${step === 'hello' ? '' : lumi(step === 'plan' ? 'cheer' : step === 'goal' ? 'think' : 'happy', 64, 'bob')}</div>
       ${obStepHTML(step, d)}
     </div></div>
-    <div class="ob-foot"><div class="ob-dots">${steps.slice(1).map((_, i) => `<i class="${i + 1 === k ? 'on' : i + 1 < k ? 'done' : ''}"></i>`).join('')}</div>
-    <button class="primary block big" data-action="${last ? 'ob-end' : 'ob-next'}">${tr(step === 'hello' ? 'On y va' : last ? 'C\'est parti' : 'Suivant')}</button>
-      ${(step === 'hello' || step === 'goal') && !UI.obOpen ? `<button class="plain ob-alt" data-action="ob-own">${tr(d.own ? 'Finalement, crée mon programme' : 'J\'ai déjà mon programme')}</button>` : ''}${last && plusHello(d) ? `<p class="small muted ob-plus">${tr('Stedy+ t\'est offert {n} jours, sans carte.', { n: TRIAL_DAYS })}</p>` : ''}</div>
+    ${step === 'hello' ? '' : `<div class="ob-foot"><button class="primary block big" data-action="${last ? 'ob-end' : 'ob-next'}">${tr(last ? 'C\'est parti' : 'Continuer')}</button>
+      ${last && plusHello(d) ? `<p class="small muted ob-plus">${tr('Stedy+ t\'est offert {n} jours, sans carte.', { n: TRIAL_DAYS })}</p>` : ''}</div>`}
   </div>`;
-  if (soft) { el.querySelector('.ob-card').classList.add('ob-soft'); el.querySelector('.ob-scroll').scrollTop = keepScroll; }
+  if (soft) { el.querySelector('.ob-page').classList.add('ob-soft'); el.querySelector('.ob-scroll').scrollTop = keepScroll; }
   if (step === 'hello') mountLumi(el);
   // v0.10.244 : l'app derrière est hors d'atteinte, et chaque étape s'annonce par son titre
   if ($('#sheet')?.hidden !== false) setModal(true, '#onboard');
   if (!soft) { const h = el.querySelector?.('#ob-title') as HTMLElement | null; if (h) { h.tabIndex = -1; try { h.focus?.({ preventScroll: true }); } catch (e) { /* ignoré */ } } }
   if (!soft && typeof countUp === 'function') countUp(el);
+  setTimeout(() => { placeObjets(); fillDemos(); }, 0);
 }
 /** v0.10.386 · une notification d'ami touchée (sw.js) : Amis ou Défis, sans quitter une séance à l'écran. */
 function pushGo(to) { if (S.onboarded && !inSess() && cloudUser()) ACTIONS['friends-open']({ dataset: { k: to === 'defis' ? 'challenges' : 'feed' } }); }
@@ -725,6 +732,8 @@ export const ACTIONS = {
     if (here === 'you' && d.weight == null) { const typed = ($('#ob-weight') as HTMLInputElement)?.value.trim(); toast(typed ? tr('Poids entre {a} et {b} {u}', { a: Math.round(bwv(30)), b: Math.round(bwv(250)), u: BU() }) : tr('Indique ton poids : il sert à tout le reste')); $('#ob-weight')?.focus(); return; }
     const doubt = here === 'you' ? obDoubt(d) : null; if (doubt) { toast(doubt[1]); $(`#${doubt[0]}`)?.focus(); return; }
     if (here === 'mine' && !mineOk(d)) return;
+    // v0.10.389 : le programme se recopie avant l'âge et la grossesse ; un exercice du cou devenu déconseillé sort ici, et on le dit
+    if (here === 'you' && d.own) { let out = 0; for (const t of d.mine || []) { const n = t.ex.length; t.ex = t.ex.filter((x) => !neckNo(x.name, d)); out += n - t.ex.length; } if (out) toast(tr(NECK_NO[neckShut(d)] || 'Pas conseillé en ce moment')); if (!mineTemplates(d).length) { UI.ob = 1; obAt = Date.now(); renderOnboard(); return; } }
     if (here === 'rhythm') { goalReset(d); goalMonths(d); }   // le récap recalcule l'objectif proposé
     if (here === 'cardio') d.cardio = obCardio(d);   // la proposition devient un choix
     UI.ob = (UI.ob || 0) + 1; obAt = Date.now(); buzz(6); renderOnboard();
@@ -1593,7 +1602,7 @@ export function backTarget() {
   if (!$('#sheet').hidden && !$('#sheet').classList.contains('closing')) return sheetBack() || (() => ACTIONS['sheet-close']());   // v0.10.295 : d'abord la liste d'où l'on vient
   if ($('#gate') && UI.gateOpen && cloudState().skip && !CLOUD.required) return () => ACTIONS['gate-skip']();
   // v0.9.89 · présentation : Retour revient à l'étape d'avant (ou referme « Revoir la présentation ») au lieu de quitter l'app
-  if ($('#onboard') && (UI.ob || 0) > 0) return () => ACTIONS['ob-back']();
+  if ($('#onboard') && (UI.ob || 0) > (UI.obOpen ? 1 : 0)) return () => ACTIONS['ob-back']();
   if ($('#onboard') && UI.obOpen) return () => ACTIONS['ob-close']();
   if ($('#onboard') || $('#gate')) return null;
   if (restOn()) return () => ACTIONS['rest-small']();   // v0.10.330 : Retour réduit le repos et montre la série suivante

@@ -1,8 +1,11 @@
-import { pl, tr } from './i18n.ts';
-import { $, catalogOf, CUSTOM_EQUIP, dec, U, UI, bwN, BU, esc, newExercise, norm, num, openExPicker, round2, uid } from './core.ts';
+import { loadEN, pl, tr } from './i18n.ts';
+import { $, catalogOf, CUSTOM_EQUIP, dec, U, UI, bwN, BU, esc, exListHTML, groupOf, newExercise, norm, num, openExPicker, pickedTxt, placeOf, round2, uid } from './core.ts';
 import { obProfile, obRead, renderOnboard } from './main.ts';
 import { applySwaps, buildProgram, minHealthyKg, similarTo, tplMinutes, weightGoalFor, keepStages } from './plan.ts';
-import { buzz, closeSheet, ic, openChoices, toast } from './ui.ts';
+import { buzz, closeSheet, ic, openChoices, showSheet, toast } from './ui.ts';
+import { neckNo } from './care.ts';
+import { demoSlot, fillDemos } from './demo.ts';
+import { readProgram } from './minetext.ts';
 
 /* Stedy · obplan.ts : dans la présentation, tout ce qui touche au programme lui-même (v0.10.201) :
    - remplacer un exercice proposé par un exercice proche, avant même de commencer ;
@@ -11,7 +14,9 @@ import { buzz, closeSheet, ic, openChoices, toast } from './ui.ts';
 
 const STEPS = ['hello', 'goal', 'you', 'level', 'equip', 'cardio', 'rhythm', 'plan'];
 /** Les étapes : avec son propre programme, on le recopie et le cardio saute (il s'ajoute plus tard). */
-export const obSteps = (d) => (d?.own ? ['hello', 'goal', 'you', 'level', 'equip', 'mine', 'rhythm', 'plan'] : STEPS);
+/** v0.10.389 : son programme d'abord ; une machine dedans, et la question du matériel tombe, sauf pour qui avait dit s'entraîner ailleurs. */
+export const gymMine = (d) => !!d?.mine?.some((t) => t.ex.some((x) => catalogOf(x.name)?.equip === 'm'));
+export const obSteps = (d) => (d?.own ? ['hello', 'mine', 'goal', 'you', 'level', ...(gymMine(d) && placeOf(d) === 'gym' ? [] : ['equip']), 'rhythm', 'plan'] : STEPS);
 
 /* ---------- Poids visé ---------- */
 /** Une réponse a changé : l'objectif proposé est recalculé, celui qu'on a choisi soi-même reste. */
@@ -82,17 +87,34 @@ export function mineRead(d) {
   }
   for (const t of d.mine) for (const x of t.ex) if (x.max < x.min) [x.min, x.max] = [x.max, x.min];
 }
+const NAMES = ['Push', 'Pull', 'Legs', 'Haut du corps', 'Bas du corps', 'Full body'];
+const secs = (n) => /\(secondes/.test(n);
+const setsLine = (x) => `${x.sets} × ${x.min === x.max ? x.min : `${x.min}-${x.max}`}${secs(x.name) ? ' s' : ` ${tr('reps')}`}${x.w != null ? ` · ${dec(x.w)} ${U()}` : ''}`;
+/** v0.10.389 : une ligne par exercice, avec son image ; les chiffres s'ouvrent d'un appui, un exercice à la fois. */
 export function mineHTML(d) {
   newMine(d);
   const f = (x, t, i, k, label, ph = '') => `<label class="field"><span>${label}</span><input type="text" inputmode="${k === 'w' ? 'decimal' : 'numeric'}" autocomplete="off" data-mf="${k}" data-t="${t}" data-i="${i}" value="${x[k] == null ? '' : esc(dec(x[k]))}" placeholder="${ph}"></label>`;
-  return `<div id="ob-mine" class="ob-mine">${d.mine.map((t, j) => `<div class="ob-sec">
+  const empty = !d.mine.some((t) => t.ex.length || t.miss?.length);
+  return `<div id="ob-mine" class="ob-mine">
+    ${empty ? `<button class="card ob-paste" data-action="mine-paste"><span class="ob-door-ic">${ic('copy')}</span><span class="grow"><b>${tr('Coller mon programme')}</b><small>${tr('Depuis tes notes ou un message : je le lis pour toi.')}</small></span>${ic('chevR', 'chev')}</button><div class="ob-or">${tr('ou à la main')}</div>` : ''}
+    ${d.mine.map((t, j) => `<div class="card mine-t">
       <div class="mine-top"><input data-mf="name" data-t="${j}" maxlength="40" value="${esc(t.name)}" placeholder="${letter(j)}" aria-label="${tr('Nom de la séance')}" autocomplete="off" enterkeyhint="done">
         ${d.mine.length > 1 ? `<button class="icon" data-action="mine-tdel" data-t="${j}" aria-label="${esc(tr('Retirer {x}', { x: t.name || letter(j) }))}">${ic('x')}</button>` : ''}</div>
-      ${t.ex.map((x, i) => `<div class="mine-x"><div class="mine-h"><b>${esc(tr(x.name))}</b><button class="icon" data-action="mine-xdel" data-t="${j}" data-i="${i}" aria-label="${esc(tr('Retirer {x}', { x: tr(x.name) }))}">${ic('x')}</button></div>
-        <div class="mine-f">${f(x, j, i, 'sets', tr('Séries'))}${f(x, j, i, 'min', tr(/\(secondes/.test(x.name) ? 'Sec. min' : 'Reps min'))}${f(x, j, i, 'max', tr(/\(secondes/.test(x.name) ? 'Sec. max' : 'Reps max'))}${f(x, j, i, 'w', assisted(x.name) ? tr('Aide') : x.bw ? tr('Lest') : tr('Charge'), U())}</div></div>`).join('')}
-      ${t.ex.length < MAX_X ? `<button class="tinted block with-ic" data-action="mine-xadd" data-t="${j}">${ic('plus')}${tr('Ajouter un exercice')}</button>` : ''}</div>`).join('')}
-    ${d.mine.length < MAX_T ? `<button class="block with-ic" data-action="mine-tadd">${ic('plus')}${tr('Ajouter une séance')}</button>` : ''}
-    <p class="ob-note">${tr('La charge est facultative : sans elle, Stedy t\'en propose une à la première séance. Ordre, repos et techniques se règlent ensuite dans Entraînement › Programme.')}</p></div>`;
+      ${t.name || t.ex.length ? '' : `<div class="mine-n scroll-x">${NAMES.filter((n) => !d.mine.some((y) => y.name === tr(n))).map((n) => `<button class="chip" data-action="mine-name" data-t="${j}" data-n="${esc(n)}">${tr(n)}</button>`).join('')}</div>`}
+      ${t.ex.map((x, i) => { const open = d.mineOpen === `${j}.${i}`; return `<div class="mine-x${open ? ' open' : ''}"><div class="mine-h"><button class="mine-m" data-action="mine-open" data-k="${j}.${i}" aria-expanded="${open}">${demoSlot(x.name)}<span class="grow"><b>${esc(tr(x.name))}</b><small>${setsLine(x)}${x.chk ? ` · <b class="mine-chk">${tr('à vérifier')}</b>` : ''}</small></span>${ic('chevR', 'chev')}</button><button class="icon" data-action="mine-xdel" data-t="${j}" data-i="${i}" aria-label="${esc(tr('Retirer {x}', { x: tr(x.name) }))}">${ic('x')}</button></div>
+        ${open ? `<div class="mine-f">${f(x, j, i, 'sets', tr('Séries'))}${f(x, j, i, 'min', tr(secs(x.name) ? 'Sec. min' : 'Reps min'))}${f(x, j, i, 'max', tr(secs(x.name) ? 'Sec. max' : 'Reps max'))}${f(x, j, i, 'w', assisted(x.name) ? tr('Aide') : x.bw ? tr('Lest') : tr('Charge'), U())}</div>` : ''}</div>`; }).join('')}
+      ${(t.miss || []).map((x, i) => `<div class="mine-x miss"><div class="mine-h"><button class="mine-m" data-action="mine-find" data-t="${j}" data-i="${i}"><span class="ob-door-ic">${ic('search')}</span><span class="grow"><b>${esc(x.name)}</b><small>${tr('Pas reconnu : touche pour le choisir')}</small></span></button><button class="icon" data-action="mine-mdel" data-t="${j}" data-i="${i}" aria-label="${esc(tr('Retirer {x}', { x: x.name }))}">${ic('x')}</button></div></div>`).join('')}
+      ${t.ex.length < MAX_X ? `<button class="tinted block with-ic" data-action="mine-xadd" data-t="${j}">${ic('plus')}${tr(t.ex.length ? 'Ajouter des exercices' : 'Choisir mes exercices')}</button>` : ''}</div>`).join('')}
+    ${!empty && d.mine.length < MAX_T ? `<button class="tinted block with-ic mine-more" data-action="mine-tadd">${ic('plus')}${tr('Ajouter une séance')}</button>` : ''}
+    ${empty ? '' : `<p class="ob-note">${tr('La charge est facultative : sans elle, Stedy t\'en propose une à la première séance. Ordre, repos et techniques se règlent ensuite dans Entraînement › Programme.')}</p>`}</div>`;
+}
+/** Coller son programme : le texte, puis ce qui a été lu. */
+function pasteSheet() {
+  $('#sheet-title').textContent = tr('Coller mon programme');
+  $('#sheet-body').innerHTML = `<label class="ob-note" for="mine-text">${tr('Une ligne par exercice, et le nom de chaque séance au-dessus.')}</label>
+    <textarea id="mine-text" rows="9" maxlength="12000" autocomplete="off" spellcheck="false" placeholder="${esc(['Push', `${tr('Développé couché barre')} 4x8 ${U() === 'lb' ? 135 : 60} ${U()}`, `${tr('Dips')} 3x10`, '', 'Pull', `${tr('Tractions')} 4x6`].join('\n'))}"></textarea>
+    <button class="primary block big" data-action="mine-read">${tr('Lire mon programme')}</button>`;
+  showSheet(); top();
 }
 /** Le programme recopié, au format de l'app. Les séances vides sont laissées de côté. */
 export function mineTemplates(d) {
@@ -105,6 +127,8 @@ export function mineTemplates(d) {
 export function mineOk(d) {
   const ts = mineTemplates(d);
   if (!ts.length) { toast(tr('Ajoute au moins un exercice à une séance')); return false; }
+  const k = d.mine.reduce((n, t) => n + (t.miss?.length || 0), 0);
+  if (k && d.missSeen !== k) { d.missSeen = k; toast(tr(pl(k) ? 'Il reste {k} exercices à choisir. Touche encore Continuer pour les laisser de côté.' : 'Il reste 1 exercice à choisir. Touche encore Continuer pour le laisser de côté.', { k })); return false; }
   if (!d.daysPick) d.days = Math.min(6, Math.max(2, ts.length));
   const avg = ts.reduce((n, t) => n + tplMinutes(t.exercises), 0) / ts.length;
   d.minutes = [30, 45, 60, 75].reduce((a, b) => (Math.abs(b - avg) < Math.abs(a - avg) ? b : a));
@@ -113,26 +137,45 @@ export function mineOk(d) {
 /** Exercice choisi dans la liste (x-pick, main.ts) pendant la présentation. */
 export function minePick(name) {
   const t = UI.obP?.mine?.[UI.obPick]; if (!t) return;
-  if (t.ex.some((x) => norm(x.name) === norm(name))) { toast(tr('Déjà dans cette séance')); return; }
-  const x = newExercise(name);
-  t.ex.push({ name, sets: x.sets, min: x.min, max: x.max, w: null, bw: !!x.bw });
-  UI.pickFor = null; closeSheet(); renderOnboard(true); toast(tr('{x} ajouté', { x: tr(name) }));
-  setTimeout(() => (document.querySelector(`#ob-mine [data-action="mine-xadd"][data-t="${UI.obPick}"]`) as HTMLElement | null)?.scrollIntoView({ block: 'nearest' }), 60);
+  const at = t.ex.findIndex((x) => norm(x.name) === norm(name)), m = UI.obMiss != null ? t.miss?.[UI.obMiss] : null;
+  if (at >= 0) { if (m) { toast(tr('Déjà dans cette séance')); return; } t.ex.splice(at, 1); }   // v0.10.389 : un deuxième appui le retire
+  else if (t.ex.length >= MAX_X) { toast(tr('{n} exercices au plus par séance', { n: MAX_X })); return; }
+  else {
+    const x = newExercise(name);
+    t.ex.push({ name, sets: m?.sets || x.sets, min: m?.min || x.min, max: m?.max || x.max, w: m?.w ?? null, bw: !!x.bw, chk: !!m?.chk });
+    if (m) { t.miss.splice(UI.obMiss, 1); UI.obMiss = null; UI.pickFor = null; closeSheet(); renderOnboard(true); toast(tr('{x} ajouté', { x: tr(name) })); return; }
+  }
+  // v0.10.389 : la liste reste ouverte, on coche tout d'un coup
+  UI.obP.mineOpen = null; buzz(8); renderOnboard(true);
+  const L = $('#ex-list'), b = $('#ex-done'); if (L?.querySelectorAll) { const y = L.scrollTop; L.innerHTML = exListHTML(($('#ex-q') as any)?.value || ''); L.scrollTop = y; fillDemos(); } else { openExPicker(true); top(); } if (b) b.textContent = pickedTxt();
 }
 /** Unité changée en route : les charges déjà tapées suivent. */
 export function mineConvert(d, to) {
-  for (const t of d?.mine || []) for (const x of t.ex) if (x.w != null) x.w = Math.round((to === 'lb' ? x.w * 2.20462 : x.w / 2.20462) * 2) / 2;
+  for (const t of d?.mine || []) for (const x of [...t.ex, ...(t.miss || [])]) if (x.w != null) x.w = Math.round((to === 'lb' ? x.w * 2.20462 : x.w / 2.20462) * 2) / 2;
 }
 
 const top = () => $('#sheet').classList.add('top');   // au-dessus de la présentation
 const redraw = () => { buzz(6); renderOnboard(true); };
 export const ACTIONS_OBPLAN: Record<string, (el: any) => any> = {
   // « J'ai déjà mon programme » / retour au programme fait par Stedy
-  'ob-own': () => { const d = UI.obP; obRead(d); d.own = !d.own; if (d.own) newMine(d); buzz(6); if (d.own && !UI.ob) { UI.ob = 1; renderOnboard(); } else renderOnboard(true); },
+  'ob-own': () => { const d = UI.obP; obRead(d); d.own = true; newMine(d); buzz(6); UI.ob = 1; renderOnboard(); loadEN().catch(() => { /* hors ligne : les noms français suffisent */ }); },
+  'ob-coach': () => { const d = UI.obP; obRead(d); d.own = false; buzz(6); UI.ob = 1; renderOnboard(); },
+  'mine-paste': () => { obRead(UI.obP); pasteSheet(); },
+  'mine-read': () => {
+    const d = UI.obP, L = readProgram(($('#mine-text') as any)?.value || ''); if (!L.length) { toast(tr('Aucun exercice trouvé dans ce texte')); return; }
+    const neck = (n) => !!neckNo(n, d) || (groupOf(n) === 'Cou');   // le cou se choisit dans la liste, qui pose d'abord la question de santé
+    d.mine = L.map((t) => ({ id: uid(), name: t.name.slice(0, 40), ex: t.ex.filter((x) => x.known && !neck(x.name)).map((x) => { const e = newExercise(x.name); return { name: x.name, sets: x.sets || e.sets, min: x.min ?? e.min, max: x.max ?? e.max, w: x.w, bw: !!e.bw, chk: x.chk }; }), miss: t.ex.filter((x) => !x.known || neck(x.name)) }));
+    closeSheet(); renderOnboard(true); const n = d.mine.reduce((a, t) => a + t.ex.length, 0), k = d.mine.reduce((a, t) => a + t.miss.length, 0);
+    toast(k ? tr('{n} exercices lus, {k} à choisir', { n, k }) : tr('{n} exercices lus : vérifie, puis continue', { n }));
+  },
+  'mine-name': (el) => { const d = UI.obP; obRead(d); d.mine[+el.dataset.t].name = tr(el.dataset.n); redraw(); },
+  'mine-open': (el) => { const d = UI.obP; obRead(d); d.mineOpen = d.mineOpen === el.dataset.k ? null : el.dataset.k; const [j, i] = el.dataset.k.split('.').map(Number), x = d.mine[j!]?.ex[i!]; if (x) x.chk = false; redraw(); },
+  'mine-find': (el) => { const d = UI.obP; obRead(d); UI.pickFor = 'ob'; UI.obPick = +el.dataset.t; UI.obMiss = +el.dataset.i; openExPicker(); top(); const q = $('#ex-q') as any, w = d.mine[UI.obPick].miss[UI.obMiss]?.name.split(' ')[0] || ''; if (q && exListHTML(w).includes('data-action="x-pick"')) { q.value = w; $('#ex-list').innerHTML = exListHTML(w); fillDemos(); } },
+  'mine-mdel': (el) => { const d = UI.obP; obRead(d); d.mine[+el.dataset.t]?.miss.splice(+el.dataset.i, 1); redraw(); },
   'mine-tadd': () => { const d = UI.obP; obRead(d); d.mine.push({ id: uid(), name: '', ex: [] }); redraw(); (document.querySelector(`#ob-mine [data-mf="name"][data-t="${d.mine.length - 1}"]`) as HTMLElement | null)?.scrollIntoView({ block: 'nearest' }); },
   'mine-tdel': (el) => { const d = UI.obP, t = d.mine[+el.dataset.t]; obRead(d); if (!t || (t.ex.length && !confirm(tr('Retirer « {x} » ?', { x: t.name || letter(+el.dataset.t) })))) return; d.mine.splice(+el.dataset.t, 1); redraw(); },
-  'mine-xadd': (el) => { obRead(UI.obP); UI.pickFor = 'ob'; UI.obPick = +el.dataset.t; openExPicker(); top(); },
-  'mine-xdel': (el) => { const d = UI.obP; obRead(d); d.mine[+el.dataset.t]?.ex.splice(+el.dataset.i, 1); redraw(); },
+  'mine-xadd': (el) => { obRead(UI.obP); UI.pickFor = 'ob'; UI.obMiss = null; UI.obPick = +el.dataset.t; openExPicker(); top(); },
+  'mine-xdel': (el) => { const d = UI.obP; obRead(d); d.mine[+el.dataset.t]?.ex.splice(+el.dataset.i, 1); d.mineOpen = null; redraw(); },
   // remplacer un exercice du programme proposé
   'ob-swap': (el) => {
     const d = UI.obP, { t: tn, x: from } = el.dataset; obRead(d);

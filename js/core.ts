@@ -31,7 +31,7 @@ import { buyOf } from './aisle.ts';
 
 export const KEY = 'forme.v3';
 /** Version de l'app, affichée en bas du Profil : majeure.mineure.correctif (à monter à chaque mise en ligne ; la construction en tire la VERSION du service worker). */
-export const APP_VERSION = '0.10.388';
+export const APP_VERSION = '0.10.389';
 export const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 
 /** Premier élément qui correspond (typé comme un champ : value, checked, dataset… sont disponibles). */
@@ -593,7 +593,7 @@ export function newExercise(name) {
 }
 
 /** v0.10.217 · Façons courantes de chercher un exercice : abréviations de salle et noms anglais (les alias de l'import, js/importcsv.ts). */
-const SEARCH: Record<string, string> = { dc: 'developpe couche', dm: 'developpe militaire', di: 'developpe incline', sdt: 'souleve de terre', rdl: 'souleve de terre roumain', ohp: 'developpe militaire', abdos: 'abdos', gainage: 'planche', ischio: 'ischios', fesses: 'fessiers', cuisses: 'quadriceps', pecs: 'pectoraux', trapezes: 'shrugs', 'avant-bras': 'fermier', poigne: 'poignets', nuque: 'cou', lombaires: 'lombaires' };
+export const SEARCH: Record<string, string> = { dc: 'developpe couche', dm: 'developpe militaire', di: 'developpe incline', sdt: 'souleve de terre', rdl: 'souleve de terre roumain', ohp: 'developpe militaire', abdos: 'abdos', gainage: 'planche', ischio: 'ischios', fesses: 'fessiers', cuisses: 'quadriceps', pecs: 'pectoraux', trapezes: 'shrugs', 'avant-bras': 'fermier', poigne: 'poignets', nuque: 'cou', lombaires: 'lombaires' };
 let ALIAS_N: [string, string][] | null = null;
 export function searchNames(f: string): Set<string> {
   ALIAS_N ||= Object.entries(IMPORT_ALIAS).map(([k, v]) => [` ${k}`, norm(v)]);
@@ -653,11 +653,11 @@ export function openExPicker(keep = false) {
     <input id="ex-q" enterkeyhint="search" aria-label="${tr('Rechercher un exercice')}" type="search" placeholder="${tr('Rechercher (presse, curl, dos…)')}" autocomplete="off">
     <div id="ex-filts">${exFiltersHTML()}</div>
     <div id="ex-list" class="food-list tall ex-flat">${exListHTML()}</div>
-    ${UI.pickFor == null && tplById(UI.editTpl) ? `<button class="primary block" id="ex-done" data-action="sheet-close" style="margin-top:6px">${pickedTxt()}</button>` : ``}`;
+    ${(UI.pickFor == null && tplById(UI.editTpl)) || (UI.pickFor === 'ob' && UI.obMiss == null) ? `<button class="primary block" id="ex-done" data-action="sheet-close" style="margin-top:6px">${pickedTxt()}</button>` : ``}`;
   showSheet(); fillDemos();
 }
 /** Bas de la liste, quand on compose une séance : combien d'exercices elle a. */
-export const pickedTxt = () => { const n = tplById(UI.editTpl)?.exercises.length || 0; return n ? tr(pl(n) ? 'Terminé · {n} exercices' : 'Terminé · {n} exercice', { n }) : tr('Fermer'); };
+export const pickedTxt = () => { const n = (UI.pickFor === 'ob' ? UI.obP?.mine?.[UI.obPick]?.ex.length : tplById(UI.editTpl)?.exercises.length) || 0; return n ? tr(pl(n) ? 'Terminé · {n} exercices' : 'Terminé · {n} exercice', { n }) : tr('Fermer'); };
 
 /** v0.9.71 · fiche « exercice perso » : nom, muscle, matériel, type ; il compte alors partout (séries par muscle, récupération, blessure). */
 export function openCustomEx() {

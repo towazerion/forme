@@ -517,7 +517,7 @@ export async function signInDone() {
   }
   await onlineSync(true);
   render(true);
-  if (!S.onboarded) { UI.ob = Math.max(UI.ob || 0, 1); renderOnboard(); if (r === 'saved') toast(tr('Aucune sauvegarde sur ce compte : termine la présentation')); return; }
+  if (!S.onboarded) { UI.ob = UI.ob || 0; renderOnboard(); if (r === 'saved') toast(tr('Aucune sauvegarde sur ce compte : termine la présentation')); return; }
   renderOnboard();
   if (r === 'merged') toast(tr('Ce téléphone et ton compte sont réunis'));
   if (r === 'restored') toast(tr('Tes données sont revenues'));
@@ -699,7 +699,7 @@ export const ACTIONS_FRIENDS = {
   'gate-skip': () => {
     const o = cloudState(); o.skip = true; cloudPut(o);
     UI.gateOpen = false; UI.gate = null; syncGate();
-    if (!S.onboarded) { UI.ob = Math.max(UI.ob || 0, 1); renderOnboard(); }
+    if (!S.onboarded) { UI.ob = UI.ob || 0; renderOnboard(); }
   },
   'gate-old': () => { UI.gate = { step: 'old' }; renderGate(); },
   'gate-new': () => { UI.gate = { step: 'new' }; renderGate(); },
@@ -716,7 +716,7 @@ export const ACTIONS_FRIENDS = {
     const b = UI.otherBackup; UI.otherBackup = null; UI.gateHold = false; UI.gate = null; UI.signin = null; closeSheet();
     dropSession(); forgetLocal(); setS(defaults()); await PDB.clear().catch(() => {}); setPhotos([]); UI.tab = 'home';
     if (b) { const r = await restoreBackup(b); claimPhone(); render(true); renderOnboard(); toast(tr('Tes données sont revenues')); if (r.locked) openUnlock(true); return; }
-    claimPhone(); save(); UI.ob = 1; render(true); renderOnboard();
+    claimPhone(); save(); UI.ob = 0; render(true); renderOnboard();
   },
   'gate-cancel': async () => { UI.otherBackup = null; UI.gateHold = false; closeSheet(); await cloudSignOut(); UI.gate = { step: 'old' }; renderGate(); render(true); },
   'si-verify': async (el) => {
