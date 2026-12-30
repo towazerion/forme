@@ -2,6 +2,7 @@
 
 La plus récente en haut. Le fonctionnement de l'app est décrit dans le [README](README.md).
 
+- **Partager et inviter (v0.10.380)** : Après une séance, une vraie image à partager avec ton mannequin. « On la fait à deux » : ton ami scanne et s'entraîne sans compte. Et le bilan de la semaine de ton club dans le fil.
 - **Une nouvelle page pour ton club (v0.10.379)** : Amis › Clubs : une vraie couverture pour chaque club, la semaine de tous d'un coup d'œil, et « Inviter » toujours visible.
 - **Déplacer un exercice en le maintenant (v0.10.378)** : Dans une séance de ton programme : maintiens un exercice, n'importe où sur sa ligne, et glisse-le à sa place.
 - **Changer un exercice de ton programme (v0.10.377)** : Dans une séance de ton programme : remplace un exercice en un toucher, range la liste au doigt, et « Annuler » si tu changes d'avis.

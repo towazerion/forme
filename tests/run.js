@@ -14253,6 +14253,31 @@ test('changer un exercice du programme (v0.10.377) : même place, mêmes séries
   T.S.templates = JSON.parse(was); undo = annuler279(() => act('x-del', { id: 'a2' })); expect([names(), T.S.templates[0].exercises[0].ss], [['Presse à cuisses', 'Tirage vertical'], false]); undo(); expect(JSON.stringify(T.S.templates), was, 'retiré puis remis :'); T.UI.editTpl = null;
 }));
 
+test('v0.10.380 : lien de séance (qui invite, jamais le club), bilan du club, invité sans compte', () => box278(() => {
+  T.S.templates = [{ id: 'A', name: 'Haut', rotation: true, exercises: [{ id: 'a1', name: 'Tirage vertical', sets: 3, min: 8, max: 12, reps: 8, w: 62.5, rest: 90 }] }];
+  const lire = (u) => T.parseTemplate(T.readLink(u).data), t = T.S.templates[0];
+  expect([lire(T.templateLink(t)).by, lire(T.templateLink(t, 'LEAA2345')).by, lire(T.templateLink(t, 'LEAA2345', 'CLUB2345')).club], [undefined, 'LEAA2345', 'CLUB2345']);
+  const faux = lire(T.templateLink(t, '<img src=x>', 'CLUB2345')); expect([faux.by, faux.club], [undefined, undefined], 'code abîmé : ignoré, et le club avec :');
+  expect(T.sessionLink({ tplId: 'A' }).url.includes('62.5') || JSON.stringify(T.readLink(T.sessionLink({ tplId: 'A' }).url).data).includes('62.5'), false, 'aucune charge :');
+  expect([T.sessionLink({ tplId: 'A', cardio: {} }), T.sessionLink({ tplId: 'zz' })], [null, null]);
+  expect(/templateLink\(t, myCode\(\)\), text/.test(fs.readFileSync(path.join(root, 'js/guest.ts'), 'utf8')), true, 'après une séance : jamais le code du club :');
+  // bilan : personne n'est nommé pour ce qui manque
+  const c = { guilds: [], cheers: [], gfeed: [{ id: 1, user_id: 'b', kind: 'session', created_at: '2026-12-23T10:00:00', data: { rec: 2, rn: ['Squat barre'] } }] };
+  expect(T.clubRecap(null, c, 'a', '2026-12-28'), null);
+  const g = { id: 'g', name: 'G' }, S3 = { wk: [0, 3, 3], w0: '2026-12-28', pw: 3 }, c2 = { guilds: [g], gmembers: ['b', 'd', 'x'].map((u) => ({ guild_id: 'g', user_id: u })), sums: { b: S3, d: S3, x: S3 }, cheers: [], friends: [], names: { b: 'B', d: 'D', x: 'X' }, gfeed: [{ id: 9, user_id: 'x', kind: 'session', created_at: '2026-12-23T10:00:00', data: { rec: 5 } }] };
+  const noms = () => { const R = T.clubRecap(g, c2, 'a', '2026-12-28'); return R && [R.full.map((m) => m.id).sort().join(), R.recs?.m.id || '', R.ids.length, R.done]; }, o = T.cloudState(), b0 = o.blocked;
+  expect(noms(), ['b,d,x', 'x', 1, 9]); T.noteBlock('x'); try { expect(noms(), ['b,d', '', 0, 9], 'personne bloquée : comptée, jamais nommée ni saluée :'); } finally { const z = T.cloudState(); z.blocked = b0 || []; T.cloudPut(z); }
+  expect([T.clubRecaps({ guilds: [{ id: 'g' }] }, '2026-12-31'), T.recapTitle({ ok: false, done: 7 }), T.recapTitle({ ok: true })], [[], '7 séances ensemble', 'Semaine gagnée'], 'du lundi au mercredi seulement :');
+}));
+atest('v0.10.380 : exercice choisi pour la santé absent de l\'image de la séance', async () => {
+  const s = { id: 'h1', date: '2026-12-11', name: 'Push', duration: 3000, results: [{ name: 'Développé couché', sets: 3, reps: 8, w: 80, outcome: 'done', record: true }, { name: 'Dips', sets: 3, reps: 10, w: 0, outcome: 'done' }] };
+  T.S.sessions.push(s); const keep = T.UI.summary; T.UI.summary = { id: 'h1', hide: ['Développé couché'] };
+  T.S.templates = [{ id: 'A', name: 'Push', rotation: true, exercises: [{ id: 'a1', name: 'Développé couché', sets: 3, min: 8, max: 12, w: 80 }] }]; s.tplId = 'A';
+  expect(T.sessionLink(s), null, 'pas de lien à comparer avec le fil :');
+  try { const m = await T.sessionContent(s); expect([m.gold, JSON.stringify(m).includes('couché'), m.stats[1][0]], ['', false, '3'], 'les séries tues ne se comptent pas :');
+    T.UI.summary = { id: 'h1', hide: ['?', 'Dips'] }; expect((await T.sessionContent(s)).stats.map((x) => x[2]), ['durée'], 'on ne sait pas quoi taire : la durée seule :'); T.UI.summary = null; expect(!!T.sessionLink(s), true); T.UI.summary = null; expect((await T.sessionContent(s)).gold.includes('couché'), true); } finally { T.UI.summary = keep; }
+});
+
 (async () => {
   for (const [name, fn] of atests) {
     T.S = T.defaults(); T.S.onboarded = true; running = name;

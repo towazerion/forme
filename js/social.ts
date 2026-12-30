@@ -8,10 +8,12 @@ import { dayPlan } from './day.ts';
 import { obj3 } from './objets.ts';
 import { avatar, weeksOf } from './amis.ts';
 import { openCard } from './cardsLazy.ts';
-import { cloudCache, cloudPushChallenge, cloudPut, cloudQueue, cloudState, cloudUser } from './cloud.ts';
+import { cloudCache, cloudOn, cloudPushChallenge, cloudPut, cloudQueue, cloudState, cloudUser } from './cloud.ts';
 import { onlineClubInvite } from './clubs.ts';
-import { $, addDays, barOf, barW, timed, daysBetween, dk, esc, exName, fmtDate, fromKey, fromKg, kg, newExercise, norm, round1, S, save, toKg, U, UI, uid, alignLoads, weekStart, perWeekAt, dayN, ld, pct } from './core.ts';
-import { nameOf, onlineInvite, teamTotal, friendsOnly, idleDays } from './friends.ts';
+import { $, addDays, barOf, barW, timed, daysBetween, dk, esc, exName, fmtDate, fromKey, fromKg, kg, newExercise, nextTemplate, norm, round1, S, save, toKg, U, UI, uid, alignLoads, weekStart, perWeekAt, dayN, ld, pct } from './core.ts';
+import { gotJoin, keepLink, keptLink, noteGuest, openPair } from './guest.ts';
+import { mamaAlert, mamaRestHero } from './mama.ts';
+import { isFriendCode, nameOf, onlineInvite, teamTotal, friendsOnly, idleDays } from './friends.ts';
 import { friendLv, levelForFriends, lvEmblem, lvLabel } from './level.ts';
 import { edOpen, goTo } from './main.ts';
 import { openTrain } from './train.ts';
@@ -538,7 +540,9 @@ const exRows = (t) => { const hid = madeHid(t); return t.exercises.filter((x) =>
 const tplRow = (t) => [cleanStr(madePub(t, madeHid(t), t), 40), exRows(t)];
 /** Combien d'exercices ne partent pas dans le lien, dit sans la raison : l'ami qui scanne le code voit l'écran. */
 export const linkLess = (tpls) => { const n = tpls.reduce((k, t) => { const hid = madeHid(t); return k + t.exercises.filter((x) => hid.includes(x.name)).length; }, 0); return n ? ` ${tr(pl(n) ? '{n} exercices ne sont pas dans ce lien.' : '{n} exercice n\'est pas dans ce lien.', { n })}` : ''; };
-export const templateLink = (t) => packLink('t', [1, ...tplRow(t)]);
+export const templateRows = exRows;
+/** v0.10.380 : code (ami) et club suivent la séance ; une app pas à jour ne les lit pas. */
+export const templateLink = (t, code = '', club = '') => packLink('t', [1, ...tplRow(t), ...(code ? [code, ...(club ? [club] : [])] : [])]);
 /** v0.10.91 · séances qu'on peut partager comme programme : celles de la rotation, avec des exercices (ni cardio ni séance express). */
 export const shareableProgram = () => S.templates.filter((t) => t.rotation && !t.cardio && !t.emergency && t.exercises?.length).slice(0, 7);
 export const programLink = (tpls = shareableProgram()) => packLink('t', [2, tpls.map(tplRow).filter((r) => (r[1] as any[]).length)]);
@@ -556,11 +560,12 @@ export function parseTemplate(d) {
     const min = int(r[2], 1, 50) ?? 8, max = Math.max(min, int(r[3], 1, 50) ?? min);
     return { name, sets: int(r[1], 1, 10) ?? 3, min, max, rest: int(r[4], 0, 600) ?? 90 };
   }).filter(Boolean);
-  return ex.length ? { name: cleanStr(d[1], 40) || tr('Séance reçue'), ex } : null;
+  const code = (x) => (isFriendCode(x) ? String(x).trim().toUpperCase() : ''), by = code(d[3]), club = by ? code(d[4]) : '';
+  return ex.length ? { name: cleanStr(d[1], 40) || tr('Séance reçue'), ex, ...(by ? { by } : {}), ...(club ? { club } : {}) } : null;
 }
 /** Feuille « Séance reçue » : aperçu, puis « Ajouter à mes séances » (hors rotation : le programme ne change pas). */
 export function openTemplateInvite(P) {
-  UI.incomingTpl = P;
+  UI.incomingTpl = P; keepLink('');   // vu : il ne revient pas au prochain démarrage
   if (P.program) {   // v0.10.91 · programme reçu : une ligne par séance
     const k = P.tpls.length;
     $('#sheet-title').textContent = tr('Programme reçu');
@@ -573,13 +578,15 @@ export function openTemplateInvite(P) {
     showSheet();
     return;
   }
-  const n = P.ex.length;
+  noteGuest(P);
+  const n = P.ex.length, go = !inSess() && !S.active && !mamaRestHero() && !mamaAlert();   // v0.10.380 : la faire tout de suite, par le même chemin que les autres séances
   $('#sheet-title').textContent = tr('Séance reçue');
   $('#sheet-body').innerHTML = `<h3 class="tpl-in-name">${esc(P.name)}</h3>
     <p class="small muted tpl-in-count">${tr(pl(n) ? '{n} exercices' : '{n} exercice', { n })}</p>
     <ul class="tpl-in-list">${P.ex.map((x) => `<li><b>${esc(tr(x.name))}</b><span class="small muted">${x.sets} × ${x.min === x.max ? x.min : `${x.min}–${x.max}`} · ${restT(x.rest)}</span></li>`).join('')}</ul>
     <p class="small muted" style="margin:12px 0 14px">${tr('Tes charges de départ viennent de ton niveau : seuls les exercices, séries, reps et repos sont repris. La séance va dans « Autres séances », ton programme ne change pas.')}</p>
-    <button class="primary block big" data-action="tpl-accept">${tr('Ajouter à mes séances')}</button>
+    ${go ? `<button class="primary block big with-ic" data-action="tpl-now">${ic('play')}${tr('Commencer')}</button>` : ''}
+    <button class="${go ? 'tinted' : 'primary'} block${go ? '' : ' big'}" data-action="tpl-accept">${tr('Ajouter à mes séances')}</button>${gotJoin(P)}
     <button class="plain block" data-action="sheet-close" style="margin-top:6px">${tr('Non merci')}</button>`;
   showSheet();
 }
@@ -732,16 +739,20 @@ export function handleIncoming(text, quiet = false) {
 export async function incomingFromUrl() {
   let h = '';
   try { h = location.hash || ''; } catch (e) { return; }
-  if (!/^#[dpfctz]=/.test(h)) return;   // t = séance partagée (v0.10.86), z = lien compressé d'un QR code (v0.10.102)
+  if (!/^#[dpfctz]=/.test(h)) { const p = keptLink(); if (p && !UI.pendingLink) { if (!S.onboarded) UI.pendingLink = p; else { keepLink(''); handleIncoming(p, true); } } return; }   // t = séance partagée (v0.10.86), z = lien compressé d'un QR code (v0.10.102)
   try { history.replaceState(history.state, '', appUrl()); } catch (e) { /* ignoré */ }   // v0.10.170 : la garde du bouton Retour reste
   if (h.startsWith('#z=')) { h = await expandLink(h); if (!h) { toast(tr('Lien non reconnu')); return; } }
-  if (!S.onboarded) { UI.pendingLink = h; return; }   // d'abord la présentation ; le lien est repris juste après
+  // v0.10.380 : ami ou club, sans compte : l'écran d'accueil dit tout de suite qui invite (guest.ts › landing) ; le code reste gardé jusqu'au compte
+  if (!S.onboarded && !cloudUser() && cloudOn() && /^#[fc]=/.test(h)) { keepLink(''); handleIncoming(h, true); return; }
+  if (!S.onboarded) { UI.pendingLink = h; if (h.startsWith('#t=')) keepLink(h); return; }   // d'abord la présentation ; le lien est repris juste après
   handleIncoming(h, true);
 }
 
 /* ---------- Envoyer un lien : feuille de partage du téléphone, copie, ou QR code à scanner ---------- */
 const qrBlock = (svg) => `<div class="qr-box">${svg}</div><p class="small muted center" style="margin:8px 0 14px">${tr('À côté de toi ? Ton ami scanne ce code avec l\'appareil photo.')}</p>`;
-export function openShareLink({ title, url, text, note }) {
+/** v0.10.380 · À la salle avec quelqu'un : la séance dans le code, sans compte (guest.ts). */
+export const pairRow = (club = false) => (nextTemplate()?.exercises?.length ? `<button class="tinted block with-ic" data-action="pair-open"${club ? ' data-club="1"' : ''} style="margin-top:8px">${ic('dumbbell')}${tr('Faire une séance à deux')}</button>` : '');
+export function openShareLink({ title, url, text, note, pair = false }: any) {
   UI.shareLink = { url, text };
   const qr = qrSvg(url);
   if (!qr) zipLink(url).then((z) => {   // v0.10.102 : trop long pour un QR code ? on essaie la version compressée
@@ -752,6 +763,7 @@ export function openShareLink({ title, url, text, note }) {
   $('#sheet-body').innerHTML = `${qr ? qrBlock(qr) : '<div class="qr-slot"></div>'}
     ${navigator.share ? `<button class="primary block with-ic" data-action="link-share">${ic('share')}${tr('Envoyer le lien')}</button>` : ''}
     <button class="${navigator.share ? 'tinted' : 'primary'} block with-ic" data-action="link-copy" style="margin-top:8px">${ic('copy')}${tr('Copier le lien')}</button>
+    ${pair ? pairRow() : ''}
     <p class="small muted" style="margin-top:12px">${note}</p>`;
   showSheet();
 }
@@ -836,12 +848,7 @@ export const ACTIONS_SOCIAL = {
   'friend-del': (el) => { const o = social(); o.friends = o.friends.filter((f) => f.pid !== el.dataset.id); save(); closeSheet(); render(); toast(tr('Ami retiré')); },
   'link-share': async () => { const L = UI.shareLink; if (!L) return; try { await navigator.share({ text: L.text, url: L.url }); } catch (e) { /* partage annulé */ } },
   'link-copy': () => copyLink(),
-  'tpl-share': (el) => {
-    const t = S.templates.find((x) => x.id === el.dataset.id);
-    if (!t || !t.exercises?.length) return; if (!exRows(t).length) { toast(tr('Cette séance ne se partage pas. Choisis-en une autre.')); return; }
-    openShareLink({ title: tr('Partager cette séance'), url: templateLink(t), text: tr('Ma séance « {n} » sur Stedy', { n: tr(madePub(t, madeHid(t), t)) }),
-      note: tr('Le lien contient le nom de la séance et ses exercices (séries, reps, repos), jamais tes charges ni ton historique.') + linkLess([t]) });
-  },
+  'tpl-share': (el) => { UI.pairClub = false; openPair(el.dataset.id); },   // v0.10.380 : « On la fait à deux ? » (guest.ts)
   'tpl-accept': (b) => {
     const t = acceptTemplate(UI.incomingTpl, b?.dataset?.mine === '1');
     if (!t) return;

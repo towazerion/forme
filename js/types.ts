@@ -120,6 +120,7 @@ export interface UiState {
   recap?: 'week' | 'month';   // bilan de Progrès › Activité (v0.9.58)
   pastCh?: any; clFeed?: boolean; clMore?: string; chMore?: boolean;
   pendingLink?: any;
+  pairClub?: boolean; pairT?: string;   // v0.10.380 : « On la fait à deux ? » (guest.ts)
   feedSrc?: string;        // fil : 'all', 'friends', 'clubs' ou 'discover' (js/public.ts)
   cmDraft?: Record<number, string>;   // commentaires pas partis, rendus au champ (v0.10.309)
   cmOpen?: number | null;   // ligne du fil dont les commentaires sont ouverts (js/feedlife.ts)
@@ -268,6 +269,7 @@ export interface Settings {
   share?: boolean;
   shareKg?: boolean;     // cartes à partager : montrer les charges (non par défaut)
   shareLink?: boolean;   // cartes à partager : QR code et lien d'invitation (oui par défaut)
+  shareMsg?: boolean; shareClub?: boolean;   // v0.10.380 · lien dans le message (oui par défaut), mon club sur l'image (non)
   sharePhotoLink?: boolean;   // v0.9.85 · sur ta photo : lien en bas (non par défaut)
   photoStyle?: string;   // v0.9.85 · 'chiffres' | 'bandeau'
   photoRatio?: string;   // v0.9.85 · 'story' | 'post'

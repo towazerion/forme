@@ -83,6 +83,14 @@ function drawOne() {
   }
 }
 function draw(c: HTMLCanvasElement, s: HTMLElement, at: number, r: number) { A.S.dark = dark(); A.S.color = tint(s); A.dessine(c, s.dataset.o3, at, r); }
+/** v0.10.380 · L'objet seul, sans fond, pour une carte à partager ; null si la 3D n'est pas là. */
+export async function objShot(k: string, hex = '#2f6bff', px = 720): Promise<HTMLCanvasElement | null> {
+  if (O3.st === 'off') load();
+  for (let i = 0; i < 80 && O3.st === 'wait'; i++) await new Promise((r) => setTimeout(r, 100));
+  if (O3.st !== 'on' || !A) return null;
+  const c = document.createElement('canvas'); c.width = c.height = px; A.S.dark = true; A.S.color = hex; A.dessine(c, k, 0, 0); if (live?.isConnected) paint();
+  return c;
+}
 function placeLive(s: HTMLElement) {
   if (!live) {
     live = document.createElement('canvas'); let x: number | null = null; const c = live;

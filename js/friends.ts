@@ -8,6 +8,9 @@ import { LANGS, getLang, pl, tr } from './i18n.ts';
 import { AV_COLORS, amisFeedHTML, avatar, dropSessionPhoto, loadFeedPhotos, weeksOf } from './amis.ts';
 import { cleanEmail, CLOUD, cloudAddFriend, cloudAnswerFriend, cloudBlock, noteBlock, cloudBoot, cloudCache, cloudCheer, cloudDeleteAccount, cloudGoogle, cloudInvitePreview, cloudJoinChallenge, cloudMsg, cloudNonce, cloudNudge, cloudOn, cloudPostSession, cloudPushScores, cloudPushSummary, cloudPut, cloudQueue, cloudRefresh, cloudRemoveFriend, cloudReport, cloudRpc, cloudSendCode, cloudSignOut, cloudState, cloudUnpost, cloudUser, cloudVerify, foreignData, validEmail, lateOnline, cloudLate } from './cloud.ts';
 import { confirmClubJoin } from './clubs.ts';
+import { place3d } from './demo3d.ts';
+import { landing } from './guest.ts';
+import { placeObjets } from './objets.ts';
 import { $, S, UI, addDays, daysBetween, defaults, dk, esc, exName, fmtDate, forgetLocal, fromKey, round1, save, setS, weekStart, pct } from './core.ts';
 import { cyc } from './cycle.ts';
 import { defaultVis, friendActsHTML, friendExtrasHTML, friendLine, friendNums, momentsOn, refreshPost, duoCardHTML, ACTIONS_FEEDLIFE } from './feedlife.ts';
@@ -287,7 +290,9 @@ export const signInWays = () => ({ google: !!CLOUD.google, email: !!CLOUD.email 
 export const gateNeeded = () => cloudOn() && (!!CLOUD.google || !!CLOUD.email) && !cloudUser()
   && (CLOUD.required || UI.gateOpen || !cloudState().skip);
 /** Ce téléphone a déjà un compte (S.owner) : l'écran propose de le retrouver, pas d'en créer un. */
-const firstGate = () => ({ step: S.owner ? 'old' : 'new' });
+const firstGate = () => ({ step: S.owner ? 'old' : 'new', auto: true });
+/** v0.10.380 · Invité (ami, club, séance) : d'abord qui invite et à quoi, le compte ensuite (guest.ts › landing). */
+const landKey = () => { const k: any = inviteKey(); return k && k.kind !== 'd' && (UI.gate as any)?.auto && UI.gate.step === 'new' && !S.owner ? k : null; };
 export function openSignIn(step = 'email') {
   if (!cloudUser()) UI.gateOpen = true;
   UI.gate = UI.gate || firstGate();
@@ -343,12 +348,14 @@ export function gateSkipHTML() {
 export function renderGate() {
   let el = $('#gate');
   if (!el) { el = document.createElement('div'); el.id = 'gate'; el.className = 'onboard gate'; document.body.appendChild(el); }
-  const step = (UI.gate ||= firstGate()).step;
+  const step = (UI.gate ||= firstGate()).step, land = landKey();
   if ($('#sheet')?.hidden !== false) setModal(true, '#gate');
   el.innerHTML = `<div class="ob-card card gate-card gate-${step}" role="dialog" aria-modal="true" aria-labelledby="gate-title">
-    ${step === 'code' ? '' : invitePreviewHTML() || `<div class="gate-lumi" data-lumi>${lumi('happy', 96, 'bob')}</div>`}
-    <div class="ob-slide" key="${step}">${gateHTML()}</div></div>`;
+    ${land ? (invitePreviewHTML(), '') : step === 'code' ? '' : invitePreviewHTML() || `<div class="gate-lumi" data-lumi>${lumi('happy', 96, 'bob')}</div>`}
+    <div class="ob-slide${land ? ' gl' : ''}" key="${land ? 'land' : step}">${land ? landing(land) : gateHTML()}</div></div>`;
   if (typeof mountLumi === 'function') mountLumi(el);
+  setTimeout(() => { place3d(); placeObjets(); }, 0);
+  if (land) return;
   if (step === 'code') setTimeout(() => $('#si-code')?.focus(), 250);
   else mountGoogle();
 }
@@ -357,11 +364,11 @@ export function renderGate() {
    Ami (#f=) et club (#c=) : aperçu lu sur le serveur sans compte (prénom, club, défi en cours, rien d'autre).
    Défi par lien (#d=) : tout est dans le lien. */
 export function inviteKey() {
-  const o = cloudState();
+  const o = cloudState(), T0 = UI.pendingLink ? readLink(UI.pendingLink) : null, T1 = T0?.kind === 't' ? parseTemplate(T0.data) : null;
+  if (T1) return { kind: 't', P: T1, code: T1.by || '', by: '' };   // v0.10.99 · séance ou programme reçus ; v0.10.380 : avant une invitation plus ancienne
   if (o.clubInvite) return { kind: 'c', code: o.clubInvite, by: o.clubInviter || '' };
   if (o.invite) return { kind: 'f', code: o.invite, by: '' };
   const L = UI.pendingLink ? readLink(UI.pendingLink) : null;
-  if (L?.kind === 't') { const T = parseTemplate(L.data); return T ? { kind: 't', P: T } : null; }   // v0.10.99 · séance ou programme reçus
   const P = L?.kind === 'd' ? parseChallenge(L.data) : null;
   return P ? { kind: 'd', P } : null;
 }
@@ -384,19 +391,19 @@ export function invitePreviewHTML() {
     return box(peer ? avatar(`p-${peer.pid}`, peer.n) : `<span class="inv-ic">${ic('flag')}</span>`, peer ? tr('{x} te lance un défi', { x: esc(peer.n) }) : tr('Un défi pour toi'), esc(chName(c)),
       `${chPeriodTxt(c.s, c.e)}${peer?.v ? ` · ${tr('{x} en est à {v}', { x: esc(peer.n), v: chVal(c, peer.v) })}` : ''}`);
   }
-  if (k.kind === 't') {
+  if (k.kind === 't' && !k.code) {
     const P = k.P, tpls = P.program ? P.tpls : [P];
     return box(`<span class="inv-ic">${ic('dumbbell')}</span>`, tr(P.program ? 'Un programme pour toi' : 'Une séance pour toi'), esc(tpls.map((t) => t.name).join(' · ')), tr('Il t\'attend juste après la présentation.'));
   }
   const key = `${k.kind}:${k.code}:${k.by}`;
   if (UI.invPrev?.key !== key) {
     UI.invPrev = { key, r: null, by: null, done: false };
-    Promise.all([cloudInvitePreview(k.kind, k.code).catch(() => null), k.by ? cloudInvitePreview('f', k.by).catch(() => null) : null])
+    Promise.all([cloudInvitePreview(k.kind === 't' ? 'f' : k.kind, k.code).catch(() => null), k.by ? cloudInvitePreview('f', k.by).catch(() => null) : null])
       .then(([r, by]) => { if (UI.invPrev?.key !== key) return; UI.invPrev = { key, r, by, done: true }; if ($('#gate') && !$('#si-email')?.value && !$('#si-name')?.value) renderGate(); });
   }
   const P = UI.invPrev;
   if (!P.done) return `<div class="inv-prev wait"><div class="inv-avs"><span class="am-av"></span></div><small>${tr('Invitation…')}</small></div>`;
-  if (k.kind === 'f') {
+  if (k.kind === 'f' || k.kind === 't') {
     if (!P.r?.name) return '';
     return box(avatar(`f-${k.code}`, P.r.name), tr('{x} t\'invite sur Stedy', { x: esc(P.r.name) }), tr('Entraînez-vous ensemble'), tr('Vous verrez vos séances, vous vous encouragerez, et vos semaines à deux commenceront.'));
   }
@@ -468,6 +475,7 @@ export async function sendInvite() {
   catch (e) { if (!e?.status || e.status >= 500) { const n = cloudState(); n.invite = code; cloudPut(n); } return false; }   // code périmé : tant pis
 }
 export async function signInDone() {
+  const o0 = cloudState(); if (o0.guest) { delete o0.guest; cloudPut(o0); }   // v0.10.380 : un compte est là, l'invitation d'un jour s'efface
   closeSheet();
   toast(tr('Connexion réussie'));
   let r = null;
@@ -701,7 +709,7 @@ export const ACTIONS_FRIENDS = {
   'fr-invite': () => {
     const code = cloudState().profile?.code;
     if (!code) { toast(tr('Code ami pas encore prêt')); return; }
-    openShareLink({ title: tr('Inviter un ami'), url: inviteLink(code), text: tr('{x} t\'invite à s\'entraîner ensemble sur Stedy', { x: myShown() }),
+    openShareLink({ title: tr('Inviter un ami'), pair: true, url: inviteLink(code), text: tr('{x} t\'invite à s\'entraîner ensemble sur Stedy', { x: myShown() }),
       note: tr('Ton ami ouvre le lien, crée son compte, et tu reçois sa demande. Tu peux aussi lui donner ton code : {c}.', { c: `<b class="mono">${esc(code)}</b>` }) });
   },
   'fr-mycode': () => {

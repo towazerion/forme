@@ -11,7 +11,7 @@ import { agoTxt, busy, isFriendCode, nameOf, onlineSync, openSignIn, andList, wa
 import { go, goTo } from './main.ts';
 import { countedActDays } from './rank.ts';
 import { render } from './render.ts';
-import { appUrl, chGoal, chName, chTitleTr, chVal, challengeValue, feedNums, mayTrain, monthSpan, myName, openShareLink, pickChallenge, social, myShown } from './social.ts';
+import { appUrl, chGoal, chName, chTitleTr, chVal, challengeValue, feedNums, mayTrain, monthSpan, myName, openShareLink, pairRow, pickChallenge, social, myShown } from './social.ts';
 import { buzz, closeSheet, ic, openChoices, showSheet, toast } from './ui.ts';
 /* Stedy · clubs.ts : les clubs privés, sur invitation (onglet Amis › Clubs).
    · Un club = ta bande (la salle, les collègues, la famille) : 30 membres au plus, 5 clubs par personne.
@@ -58,11 +58,12 @@ export function clubWeek(members, today = dk()) {
   const okAt = (i) => open(i) && at(i).length > 0 && doneAt(i) >= goalAt(i);
   let n = 0;
   for (let i = 1; i < FRIEND_WEEKS && okAt(i); i++) n++;
+  const last = { done: doneAt(1), goal: goalAt(1), ok: okAt(1), n };   // v0.10.380 : la semaine finie, pour son bilan
   const done = doneAt(0), now = done >= goal;
   if (now) n++;
   const left = 7 - daysBetween(weekStart(today), today);   // jours restants, aujourd'hui compris
   const weeks = [...Array(6)].map((_, i) => okAt(6 - i));   // 6 semaines finies, de la plus ancienne à la dernière
-  return { done, goal, n, now, left, need: Math.max(0, goal - done), danger: n > 0 && !now && left <= 3, weeks };
+  return { done, goal, n, now, left, need: Math.max(0, goal - done), danger: n > 0 && !now && left <= 3, weeks, last };
 }
 /** Invitations reçues dans l'app (une par club, la plus récente), 14 jours au plus. */
 export function clubInvites(c = cloudCache(), me = cloudUser()?.id) {
@@ -118,9 +119,9 @@ export function clubChallengeGoals(wk, members, today = dk()) {
 }
 
 /* ---------- Écrans ---------- */
-const membersTxt = (n) => tr(pl(n) ? '{n} membres' : '{n} membre', { n });
+export const membersTxt = (n) => tr(pl(n) ? '{n} membres' : '{n} membre', { n });
 const CLUB_OBJ = ['halteres', 'kettle', 'ballon', 'disques', 'barre', 'velo'];
-const clubObj = (g) => CLUB_OBJ[Math.max(0, AV_COLORS.indexOf(clubColor(g)))] || 'halteres';
+export const clubObj = (g) => CLUB_OBJ[Math.max(0, AV_COLORS.indexOf(clubColor(g)))] || 'halteres';
 /** v0.10.379 · La couverture : un club est un lieu, pas une barre à remplir. Pleine page quand on y entre, carte arrondie sous les onglets. */
 const cover = (c, obj: string, title: string, sub: string, foot = '', back = false) => `<div class="cv${back ? ' full' : ''}" style="${colorVars(c)}">${obj3(obj)}${back ? `<button class="cv-bk" data-action="club-back">${ic('chevL')}${tr('Clubs')}</button>` : ''}
     <h2>${title}</h2><small>${sub}</small>${foot ? `<div class="cv-f">${foot}</div>` : ''}</div>`;
@@ -268,7 +269,7 @@ export function openClubInvite(g) {
       <p class="small muted soc-note" style="margin:8px 2px 0">${tr('Ils reçoivent l\'invitation dans Stedy et rejoignent d\'un geste.')}</p>`
       : `<p class="small muted center" style="margin:4px 0 12px">${tr('Pas encore d\'amis dans Stedy : envoie-leur un lien.')}</p>`}
     <div class="section-label">${tr('Quelqu\'un d\'autre')}</div>
-    <button class="tinted block with-ic" data-action="club-link" data-id="${g.id}">${ic('share')}${tr('Envoyer un lien d\'invitation')}</button>`;
+    <button class="tinted block with-ic" data-action="club-link" data-id="${g.id}">${ic('share')}${tr('Envoyer un lien d\'invitation')}</button>${pairRow(true)}`;
   showSheet();
 }
 function openMembers(g) {

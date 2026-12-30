@@ -237,7 +237,7 @@ export const ACTIONS_MOVES: Record<string, (el: any) => any> = {
     const c = cloudCache(), me = cloudUser()?.id; if (!c || !me) return;
     const ids = String(el.dataset.ids || '').split(',').map(Number).filter((id) => id && !c.cheers.some((x) => x.event_id === id && x.from_user === me));
     const o = cloudState(), at = new Date().toISOString();
-    for (const id of ids) o.cache.cheers.unshift({ event_id: id, from_user: me, to_user: c.feed.find((e) => e.id === id)?.user_id, kind: 'bravo', created_at: at });
+    for (const id of ids) o.cache.cheers.unshift({ event_id: id, from_user: me, to_user: [...c.feed, ...(c.gfeed || [])].find((e) => e.id === id)?.user_id, kind: 'bravo', created_at: at });
     cloudPut(o); buzz([20, 30, 20]); render();
     let bad = 0;
     for (const id of ids) { try { if ((await cloudCheer(id, 'bravo')) == null) await cloudCheer(id, 'bravo'); } catch (e) { bad++; const q = cloudState(); q.cache.cheers = q.cache.cheers.filter((x) => !(x.event_id === id && x.from_user === me)); cloudPut(q); } }

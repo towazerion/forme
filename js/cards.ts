@@ -1,11 +1,15 @@
 import { LOC, getLang, pl, tr } from './i18n.ts';
 import { loadImg } from './cardsLazy.ts';
-import { cloudState, cloudUser } from './cloud.ts';
-import { clubLink } from './clubs.ts';
+import { cloudCache, cloudState, cloudUser } from './cloud.ts';
+import { clubColor, clubLink, clubObj } from './clubs.ts';
 import { $, distV, dk, DU, esc, fmtDate, fromKey, groupOf, kg, S, save, hm, topW, catalogOf } from './core.ts';
+import { shot3d, musHex, has3d } from './demo3d.ts';
 import { inviteLink } from './friends.ts';
 import { AURA_SCREEN, FX, auraOf, fxOn, objOf } from './fx.ts';
 import { LV_NAMES, levelForFriends } from './level.ts';
+import { DOUBT, madePub } from './made.ts';
+import { objShot, objetOf } from './objets.ts';
+import { hideOf, sessionLink } from './guest.ts';
 import { drawQR } from './qr.ts';
 import { RANK_TIERS, emblemSrc } from './rank.ts';
 import { streak, loadTxt } from './session.ts';
@@ -239,6 +243,35 @@ async function drawSticker(c, g, W, H, m) {
   return c;
 }
 
+/* ---------- v0.10.380 · la séance et la semaine d'un club : une scène, le mannequin ou l'objet en grand ---------- */
+const mix = (a, b, t) => { const v = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)), x = v(a), y = v(b); return `rgb(${x.map((n, i) => Math.round(n * t + y[i] * (1 - t))).join(',')})`; };
+async function drawScene(c, g, W, H, m) {
+  const sq = H < 1300, P = 72, IW = W - 2 * P, bg = g.createRadialGradient(W * (sq ? 0.68 : 0.5), H * 0.34, 0, W * (sq ? 0.68 : 0.5), H * 0.34, H * (sq ? 0.75 : 0.62));
+  bg.addColorStop(0, mix(m.hue, '#1a1c28', 0.66)); bg.addColorStop(1, '#0f1018'); g.fillStyle = bg; g.fillRect(0, 0, W, H);
+  const s = sq ? 610 : m.obj ? 860 : 1120; g.drawImage(m.scene || m.art, sq ? W - s - 30 : (W - s) / 2, sq ? 112 : m.obj ? 300 : 170, s, s);
+  const veil = g.createLinearGradient(0, H * 0.45, 0, H); veil.addColorStop(0, 'rgba(15,16,24,0)'); veil.addColorStop(sq ? 0.45 : 0.5, 'rgba(15,16,24,.78)'); veil.addColorStop(1, 'rgba(15,16,24,.94)'); g.fillStyle = veil; g.fillRect(0, H * 0.45, W, H * 0.55);
+  await brand(g, P, P, sq ? 64 : 76);
+  if (m.date) { g.fillStyle = 'rgba(255,255,255,.82)'; g.font = F(650, 38); g.fillText(m.date, W - P - g.measureText(m.date).width, P + (sq ? 46 : 52)); }
+  let y = H - P;
+  if (m.link) { const h = sq ? 180 : 220; inviteFoot(c, g, P - 12, y - h, IW + 24, h, m.link); y -= h + 44; }
+  else if (m.club) {
+    const e = 96, x = P, gr = g.createRadialGradient(x + e * 0.6, y - e * 0.75, 0, x + e * 0.6, y - e * 0.75, e); gr.addColorStop(0, m.club.c[0]); gr.addColorStop(1, m.club.c[1]);
+    g.fillStyle = gr; roundRect(g, x, y - e, e, e, 28); g.fill(); if (m.club.img) g.drawImage(m.club.img, x + 6, y - e + 6, e - 12, e - 12);
+    g.fillStyle = '#fff'; g.font = F(700, 42); g.fillText(fitText(g, m.club.n, IW - e - 28), x + e + 28, y - e / 2 + 15);
+    y -= e + 36; g.fillStyle = 'rgba(255,255,255,.2)'; g.fillRect(P, y, IW, 2); y -= 48;
+  }
+  // les chiffres : une colonne chacun, le libellé raccourci plutôt que de toucher le voisin
+  const S3 = m.stats.slice(0, 3), cw = IW / S3.length;
+  S3.forEach(([v, u, l], i) => {
+    const x = P + i * cw; g.fillStyle = 'rgba(255,255,255,.78)'; g.font = F(600, 34); g.fillText(fitText(g, l, cw - 18), x, y);
+    g.fillStyle = '#fff'; g.font = F(800, 76); g.fillText(v, x, y - 48); if (u) { const vw = g.measureText(v).width; g.font = F(750, 44); g.fillText(fitText(g, u, cw - vw - 26), x + vw + 10, y - 48); }
+  });
+  y -= sq ? 158 : 176;
+  let fs = sq ? 84 : 104; g.font = F(850, fs); let L = wrap(g, m.title, IW, 9); if (L.length > 2) { fs = sq ? 64 : 80; g.font = F(850, fs); L = wrap(g, m.title, IW, 2); }
+  for (let i = L.length - 1; i >= 0; i--) { g.fillStyle = '#fff'; g.fillText(L[i], P, y); y -= fs + 6; }
+  if (m.gold) { const h = 78; g.font = F(750, 38); const t = fitText(g, m.gold, IW - 60), w = g.measureText(t).width + 60; y -= sq ? 0 : 6; g.fillStyle = 'rgba(0,0,0,.5)'; roundRect(g, P, y - h + 22, w, h, h / 2); g.fill(); g.fillStyle = '#ffd36b'; g.fillText(t, P + 30, y + 10); }
+  return c;
+}
 /* ---------- mise en page commune : un « contenu » décrit la carte, le format décide de la disposition ---------- */
 /* contenu : { cols, art (canvas ou image), eyebrow, title, date, stats, gold, chips, panel(c,g,x,y,w) → hauteur, link } */
 export async function drawCard(fmt, m, photo = null, o: any = {}) {
@@ -249,6 +282,7 @@ export async function drawCard(fmt, m, photo = null, o: any = {}) {
   const P = 64, IW = W - 2 * P;
   if (fmt === 'photo') return drawPhoto(c, g, W, H, m, photo, o.style);
   if (fmt === 'sticker') return drawSticker(c, g, W, H, m);
+  if (m.hue && (m.scene || m.art)) return drawScene(c, g, W, H, m);
   paintBg(g, W, H, m.cols);
   if (fmt === 'square') {
     drawArt(g, m.art, W - 700, -60, 780);
@@ -294,7 +328,9 @@ export function myInvite() {
 }
 // v0.9.85 · sur une photo, pas de QR par défaut : la photo d'abord
 const photoFmt = (f = CARD.fmt) => f === 'photo' || f === 'sticker';
-const linkOn = () => (photoFmt() ? S.settings.sharePhotoLink === true : S.settings.shareLink !== false);
+// v0.10.380 : la séance et la semaine du club aussi, l'image d'abord
+const calmFmt = () => photoFmt() || ['session', 'club'].includes(CARD.kind);
+const linkOn = () => (calmFmt() ? S.settings.sharePhotoLink === true : S.settings.shareLink !== false);
 const kgOn = () => S.settings.shareKg === true;
 
 /* ---------- contenus ---------- */
@@ -303,8 +339,23 @@ async function rankChip() {
   const lv = levelForFriends();
   return lv == null ? null : { img: await loadImg(emblemSrc(lv)), txt: tr(LV_NAMES[lv]) };
 }
+const myClub = () => (cloudUser() ? (cloudCache()?.guilds || [])[0] : null);
+/** v0.10.380 · Le club au pied de l'image : seulement son nom et son objet, jamais un autre membre. */
+async function clubFoot() {
+  const g = S.settings.shareClub === true ? myClub() : null; if (!g) return null;   // un nom de club peut en dire long (« Futures mamans ») : seulement si on l'a voulu
+  const c = clubColor(g); return { n: g.name, c, img: can3d() ? await objShot(clubObj(g), c[0], 200).catch(() => null) : null };
+}
+const can3d = () => typeof WebGLRenderingContext !== 'undefined';
+/** v0.10.380 · La semaine d'un club (clubrecap.ts). */
+export async function clubContent(R) {
+  return { hue: R.color[1], obj: true, scene: can3d() ? await objShot(R.obj, R.color[0], 860).catch(() => null) : null, eyebrow: R.name, title: R.title, date: '', gold: '', club: { n: R.name, c: R.color, img: can3d() ? await objShot(R.obj, R.color[0], 200).catch(() => null) : null },
+    stats: [[`${R.done}`, R.ok ? `/ ${R.goal}` : '', tr(pl(R.done) ? 'séances' : 'séance')], ...(R.ok && R.n > 1 ? [[`${R.n}`, '', tr('semaines de suite')]] : []), [`${R.members}`, '', tr(pl(R.members) ? 'membres' : 'membre')]] };
+}
 export async function sessionContent(s) {
-  const groups = [...new Set<any>((s.results || []).filter((r) => r.outcome !== 'skip').map((r) => groupOf(r.name)).filter(Boolean))];   // v0.10.234 : sans les exercices passés
+  // v0.10.380 : ce qui a été choisi pour la santé ne se montre pas non plus sur l'image (comme dans le fil)
+  const hid = hideOf(s), seen = (s.results || []).filter((r) => !hid.includes(r.name)), vu = { ...s, results: seen };   // tout se compte sur ce qui se montre, comme dans le fil
+  const mute = hid.includes(DOUBT) || (hid.length > 0 && !seen.some((r) => r.outcome !== 'skip'));
+  const groups = [...new Set<any>((mute ? [] : seen).filter((r) => r.outcome !== 'skip').map((r) => groupOf(r.name)).filter(Boolean))];   // v0.10.234 : sans les exercices passés
   const date = fmtDate(s.date, { weekday: 'short', day: 'numeric', month: 'short' });
   // v0.10.189 : carte d'une ancienne séance : la série comptée à sa date, et le niveau seulement pour la séance la plus récente
   const st = streak(s.date || dk()), chipsL = [];
@@ -313,14 +364,17 @@ export async function sessionContent(s) {
   const min = Math.max(1, Math.round((s.duration || 0) / 60));
   if (s.cardio) {
     const cols = AURA_SCREEN.cardio[1], x = s.cardio;
-    return { cols, art: await glassShot(cols, 'disque'), eyebrow: 'Cardio', title: tr(s.name), date, chips: chipsL,
+    const scene = can3d() ? await objShot(objetOf({ cardio: { track: x.track } }), '#2f8bff', 860).catch(() => null) : null;
+    return { cols, art: scene ? null : await glassShot(cols, 'disque'), hue: '#2f7fe0', obj: true, scene, club: await clubFoot(), eyebrow: 'Cardio', title: tr(s.name), date, chips: chipsL,
       stats: [[`${min}`, 'min', tr('d\'effort')], [`${x.kcal || 0}`, 'kcal', tr('brûlées')], x.km ? [kg(distV(x.km)), DU(), tr('distance')] : [`${(x.stage || 0) + 1}`, '', tr('palier')]] };
   }
   const cols = auraOf(groups, true);
-  const recs = s.results.filter((r) => r.record), done = s.results.filter((r) => r.outcome !== 'skip');
-  const stats = [[`${min}`, 'min', tr('durée')], [`${sessionSets(s)}`, '', tr(pl(sessionSets(s)) ? 'séries' : 'série')], kgOn() && sessionVolume(s) ? [...tonsParts(sessionVolume(s)), tr('soulevés')] : [`${done.length}`, '', tr(pl(done.length) ? 'exercices' : 'exercice')]];
+  const recs = mute ? [] : seen.filter((r) => r.record), show = mute ? null : recs.length && has3d(recs[0].name) ? recs[0] : seen.find((r) => r.outcome !== 'skip' && has3d(r.name)), done = seen.filter((r) => r.outcome !== 'skip');
+  const n = sessionSets(vu), stats: any[] = [[`${min}`, 'min', tr('durée')], ...(mute ? [] : [[`${n}`, '', tr(pl(n) ? 'séries' : 'série')], kgOn() && sessionVolume(vu) ? [...tonsParts(sessionVolume(vu)), tr('soulevés')] : [`${done.length}`, '', tr(pl(done.length) ? 'exercices' : 'exercice')]])];
   const gold = recs.length ? `🏆  ${recs.length > 1 ? `${tr('{n} records', { n: recs.length })} · ` : `${tr('Record')} · `}${tr(recs[0].name)}${kgOn() && recs[0].w ? ` · ${loadTxt(topW(recs[0]), !!catalogOf(recs[0].name)?.bw)}` : ''}` : '';
-  return { cols, art: await glassShot(cols, objOf(groups)), eyebrow: groups.slice(0, 3).map((x) => tr(x)).join(' · ') || tr('Séance'), title: tr(s.name), date, stats, gold, chips: chipsL };
+  if (st.n >= 2 && !kgOn()) stats[mute ? 1 : 2] = [`${st.n}`, '', tr('semaines de suite')];
+  const scene = show && can3d() ? await shot3d(show.name, 1120).catch(() => null) : null;
+  return { cols, art: scene ? null : await glassShot(cols, objOf(groups)), hue: show ? musHex(show.name, true) : cols[0], scene, club: await clubFoot(), eyebrow: groups.slice(0, 3).map((x) => tr(x)).join(' · ') || tr('Séance'), title: tr(madePub(s, hid)), date, stats, gold, chips: chipsL };
 }
 export async function challengeContent(ch) {
   const cols = AURA_SCREEN.rank[1], st = challengeState(ch), days = Math.max(0, Math.round((+new Date(`${ch.e}T12:00`) - +new Date(`${dk()}T12:00`)) / 864e5));
@@ -410,10 +464,10 @@ export async function yearContent(y) {
 }
 
 /* ---------- la feuille de partage : formats, options, aperçu ---------- */
-export const CARD = { kind: '', ref: null as any, fmt: 'story', photo: null as any, n: 0, title: '', style: 'chiffres', ratio: 'story' };
-const contentOf = () => (CARD.kind === 'session' ? sessionContent(CARD.ref) : CARD.kind === 'challenge' ? challengeContent(CARD.ref) : CARD.kind === 'month' ? monthContent(CARD.ref) : CARD.kind === 'year' ? yearContent(CARD.ref) : momentContent(CARD.ref));
-function linkFor() {
-  if (!linkOn()) return null;
+export const CARD = { kind: '', ref: null as any, fmt: 'story', photo: null as any, n: 0, title: '', style: 'chiffres', ratio: 'story', more: false };
+const contentOf = () => (CARD.kind === 'club' ? clubContent(CARD.ref) : CARD.kind === 'session' ? sessionContent(CARD.ref) : CARD.kind === 'challenge' ? challengeContent(CARD.ref) : CARD.kind === 'month' ? monthContent(CARD.ref) : CARD.kind === 'year' ? yearContent(CARD.ref) : momentContent(CARD.ref));
+const linkFor = () => (linkOn() ? linkAny() : null);
+function linkAny() {
   if (CARD.kind === 'challenge' && CARD.ref.clubCode) return { url: clubLink(CARD.ref.clubCode), title: tr('Rejoins le club'), sub: tr('{x} t\'invite dans « {c} »', { x: myShown(), c: CARD.ref.clubName }), small: `${shortUrl(appUrl())} · ${tr('code {c}', { c: CARD.ref.clubCode })}` };
   if (CARD.kind === 'challenge' && !CARD.ref.guild) {
     const u = challengeLink(CARD.ref);
@@ -423,8 +477,8 @@ function linkFor() {
 }
 /** o.photo : une image déjà choisie (écran de fin de séance) → la carte s'ouvre sur ta photo. */
 export function openCard(kind, ref, title, o: any = {}) {
-  const fmt = o.photo ? 'photo' : CARD.kind === kind && (CARD.fmt !== 'sticker' || kind === 'session') ? CARD.fmt : kind === 'session' ? 'photo' : 'story';
-  Object.assign(CARD, { kind, ref, title, fmt, photo: o.photo || null, style: S.settings.photoStyle || 'chiffres', ratio: S.settings.photoRatio || 'story' });
+  const fmt = o.photo ? 'photo' : CARD.kind === kind && (CARD.fmt !== 'sticker' || kind === 'session') ? CARD.fmt : 'story';
+  Object.assign(CARD, { kind, ref, title, fmt, more: false, photo: o.photo || null, style: S.settings.photoStyle || 'chiffres', ratio: S.settings.photoRatio || 'story' });
   $('#sheet-title').textContent = title;
   cardSheet();
   showSheet();
@@ -434,24 +488,36 @@ function cardSheet() {
   const seg = (lab, act, cur, opts, cls = '') => `<div class="seg mini portion-mode ${cls}" role="group" aria-label="${lab}">${Object.entries<any>(opts).map(([k, l]) => `<button class="${cur === k ? 'on' : ''}" data-action="${act}" data-f="${k}" aria-pressed="${cur === k}">${tr(typeof l === 'string' ? l : l.label)}</button>`).join('')}</div>`;
   const fmts = Object.fromEntries(Object.entries(CARD_FMTS).filter(([k]) => k !== 'sticker' || CARD.kind === 'session'));
   const inv = myInvite(), chal = CARD.kind === 'challenge' && !CARD.ref.guild;
-  $('#sheet-body').innerHTML = `${seg(tr('Format'), 'card-fmt', CARD.fmt, fmts, 'share-fmt')}
-    ${CARD.fmt === 'photo' ? `<div class="share-sub">${seg(tr('Style'), 'card-style', CARD.style, PHOTO_STYLES)}${seg(getLang() === 'en' ? 'Size' : 'Taille', 'card-ratio', CARD.ratio, PHOTO_RATIOS)}</div>` : ''}
-    <div class="share-stage fmt-${CARD.fmt}${CARD.fmt === 'photo' ? ` r-${CARD.ratio}` : ''}"><div class="share-wait">${tr('Préparation de l\'image…')}</div></div>
-    ${CARD.fmt === 'photo' ? `<label class="tinted block with-ic share-pick">${ic('camera')}${tr(CARD.photo ? 'Changer de photo' : 'Choisir une photo')}<input type="file" accept="image/*" data-card="photo" hidden></label>` : ''}
+  // v0.10.380 : l'image, quatre gestes, un bouton ; les réglages sont pliés
+  $('#sheet-body').innerHTML = `<div class="share-stage fmt-${CARD.fmt}${CARD.fmt === 'photo' ? ` r-${CARD.ratio}` : ''}"><div class="share-wait">${tr('Préparation de l\'image…')}</div></div>
     ${CARD.fmt === 'sticker' ? `<p class="small muted center share-tip">${tr('Fond transparent : copie-le, puis colle-le sur ta photo ou ta story Instagram.')}</p>` : ''}
     <div class="share-acts"></div>
-    <div class="share-opts">
+    <details class="share-more"${CARD.more ? ' open' : ''}><summary>${tr('Régler l\'image')}${ic('chevR', 'chev')}</summary>
+      ${seg(tr('Format'), 'card-fmt', CARD.fmt, fmts, 'share-fmt')}
+      ${CARD.fmt === 'photo' ? `<div class="share-sub">${seg(tr('Style'), 'card-style', CARD.style, PHOTO_STYLES)}${seg(getLang() === 'en' ? 'Size' : 'Taille', 'card-ratio', CARD.ratio, PHOTO_RATIOS)}</div>` : ''}
       ${CARD.kind === 'session' && !CARD.ref.cardio ? sw('kg', kgOn(), tr('Montrer les charges'), tr('Tonnage et kilos sur l\'image')) : ''}
-      ${sw('link', linkOn(), tr(chal ? 'Lien du défi' : 'Lien d\'invitation'), tr(photoFmt() ? 'Une ligne discrète en bas de l\'image' : chal ? 'Un QR code pour rejoindre le défi en un geste' : inv.url.includes('#f=') ? 'Qui le scanne rejoint tes amis après son inscription' : 'Un QR code vers Stedy'))}
-      <p class="small muted" style="margin:10px 2px 0">${tr('La photo reste sur ton téléphone. Jamais ton poids, tes repas ni ton cycle.')}</p>
-    </div>`;
+      ${CARD.kind === 'session' && myClub() ? sw('club', S.settings.shareClub === true, tr('Mon club sur l\'image'), esc(myClub().name)) : ''}
+      ${twoLinks() ? sw('msg', msgOn(), tr('Lien dans le message'), tr('Il part à côté de l\'image, pas dessus')) : ''}
+      ${sw('link', linkOn(), tr(twoLinks() ? 'Invitation sur l\'image' : chal ? 'Lien du défi' : 'Lien d\'invitation'), tr(photoFmt() ? 'Une ligne discrète en bas de l\'image' : chal ? 'Un QR code pour rejoindre le défi en un geste' : inv.url.includes('#f=') ? 'Qui le scanne rejoint tes amis après son inscription' : 'Un QR code vers Stedy'))}
+    </details>
+    <p class="small muted center share-note">${CARD.kind === 'club' ? tr('Seulement le club et ses totaux : aucun autre membre n\'est montré.') : `${CARD.kind === 'session' && msgOn() && sessionLink(CARD.ref) ? `${tr('Le lien ouvre ta séance : tes proches peuvent la faire aussi.')} ` : ''}${tr(CARD.fmt === 'photo' ? 'La photo reste sur ton téléphone. Jamais ton poids, tes repas ni ton cycle.' : CARD.kind === 'session' && !kgOn() ? 'Tes charges ne sont pas montrées.' : 'Jamais ton poids, tes repas ni ton cycle.')}`}</p>`;
+  $('.share-more')?.addEventListener?.('toggle', (e) => { CARD.more = (e.currentTarget as HTMLDetailsElement).open; });
   makeCard();
 }
+/** Le lien qui part dans le message, à côté de l'image : la séance à essayer, sinon l'invitation. Un seul réglage pour l'envoi, l'interrupteur et la note. */
+const msgOn = () => (typeof S.settings.shareMsg === 'boolean' ? S.settings.shareMsg : S.settings.sharePhotoLink !== false);
+const twoLinks = () => ['session', 'club'].includes(CARD.kind);
+const sendUrl = (link) => { const u = twoLinks() ? (msgOn() ? ((CARD.kind === 'session' && sessionLink(CARD.ref)) || linkAny()).url : '') : link?.url; return u ? ` ${u}` : ''; };
+/** Ma photo, l'autre format, le lien seul, enregistrer. */
+const rounds = (last: string) => `<div class="sh-rs"><label class="sh-r"><i>${ic('camera')}</i>${tr('Ma photo')}<input type="file" accept="image/*" data-card="photo" hidden></label>
+    <button class="sh-r" data-action="card-fmt" data-f="${CARD.fmt === 'story' ? 'square' : 'story'}"><i>${ic('image')}</i>${tr(CARD.fmt === 'story' ? 'Carré' : 'Story')}</button>
+    <button class="sh-r" data-action="card-link"><i>${ic('copy')}</i>${tr('Le lien')}</button>${last}</div>`;
 async function makeCard() {
   const n = ++CARD.n, stage = $('.share-stage');
   if (!stage) return;
-  if (CARD.fmt === 'photo' && !CARD.photo) { stage.innerHTML = `<div class="share-ph"><span>${ic('camera')}</span>${tr('Choisis une photo de ta séance : tes chiffres viennent dessus.')}</div>`; $('.share-acts').innerHTML = ''; return; }
+  if (CARD.fmt === 'photo' && !CARD.photo) { stage.innerHTML = `<div class="share-ph"><span>${ic('camera')}</span>${tr('Choisis une photo de ta séance : tes chiffres viennent dessus.')}</div>`; $('.share-acts').innerHTML = rounds(''); return; }
   stage.classList.add('busy');
+  const acts = $('.share-acts'); acts.inert = true; SHARE.blob = null;   // l'image d'avant (avec les charges, par exemple) ne peut plus partir pendant qu'on refait
   let blob = null;
   try {
     const m: any = await contentOf(); m.link = linkFor();
@@ -459,35 +525,41 @@ async function makeCard() {
     blob = await new Promise<any>((res) => c.toBlob((b) => res(b), 'image/png'));
   } catch (e) { console.info('carte', e); blob = null; }
   if (n !== CARD.n || !$('.share-stage')) return;   // un autre format a été choisi entre-temps
-  stage.classList.remove('busy');
-  if (!blob) { stage.innerHTML = `<p class="empty">${tr('Image impossible à créer sur cet appareil.')}</p>`; return; }
+  stage.classList.remove('busy'); acts.inert = false;
+  if (!blob) { acts.innerHTML = ''; stage.innerHTML = `<p class="empty">${tr('Image impossible à créer sur cet appareil.')}</p>`; return; }
   const file = `stedy-${CARD.kind}-${slug(CARD.title || 'carte')}-${CARD.fmt === 'photo' ? `${CARD.style}-${CARD.ratio}` : CARD.fmt}.png`;
   if (SHARE.url) URL.revokeObjectURL(SHARE.url);
   const link = linkFor();
-  Object.assign(SHARE, { blob, url: URL.createObjectURL(blob), name: file, text: `${CARD.kind === 'challenge' ? tr('{x} te lance un défi sur Stedy', { x: myShown() }) : tr('Avec Stedy 💪')}${link ? ` ${link.url}` : ''}` });
+  Object.assign(SHARE, { blob, url: URL.createObjectURL(blob), name: file, text: `${CARD.kind === 'challenge' ? tr('{x} te lance un défi sur Stedy', { x: myShown() }) : tr('Avec Stedy 💪')}${sendUrl(link)}` });
   stage.innerHTML = `<img class="share-preview" src="${SHARE.url}" alt="${esc(tr(CARD.title))}">`;
   const canShare = !!navigator.canShare?.({ files: [new File([blob], file, { type: 'image/png' })] });
   const canCopy = CARD.fmt === 'sticker' && typeof ClipboardItem !== 'undefined' && !!navigator.clipboard?.write;
-  $('.share-acts').innerHTML = `${canCopy ? `<button class="primary block with-ic" data-action="card-copy">${ic('copy')}${tr('Copier le sticker')}</button>` : ''}
+  $('.share-acts').innerHTML = `${rounds(canShare || canCopy ? `<a class="sh-r" href="${SHARE.url}" download="${file}"><i>${ic('download')}</i>${tr('Enregistrer')}</a>` : '')}
+    ${canCopy ? `<button class="primary block with-ic" data-action="card-copy">${ic('copy')}${tr('Copier le sticker')}</button>` : ''}
     ${canShare ? `<button class="${canCopy ? 'tinted' : 'primary'} block with-ic" data-action="share-send">${ic('share')}${tr('Partager')}</button>` : ''}
-    <a class="${canShare || canCopy ? 'plain' : 'primary'} block share-dl" href="${SHARE.url}" download="${file}">${tr('Enregistrer l\'image')}</a>
-    ${link && CARD.kind === 'challenge' ? `<button class="plain block" data-action="card-link">${tr('Envoyer seulement le lien')}</button>` : ''}`;
+    ${canShare || canCopy ? '' : `<a class="primary block share-dl" href="${SHARE.url}" download="${file}">${tr('Enregistrer l\'image')}</a>`}`;
 }
 export function cardChange(t) {
   const k = t.dataset.card;
   if (k === 'kg') { S.settings.shareKg = t.checked; save(); }
-  if (k === 'link') { if (photoFmt()) S.settings.sharePhotoLink = t.checked; else S.settings.shareLink = t.checked; save(); }
+  if (k === 'link') { if (calmFmt()) S.settings.sharePhotoLink = t.checked; else S.settings.shareLink = t.checked; save(); }
+  if (k === 'msg') { S.settings.shareMsg = t.checked; save(); }
+  if (k === 'club') { S.settings.shareClub = t.checked; save(); }
   if (k === 'photo') {
     const f = t.files?.[0]; if (!f) return;
     const u = URL.createObjectURL(f);
     loadImg(u).then((img) => { URL.revokeObjectURL(u); if (!img) {   // v0.10.138 : l'image décodée reste ; l'adresse temporaire est libérée
-       toast(tr('Photo illisible')); return; } CARD.photo = img; cardSheet(); });
+       toast(tr('Photo illisible')); return; } CARD.photo = img; CARD.fmt = 'photo'; cardSheet(); });
     return;
   }
   makeCard();
 }
 export const ACTIONS_CARDS = {
-  'card-link': () => { const l = linkFor(); if (l) openShareLink({ title: tr('Envoyer le lien'), url: l.url, text: SHARE.text.replace(` ${l.url}`, ''), note: tr(CARD.ref.clubCode ? 'La personne ouvre le lien, crée son compte si besoin, et rejoint le club.' : 'Le lien contient le défi et ton score du moment, rien d\'autre. La personne l\'ouvre : le défi s\'ajoute chez elle.') }); },
+  'card-link': () => {
+    const sl = CARD.kind === 'session' ? sessionLink(CARD.ref) : null, l = sl || linkAny(), inv = CARD.kind === 'club' || (CARD.kind === 'session' && !sl) || !['session', 'challenge'].includes(CARD.kind);
+    openShareLink({ title: tr('Envoyer le lien'), url: l.url, text: sl ? sl.text : SHARE.text && !inv ? SHARE.text.replace(` ${l.url}`, '') : (l as any).title,
+      note: sl ? sl.note : inv ? tr('La personne ouvre le lien, crée son compte si elle veut, et tu reçois sa demande d\'ami.') : tr(CARD.ref.clubCode ? 'La personne ouvre le lien, crée son compte si besoin, et rejoint le club.' : 'Le lien contient le défi et ton score du moment, rien d\'autre. La personne l\'ouvre : le défi s\'ajoute chez elle.') });
+  },
   'card-fmt': (el) => { if (CARD.fmt === el.dataset.f) return; CARD.fmt = el.dataset.f; cardSheet(); },
   'card-style': (el) => { CARD.style = el.dataset.f; S.settings.photoStyle = CARD.style; save(); cardSheet(); },
   'card-ratio': (el) => { CARD.ratio = el.dataset.f; S.settings.photoRatio = CARD.ratio; save(); cardSheet(); },

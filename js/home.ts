@@ -1,3 +1,4 @@
+import { guestOn } from './guest.ts';
 import { coachCard } from './plusui.ts';
 import { onlyHere } from './sync.ts';
 import { homeSocial } from './moves.ts';
@@ -210,7 +211,7 @@ export const backupAge = () => (S.lastBackup ? daysBetween(S.lastBackup, dk()) :
 export const onlineSaved = () => { if (!cloudUser()) return false; const o = cloudState(), at = Date.parse(o.syncAt || o.backupAt || ''); return !o.backupErr || (at > 0 && Date.now() - at < 7 * 864e5); };
 export const backupDue = () => S.sessions.length >= 2 && backupAge() >= 7 && !onlineSaved();
 /** v0.10.281 · Fin de séance : sans aucune copie, une seule fois, à la 3e (c'était à chaque séance, en plus des deux lignes de l'accueil). Compte en panne ou export régulier : comme avant. */
-export const backupEnd = () => backupDue() && (!!cloudUser() || !cloudOn() || !!S.owner || !!S.lastBackup || S.sessions.length === 3);
+export const backupEnd = () => !guestOn() && backupDue() && (!!cloudUser() || !cloudOn() || !!S.owner || !!S.lastBackup || S.sessions.length === 3);
 export const backupUrgent = (k = dk()) => {
   if (!backupDue() || !(S.lastBackup ? backupAge() >= 14 : S.sessions.length >= 6)) return false;
   // v0.10.276 : sans compte, en haut un jour par semaine ; le reste du temps, en bas (c'était le premier mot de l'app à chaque retour)

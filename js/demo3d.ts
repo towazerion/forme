@@ -72,6 +72,7 @@ const side = (k: string | null) => document.querySelectorAll('[data-action="d3-s
 function wanted(): HTMLElement | null {
   const q = (s: string) => document.querySelector<HTMLElement>(`${s} [data-d3].can`), sh = document.querySelector<HTMLElement>('#sheet');
   if (document.querySelector('#flow')) return q('#flow');
+  if (document.querySelector('#gate:not(.closing)')) return q('#gate');
   if (sh && !sh.hidden && !sh.classList.contains('closing')) return q('#sheet-body') || (slot?.closest('#view') ? slot : null);
   return q('#view');
 }
@@ -153,6 +154,18 @@ function drawThumb(e: HTMLElement) {
   picOf(c, 0.9, (u) => { thBusy.delete(k); TH.set(k, u); thumbs(); });
   if (was && D3.ex[was]) { H.set(was); Object.assign(H.S, keep); } else D3.key = '';
   c.width = w; c.height = h; if (slot?.isConnected) paint();
+}
+/** v0.10.380 · Une image carrée du mouvement, sans fond, pour une carte à partager ; null si la 3D n'est pas là. */
+export async function shot3d(name: string, px = 1000): Promise<HTMLCanvasElement | null> {
+  const n = nameOf(name); if (!has3d(n)) return null;
+  if (D3.st === 'off') load();
+  for (let i = 0; i < 80 && D3.st === 'wait'; i++) await new Promise((r) => setTimeout(r, 100));
+  if (D3.st !== 'on' || !cv || !H || !D3.ex[n]) return null;
+  const out = document.createElement('canvas'), keep = { ...H.S }, was = D3.key.split('|')[0], w = cv.width, h = cv.height; out.width = out.height = px;
+  cv.width = cv.height = px; pick(n); H.S.dark = true; const c = musHex(n, true); H.S.color = c; MAT.vif[0] = MAT.vif[1] = rgb(c); H.S.t = 0.85; H.draw(); out.getContext('2d')?.drawImage(cv, 0, 0);
+  if (was && D3.ex[was]) { H.set(was); Object.assign(H.S, keep); } else D3.key = '';
+  cv.width = w; cv.height = h; if (slot?.isConnected) paint();
+  return out;
 }
 /** Face, profil, dos, lent : sous la démo de « Comment faire ». */
 export const sides3d = (name: string) => (has3d(name) ? `<div class="d3-sides">${[['f', 'Face'], ['p', 'Profil'], ['d', 'Dos'], ['l', 'Ralenti']].map(([k, t]) => `<button data-action="${k === 'l' ? 'd3-slow' : 'd3-side'}" data-k="${k}" aria-pressed="false">${tr(t)}</button>`).join('')}</div>` : '');

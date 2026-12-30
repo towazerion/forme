@@ -6,6 +6,7 @@ import { boardRow, weekLeft, lateAfter, duoAll, duoSay, weekBlock, duoRow, duoBl
 import { pl, tr } from './i18n.ts';
 import { AFTER, VIEWS } from './consts.ts';
 import { drawCard, loadImg, openCard, sessionContent } from './cardsLazy.ts';
+import { clubRecapsHTML } from './clubrecap.ts';
 import { CloudError, cloudCache, cloudFetch, cloudFlush, cloudGet, cloudMsg, cloudOn, cloudPut, cloudRpc, cloudState, cloudUser } from './cloud.ts';
 import { clubsTabHTML } from './clubs.ts';
 import { $, addDays, daysBetween, distT, dk, DU, esc, MI, S, UI, weekStart, summarySession, perWeekAt, shortGroup } from './core.ts';
@@ -382,7 +383,7 @@ export function amisFeedHTML() {
   // v0.10.264 : les demandes d'amis sont en tête d'« À toi de jouer »
   // v0.10.365 : les séances d'abord. « À toi de jouer » reste en tête si quelqu'un attend une réponse, sinon il vient après deux séances. Les anneaux d'abord : ils disent si le bandeau de la série à deux est déjà là
   const am = friendsOnly(c).length, rings = am ? weekRings(c, me) : '', mv = movesCard(c, me, am && src !== 'discover' ? shown.find((e) => e.user_id !== me)?.id : 0), low = am && src !== 'discover' && shown.length > 0 && !movesWait();
-  return `${am ? `${rings}${low ? '' : mv}` : `${mv}${weekRings(c, me)}`}
+  return `${clubRecapsHTML(c)}${am ? `${rings}${low ? '' : mv}` : `${mv}${weekRings(c, me)}`}
     ${feedChips(c)}
     ${src === 'discover' ? pubFeedHTML(c, me) : F.list.length || friendsOnly(c).length || src === 'clubs' ? `${shown.length ? feedByDay(shown, F.c, me, F.opts, low ? mv : '') : `<div class="card"><p class="small muted center">${empty}</p></div>`}
       ${F.list.length > shown.length || UI.feedAll ? `<button class="plain block soc-more" data-action="more" data-k="feedAll">${UI.feedAll ? tr('Moins') : tr('Voir plus')}</button>` : ''}` : `<p class="small muted center am-none">${tr('Tes séances et celles de tes amis s\'afficheront ici.')}</p>`}`;

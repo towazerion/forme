@@ -6,6 +6,7 @@ import { S, UI, addDays, daysBetween, dk, esc, weekStart, aside } from './core.t
 import { calm, duoAll, duoMe, nudgeable, weekLeft } from './duo.ts';
 import { commentsOf } from './feedlife.ts';
 import { friendsOnly, nameOf, nudgedToday, onlineSumLine, watched, andList, openFriendChallenges } from './friends.ts';
+import { guestEnd } from './guest.ts';
 import { meets, EARLY } from './meet.ts';
 import { activeChallenges, chGoal, chName, chVal, challengeState, ordSfx, chSpan, social } from './social.ts';
 import { ic } from './ui.ts';
@@ -71,7 +72,7 @@ function askInvite(today = dk()): Line | null {
 }
 /** La carte de l'écran de fin. Sans compte : rien (l'invitation à créer un compte est ailleurs). */
 export function sumSocial() {
-  const s = UI.summary; if (!s || !cloudUser()) return '';
+  const s = UI.summary; if (!s) return ''; if (!cloudUser()) return guestEnd();
   const fr = watched(), L: Line[] = fr ? s.social || [] : [askInvite()].filter(Boolean);
   if (!fr) return `${L.length ? card(L, '') : ''}${onlineSumLine()}`;   // profil public sans ami : la séance est partie, « Ne pas partager » doit rester là
   return card(L.filter((l) => !l.feed || !s.unposted), onlineSumLine());
