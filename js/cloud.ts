@@ -7,6 +7,7 @@ import { defaultVis } from './feedlife.ts';
 import { challengeValue, cleanStr, medalsSummary, myName, profileSummary, social } from './social.ts';
 import { earnedBadges, sessionRecords, sessionSets } from './stats.ts';
 import { SHOWCASE_NO, keepProfile } from './profile.ts';
+import { pushDrop, pushStop } from './push.ts';
 import { photoWipe } from './sync.ts';
 import { toast } from './ui.ts';
 import type { CloudOpts } from './types.ts';
@@ -282,13 +283,14 @@ export const dropLost = () => { const o = cloudState(); if (o.lost) { delete o.l
 /** Oublie la session sur ce téléphone, et tout ce qui appartenait à ce compte : file d'envoi, code de récupération
     (un autre compte connecté ensuite ne doit jamais chiffrer avec), état de la sauvegarde. */
 export function cloudForget() {
-  const o = cloudState();
+  const o = cloudState(); if (o.push?.on || o.push?.ep) pushDrop();
   for (const k of ['session', 'profile', 'cache', 'rc', 'rcAck', 'vaultLocked', 'backupAt', 'backupErr', 'backupSize', 'seenAt', 'sharedOnce', 'restoring', 'photoDel',
-    'notifSeen', 'syncAt', 'cmHidden', 'photoTidyAt', 'play', 'loc', 'inv', 'invAsk', 'meetOk', 'cant', 'noadd', 'feedAt', 'lost', 'undone', 'guest', 'pend']) delete o[k];   // v0.9.89 : rien de l'ancien compte ne reste pour le suivant
+    'notifSeen', 'syncAt', 'cmHidden', 'photoTidyAt', 'play', 'loc', 'inv', 'invAsk', 'meetOk', 'cant', 'noadd', 'feedAt', 'lost', 'undone', 'guest', 'pend', 'push']) delete o[k];   // v0.9.89 : rien de l'ancien compte ne reste pour le suivant
   o.queue = [];
   cloudPut(o);
 }
 export async function cloudSignOut() {
+  await pushStop();   // tant que la session est là : le serveur oublie l'adresse de ce téléphone
   try { await cloudFetch('/auth/v1/logout?scope=local', { method: 'POST' }); } catch (e) { /* hors ligne : on oublie quand même */ }
   cloudForget();
 }

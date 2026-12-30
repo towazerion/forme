@@ -34,10 +34,20 @@ self.addEventListener('activate', (e) => {
 });
 
 // Toucher la notification de fin de repos ramène sur l'app.
+// v0.10.386 : un ami a fait signe (js/push.ts). Il faut toujours afficher quelque chose : un message muet fait retirer l'accord par le téléphone.
+self.addEventListener('push', (e) => {
+  let d = {}; try { d = e.data.json() || {}; } catch (x) { /* illisible : message neutre */ }
+  const txt = (x, n) => (typeof x === 'string' ? x.slice(0, n) : '');
+  e.waitUntil(caches.has('stedy-calme').catch(() => false).then((calme) => {   // malade, enceinte, en pause : ce téléphone tait un duel ou une séance proposés
+    const mute = calme && !!d.soft;
+    return self.registration.showNotification(mute ? 'Stedy' : txt(d.title, 40) || 'Stedy', { body: mute ? txt(d.soft, 80) : txt(d.body, 120), tag: mute ? 'stedy-ami' : txt(d.tag, 30) || 'stedy-ami', icon: './icons/app-192.png', data: { go: mute ? 'amis' : txt(d.go, 10) } });
+  }));
+});
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();
+  const go = ['amis', 'defis'].includes(e.notification.data?.go) ? e.notification.data.go : '';
   // v0.10.170 : une fenêtre de CETTE app (pas une autre page du même site)
-  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => { const mine = list.find((c) => c.url.startsWith(self.registration.scope)); return mine ? mine.focus() : self.clients.openWindow('./'); }));
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => { const mine = list.find((c) => c.url.startsWith(self.registration.scope)); if (!mine) return self.clients.openWindow(go ? `./?go=${go}` : './'); if (go) mine.postMessage({ go }); return mine.focus(); }));
 });
 
 self.addEventListener('fetch', (e) => {

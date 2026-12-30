@@ -3,6 +3,7 @@ import { placeObjets } from './objets.ts';
 import { ACTIONS_PLUSUI } from './plusui.ts';
 import { ACTIONS_MEET } from './meet.ts';
 import { movesWait, ACTIONS_MOVES } from './moves.ts';
+import { ACTIONS_PUSH, pushCalm, pushTidy } from './push.ts';
 import { ACTIONS_FIND, paintFind } from './find.ts';
 import { ACTIONS_XSWAP, preOf, swapIn } from './exswap.ts';
 import { ACTIONS_TRAIN, openTrain, trainFind } from './train.ts';
@@ -317,6 +318,8 @@ export function renderOnboard(soft = false) {
   if (!soft) { const h = el.querySelector?.('#ob-title') as HTMLElement | null; if (h) { h.tabIndex = -1; try { h.focus?.({ preventScroll: true }); } catch (e) { /* ignoré */ } } }
   if (!soft && typeof countUp === 'function') countUp(el);
 }
+/** v0.10.386 · une notification d'ami touchée (sw.js) : Amis ou Défis, sans quitter une séance à l'écran. */
+function pushGo(to) { if (S.onboarded && !inSess() && cloudUser()) ACTIONS['friends-open']({ dataset: { k: to === 'defis' ? 'challenges' : 'feed' } }); }
 /** v0.9.71 · raccourcis de l'icône (manifest) : ?go=session | meal | weigh ; l'adresse est nettoyée aussitôt. */
 export function shortcutFromUrl() {
   let to = '';
@@ -327,6 +330,7 @@ export function shortcutFromUrl() {
   if (to === 'session') { if (S.active) return render(); const sk = sickOn()?.k; if (mamaAlertHero() || mamaRestHero() || sk === 'heavy') return render(); const t = nextTemplate(); if (t) startSession(t.id, { soft: sk === 'light' }); }
   else if (to === 'meal') { go('food'); ACTIONS['meal-add']({ dataset: {} }); }
   else if (to === 'weigh') ACTIONS.weigh();
+  else if (to === 'amis' || to === 'defis') pushGo(to);
 }
 /** v0.9.93 · après la modification d'un aliment ouvert depuis un moment de la journée, la feuille de ce moment revient. */
 function slotReturn() { const b = UI.slotBack; UI.slotBack = null; if (b != null && UI.tab === 'food') setTimeout(() => openSlot(b), 280); }
@@ -1674,7 +1678,7 @@ export async function forceUpdate(btn) {
 /** Démarrage de l'app : appelé par js/app.ts une fois tous les modules chargés. */
 export function boot() {
   errorsBoot();   // erreurs non prévues : envoyées pour qu'on les corrige (errors.ts)
-  Object.assign(ACTIONS, ACTIONS_FEEL, ACTIONS_CARE, ACTIONS_PERIOD, ACTIONS_SOCIAL, ACTIONS_FRIENDS, ACTIONS_AMIS, ACTIONS_CLUBS, ACTIONS_RECAP, ACTIONS_GUEST, ACTIONS_CARDS_LAZY, ACTIONS_FEEDLIFE, ACTIONS_PUBLIC, ACTIONS_IMPORT, ACTIONS_PROFILE);
+  Object.assign(ACTIONS, ACTIONS_FEEL, ACTIONS_CARE, ACTIONS_PERIOD, ACTIONS_SOCIAL, ACTIONS_FRIENDS, ACTIONS_PUSH, ACTIONS_AMIS, ACTIONS_CLUBS, ACTIONS_RECAP, ACTIONS_GUEST, ACTIONS_CARDS_LAZY, ACTIONS_FEEDLIFE, ACTIONS_PUBLIC, ACTIONS_IMPORT, ACTIONS_PROFILE);
   watchAvatars();   // photos de profil chargées à la demande (profile.ts)
   try { kbWatch(); } catch (e) { /* hors navigateur */ }   // v0.10.1 : clavier ouvert (ui.ts)
   // v0.9.55 : l'ancien rang devient un badge ; le niveau de force du jour est retenu (sans fête, v0.9.56 : il peut baisser)
@@ -1966,6 +1970,8 @@ export function boot() {
   // pas de service worker en développement (vite) : il garderait d'anciennes versions des fichiers
   if (!natif && 'serviceWorker' in navigator && location.protocol.startsWith('http') && !import.meta.env?.DEV) {
     window.addEventListener('vite:preloadError', () => { if (navigator.onLine !== false) showReload(); });   // v0.10.137 : l'erreur suit son cours (chaque appel a son repli)
+    pushTidy(); navigator.serviceWorker.addEventListener('message', (e) => { if (e.data?.go) pushGo(e.data.go); });
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') pushCalm(); });
     navigator.serviceWorker.register('sw.js').then((reg) => {
       const watch = (w) => w && w.addEventListener('statechange', () => { if (w.state === 'installed' && navigator.serviceWorker.controller) showUpdate(w); });
       if (reg.waiting && navigator.serviceWorker.controller) showUpdate(reg.waiting);

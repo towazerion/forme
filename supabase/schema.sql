@@ -2142,3 +2142,154 @@ begin
   insert into public.app_errors (app, screen, msg, stack, device)
   values (a, left(coalesce(p_screen, ''), 40), m, left(coalesce(p_stack, ''), 2000), left(coalesce(p_device, ''), 60));
 end $$;
+
+-- =========================================================
+-- v0.10.386 · Notifications entre amis (js/push.ts, éteint dans l'app). Sans personne inscrite, ceci ne change rien.
+-- La fonction « push » qui les envoie se colle à part, dans Edge Functions.
+
+-- 1 · Téléphones inscrits. Lisible par personne : ni policy, ni droit pour les comptes.
+create table if not exists public.push_subs (
+  endpoint text primary key check (char_length(endpoint) <= 1000 and endpoint ~
+    '^https://(fcm\.googleapis\.com|jmt17\.google\.com|web\.push\.apple\.com|updates\.push\.services\.mozilla\.com|[a-z0-9-]+\.notify\.windows\.com)/'),   -- seulement les services d'envoi connus
+  user_id uuid not null references public.profiles (id) on delete cascade,
+  p256dh text not null check (char_length(p256dh) between 40 and 200),
+  auth text not null check (char_length(auth) between 10 and 100),
+  lang text not null default 'fr' check (lang in ('fr', 'en')),
+  tz text not null default 'Europe/Paris' check (char_length(tz) <= 60),
+  off text[] not null default '{}',
+  seen_at timestamptz not null default now()
+);
+create index if not exists push_subs_user on public.push_subs (user_id);
+alter table public.push_subs enable row level security;
+revoke all on public.push_subs from anon, authenticated;
+
+-- 2 · File d'envoi : qui, à qui, quelle sorte. Aucun texte, aucune donnée de santé.
+create table if not exists public.push_queue (
+  id bigint generated always as identity primary key,
+  to_user uuid not null references public.profiles (id) on delete cascade,
+  from_user uuid not null references public.profiles (id) on delete cascade,
+  kind text not null check (kind in ('friend', 'accepted', 'meet', 'nudge', 'duel')),
+  created_at timestamptz not null default now(),
+  sent_at timestamptz
+);
+create index if not exists push_queue_to on public.push_queue (to_user, created_at desc);
+alter table public.push_queue enable row level security;
+revoke all on public.push_queue from anon, authenticated;
+
+-- 3 · S'inscrire et se désinscrire (depuis l'app)
+create or replace function public.push_on(p_endpoint text, p_key text, p_auth text, p_lang text, p_tz text, p_off text[]) returns void
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := public.me();
+begin
+  insert into public.push_subs (endpoint, user_id, p256dh, auth, lang, tz, off)
+  values (p_endpoint, me, p_key, p_auth, case when p_lang = 'en' then 'en' else 'fr' end,
+    case when exists (select 1 from pg_catalog.pg_timezone_names where name = p_tz) then p_tz else 'Europe/Paris' end,
+    coalesce((select array_agg(k) from unnest(p_off) k where k in ('friend', 'accepted', 'meet', 'nudge', 'duel')), '{}'))
+  on conflict (endpoint) do update set user_id = me, p256dh = excluded.p256dh, auth = excluded.auth, lang = excluded.lang, tz = excluded.tz, off = excluded.off, seen_at = now();
+  -- cinq téléphones au plus par compte : les plus anciens partent
+  delete from public.push_subs where user_id = me and endpoint not in (select endpoint from public.push_subs where user_id = me order by seen_at desc limit 5);
+end $$;
+create or replace function public.push_off(p_endpoint text) returns void
+language sql security definer set search_path = '' as $$ delete from public.push_subs where endpoint = p_endpoint and user_id = auth.uid() $$;
+revoke all on function public.push_on(text, text, text, text, text, text[]), public.push_off(text) from public, anon;
+grant execute on function public.push_on(text, text, text, text, text, text[]), public.push_off(text) to authenticated;
+
+-- 4 · Faut-il prévenir ? Inscrit, sorte pas coupée, pas bloqué, entre 8 h et 21 h chez la personne, deux par jour au plus.
+--     Hors de ces heures, rien n'est envoyé plus tard : la cloche de l'app garde tout.
+create or replace function public.push_add(p_to uuid, p_from uuid, p_kind text) returns void
+language plpgsql security definer set search_path = '' as $$
+declare z text;
+begin
+  if p_to is null or p_from is null or p_to = p_from then return; end if;
+  select tz into z from public.push_subs where user_id = p_to and not (p_kind = any (off)) order by seen_at desc limit 1;
+  if z is null then return; end if;
+  if extract(hour from now() at time zone z) not between 8 and 20 then return; end if;
+  if exists (select 1 from public.blocks where (a = p_to and b = p_from) or (a = p_from and b = p_to)) then return; end if;
+  if (select count(*) from public.push_queue where to_user = p_to and created_at > now() - interval '24 hours') >= 2 then return; end if;
+  if exists (select 1 from public.push_queue where to_user = p_to and from_user = p_from and kind = p_kind and created_at > now() - interval '20 hours') then return; end if;
+  if p_kind = 'friend' and exists (select 1 from public.push_queue where to_user = p_to and kind = 'friend' and created_at > now() - interval '24 hours') then return; end if;   -- des inconnus ne prennent pas les deux places du jour
+  insert into public.push_queue (to_user, from_user, kind) values (p_to, p_from, p_kind);
+  delete from public.push_queue where created_at < now() - interval '14 days';
+end $$;
+revoke all on function public.push_add(uuid, uuid, text) from public, anon, authenticated;
+
+-- 5 · Ce qui déclenche. Une notification ratée ne doit JAMAIS empêcher une demande d'ami ou un rendez-vous : toute erreur est avalée.
+create or replace function public.push_from_nudge() returns trigger language plpgsql security definer set search_path = '' as $$
+begin
+  if new.kind = 'nudge' then perform public.push_add(new.to_user, new.from_user, 'nudge');
+  elsif new.kind = 'duo' then perform public.push_add(new.to_user, new.from_user, 'meet'); end if;
+  return null;
+exception when others then return null; end $$;
+drop trigger if exists push_nudge on public.nudges;
+create trigger push_nudge after insert on public.nudges for each row execute function public.push_from_nudge();
+
+create or replace function public.push_from_friend() returns trigger language plpgsql security definer set search_path = '' as $$
+begin
+  -- a demande, b répond (vérifié dans request_friend et respond_friend, schema.sql du 24 décembre)
+  if tg_op = 'INSERT' and new.status = 'pending' then perform public.push_add(new.b, new.a, 'friend');
+  elsif tg_op = 'UPDATE' and old.status = 'pending' and new.status = 'accepted' then perform public.push_add(new.a, new.b, 'accepted'); end if;
+  return null;
+exception when others then return null; end $$;
+drop trigger if exists push_friend on public.friendships;
+create trigger push_friend after insert or update of status on public.friendships for each row execute function public.push_from_friend();
+
+create or replace function public.push_from_duel() returns trigger language plpgsql security definer set search_path = '' as $$
+begin
+  if new.t = 'p' and new.e >= current_date and new.x ~ '^[0-9a-f]{8}-[0-9a-f-]{27}$' and exists (select 1 from public.friendships f where f.status = 'accepted'
+    and ((f.a = new.owner and f.b = new.x::uuid) or (f.b = new.owner and f.a = new.x::uuid))) then perform public.push_add(new.x::uuid, new.owner, 'duel'); end if;
+  return null;
+exception when others then return null; end $$;
+drop trigger if exists push_duel on public.challenges;
+create trigger push_duel after insert on public.challenges for each row execute function public.push_from_duel();
+
+-- 6 · La clé qui signe les envois. La fonction « push » la crée toute seule à son premier appel ; ni l'app ni un compte ne peuvent la lire.
+create table if not exists public.push_conf (
+  one boolean primary key default true check (one),
+  pub text not null,
+  priv jsonb not null
+);
+alter table public.push_conf enable row level security;
+revoke all on public.push_conf from anon, authenticated;
+
+-- 7 · Ce que la fonction « push » a le droit de demander, et elle seule.
+create or replace function public.push_key(p_pub text default null, p_priv jsonb default null) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+begin
+  if p_pub is not null and p_priv is not null then insert into public.push_conf (pub, priv) values (p_pub, p_priv) on conflict do nothing; end if;
+  return (select jsonb_build_object('pub', pub, 'priv', priv) from public.push_conf);
+end $$;
+-- ttl : combien de temps le service peut garder le message pour un téléphone éteint ; jamais au-delà de 21 h chez la personne.
+-- Une ligne ne part qu'une fois, même si l'appel est rejoué. Trop vieille (1 h), elle ne part plus.
+create or replace function public.push_take(p_id bigint) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare q public.push_queue;
+begin
+  update public.push_queue set sent_at = now() where id = p_id and sent_at is null and created_at > now() - interval '1 hour' returning * into q;
+  if q.id is null then return null; end if;
+  return jsonb_build_object('kind', q.kind, 'name', (select name from public.profiles where id = q.from_user),
+    'subs', coalesce((select jsonb_agg(jsonb_build_object('endpoint', s.endpoint, 'p256dh', s.p256dh, 'auth', s.auth, 'lang', s.lang, 'ttl', s.ttl))
+      from (select p.*, least(14400, extract(epoch from date_trunc('day', now() at time zone p.tz) + interval '21 hours' - (now() at time zone p.tz)))::int as ttl from public.push_subs p
+        where p.user_id = q.to_user and not (q.kind = any (p.off)) and extract(hour from now() at time zone p.tz) between 8 and 20) s where s.ttl > 0), '[]'::jsonb));
+end $$;
+create or replace function public.push_drop(p_endpoint text) returns void
+language sql security definer set search_path = '' as $$ delete from public.push_subs where endpoint = p_endpoint $$;
+revoke all on function public.push_key(text, jsonb), public.push_take(bigint), public.push_drop(text) from public, anon, authenticated;
+grant execute on function public.push_key(text, jsonb), public.push_take(bigint), public.push_drop(text) to service_role;
+
+-- 8 · Dès qu'une ligne entre dans la file, la base réveille la fonction « push ». Elle ne lui donne qu'un numéro.
+--     La clé ci-dessous est la clé publique de l'app, déjà visible dans le site.
+create extension if not exists pg_net with schema extensions;
+create or replace function public.push_wake() returns trigger language plpgsql security definer set search_path = '' as $$
+begin
+  perform net.http_post(url := 'https://oqdaseaorgoovhmfyvpz.supabase.co/functions/v1/push', body := jsonb_build_object('id', new.id),
+    headers := '{"Content-Type": "application/json", "apikey": "sb_publishable_iwXBjA2jBN4RSPFJe_J8vg_9Gduyy-k"}'::jsonb, timeout_milliseconds := 10000);
+  return null;
+exception when others then return null; end $$;
+drop trigger if exists push_wake on public.push_queue;
+create trigger push_wake after insert on public.push_queue for each row execute function public.push_wake();
+revoke all on function public.push_wake(), public.push_from_nudge(), public.push_from_friend(), public.push_from_duel() from public, anon, authenticated;
+
+-- Pour tout retirer (sans toucher au reste) :
+-- drop trigger if exists push_nudge on public.nudges; drop trigger if exists push_friend on public.friendships; drop trigger if exists push_duel on public.challenges;
+-- drop table if exists public.push_queue, public.push_subs, public.push_conf;
+-- drop function if exists public.push_from_nudge(), public.push_from_friend(), public.push_from_duel(), public.push_wake(), public.push_add(uuid, uuid, text), public.push_on(text, text, text, text, text, text[]), public.push_off(text), public.push_key(text, jsonb), public.push_take(bigint), public.push_drop(text);

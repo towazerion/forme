@@ -10,6 +10,7 @@ import { calm, duoAll, fairAsk, lateAfter, nudgeable, tooLate, trainedOn, weekLe
 import { commentsOf, sayShown, asks, answered, isThanks, closes, yesNo, toMe, replyTo, backAgain, SAY } from './feedlife.ts';
 import { looseInvites, meetToday, meets, whenTxt, metOn } from './meet.ts';
 import { andList, duelProposals, friendsOnly, idleDays, inviteLink, nameOf, nudgedToday, onlineHomeLine, openFriendChallenges } from './friends.ts';
+import { pushOffer } from './push.ts';
 import { render } from './render.ts';
 import { activeChallenges, activeDuel, appUrl, chName, chOvertaken, challengeState, challengeLine, cleanStr, openShareLink, ordSfx, social, spanTxt } from './social.ts';
 import { buzz, ic, toast } from './ui.ts';
@@ -64,6 +65,8 @@ export function allMoves(c = cloudCache(), me = cloudUser()?.id, today = dk(), n
     if (quiet && !e) continue;
     out.push({ k: `new-${f.id}`, soft: true, u: f.id, t: 'soon', html: tr(e ? '{x} vient d\'arriver. Dis-lui bonjour d\'un bravo.' : '{x} vient d\'arriver. Et si vous vous entraîniez ensemble ?', { x: b(f.name) }), ...(e ? { btn: tr('Bravo'), act: 'fr-cheer', d: { id: String(e.id), k: 'bravo' } } : { btn: tr('Proposer'), act: 'duo-open', d: { id: f.id } }) });
   }
+  // v0.10.386 · être prévenu hors de l'app : proposé une fois (js/push.ts, éteint pour l'instant)
+  if (!quiet && pushOffer()) out.push({ k: 'push-ask', soft: true, u: '#', t: 'soon', html: tr('Te prévenir quand un ami te fait signe ?'), btn: tr('Oui'), act: 'push-yes', no: 'push-no' });
   // 8 · un mot sous une de mes séances, resté sans réponse
   const mine = [...(c.feed || []), ...(c.gfeed || [])].filter((e) => e.user_id === me), says: Move[] = [];
   for (const e of mine) {
@@ -176,7 +179,7 @@ export function movesCard(c = cloudCache(), me = cloudUser()?.id, top = 0) {   /
   if (!L.length) return gave.length && !moves(c, me).length ? `<p class="small muted center mv-end">${tr('C\'est tout pour aujourd\'hui.')} ${tr(gave.length > 1 ? '{x} ont eu ton bravo.' : '{x} a eu ton bravo.', { x: nameList(gave.map((id) => nameOf(id, c))) })}</p>` : '';
   markSeen(L); UI.allBravo = L.some((m) => m.act === 'mv-all');   // « Félicite Léa en premier » se tait dessous
   return `<div class="section-label mv-h">${tr('À toi de jouer')}</div><div class="card mv-card">${L.map((m) => `<div class="gest-row">${m.u === '*' || m.u === '#' ? `<span class="mv-ic">${ic('users')}</span>` : friendsOnly(c).some((f) => f.id === m.u) ? `<button class="av-btn" data-action="fr-open" data-id="${esc(m.u)}" aria-label="${esc(nameOf(m.u, c))}">${avatar(m.u, nameOf(m.u, c))}</button>` : avatar(m.u, nameOf(m.u, c))}
-      <span class="grow">${m.html}</span><span class="mv-b"><button class="${m.t === 'reply' ? 'primary' : 'tinted'} mini" data-action="${m.act}" ${attrs(m.d)}>${m.btn}</button>${m.no ? `<button class="plain mini mv-no" data-action="${m.no}" ${attrs(m.d)} aria-label="${tr('Refuser : {x}', { x: esc(nameOf(m.u, c)) })}">${ic('x')}</button>` : ''}</span></div>`).join('')}</div>`;
+      <span class="grow">${m.html}</span><span class="mv-b"><button class="${m.t === 'reply' ? 'primary' : 'tinted'} mini" data-action="${m.act}" ${attrs(m.d)}>${m.btn}</button>${m.no ? `<button class="plain mini mv-no" data-action="${m.no}" ${attrs(m.d)} aria-label="${m.u === '#' ? tr('Non merci') : tr('Refuser : {x}', { x: esc(nameOf(m.u, c)) })}">${ic('x')}</button>` : ''}</span></div>`).join('')}</div>`;
 }
 /** Quelque chose attend une réponse de moi : point sur l'onglet Amis. */
 export const movesWait = () => !!cloudUser() && replies().length > 0;

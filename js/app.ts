@@ -97,6 +97,7 @@ import './sync.ts';
 import './errors.ts';
 import './clubs.ts';
 import './friends.ts';
+import './push.ts';   // v0.10.386 : prévenu hors de l'app (éteint)
 import './amis.ts';
 import './duo.ts';
 import './moves.ts';

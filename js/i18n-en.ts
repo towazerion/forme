@@ -1657,6 +1657,16 @@ export default {
   'Ton coach de salle': 'Your gym coach',
   '{n} semaines d\'affilée': '{n} weeks in a row',
   'exercices': 'exercises',
+  // notifications d'amis (v0.10.386)
+  'Demandes d\'ami': 'Friend requests',
+  'Séances à deux': 'Workouts together',
+  'Signes': 'Nudges',
+  'Duels': 'Duels',
+  'C\'est noté : deux messages par jour au plus': 'All set: two messages a day at most',
+  'Impossible pour l\'instant. Réessaie dans un moment.': 'Not possible right now. Try again in a moment.',
+  'Me prévenir hors de l\'app': 'Notify me outside the app',
+  'Quand un ami te fait signe. Deux messages par jour au plus, jamais la nuit, jamais rien de ta santé.': 'When a friend reaches out. Two messages a day at most, never at night, never anything about your health.',
+  'Te prévenir quand un ami te fait signe ?': 'Get notified when a friend reaches out?',
   // duel refusé (v0.10.385)
   '{x} ne peut pas faire ce duel cette fois': '{x} can\'t do this duel this time',
   '{x} ne peut pas faire ce duel cette fois. Tu peux en proposer un à quelqu\'un d\'autre.': '{x} can\'t do this duel this time. You can challenge someone else.',

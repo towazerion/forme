@@ -22,6 +22,7 @@ import { renderOnboard } from './main.ts';
 import { avOf, heroHTML, monthYear, showcaseHTML, syncProfile } from './profile.ts';
 import { PDB, setPhotos, PHOTOS } from './progress.ts';
 import { PUB, friendFollowHTML, isAdult, isPubEvent, modLineHTML, myPub, pubCheer, pubForMe, pubOn, pubSettingsHTML, refreshFollowBtn, reportItem, resetPub, syncAdult } from './public.ts';
+import { pushHTML, pushSync, pushToggle } from './push.ts';
 import { PAGES, canRerender, render } from './render.ts';
 import { CH_TYPES, activeDuel, addChallenge, appUrl, chGoal, chName, chPeriodTxt, chVal, challengeState, cleanStr, isDay, myName, openShareLink, parseChallenge, parseTemplate, readLink, social, myShown, duelStart, deadDuel, deadTxt, spanTxt, duelOn, duelGone, settleChallenges } from './social.ts';
 import { BACKUP_MAX, backupNow, backupShare, backupSoon, clearBase, forgetVault, hasSecret, healthOk, healthToAsk, moTxt, onlyHere, phoneHasMore, phoneIsEmpty, photoSync, restoreBackup, setOnSynced, slimMeals, syncAfterSignIn, unlockVault, photoKnown } from './sync.ts';
@@ -86,7 +87,7 @@ export function onlineSync(force = false) {
     .then((c) => { if (cloudUser()?.id !== who || foreignData()) return c;
       if (cloudState().backupErr === 'offline') backupSoon(1500);   // v0.10.289 : le réseau répond de nouveau : la sauvegarde ratée repart, même si le téléphone n'a pas annoncé son retour
       if (cloudState().invite) sendInvite().then((ok) => { if (ok) onlineSync(true); });
-      syncChallenges(c); settleChallenges(); syncDuos(c); syncAdult();   // v0.10.118 : un âge passé sous 18 ans retire aussi le profil public (Découvrir n'est alors plus ouvert pour le faire)
+      syncChallenges(c); settleChallenges(); syncDuos(c); syncAdult(); pushSync();   // v0.10.118 : un âge passé sous 18 ans retire aussi le profil public (Découvrir n'est alors plus ouvert pour le faire)
       syncProfile(c?.me).then(() => { onlineLevel(c?.me, true); if (UI.tab === 'settings' && canRerender()) render(); }).catch(() => {}); photoSync().then((n) => { if (n && UI.tab === 'progress' && !inSess()) render(); }); healthAskSoon();
       delete (PAGES as any).friends;   // v0.9.90 : la page Amis gardée en mémoire sera refaite avec le fil frais
       if (['home', 'settings', 'friends'].includes(UI.tab) && canRerender()) render(); return c; })
@@ -599,6 +600,7 @@ export function othersHTML() {
     ${modLineHTML()}
     <label class="switch-row" style="margin-top:8px"><span><b>${tr('Publier mes moments')}</b><small>${tr('Nouveau rang, séries de semaines : une ligne dans le fil de tes amis.')}</small></span><input type="checkbox" class="switch" data-cloud="moments" ${momentsOn() ? 'checked' : ''}></label>
     <label class="switch-row" style="margin-top:8px"><span><b>${tr('Proposer une photo après la séance')}</b><small>${tr('Facultative, vue seulement par ceux qui voient la séance.')}</small></span><input type="checkbox" class="switch" data-cloud="photo" ${S.settings.feedPhoto !== false ? 'checked' : ''}></label>
+    ${pushHTML()}
     <p class="small muted" style="margin-top:12px">${tr('Jamais montrés à personne : tes charges, ton poids, tes repas et ton cycle.')}</p>`;
 }
 export function accountHTML(extra = '') {
@@ -621,6 +623,7 @@ export function accountHTML(extra = '') {
 /** Champ ou interrupteur du groupe Compte (main.ts renvoie ici les « change » avec data-cloud). */
 export async function accountChange(t) {
   if (t.dataset.cloud === 'health') { setHealth(t.checked); return; }
+  if (t.dataset.cloud === 'push') return pushToggle(t);
   if (t.dataset.cloud === 'photo') { S.settings.feedPhoto = t.checked; save(); return; }
   if (t.dataset.cloud === 'moments') { S.settings.postMoments = t.checked; save(); toast(t.checked ? tr('Tes moments seront publiés') : tr('Tes moments restent pour toi')); return; }
   if (t.dataset.cloud === 'share') { S.settings.share = t.checked; save(); toast(t.checked ? tr('Tes séances seront partagées') : tr('Tes séances restent pour toi')); return; }

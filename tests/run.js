@@ -2247,7 +2247,7 @@ test('schéma : règles d\'accès sur chaque table, fonctions sûres, droits d\'
   // la dernière définition de chaque règle compte (le fichier se relance en entier)
   const storagePol = [...new Map(pol.filter((x) => / on storage\.objects /.test(x)).map((x) => [/create policy "([^"]+)"/.exec(x)[1], x])).values()];
   // tables de l'app : jamais d'écriture directe (tout passe par les fonctions) ; photos : seulement dans son propre dossier
-  expect([tables.length, granted.includes('new_code'), pol.some((x) => !/ on storage\.objects /.test(x) && /for (insert|update|delete)/.test(x))], [20, false, false]);
+  expect([tables.length, granted.includes('new_code'), pol.some((x) => !/ on storage\.objects /.test(x) && /for (insert|update|delete)/.test(x))], [23, false, false]);
   // sans compte, on ne peut appeler que deux fonctions : envoyer une erreur, et l'aperçu d'une invitation ; personne ne lit les erreurs par l'API
   const anon = [...sql.matchAll(/grant execute on function ([^;]*?) to anon/g)].map((m) => m[1].trim());
   expect([anon, pol.some((x) => /app_errors/.test(x)), /revoke all on public\.app_errors from anon, authenticated/.test(sql)], [['public.log_error(text, text, text, text, text)', 'public.invite_preview(text, text)'], false, true]);
@@ -11628,6 +11628,58 @@ test('duel (v0.10.385) : ami parti pendant le duel, aucune médaille ; parti apr
     expect([go([kar], D(old))], [undefined], 'parti après la fin :');
     set({ friends: [kar], members: mb }); expect(settle({ ...D(old), gone: 1 }), ['rien', [], false, 'terminé'], 'parti pendant :'); expect(settle(D(old)), ['or', ['or'], true, 'réussi'], 'parti après :');
   } finally { T.S.sessions = S0; T.S.social = { pid: 'p1', challenges: [], friends: [] }; fin(); }
+});
+
+/** Faux téléphone qui sait recevoir des notifications (js/push.ts). */
+const pushPhone = (ask = 'granted') => {
+  const P = { asks: 0, sub: null, n: 0, perm: 'default', box: new Set(), log: [] }, nav = Object.getOwnPropertyDescriptor(ctx, 'navigator'), old = { N: ctx.Notification, M: ctx.PushManager, C: ctx.caches, w: ctx.window.PushManager, wn: ctx.window.Notification };
+  const mk = () => { const ep = `https://fcm.googleapis.com/${++P.n}`; return (P.sub = { endpoint: ep, toJSON: () => ({ endpoint: ep, keys: { p256dh: 'k'.repeat(87), auth: 'a'.repeat(22) } }), unsubscribe: async () => { P.sub = null; } }); };
+  const N = { get permission() { return P.perm; }, requestPermission: async () => { P.asks++; return (P.perm = ask); } };
+  Object.defineProperty(ctx, 'navigator', { configurable: true, writable: true, value: { serviceWorker: { getRegistration: async () => ({ pushManager: { getSubscription: async () => P.sub, subscribe: async () => mk() } }) } } });
+  ctx.Notification = ctx.window.Notification = N; ctx.PushManager = ctx.window.PushManager = class {}; ctx.caches = { open: async (k) => ({ put: async () => { P.box.add(k); } }), delete: async (k) => P.box.delete(k), has: async (k) => P.box.has(k) };
+  P.serve = (code = 204) => { P.log = fakeServer({ '/rest/v1/rpc/push_': () => [code, null], '/auth/v1/logout': () => [204, null] }); };
+  P.sent = () => P.log.filter((x) => /push_/.test(x.u)).map((x) => [x.u.split('/').pop(), x.body.p_off || x.body.p_endpoint]);
+  P.end = () => { Object.defineProperty(ctx, 'navigator', nav); ctx.Notification = old.N; ctx.PushManager = old.M; ctx.caches = old.C; ctx.window.PushManager = old.w; ctx.window.Notification = old.wn; T.PUSH.key = ''; T.S.care = undefined; R282.fin(); };
+  return P;
+};
+atest('notifications d\'amis (v0.10.386) : éteintes, rien ne se voit, rien n\'est demandé, rien ne part', async () => {
+  const P = pushPhone();
+  try {
+    expect(T.PUSH.key, '', 'la version publiée est éteinte tant que le propriétaire n\'a pas dit oui :');
+    R282.set({}, { push: { on: 1, ep: 'x' } }); P.serve(); P.perm = 'granted'; await T.pushSync(); expect([P.sent(), T.cloudState().push.on], [[['push_off', 'x']], 0], 'éteint après coup : ce téléphone se retire :'); P.log.length = 0; await T.pushSync(); await T.pushStart();
+    expect([T.pushHTML(), T.pushOffer(), T.allMoves().some((m) => m.k === 'push-ask'), /push/.test(T.othersHTML()), P.asks, P.n, P.log.length], ['', false, false, false, 0, 0, 0]);
+  } finally { P.end(); }
+});
+atest('notifications d\'amis (v0.10.386) : demandées par un appui, réglées par sorte, coupées avec le compte', async () => {
+  const P = pushPhone(), st = () => T.cloudState().push || {};
+  try {
+    T.PUSH.key = 'BA'; R282.set({ friends: [] }); expect(T.pushOffer(), false, 'sans ami, rien :');
+    R282.set({}); P.serve(); expect([T.pushOffer(), T.allMoves().some((m) => m.k === 'push-ask'), P.asks], [true, true, 0], 'proposé, rien demandé :');
+    T.ACTIONS['push-no'](); expect([T.pushOffer(), P.asks], [false, 0], 'non merci :');
+    R282.set({}); P.serve(); await T.ACTIONS['push-yes']({}); expect([P.asks, st().on, T.pushOffer(), P.sent()], [1, 1, false, [['push_on', []]]], 'oui :');
+    expect(Object.keys(P.log[0].body).sort(), ['p_auth', 'p_endpoint', 'p_key', 'p_lang', 'p_off', 'p_tz'], 'rien de plus :');
+    await T.pushSync(); expect(P.sent().length, 1, 'rien n\'a changé, rien ne part :');
+    T.ACTIONS['push-kind']({ dataset: { k: 'friend' } }); await T.pushSync(); expect(P.sent().at(-1), ['push_on', ['friend', 'accepted']], 'une sorte coupée :');
+    P.sub = null; P.sub = { unsubscribe: async () => { P.sub = null; } }; T.cloudPut({ ...T.cloudState(), push: {} }); T.pushTidy(); await 0; await 0; await 0; await 0; expect(P.sub, null, 'inscription oubliée retirée :'); await T.pushStart(); T.ACTIONS['push-kind']({ dataset: { k: 'friend' } }); await T.pushSync();
+    // malade : le téléphone le note pour lui, le serveur ne reçoit rien
+    const n = P.log.length; T.S.care = { zones: [], sick: { s: today, k: 'heavy' }, after: 0 }; await T.pushSync(); expect([[...P.box], P.log.length], [['stedy-calme'], n], 'malade :'); T.S.care = undefined; await T.pushSync(); expect([...P.box], [], 'guéri :');
+    // accord retiré dans le téléphone
+    P.perm = 'denied'; await T.pushSync(); expect([st().on, P.sub, P.sent().at(-1)[0]], [0, null, 'push_off'], 'accord retiré :');
+    P.perm = 'granted'; await T.pushStart(); expect(st().on, 1); await T.cloudSignOut(); await 0; expect([P.sent().at(-1)[0], P.sub, T.cloudState().push], ['push_off', null, undefined], 'déconnexion :');
+    // le serveur refuse, ou la personne refuse : rien n'est dit allumé
+    R282.set({}); P.serve(500); expect([await T.pushStart(), !!st().on, P.sub], [false, false, null], 'serveur en panne :');
+  } finally { P.end(); }
+  const Q = pushPhone('denied'); try { T.PUSH.key = 'BA'; R282.set({}); Q.serve(); await T.ACTIONS['push-yes']({}); expect([Q.n, !!(T.cloudState().push || {}).on, T.pushOffer(), Q.log.length], [0, false, false, 0], 'refusé :'); } finally { Q.end(); }
+});
+atest('notifications d\'amis (v0.10.386) : le service worker affiche toujours quelque chose, tait un duel à qui est au calme, ouvre le bon onglet', async () => {
+  const on = {}, shown = [], opened = [], posted = []; let calme = false, open = false;
+  const self_ = { registration: { scope: 'https://a.b/forme/', showNotification: async (t, o) => { shown.push([t, o.body, o.data.go]); } }, addEventListener: (k, f) => { on[k] = f; }, clients: { matchAll: async () => (open ? [{ url: 'https://a.b/forme/', focus: async () => {}, postMessage: (m) => posted.push(m) }] : []), openWindow: async (u) => { opened.push(u); } } };
+  new Function('self', 'caches', fs.readFileSync(path.join(root, 'sw.js'), 'utf8'))(self_, { has: async () => calme });
+  const push = async (d) => { let w; on.push({ data: { json: () => { if (d === null) throw new Error('x'); return d; } }, waitUntil: (p) => { w = p; } }); await w; }, tap = async (go) => { let w; on.notificationclick({ notification: { close() {}, data: go === undefined ? null : { go } }, waitUntil: (p) => { w = p; } }); await w; };
+  const duel = { title: 'Duel', body: 'Tom te propose un duel', go: 'defis', soft: 'Des nouvelles de tes amis' };
+  await push(duel); calme = true; await push(duel); await push({ title: 'Un signe', body: 'Tom pense à toi', go: 'amis' }); await push(null);
+  expect(shown, [['Duel', 'Tom te propose un duel', 'defis'], ['Stedy', 'Des nouvelles de tes amis', 'amis'], ['Un signe', 'Tom pense à toi', 'amis'], ['Stedy', '', '']]);
+  await tap('defis'); await tap('https://evil'); await tap(); open = true; await tap('amis'); await tap(); expect([opened, posted], [['./?go=defis', './', './'], [{ go: 'amis' }]]);
 });
 
 test('séance supprimée : « Retirer aussi du fil » seulement si elle y est et que je suis connecté, jamais tout seul', () => {
