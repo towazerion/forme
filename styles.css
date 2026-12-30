@@ -1523,7 +1523,7 @@ html.dark .sum-actions { background: rgba(30, 32, 40, .82); }
   --shadow: 0 26px 50px -30px rgba(60, 40, 90, .38), 0 2px 6px rgba(60, 40, 90, .05);
   --fill: rgba(21, 19, 27, .06); --fill-2: rgba(255, 255, 255, .5);
   --blur: blur(30px) saturate(170%) brightness(1.03);
-  --seg: rgba(250, 249, 253, .84); --seg-blur: blur(44px) saturate(130%);   /* v0.10.374 · onglets collés en haut (Progrès, Amis) : lisibles même par-dessus une carte de couleur */
+  --seg: rgba(250, 249, 253, .9); --seg-blur: blur(30px) saturate(130%);   /* v0.10.374 · onglets collés en haut (Progrès, Amis) : lisibles même par-dessus une carte de couleur */
   --ink: #15131b; --ink-on: #fff; --brand: #15131b; --brand-grad: linear-gradient(180deg, #2c2935, #15131b);
   --accent-grad: linear-gradient(90deg, var(--a2), var(--a1));
   --glow: color-mix(in srgb, var(--a1) 70%, transparent);
@@ -1539,7 +1539,7 @@ html.dark {
   --shadow: 0 30px 60px -30px rgba(0, 0, 0, .9);
   --fill: rgba(255, 255, 255, .08); --fill-2: rgba(255, 255, 255, .06);
   --blur: blur(30px) saturate(190%) brightness(1.04); --surface: #1b1a21;
-  --seg: rgba(30, 29, 37, .82); --seg-blur: blur(44px) saturate(130%);
+  --seg: rgba(29, 28, 35, .92); --seg-blur: blur(30px) saturate(130%);
   --ink: #fff; --ink-on: #0b0a10; --brand: #fff; --brand-grad: linear-gradient(180deg, #fff, #e9e6f2);
   --sheen: rgba(255, 255, 255, .12);
   --veil: linear-gradient(100deg, rgba(5, 5, 6, .5) 0%, rgba(5, 5, 6, .2) 58%, rgba(5, 5, 6, 0) 100%);
@@ -5274,7 +5274,7 @@ button.am-last { display: block; width: 100%; min-height: 42px; margin: 0 0 -8px
 .pg-c { padding: 14px 0 6px; } .pg-c .stats.two { display: flex; justify-content: space-between; gap: 4px 12px; margin: 0 0 8px !important; } .pg-c .stat { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 5px; padding: 0; background: none; box-shadow: none; border: 0; text-align: left; } .pg-c .stat + .stat { justify-content: flex-end; text-align: right; } .pg-c .stat b { font-size: 1.125rem; } .pg-c .stat span { margin: 0; font-size: 0.875rem; }
 .pg-f { display: flex; justify-content: space-between; gap: 10px; margin-top: 4px; } .pg-f .plain { width: auto; min-height: 44px; margin: 0; padding: 0; gap: 4px; font-size: 0.9375rem; font-weight: 650; color: var(--text); } .pg-f .ic { width: 16px; height: 16px; margin: 0; } .pg-gain .pg-b:first-child, .pg-gain .am-open > .pg-b:only-child { padding-top: 16px; }
 .pg-gain .am-open > .am-art:first-child { margin-top: 14px; }
-.mus-set { margin-top: 14px; border-top: 1px solid var(--hair); } .recovery:has(.mus-set) { padding-bottom: 6px; }
+.recovery .legend { margin: 10px 0 14px; } .recovery .legend + p { margin: 0 !important; } .mus-set { margin-top: 14px; border-top: 1px solid var(--hair); } .rc-line + .mus-set { margin-top: 0; } .recovery:has(.mus-set) { padding-bottom: 6px; }
 /* v0.10.369 · Défis comme la maquette */
 .ch-h2 { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 42px; margin: 4px 4px 6px; font-size: 1.1875rem; font-weight: 740; letter-spacing: -.02em; } .ch-h2 h2 { font: inherit; letter-spacing: inherit; margin: 0; } .ch-h2 > .plain { flex: none; width: auto; min-height: 42px; margin: 0; padding: 0 4px; border: 0; background: none; box-shadow: none; color: var(--muted); font-size: 0.9375rem; font-weight: 600; letter-spacing: 0; }
 .card.chx > .primary, html.dark .card.chx > .primary { margin: 0; border-radius: 999px; background: linear-gradient(180deg, #f08a42, #dc6a1e); box-shadow: 0 6px 16px -6px rgba(200, 90, 20, .55); } .chx-r { margin-bottom: 52px; } .chx-r > u { position: absolute; right: -12px; top: 50%; display: grid; place-items: center; width: 32px; height: 32px; margin-top: -16px; border-radius: 50%; background: #fff; color: #e8590c; box-shadow: 0 1px 5px rgba(120, 60, 10, .2); } .chx-r > u .ic { width: 17px; height: 17px; margin: 0; }
