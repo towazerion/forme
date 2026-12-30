@@ -1658,6 +1658,9 @@ export default {
   'Ton coach de salle': 'Your gym coach',
   '{n} semaines d\'affilée': '{n} weeks in a row',
   'exercices': 'exercises',
+  // clubs (v0.10.379)
+  'Tes clubs': 'Your clubs',
+  'Club privé': 'Private club',
   // changer un exercice (v0.10.377)
   'Même mouvement': 'Same movement',
   'Autre mouvement, même muscle': 'Other movement, same muscle',

@@ -11,6 +11,7 @@ import { syncGate } from './friends.ts';
 import { ambient, ambientFor, fxOn, glisse, mountSpin, rootColors } from './fx.ts';
 import { skinBg, skinCols } from './skins.ts';
 import { holdList } from './exswap.ts';
+import { clubFull } from './clubs.ts';
 import { place3d } from './demo3d.ts';
 import { placeObjets } from './objets.ts';
 import { placePlat } from './platvif.ts';
@@ -236,14 +237,14 @@ export function landOn(v, sig: string | null, near: string[] = [], sess = false)
   return null;
 }
 /** Le titre de l'endroit : la séance en cours, le club ouvert, ou l'écran. */
-const placeTitle = () => document.querySelector('#view .session-head h1, #view .cl-hero h2') || $('#title');
+const placeTitle = () => document.querySelector('#view .session-head h1, #view .cv.full h2') || $('#title');
 function focusOn(el) {
   if (!el || el === document.activeElement) return;
   if (/^(H\d|DIV)$/.test(el.tagName)) el.tabIndex = -1;
   try { el.focus?.({ preventScroll: true }); } catch (e) { /* ignoré */ }
 }
 /** Personne n'a le focus (ni saisie, ni barre de repos), et aucune fenêtre n'est par-dessus : on peut le poser. */
-const focusLost = () => (!document.activeElement || document.activeElement === document.body) && !document.querySelector('#flow, #celebrate');
+const focusLost = () => (!document.activeElement || document.activeElement === document.body || (document.activeElement.id === 'title' && !!$('#topbar')?.hidden)) && !document.querySelector('#flow, #celebrate');
 /** Feuille fermée alors que le bouton qui l'avait ouverte n'est plus là (ui.ts). went : on a changé d'endroit, c'est son titre qui se lit. */
 export function focusAfter(sig: string | null, near: string[], went = false) {
   const a = document.activeElement; if (a && a !== document.body && !a.closest?.('#sheet')) return;
@@ -292,7 +293,7 @@ function renderN(scrollTop = false, anim = null) {
   $('#topbar').dataset.screen = document.body.dataset.screen;   // la barre sous le titre garde la couleur de SON écran
   // chaque page a ses couleurs dès sa construction (boutons, barres, calendrier) : rien ne change de couleur sous les yeux
   repaintColors();
-  $('#topbar').hidden = sess;   // v0.10.232 : la séance a son propre en-tête, sur une ligne
+  $('#topbar').hidden = sess || (!inSession && !UI.rank && !subNow() && clubFull());   // v0.10.232 : la séance a son propre en-tête, sur une ligne
   let reused = false;
   // v0.10.246 · l'animation d'entrée se relance ici, page vide : un seul calcul de style pour tout l'écran ensuite (avant : trois)
   const tb = $('#topbar');

@@ -2977,12 +2977,13 @@ atest('clubs : le fil des membres reste dans le club, l\'onglet Fil garde amis e
   expect([club.ms.map((x) => x.name).sort(), club.wk.goal, T.clubFeed(club.g, c).map((e) => e.id)], [['Jade', 'Toi'], 5, [2]]);
   T.UI.amisTab = 'clubs'; T.UI.club = null;
   const list = T.VIEWS.friends();
-  expect(['am-seg', 'La team du soir', '/ 5 séances', 'club-settings', 'club-new'].map((x) => list.includes(x)), Array(5).fill(true), 'un seul club : en entier, sous les onglets');
+  expect(['am-seg', 'La team du soir', '/5</i>', 'club-settings', 'club-new'].map((x) => list.includes(x)), Array(5).fill(true), 'un seul club : en entier, sous les onglets');
   T.UI.club = 'g1';
   const page = T.VIEWS.friends();
   expect(['cl-race', 'créé par Jade', 'Jade · Push', 'Régularité de la semaine', 'club-invite', 'fr-cheer'].map((x) => page.includes(x)), Array(6).fill(true));
   expect([/\d\s*kg/i.test(page), page.includes('Legs')], [false, false], 'ni charges, ni le fil des amis');
-  T.UI.club = 'disparu'; T.VIEWS.friends(); expect([T.UI.club, T.VIEWS.friends().includes('am-seg')], [null, true], 'club quitté : retour à la liste');
+  expect([/class="cv full"/.test(page), page.includes('club-back'), /class="cv full"/.test(list), (T.UI.tab = 'friends', T.clubFull(c))], [true, true, false, true], 'ouvert : pleine page, avec son retour ; sous les onglets : une carte');
+  T.UI.club = 'disparu'; expect(T.clubFull(c), false); T.VIEWS.friends(); expect([T.UI.club, T.VIEWS.friends().includes('am-seg')], [null, true], 'club quitté : retour à la liste');
   T.UI.club = null; T.UI.amisTab = 'feed';
 });
 atest('défi du club : lancé pour le club, chacun y est inscrit d\'office, total de tous', async () => {
@@ -9588,7 +9589,7 @@ const focus285 = (fn) => {
   const el = (n, o = {}) => new Proxy({ n, tagName: 'H1', attrs: {}, hidden: false, focus() { active = els[n] || this; log.push(n); }, setAttribute(k, x) { this.attrs[k] = x; }, removeAttribute(k) { delete this.attrs[k]; }, ...o }, { get: (t, k) => (k in t ? t[k] : stub[k]), set: (t, k, x) => { t[k] = x; if (n === 'vue' && k === 'innerHTML') { if (inside.includes(active)) active = body; inside = []; } return true; } });
   const bouton = (action, data = {}) => { const a = { 'data-action': action, ...Object.fromEntries(Object.entries(data).map(([k, x]) => [`data-${k}`, x])) }, b = { n: action, id: '', tagName: 'BUTTON', closest: (q) => (q === '#view' ? els.vue : null), hasAttribute: (k) => k in a, getAttribute: (k) => a[k], focus() { active = b; log.push(`${action}:${data.id || ''}`); } }; inside.push(b); return b; };
   els.vue = el('vue', { childNodes: [], querySelectorAll: () => [], querySelector: (q) => { const m = /data-id="([^"]*)"/.exec(q), a = /data-action="([^"]*)"/.exec(q); return a && new RegExp(`data-action="${a[1]}"${m ? `[^>]*data-id="${m[1]}"` : ''}`).test(els.vue.innerHTML || '') ? bouton(a[1], { id: m?.[1] || '' }) : null; } }); els.titre = el('titre'); els.feuille = el('feuille', { hidden: true }); els.club = el('club', { tagName: 'H2' });
-  const q = (s) => (s === '#view' ? els.vue : s === '#title' ? els.titre : s === '#sheet' ? els.feuille : /cl-hero/.test(s) ? (/cl-hero/.test(els.vue.innerHTML || '') ? els.club : null) : /#flow|#restbig|#celebrate|session-head/.test(s) ? null : stub);
+  const q = (s) => (s === '#view' ? els.vue : s === '#title' ? els.titre : s === '#sheet' ? els.feuille : /cv\.full/.test(s) ? (/cv full/.test(els.vue.innerHTML || '') ? els.club : null) : /#flow|#restbig|#celebrate|session-head/.test(s) ? null : stub);
   ctx.CSS ||= { escape: (x) => x }; ctx.document = new Proxy(stub, { get: (t, k) => (k === 'querySelector' ? q : k === 'activeElement' ? active : k === 'body' ? body : k === 'createElement' ? () => (els.cree = { tagName: 'BUTTON', closest: () => null, hasAttribute: () => false, remove() { if (active === els.cree) active = body; } }) : k === Symbol.toPrimitive ? () => '' : stub), set: () => true });
   try { fn({ log, els, to: (x) => { active = x || body; }, press: (a, data) => { active = bouton(a, data); }, last: () => { const x = log.at(-1); log.length = 0; return x; } }); } finally { ctx.document = d; T.UI.tab = 'home'; T.UI.editTpl = null; T.UI.club = null; }
 };
