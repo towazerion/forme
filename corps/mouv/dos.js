@@ -57,7 +57,7 @@ f3('Tractions prise large',trac({w:.46,ax:AX.pron,b:1.125,m:.50,pole:s=>[s,-.9,-
 f3('Tractions supination',trac({w:.19,ax:AX.sup,main:['bi','lats'],sec:['back','rdelt','fore'],pole:s=>[s*.2,-1,.6],z1:-.03}));
 const pn=h=>[...barreFixe(h+.05),...deux(s=>[tube([s*.22,h,-.10],[s*.22,h,.10],.0145,'noir'),tube([s*.22,h,-.095],[s*.22,h+.05,0],.009,'metal'),tube([s*.22,h,.095],[s*.22,h+.05,0],.009,'metal')])];
 f3('Tractions prise neutre',trac({w:.22,ax:AX.neutre,pole:s=>[s*.3,-1,.45],app:()=>pn(2.3)}));
-f3('Tractions avec élastique',trac({w:.30,ax:AX.pron,b:1.18,pole:s=>[s*.75,-1,-.15],dz:-.03,pied:(p,t)=>s=>s>0?{p:[.055,p[1]-.02-.812,p[2]+.10],yaw:0,pitch:8,pole:[0,0,1]}:{p:[-.10,p[1]-.02-.72,p[2]-.30],yaw:4,pitch:48,pole:[0,0,1]},
+f3('Tractions avec élastique',trac({w:.30,ax:AX.pron,b:1.18,pole:s=>[s*.75,-1,-.15],dz:-.13,pied:(p,t)=>s=>s>0?{p:[.055,p[1]-.02-.725,p[2]+.37],yaw:0,pitch:8,pole:[0,0,1]}:{p:[-.10,p[1]-.02-.72,p[2]-.30],yaw:4,pitch:48,pole:[0,0,1]},
   app:(t,K,R)=>{const f=K.J[12],a=V.add(f,[0,-.088,.045]);return[...barreFixe(2.3),...[-.012,.022].map(d=>elastique([d*1.5,2.30,.018],V.add(a,[d*2.6,0,0]),.008)),elastique(V.add(a,[-.035,-.004,0]),V.add(a,[.06,-.004,0]),.009),elastique([-.03,2.316,0],[.045,2.316,0],.011)]}}));
 {const h=2.3,b=trac({w:.32,ax:AX.pron,b:1.18,pole:s=>[s*.75,-1,-.15],cam:{dist:7.2,to:[0,1.25,.1],sh:[0,.1]},
   pied:p=>s=>({p:[s*.12,p[1]-.02-.43+.045,p[2]-.40],yaw:0,pitch:80,pole:[0,0,1]}),
@@ -193,7 +193,7 @@ const cc={cam:{yaw:1.25,pitch:.09,dist:6.4,to:[0,.90,.35],sh:[0,.3]}},CB=t=>colo
 f3('Curl poulie',curl({...cc,ax:PR.sup,u0:7,a0:20,e0:-.05,e1:-.05,app:droite}));
 f3('Curl inversé poulie',curl({...cc,ax:PR.pron,u0:8,a0:26,a1:124,e0:-.03,e1:-.03,app:droite,main:['fore'],sec:['bi']}));
 f3('Curl poulie à la corde',curl({...cc,ax:(s,A,k)=>V.add(pc(A),[-s*L(.25,-.25,k),0,0]),u0:6,a0:24,a1:130,e0:-.38,e1:-.12,ue:.10,app:(K,t)=>[...CB(t),...corde(K,sb)],main:['bi','fore'],sec:[]}));
-f3('Curl poulie un bras',{...curl({ax:PR.sup,un:1,u0:-22,u1:-14,a0:-8,a1:118,e0:.05,e1:.02,cam:{yaw:1.05,pitch:.09,dist:6.4,to:[0,.90,-.35],sh:[0,-.3]},foot:s=>s>0?plat(.12,-.17,8):plat(-.12,.17,8),app:(K,t)=>{return[...colonne(.24,-1.1,.14,[0,1],L(0,.36,t),1.9),...poignee(K,1,sortie(.24,-1.1,.14,[0,1]))]}})});
+f3('Curl poulie un bras',{cote:1,...curl({ax:PR.sup,un:1,u0:-22,u1:-14,a0:-8,a1:118,e0:.05,e1:.02,cam:{yaw:1.05,pitch:.09,dist:6.4,to:[0,.90,-.35],sh:[0,-.3]},foot:s=>s>0?plat(.12,-.17,8):plat(-.12,.17,8),app:(K,t)=>{return[...colonne(.46,-1.1,.14,[0,1],L(0,.36,t),1.9),...poignee(K,1,sortie(.46,-1.1,.14,[0,1]))]}})});
 const sousPieds=(x=.125,z=.035)=>elastique([-x,.007,z],[x,.007,z],.006),bandes=(K,x=.20)=>[...deux(s=>[...poignee(K,s,[s*x,.014,.035],elastique),elastique([s*x,.014,.035],[s*.12,.006,.035])]),sousPieds()];
 f3('Curl élastique',curl({ax:PR.sup,a0:12,e0:.08,e1:.05,app:K=>bandes(K)}));
 f3('Curl inversé élastique',curl({ax:PR.pron,a0:14,a1:122,e0:.05,e1:.03,app:K=>bandes(K),main:['fore'],sec:['bi']}));
@@ -213,7 +213,7 @@ f3('Curl incliné haltères',{main:['bi'],sec:['fore'],cam:{yaw:1.0,pitch:.13,di
   at:t=>({pelvis:[0,.575,.055],rot:qx(-37),spine:[0,-1],head:4,hand:(s,a)=>bras(s,a,bas(s,L(-4,0,t),.12),bas(s,L(3,128,t),.06),PR.sup(s,L(3,128,t)),{shr:-.012}),foot:s=>({p:[s*.19,.087,.50],yaw:10,pole:[s*.25,1,.6]})}),props:(t,K)=>[...banc(53,.44,0),...hh(K)]});
 f3('Curl araignée haltères',ventre({main:['bi'],sec:['fore'],hand:(s,a,t)=>{const A=L(4,126,t);return bras(s,a,bas(s,L(2,6,t),.05),bas(s,A,.02),PR.sup(s,A))},app:hh}));
 const tabouret=(y=.44,z=0,w=.20)=>[box([0,y-.035,z],w,.035,.17,.03,'cuir'),box([0,(y-.07)/2,z],.035,(y-.07)/2,.035),box([0,.02,z],.20,.02,.18)];
-f3('Curl concentré',{main:['bi'],sec:['fore'],cam:{yaw:.30,pitch:.12,dist:5.4,to:[0,.60,.18],sh:[0,.2]},time:[1.1,.4,1.7,.35],
+f3('Curl concentré',{cote:1,main:['bi'],sec:['fore'],cam:{yaw:.30,pitch:.12,dist:5.4,to:[0,.60,.18],sh:[0,.2]},time:[1.1,.4,1.7,.35],
   at:t=>({pelvis:[0,.553,-.04],rot:qx(34),spine:[7,8],side:[3,4],head:[-6,4,0],hand:(s,a)=>s>0?bras(s,a,[-.06,-1,-.06],[L(-.06,-.40,t),-Math.cos(L(6,128,t)*rad),Math.sin(L(6,128,t)*rad)],V.add([1,0,0],V.mul(pc(L(6,128,t)),.15)),{pole:[.3,0,-1]}):{...paume(s,[-.262,.585,.34],[-.1,-.35,1],[0,-1,-.25],[-1,.1,-.4])},foot:s=>({p:[s*.33,.087,.37],yaw:26,pole:[s*.8,1,.8]})}),props:(t,K)=>[...tabouret(.44,-.05),...halt(K,1)]});
 f3('Curl serviette (le pied résiste)',{main:['bi'],sec:['fore'],cam:{yaw:.85,pitch:.11,dist:5.5,to:[0,.66,.12],sh:[0,.15]},time:[3,.3,3,.4],
   at:t=>({pelvis:[0,.545,-.04],rot:qx(L(4,-2,t)),spine:[3,2],head:[6,0,0],hand:(s,a)=>{const A=L(44,92,t);return bras(s,a,bas(s,L(4,6,t),.16),bas(s,A,-.10),V.add([s*.5,0,0],pc(A)),{pole:[0,0,-1]})},foot:s=>s>0?plat(.20,.34,12):{p:[-.05,L(.165,.375,t),L(.43,.43,t)],yaw:0,pitch:L(4,0,t),pole:[-.3,1,.6]}}),
@@ -230,7 +230,7 @@ f3('Flexions des poignets barre EZ',assisAv({ax:s=>[s*.906,.42,0],w0:-42,w1:40,x
 const bandeP=K=>[...deux(s=>[...poignee(K,s,[s*.165,.014,.46],elastique),elastique([s*.165,.014,.46],[s*.12,.006,.42])]),elastique([-.155,.007,.42],[.155,.007,.42],.006)];
 f3('Flexions des poignets élastique',assisAv({ax:WS,w0:-38,w1:42,app:bandeP}));
 f3('Extensions des poignets élastique',assisAv({ax:WP,w0:-42,w1:38,app:bandeP}));
-f3("Rotations de l'avant-bras haltère",assisAv({ax:(s,t)=>{const a=L(172,8,t)*rad;return[s*Math.cos(a),Math.sin(a),0]},w0:0,w1:0,un:1,time:[1.7,.3,1.7,.3],app:K=>halt(K,1)}));
+f3("Rotations de l'avant-bras haltère",{cote:1,...assisAv({ax:(s,t)=>{const a=L(172,8,t)*rad;return[s*Math.cos(a),Math.sin(a),0]},w0:0,w1:0,un:1,time:[1.7,.3,1.7,.3],app:K=>halt(K,1)})});
 f3('Pince de disque (secondes)',{main:['fore'],sec:['traps'],cam:{yaw:.62,pitch:.07,dist:5.9,to:[0,.90,0],sh:[0,0]},time:[1.8,.2,1.8,.2],
   at:t=>({pelvis:[0,.942,0],rot:qx(1),spine:[-1,L(1,-.5,t)],head:0,hand:(s,a)=>bras(s,a,bas(s,2,.22),bas(s,5,.12),[0,0,1],{shr:-.006}),foot:s=>plat(s*.125,-.02,9)}),
   props:(t,K)=>deux(s=>[{k:'ps',p:V.add(prise(K,s),[0,-.135,.0]),c:'noir'}])});

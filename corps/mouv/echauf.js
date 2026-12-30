@@ -63,7 +63,7 @@ const lungerot={main:['quads','obl'],sec:['glutes','back'],cam:{yaw:.72,pitch:.1
 
 /* ---- côté droit : tout en miroir ---- */
 const m3=v=>v&&[-v[0],v[1],v[2]],mq=q=>q&&[q[0],-q[1],-q[2],q[3]],neg=a=>Array.isArray(a)?a.map(v=>-v):a&&-a,OP=b=>b>=4&&b<=6||b>=10&&b<=12?b+3:b>=7?b-3:b,api=a=>({pt:(b,v)=>m3(a.pt(OP(b),m3(v)))});
-export const miroir=x=>({...x,cam:{...x.cam,yaw:-x.cam.yaw,to:m3(x.cam.to),sh:[-x.cam.sh[0],x.cam.sh[1]]},at:t=>{const R=x.at(t);return{...R,pelvis:m3(R.pelvis),rot:mq(R.rot),twist:neg(R.twist),side:neg(R.side),head:Array.isArray(R.head)?[R.head[0],-R.head[1],-R.head[2]]:R.head,
+export const miroir=x=>({...x,cote:-(x.cote||0),cam:{...x.cam,yaw:-x.cam.yaw,to:m3(x.cam.to),sh:[-x.cam.sh[0],x.cam.sh[1]]},at:t=>{const R=x.at(t);return{...R,pelvis:m3(R.pelvis),rot:mq(R.rot),twist:neg(R.twist),side:neg(R.side),head:Array.isArray(R.head)?[R.head[0],-R.head[1],-R.head[2]]:R.head,
  hand:(s,a)=>{const h=R.hand(-s,api(a));return{...h,g:m3(h.g),ax:m3(h.ax),dir:m3(h.dir),pole:m3(h.pole)}},foot:(s,a)=>{const f=R.foot(-s,api(a));return{...f,p:m3(f.p),pole:m3(f.pole),rot:mq(f.rot)}}}},
  props:t=>{const R=x.at(t);return x.props(t,pose(R),R).map(o=>({...o,p:m3(o.p),q:mq(o.q)}))}});
 const UN={march,armcirc,dislocate,wallslide,shroll,wristcirc,hipcirc,slowsq,scappush,inchworm},DEUX={threadn,legswing,latswing,lungerot,anklewall};

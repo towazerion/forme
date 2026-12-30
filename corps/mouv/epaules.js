@@ -13,7 +13,7 @@ const pieds=(x=.115,z=-.02,yaw=9)=>s=>plat(s*x,z,yaw);
 const orteils=(s,p,pi,yaw=0,pole)=>pointe(s,V.add(p,[0,.080*Math.sin(pi*rad)+.004,0]),pi,yaw,pole);   // bout du pied posé (la semelle est rigide)
 const fente=(x=.12,av=.20,ar=-.24,s0=1)=>s=>s===s0?plat(s*x,av,6):{...orteils(s,[s*x,0,ar+.10],16,8)};
 const debout=o=>({pelvis:[0,.94,0],rot:qx(0),spine:[-1,1],head:0,foot:pieds(),...o});
-const assisDos=o=>({pelvis:[0,.548,.105],rot:qx(-9),spine:[0,3],head:5,foot:s=>({p:[s*.20,.087,.50],yaw:12,pole:[s*.25,1,.6]}),...o});   // sur banc(80)
+const assisDos=o=>({pelvis:[0,.548,.080],rot:qx(-6.5),spine:[0,0],head:6,foot:s=>({p:[s*.20,.087,.50],yaw:12,pole:[s*.25,1,.6]}),...o});   // sur banc(80)
 const assis=(o,y=.45,z=-.04)=>({pelvis:[0,y+.110,z],rot:qx(0),spine:[-1,1],head:0,foot:s=>({p:[s*.13,.087,z+.42],yaw:7,pole:[s*.12,1,.6]}),...o});
 const surCuisse=(s,y=.603,z=.17)=>paume(s,[s*.135,y,z],[-s*.12,-.05,1],[0,-1,0],[s*.7,0,-1]);
 const surHanche=s=>paume(s,[s*.172,.985,.01],[-s*.15,-.45,.9],[-s,0,0],[s,0,-.55]);
@@ -73,14 +73,14 @@ EX['Élévations latérales élastique']=lat({foot:pieds(.15)},(t,K)=>[...deux(s
 const bouteille=(K,s)=>{const p=prise(K,s),q=surAxe(axe(K,s));return[{k:'bouteille',m:()=>geo().lathe([[-.15,0],[-.15,.036],[-.143,.043],[-.06,.043],[-.035,.028],[.035,.028],[.06,.043],[.085,.043],[.125,.016],[.14,.014],[.14,0]],28),p,q,c:'tapis'},{k:'bouchon',m:()=>geo().lathe([[.136,0],[.136,.018],[.158,.018],[.158,0]],20),p,q,c:'vif'}]};
 EX['Élévations latérales avec deux bouteilles']=lat({},(t,K)=>[...bouteille(K,1),...bouteille(K,-1)]);
 EX['Élévations latérales assis haltères']={...LAT,cam:{yaw:.38,pitch:.10,dist:5.3,to:[0,.72,0],sh:[0,0]},time:D3,at:t=>assis({spine:[1,2],hand:(s,a)=>lateral(a,s,t,11)},.44,.02),props:(t,K)=>[...bancPlat(-.95,.17),...halt(K,1),...halt(K,-1)]};
-{const X=-.78,Z=.15,V0=[1,0];EX['Élévations latérales poulie']={...LAT,cam:{yaw:.30,pitch:.08,dist:6.7,to:[-.12,1.0,0],sh:[-.1,0]},time:D3,
- at:t=>debout({pelvis:[0,.93,-.01],spine:[1,1],hand:(s,a)=>s>0?lateral(a,s,t,14):{g:[X+.06,1.22,Z-.01],ax:[0,1,0],dir:N([-1,-.25,.1]),pole:[-.3,-1,-.5]}}),
+{const X=-.78,Z=.24,V0=[1,0];EX['Élévations latérales poulie']={...LAT,cam:{yaw:.30,pitch:.08,dist:6.7,to:[-.12,1.0,0],sh:[-.1,0]},time:D3,
+ at:t=>debout({pelvis:[0,.93,-.01],spine:[1,1],hand:(s,a)=>s>0?bras(a,s,az(L(16,86,t),L(48,4,t)),az(L(24,86,t),L(52,6,t)),[0,0,1]):{g:[X+.06,1.22,Z-.01],ax:[0,1,0],dir:N([-1,-.25,.1]),pole:[-.3,-1,-.5]}}),
  props:(t,K)=>{const e=sortie(X,Z,.12,V0);return[...colonne(X,Z,.12,V0,t*.42),...poignee(K,1,e)]}}}
 {// machine : l'axe passe par l'épaule, le coussin pousse sur l'extérieur du coude
  const A=t=>L(12,86,t);
  EX['Élévations latérales machine']={...LAT,cam:{yaw:.45,pitch:.10,dist:5.6,to:[0,.78,-.05],sh:[0,0]},time:D3,at:t=>assis({hand:(s,a)=>{const e=A(t);return bras(a,s,az(e,4),[-.04,0,1],[-Math.sin(e*rad),Math.cos(e*rad),0])}},.46,.05),
  props:(t,K)=>{const e=A(t)*rad,o=.55+.46+.05;return[box([0,.425,.03],.17,.035,.20,.03,'cuir'),box([0,.82,-.155],.15,.28,.035,.03,'cuir'),box([0,.21,.03],.03,.20,.03),box([0,.02,-.05],.03,.02,.42),box([0,.02,.22],.24,.02,.035),box([0,.60,-.34],.035,.60,.035),box([0,.02,-.42],.34,.02,.035),box([0,1.055,-.34],.24,.03,.035),
-  ...deux(s=>{const E=K.J[s>0?5:8],u=[s*Math.sin(e),-Math.cos(e),0],n=[s*Math.cos(e),Math.sin(e),0],S=[s*.19,1.055,-.34],c=V.add(E,V.mul(n,.075)),q=qz(s*A(t)),b=V.add(S,V.mul(u,.29)),m=[c[0],c[1],-.34].map((v,i)=>v+n[i]*.045);return[box(V.add(c,[0,0,.09]),.024,.045,.13,.02,'cuir',q),tube(S,m,.018,'cadre'),tube(m,V.add(V.add(c,[0,0,.12]),V.mul(n,.045)),.016,'cadre'),{...poulie([s*.19,1.055,-.335],.05),q:qy(90)}]}),
+  ...deux(s=>{const E=K.J[s>0?5:8],u=[s*Math.sin(e),-Math.cos(e),0],n=[s*Math.cos(e),Math.sin(e),0],S=[s*.19,1.055,-.34],c=V.add(E,V.mul(n,.058)),q=qz(s*A(t)),b=V.add(S,V.mul(u,.29)),m=[c[0],c[1],-.34].map((v,i)=>v+n[i]*.045);return[box(V.add(c,[0,0,.05]),.024,.045,.13,.02,'cuir',q),tube(S,m,.018,'cadre'),tube(m,V.add(V.add(c,[0,0,.12]),V.mul(n,.045)),.016,'cadre'),{...poulie([s*.19,1.055,-.335],.05),q:qy(90)}]}),
   ...[...Array(8)].map((_,i)=>box([0,.10+i*.058+(i>3?t*.26:0),-.46],.12,.026,.05,.006,i>3?'vif':'noir')),tube([-.08,.04,-.46],[-.08,1.06,-.46],.007,'metal'),tube([.08,.04,-.46],[.08,1.06,-.46],.007,'metal')]}}}
 const front=(a,s,t,b=88)=>{const e=L(13,86,t);return bras(a,s,az(e,b),az(e+9,b),[-1,0,0])};
 EX['Élévations frontales haltères']={main:['delts'],sec:['pecs','traps'],cam:{...camF,yaw:.95,to:[0,.9,.15],sh:[0,.1]},time:D3,at:t=>debout({pelvis:[0,.935,0],hand:(s,a)=>front(a,s,t)}),props:(t,K)=>[...halt(K,1),...halt(K,-1)]};
@@ -140,7 +140,7 @@ EX['Rowing coudes ouverts haltères']={...ARR,sec:['bi','traps'],cam:{...camP,ya
  props:(t,K)=>deux(s=>[...colonne(s*X,Z,h(-s),[-s,0],t*.42),...poignee(K,-s,sortie(s*X,Z,h(-s),[-s,0]))])}}
 EX['Écartés élastique (pull-apart)']={...ARR,cam:{yaw:.42,pitch:.14,dist:5.9,to:[0,.90,.05],sh:[0,.05]},time:D3,
  at:t=>debout({hand:(s,a)=>{const e=L(90,3,t)*rad,g=e+L(4,14,t)*rad;return bras(a,s,[Math.cos(e),-.10,Math.sin(e)],[Math.cos(g),-.06,Math.sin(g)],[-Math.sin(g),.12,Math.cos(g)])}}),
- props:(t,K)=>{const a=prise(K,1),b=prise(K,-1),z=Math.max(a[2],.118),r=L(.009,.006,t),d=N(V.sub(a,b)),A=V.add(a,V.mul(d,.05)),B=V.add(b,V.mul(d,-.05)),y=a[1];return a[2]>.118?[elastique(A,B,r)]:[elastique(A,[.10,y,z],r),elastique([.10,y,z],[-.10,y,z],r),elastique([-.10,y,z],B,r)]}};
+ props:(t,K)=>{const a=prise(K,1),b=prise(K,-1),z=Math.max(a[2],.158),r=L(.009,.006,t),d=N(V.sub(a,b)),A=V.add(a,V.mul(d,.05)),B=V.add(b,V.mul(d,-.05)),y=a[1];return a[2]>.158?[elastique(A,B,r)]:[elastique(A,[.09,y,z],r),elastique([.09,y,z],[-.09,y,z],r),elastique([-.09,y,z],B,r)]}};
 /* banc incliné, à plat ventre, tête vers l'avant */
 const INC=38,P0=[0,.595,-.12],fr0=[0,-Math.cos(INC*rad),Math.sin(INC*rad)],up0=[0,Math.sin(INC*rad),Math.cos(INC*rad)];
 const bancVentre=()=>{const c=V.add(V.add(P0,V.mul(up0,.20)),V.mul(fr0,.128));return[box(c,.135,.035,.30,.03,'cuir',qx(-INC)),box([0,.30,c[2]+.02],.03,.27,.03),box([0,.09,-.06],.03,.025,.42),box([0,.02,.34],.24,.02,.035),box([0,.02,-.46],.24,.02,.035),tube([0,.10,.32],V.add(c,V.add(V.mul(up0,.20),V.mul(fr0,.05))),.022)]};
@@ -155,13 +155,13 @@ EX["Serrage d'omoplates assis"]={main:['back'],sec:['rdelt','traps'],cam:{yaw:2.
 const tete=(a,s,p,f,n,pole)=>{const R=T(a,3);return paume(s,a.pt(3,mir(p,s)),R(mir(f,s)),R(mir(n,s)),mir(pole,s))};
 const camC={yaw:.55,pitch:.10,dist:4.9,to:[0,.76,.05],sh:[0,.1]};
 const souffle=t=>[-1+.5*t,1-1.3*t];
-EX["Cou vers l'avant contre la main (secondes)"]={...NQ,cam:{...camC,yaw:.95},time:TEN,at:t=>assis({spine:souffle(t),head:2,hand:(s,a)=>s<0?tete(a,s,[.012,1.705,.098],[-.55,.8,-.1],[0,0,-1],[.35,-1,.55]):surCuisse(s,.608)}),props:()=>chaise(.45,0)};
-EX["Cou vers l'arrière contre les mains (secondes)"]={...NQ,cam:{...camC,yaw:2.45},time:TEN,at:t=>assis({spine:souffle(t),head:2,hand:(s,a)=>tete(a,s,[.035,1.69+s*.012,-.112],[-1,.28,0],[0,0,1],[1,-.12,.25])}),props:()=>chaise(.45,0)};
-EX['Cou sur le côté contre la main (secondes par côté)']={...NQ,cam:{...camC,yaw:-.25},time:TEN,at:t=>assis({spine:souffle(t),head:0,hand:(s,a)=>s<0?tete(a,s,[.080,1.71,.0],[-.12,1,-.05],[-1,0,0],[1,-.35,.1]):surCuisse(s,.608)}),props:()=>chaise(.45,0)};
+EX["Cou vers l'avant contre la main (secondes)"]={...NQ,cam:{...camC,yaw:.95},time:TEN,at:t=>assis({spine:souffle(t),head:2,hand:(s,a)=>s<0?tete(a,s,[.030,1.762,.112],[-.97,.25,-.05],[0,0,-1],[.9,-.75,.35]):surCuisse(s,.608)}),props:()=>chaise(.45,0)};
+EX["Cou vers l'arrière contre les mains (secondes)"]={...NQ,cam:{...camC,yaw:2.45},time:TEN,at:t=>assis({spine:souffle(t),head:2,hand:(s,a)=>tete(a,s,[.035,1.745+s*.012,-.112],[-1,.28,0],[0,0,1],[1,-.12,.25])}),props:()=>chaise(.45,0)};
+EX['Cou sur le côté contre la main (secondes par côté)']={...NQ,cam:{...camC,yaw:-.25},time:TEN,at:t=>assis({spine:souffle(t),head:0,hand:(s,a)=>s<0?tete(a,s,[.088,1.752,.0],[-.45,1,-.12],[-1,-.3,0],[1,-.15,.15]):surCuisse(s,.608)}),props:()=>chaise(.45,0)};
 EX['Rentrer le menton contre un mur']={...NQ,cam:{yaw:1.25,pitch:.06,dist:5.6,to:[0,.95,.05],sh:[0,.05]},time:[1.6,2,1.6,.6],
  at:t=>({pelvis:[0,.915,0],rot:qx(0),spine:[L(3,0,t),L(5,0,t)],head:[L(-9,3,t),0,0],hand:(s,a)=>pend(a,s,8),foot:s=>plat(s*.115,.22,8)}),props:()=>[mur(-.148,.50,1.0)]};
 const dos0=o=>({pelvis:[0,.122,.10],rot:qx(-90),spine:[0,0],head:0,hand:s=>paume(s,[s*.285,.013,.15],[-s*.05,0,1],[0,-1,0],[s*1,.25,0]),foot:s=>({p:[s*.13,.099,.62],yaw:6,pole:[s*.05,1,.2]}),...o});
-EX['Lever la tête, allongé sur le dos']={...NQ,cam:{yaw:1.15,pitch:.26,dist:4.9,to:[0,.22,-.02],sh:[0,0]},time:COU,at:t=>dos0({head:L(3,25,t)}),props:()=>[tapis(-.05,.86,.36)]};
+EX['Lever la tête, allongé sur le dos']={...NQ,cam:{yaw:1.15,pitch:.26,dist:4.9,to:[0,.22,-.02],sh:[0,0]},time:COU,at:t=>dos0({head:L(2,13,t),repos:L(1,.62,t)}),props:()=>[tapis(-.05,.86,.36)]};
 EX['Lever la tête, allongé sur le côté']={...NQ,cam:{yaw:.12,pitch:.26,dist:5.8,to:[.05,.18,0],sh:[0,0]},time:COU,
  at:t=>({pelvis:[.10,.188,0],rot:qz(90),spine:[0,0],side:[2,3],head:[0,0,L(-20,11,t)],
   hand:(s,a)=>s<0?{...paume(s,[-1.0,.066,.02],[-1,0,.03],[0,1,0],[0,.42,1])}:paume(s,[-.24,.013,.24],[-.35,0,1],[0,-1,0],[.4,1,-.1]),
@@ -172,17 +172,17 @@ EX['Lever la tête, allongé sur le côté']={...NQ,cam:{yaw:.12,pitch:.26,dist:
 /** élastique autour de la tête : P = attache, R = points du contour de la tête (repère au repos) */
 const bandeau=(K,e,R)=>{const p=R.map(v=>K.pt(3,v)),l=[e,...p,e];return l.slice(1).flatMap((b,i)=>[elastique(l[i],b,.006),...(i<p.length?[boule(b,.006,'bande')]:[])])};
 const compresse=(K,v,w,h,d)=>box(K.pt(3,v),w,h,d,.006,'tapis',K.q[3]);
-const Yb=1.695;
-EX['Flexion du cou élastique']={...NQ,cam:{yaw:.95,pitch:.08,dist:6.1,to:[0,.95,-.25],sh:[0,-.2]},time:COU,at:t=>debout({pelvis:[0,.935,0],foot:s=>s>0?plat(s*.12,.14,7):plat(s*.12,-.15,12),head:L(-2,20,t),hand:(s,a)=>s<0?tete(a,s,[.098,1.725,.075],[-.2,.6,-.75],[-1,0,0],[.7,-1,.35]):pend(a,s,9)}),
+const Yb=1.755;
+EX['Flexion du cou élastique']={...NQ,cam:{yaw:.95,pitch:.08,dist:6.1,to:[0,.95,-.25],sh:[0,-.2]},time:COU,at:t=>debout({pelvis:[0,.935,0],foot:s=>s>0?plat(s*.12,.14,7):plat(s*.12,-.15,12),head:L(-2,20,t),hand:(s,a)=>s<0?tete(a,s,[.098,1.80,.075],[-.2,.6,-.75],[-1,0,0],[.7,-1,.35]):pend(a,s,9)}),
  props:(t,K)=>[...poteau(0,-1.10,1.70,[0,1]),...bandeau(K,[0,1.70,-1.04],[[.086,Yb,-.02],[.075,Yb,.065],[.040,Yb,.108],[-.040,Yb,.108],[-.075,Yb,.065],[-.086,Yb,-.02]]),compresse(K,[0,Yb,.100],.045,.030,.006)]};
-EX['Extension du cou élastique']={...NQ,cam:{yaw:2.2,pitch:.08,dist:6.1,to:[0,.95,.25],sh:[0,.2]},time:COU,at:t=>debout({pelvis:[0,.935,0],foot:s=>s>0?plat(s*.12,.14,7):plat(s*.12,-.15,12),head:L(26,0,t),hand:(s,a)=>s<0?tete(a,s,[.102,1.735,.005],[-.2,.65,-.7],[-1,0,0],[1,-.8,.35]):pend(a,s,9)}),
+EX['Extension du cou élastique']={...NQ,cam:{yaw:2.2,pitch:.08,dist:6.1,to:[0,.95,.25],sh:[0,.2]},time:COU,at:t=>debout({pelvis:[0,.935,0],foot:s=>s>0?plat(s*.12,.14,7):plat(s*.12,-.15,12),head:L(26,0,t),hand:(s,a)=>s<0?tete(a,s,[.102,1.80,.005],[-.2,.65,-.7],[-1,0,0],[1,-.8,.35]):pend(a,s,9)}),
  props:(t,K)=>[...poteau(0,1.10,1.70,[0,-1]),...bandeau(K,[0,1.70,1.04],[[.090,Yb,.03],[.080,Yb,-.065],[.040,Yb,-.115],[-.040,Yb,-.115],[-.080,Yb,-.065],[-.090,Yb,.03]]),compresse(K,[0,Yb,-.112],.045,.030,.006)]};
-EX['Inclinaison du cou élastique']={...NQ,cam:{yaw:.22,pitch:.08,dist:6.1,to:[-.28,.95,0],sh:[-.2,0]},time:COU,at:t=>debout({foot:pieds(.15),head:[0,0,L(-20,0,t)],hand:(s,a)=>s>0?tete(a,s,[.104,1.745,.035],[-.15,.7,-.65],[-1,0,0],[1,-.8,.35]):pend(a,s,9)}),
+EX['Inclinaison du cou élastique']={...NQ,cam:{yaw:.22,pitch:.08,dist:6.1,to:[-.28,.95,0],sh:[-.2,0]},time:COU,at:t=>debout({foot:pieds(.15),head:[0,0,L(-20,0,t)],hand:(s,a)=>s>0?tete(a,s,[.104,1.805,.035],[-.15,.7,-.65],[-1,0,0],[1,-.8,.35]):pend(a,s,9)}),
  props:(t,K)=>[...poteau(-1.10,0,1.70,[1,0]),...bandeau(K,[-1.04,1.70,0],[[-.02,Yb,.108],[.045,Yb,.100],[.086,Yb,.03],[.086,Yb,-.04],[.045,Yb,-.108],[-.02,Yb,-.115]]),compresse(K,[.088,Yb,0],.006,.030,.045)]};
-{const dq=(K,z,d)=>{const q=Q.mul(K.q[3],QY90),c=K.pt(3,[0,1.70,z]);return[{k:'ps',p:c,q,s:[.8,.62,.62],c:'vif'},compresse(K,[0,1.70,z-d*.019],.075,.055,.007)]},QY90=qy(90);
+{const dq=(K,z,d)=>{const q=Q.mul(K.q[3],QY90),c=K.pt(3,[0,1.765,z]);return[{k:'ps',p:c,q,s:[.8,.62,.62],c:'vif'},compresse(K,[0,1.765,z-d*.019],.075,.055,.007)]},QY90=qy(90);
  EX['Flexion du cou au disque']={...NQ,cam:{yaw:2.15,pitch:.26,dist:5.6,to:[0,.46,-.10],sh:[0,-.1]},time:COU,
- at:t=>({pelvis:[0,.548,.02],rot:qx(-90),spine:[0,0],head:L(-6,24,t),hand:(s,a)=>tete(a,s,[.100,1.69,.124],[-.15,1,.05],[-1,0,0],[1,-.35,.35]),foot:s=>({p:[s*.25,.087,.44],yaw:12,pole:[s*.3,1,.6]})}),
+ at:t=>({pelvis:[0,.548,.02],rot:qx(-90),spine:[0,0],head:L(-6,24,t),hand:(s,a)=>tete(a,s,[.100,1.755,.124],[-.15,1,.05],[-1,0,0],[1,-.35,.35]),foot:s=>({p:[s*.25,.087,.44],yaw:12,pole:[s*.3,1,.6]})}),
  props:(t,K)=>[...bancPlat(-.50,.16),...dq(K,.126,1)]};
  EX['Extension du cou au disque']={...NQ,cam:{yaw:1.15,pitch:.28,dist:5.9,to:[0,.42,-.12],sh:[0,-.1]},time:COU,
- at:t=>({pelvis:[0,.550,0],rot:qx(90),spine:[0,0],head:L(30,0,t),hand:(s,a)=>tete(a,s,[.085,1.70,-.170],[-.9,.45,0],[0,0,1],[1,-.1,-.2]),foot:s=>({p:[s*.085,.512,-.862],pitch:150,yaw:0,pole:[0,-1,0]})}),
+ at:t=>({pelvis:[0,.550,0],rot:qx(90),spine:[0,0],head:L(30,0,t),hand:(s,a)=>tete(a,s,[.085,1.765,-.170],[-.9,.45,0],[0,0,1],[1,-.1,-.2]),foot:s=>({p:[s*.085,.512,-.862],pitch:150,yaw:0,pole:[0,-1,0]})}),
  props:(t,K)=>[...bancPlat(-.80,.49),...dq(K,-.142,-1)]}}

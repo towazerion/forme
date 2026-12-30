@@ -84,7 +84,7 @@ const brin=(K,s,A)=>{const p=prise(K,s),x=pouce(K,s),a=add(p,mul(x,.05)),b=add(p
 /** poteau d'attache derrière lui, anneau à la hauteur y */
 const poteau=(z,y)=>[box([0,1.0,z],.035,1.0,.035),box([0,.02,z],.30,.02,.22),tube([-.05,y,z+.05],[.05,y,z+.05],.012,'noir'),tube([-.05,y,z+.05],[-.05,y,z],.008,'noir'),tube([.05,y,z+.05],[.05,y,z],.008,'noir')];
 /** élastique venu de derrière : contourne le buste au lieu de le traverser */
-const contour=(K,s,A)=>{const g=prise(K,s),x=pouce(K,s),z=K.pt(2,[0,1.3,-.02])[2],k=(z-A[2])/(g[2]-A[2]),h=[tube(add(g,mul(x,.058)),add(g,mul(x,-.058)),.015,'noir')];if(!(k>0&&k<1))return[...h,elastique(A,g)];const c=LV(A,g,k);if(Math.abs(c[0])>=.27)return[...h,elastique(A,g)];c[0]=s*.27;return[...h,elastique(A,c),boule(c,.007,'bande'),elastique(c,g)]};
+const contour=(K,s,A)=>{const g=prise(K,s),x=pouce(K,s),z=K.pt(2,[0,1.3,-.02])[2],k=(z-A[2])/(g[2]-A[2]),h=[tube(add(g,mul(x,.058)),add(g,mul(x,-.058)),.015,'noir')];if(!(k>0&&k<1))return[...h,elastique(A,g)];const c=LV(A,g,k);const la=L(.19,.27,ss(1.12,1.30,c[1]));if(Math.abs(c[0])>=la)return[...h,elastique(A,g)];c[0]=s*la;return[...h,elastique(A,c),boule(c,.007,'bande'),elastique(c,g)]};
 /** debout, un pied devant : zp = bassin, av et ar = pieds, lean = buste penché */
 const fente=(lean=6,av=.24,ar=-.26,y=.915)=>({pelvis:[0,y,0],rot:qx(lean),spine:[1,1],head:-lean*.8,foot:s=>s>0?plat(.11,av,6):pointe(-1,[-.115,0,ar+.05],24)});
 const deb=(lean=5)=>({pelvis:[0,.94,-.03],rot:qx(lean),spine:[1,1],head:-lean*.6,foot:s=>plat(s*.12,-.02,8)});

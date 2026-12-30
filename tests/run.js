@@ -6510,10 +6510,10 @@ test('repas en une phrase (v0.10.226) : poids toujours respecté, demi-écrémé
 });
 
 test('images fixes du mannequin (v0.10.392) : chaque mouvement a la sienne, claire et sombre ; plus aucun dessin ; un exercice à toi montre celui qui lui ressemble', () => {
-  const dir = path.join(root, 'public', 'vig', '1'), have = new Set(fs.readdirSync(dir)), names = [...Object.values(T.CATALOG).flat().map((c) => c[0]), ...Object.keys(T.MOVES).map((k) => `mob:${k}`)], want = new Set(names.flatMap((n) => [`${T.vigSlug(n)}.webp`, `${T.vigSlug(n)}-n.webp`]));
+  const dir = path.join(root, 'public', 'vig', /SERIE = '(\d+)'/.exec(fs.readFileSync(path.join(root, 'sw.js'), 'utf8'))[1]), have = new Set(fs.readdirSync(dir)), names = [...Object.values(T.CATALOG).flat().map((c) => c[0]), ...Object.keys(T.MOVES).map((k) => `mob:${k}`)], want = new Set(names.flatMap((n) => [`${T.vigSlug(n)}.webp`, `${T.vigSlug(n)}-n.webp`]));
   expect([...want].filter((f) => !have.has(f)), [], 'image absente'); expect(want.size, names.length * 2, 'deux mouvements pour une image');
   expect([...have].filter((f) => fs.statSync(path.join(dir, f)).size < 1200 || fs.statSync(path.join(dir, f)).size > 40000), [], 'image vide ou trop lourde');
-  for (const n of names) { const h = T.thumb3d(n) + T.slot3d(n) + T.demoSlot(n); if ((h.match(/vig\/1\//g) || []).length !== 3 || /<svg|undefined/.test(h)) throw new Error(`${n} : ${h}`); }
+  for (const n of names) { const h = T.thumb3d(n) + T.slot3d(n) + T.demoSlot(n); if ((h.match(/vig\/\d+\//g) || []).length !== 3 || /<svg|undefined/.test(h)) throw new Error(`${n} : ${h}`); }
   expect([T.slot3d('Exercice inventé'), /<img/.test(T.thumb3d('Exercice inventé')), /mbadge/.test(T.thumb3d('Exercice inventé'))], ['', false, true]);
   expect(/loading="lazy"/.test(T.demoSlot('Squat barre')) && !/loading/.test(T.slot3d('Squat barre')), true); expect(/ mir"/.test(T.slot3d('mob:hamst:d')), true);
   const was = T.S.customEx; T.S.customEx = {}; for (const [n, g, equip, pattern] of [['Mon rowing', 'Dos (tirage horizontal)', 'd', 'hpull'], ['Mon curl', 'Biceps', 'e', 'iso'], ['Ma presse', 'Quadriceps', 'm', 'squat']]) { T.S.customEx[T.norm(n)] = { name: n, g, equip, pattern }; const f = T.catalogOf(T.figOf(n)); expect([f.g, T.demoKey(f.name)], [g, T.demoKey(n)], n); expect(T.slot3d(n).includes(`data-l="${n}"`), true, n); } T.S.customEx = was;
@@ -6527,6 +6527,13 @@ atest('hors ligne (v0.10.393) : une mise à jour ne prend que les textes de sa l
   const b = box(); await b.fire('install'); expect(b.has(), ['ciqual', 'foodsca', 'foodsen', 'i18n-en', 'index'], 'première installation');
   await b.fire('message', { langue: 'fr' }); b.clear(); await b.fire('install'); expect(b.has(), ['ciqual', 'foodsca', 'index'], 'français');
   await b.fire('message', { langue: 'en' }); expect(b.has(), ['ciqual', 'foodsca', 'foodsen', 'i18n-en', 'index'], 'il passe en anglais'); b.clear(); await b.fire('install'); expect(b.has(), ['foodsen', 'i18n-en', 'index'], 'anglais');
+});
+atest('mannequin (v0.10.394) : allongé sur le dos, sa tête repose au sol ou sur le banc ; un bras qui travaille seul est le seul coloré', async () => {
+  const { pose, V, Q } = await import('../corps/homme.js'), { EX } = await import('../corps/mouv/tous.js');
+  const ecart = (n, t) => { const K = pose(EX[n].at(t)), h = Q.rot(K.q[2], [0, 0, 1]), bas = (b, L) => Math.min(...L.map((p) => V.dot(K.pn(b, p), h))); return Math.round(100 * (bas(3, [[0, 1.66, -.038], [0, 1.69, -.041], [0, 1.72, -.039]]) - bas(2, [[.115, 1.36, -.131], [-.115, 1.36, -.131]]))); };
+  for (const n of ['Développé couché barre', 'Développé incliné haltères', 'Dead bug', 'Crunch', 'mob:legswall', "Lever la tête, allongé sur le dos"]) expect(Math.abs(ecart(n, 0)) <= 1, true, n);
+  expect(ecart('Lever la tête, allongé sur le dos', 1) > 4, true); expect(ecart('Crunch', 1) > 4, true);
+  expect(['mob:wristflex', 'mob:wristflex:d', 'Curl concentré'].map((n) => EX[n].cote), [1, -1, 1]);
 });
 test('images fixes (v0.10.392) : gardées à part par le service worker, hors de la liste à télécharger d\'avance', () => {
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8'), v = /SERIE = '(\d+)'/.exec(sw)[1]; expect([/`stedy-vig@\$\{SCOPE\}`/.test(sw), T.thumb3d('Squat barre').includes(`./vig/${v}/`), fs.readFileSync(path.join(root, 'vite.config.ts'), 'utf8').includes("!f.startsWith('vig/')")], [true, true, true]);

@@ -9,7 +9,7 @@ const FILES = ['./'];
 const SCOPE = new URL(self.registration.scope).pathname;
 const CACHE = `${VERSION}@${SCOPE}`;
 // v0.10.392 : les images fixes des exercices (vig/<série>/…) ne changent jamais : gardées à part, d'une version de l'app à l'autre, au fil de ce qu'on regarde. Une nouvelle série remplace l'ancienne.
-const VIG = `${SCOPE}vig/`, VIGS = `stedy-vig@${SCOPE}`, SERIE = '1';
+const VIG = `${SCOPE}vig/`, VIGS = `stedy-vig@${SCOPE}`, SERIE = '2';
 // v0.10.393 : la page dit sa langue ; une mise à jour ne télécharge plus les textes et la table d'aliments de l'autre (un quart du poids). Rien de dit (première installation) : tout.
 const AUTRE = { fr: /assets\/(?:i18n-en|foodsen)-/, en: /assets\/(?:ciqual|foodsca)-/ }, NOTE = `stedy-langue@${SCOPE}`;
 const langue = () => caches.open(NOTE).then((c) => c.match('./langue')).then((r) => (r ? r.text() : '')).catch(() => '');

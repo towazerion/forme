@@ -11,11 +11,11 @@ import { MOVES } from './mobdata.ts';
 export const D3: { st: 'off' | 'wait' | 'on' | 'no'; ex: Record<string, any>; key: string; slow: boolean; turn: number | null; tries: number; heavy: number } = { st: 'off', ex: {}, key: '', slow: false, turn: null, tries: 0, heavy: 0 };
 let H: any = null, MAT: any = null, cv: HTMLCanvasElement | null = null, slot: HTMLElement | null = null, raf = 0, last = 0;
 const TH = new Map<string, string>();
-/** v0.10.392 · Le nom de fichier d'une image fixe (public/vig/1) : sans accent ni signe. */
+/** v0.10.392 · Le nom de fichier d'une image fixe (public/vig/2) : sans accent ni signe. */
 export const vigSlug = (n: string) => n.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/œ/g, 'oe').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 /** Le mouvement que le moteur connaît : un exercice du catalogue (figOf : un exercice à toi montre celui qui lui ressemble), ou « mob:… ». '' : nom inconnu. */
 const nameOf = (n: string) => (mobId(n) ? n : figOf(n));
-const VIG = './vig/1/', vigUrl = (f: string, dark: boolean) => `${VIG}${vigSlug(f.replace(/:d$/, ''))}${dark ? '-n' : ''}.webp`;
+const VIG = './vig/2/', vigUrl = (f: string, dark: boolean) => `${VIG}${vigSlug(f.replace(/:d$/, ''))}${dark ? '-n' : ''}.webp`;
 const vigImg = (f: string, cls = '') => `<img${cls ? ` class="${cls}${f.endsWith(':d') ? ' mir' : ''}"` : ''} src="${vigUrl(f, isDark())}" alt="" decoding="async"${cls ? '' : ' loading="lazy"'}>`;   // « :d » : le même mouvement de l'autre côté, en miroir
 /** false : nom inconnu, ou pas de 3D sur ce téléphone (l'image fixe reste). */
 export const has3d = (n: string) => D3.st !== 'no' && !!nameOf(n) && (D3.st !== 'on' || !!D3.ex[nameOf(n)]);

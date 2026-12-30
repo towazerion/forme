@@ -18,21 +18,26 @@ const RP=squel([0,.95+DL,0],[0,1.05+DL*.8,0],[0,1.208+DL*.45,0],[0,1.5158,-.008]
 // Les mouvements ont été écrits pour le premier corps, au buste plus long : REST et pt() parlent dans ses mesures, `carte` les ramène au buste d'aujourd'hui.
 const SH0=[.190,1.452,-.016],EL0=V.add(SH0,V.mul(D,.300));
 export const REST=squel([0,.95,0],[0,1.05,0],[0,1.21,0],[0,1.53,-.008],[SH0,EL0,V.add(EL0,V.mul(D,.262)),HI0,KN0,AN]);
-const lig=(y,a,b,c,d)=>c+(y-a)*(d-c)/(b-a),carte=(b,v)=>b===0?[v[0]*.96,v[1]>.95?lig(v[1],.95,1.05,RP[0][1],RP[1][1]):v[1]+DL,v[2]*.95]:b===1?[v[0]*.80,lig(v[1],1.05,1.21,RP[1][1],RP[2][1]),v[2]*.84]:b===2?[v[0]*.935,lig(v[1],1.21,1.452,RP[2][1],SH[1]),v[2]*.93]:b===3?[v[0]*.90,1.5158+(v[1]-1.53)*.90,v[2]*.90]:V.add(v,V.sub(RP[b],REST[b]));
+const lig=(y,a,b,c,d)=>c+(y-a)*(d-c)/(b-a),carte=(b,v)=>b===0?[v[0]*.96,v[1]>.95?lig(v[1],.95,1.05,RP[0][1],RP[1][1]):v[1]+DL,v[2]*.95]:b===1?[v[0]*.80,lig(v[1],1.05,1.21,RP[1][1],RP[2][1]),v[2]*.84]:b===2?[v[0]*.935,lig(v[1],1.21,1.452,RP[2][1],SH[1]),v[2]*.93]:b===3?[v[0]*.87,1.5158+(v[1]-1.53)*.90,.052+v[2]*.87]:V.add(v,V.sub(RP[b],REST[b]));
 export const PAR=[0,0,1,2,2,4,5,2,7,8,0,10,11,0,13,14];
 const ss=(a,b,x)=>{x=Math.min(1,Math.max(0,(x-a)/(b-a)));return x*x*(3-2*x)};
 function ik(a,t,l1,l2,pole){let v=V.sub(t,a),L=V.len(v);const m=(l1+l2)*.998;if(L>m){v=V.mul(v,m/L);L=m}const u=V.nor(v),p=perp(pole,u),x=(l1*l1-l2*l2+L*L)/(2*L),h=Math.sqrt(Math.max(0,l1*l1-x*x));return[V.add(a,V.add(V.mul(u,x),V.mul(p,h))),V.add(a,v),p]}
 /** pend : bras qui pendent avec une charge libre, la main descend avec l'épaule.
  o : pelvis [x,y,z], rot (quat), spine [ventre, thorax] en degrés vers l'avant, head degrés ; hand(i,api) -> {g:[point de prise], ax:axe du pouce, pole, dir?} ; foot {p,yaw,pitch,pole} */
+// allongé sur le dos, la tête se pose (sol, ou dossier d'un banc : o.banc) : la nuque recule et s'étend un peu. o.repos : part de ce repos (0 : la tête reste levée)
+const CRANE=[[0,1.60,-.013],[0,1.63,-.026],[0,1.66,-.038],[0,1.69,-.041],[0,1.72,-.039]],DOSH=[[.115,1.36,-.131],[-.115,1.36,-.131],[.08,1.42,-.122],[-.08,1.42,-.122],[.087,1.29,-.115],[-.087,1.29,-.115]];
 export function pose(o){const q=Array(16),J=Array(16),X=[1,0,0];const put=(b,qq,jj)=>{q[b]=qq;J[b]=jj},pt=(b,v)=>V.add(J[b],Q.rot(q[b],V.sub(v,RP[b]))),ptA=(b,v)=>pt(b,carte(b,v));
  const tw=Array.isArray(o.twist)?o.twist:[0,o.twist||0],sd=o.side||[0,0],hd3=Array.isArray(o.head)?o.head:[o.head||0,0,0],Y=[0,1,0],Z=[0,0,1],E3=(a,b,c)=>Q.mul(Q.ax(Y,b),Q.mul(Q.ax(X,a),Q.ax(Z,-c)));
  const tronc=P=>{put(0,o.rot||[0,0,0,1],P);put(1,Q.mul(q[0],E3(o.spine?.[0]||0,tw[0],sd[0])),pt(0,RP[1]));put(2,Q.mul(q[1],E3(o.spine?.[1]||0,tw[1],sd[1])),pt(1,RP[2]));put(3,Q.mul(q[2],E3(...hd3)),pt(2,RP[3]));};tronc(o.pelvis);const err={},open=[],toe=[],nu=[];
  const api={pt:ptA};
  // jambes plus longues que celles des mouvements : le bassin monte sur une jambe tendue ou un genou posé, sinon le pied s'éloigne ; allongé, le bassin glisse et l'épaule reste en place
- const pieds={};let bas=0;{const L1=V.len(V.sub(KN0,HI0)),L2=V.len(V.sub(AN,KN0)),ax=Q.rot(q[0],[0,1,0]);let up=0,tient=0;const g=[1,-1].map(s=>{const f=o.foot(s,api),h=V.add(o.pelvis,Q.rot(q[0],V.sub(mir(HI0,s),[0,.95,0]))),d=V.sub(f.p,h),l=V.len(d),u=V.mul(d,1/l),k=ik(h,f.p,L1,L2,V.nor(f.pole||Q.rot(Q.ax([0,1,0],s*(f.yaw||0)),[0,0,1])))[0],e=ss(.86,.985,l/(L1+L2)),v=Math.max(0,-u[1]),t=ss(.72,.86,l/(L1+L2))*ss(.5,.75,v),kw=(1-ss(.07,.13,k[1]))*ss(.3,.7,V.nor(V.sub(h,k))[1]);
+ let recul=0;const pieds={};let bas=0;{const L1=V.len(V.sub(KN0,HI0)),L2=V.len(V.sub(AN,KN0)),ax=Q.rot(q[0],[0,1,0]);let up=0,tient=0;const g=[1,-1].map(s=>{const f=o.foot(s,api),h=V.add(o.pelvis,Q.rot(q[0],V.sub(mir(HI0,s),[0,.95,0]))),d=V.sub(f.p,h),l=V.len(d),u=V.mul(d,1/l),k=ik(h,f.p,L1,L2,V.nor(f.pole||Q.rot(Q.ax([0,1,0],s*(f.yaw||0)),[0,0,1])))[0],e=ss(.86,.985,l/(L1+L2)),v=Math.max(0,-u[1]),t=ss(.72,.86,l/(L1+L2))*ss(.5,.75,v),kw=(1-ss(.07,.13,k[1]))*ss(.3,.7,V.nor(V.sub(h,k))[1]);
    up=Math.max(up,DL*t*v,kw*DC*V.nor(V.sub(h,k))[1]);tient=Math.max(tient,t,kw);return{s,f,u,e,v,kw,w:V.nor(V.sub(f.p,k))}});
   for(const{s,f,u,e,v,kw,w}of g){const m=o.appui?[0,0,0]:V.add(V.mul(u,Math.max(0,e*DL-up*v)*(1-kw)),V.mul(w,DT*kw));if(f.p[1]<.3)m[1]=0;pieds[s]={...f,p:V.add(f.p,m)}}
   const ly=ss(.35,.85,Math.hypot(ax[0],ax[2]))*(1-tient);tronc(V.add(V.add(o.pelvis,[0,up,0]),V.mul(ax,DL*ly)));if(o.pend)bas=(up-DL)*o.pend}
+ const n2=Q.rot(q[2],[0,0,1]);if(n2[1]>.8&&o.repos!==0){const dos=DOSH.map(p=>pt(2,p)),bas_=Math.min(...dos.map(p=>p[1])),w=(o.repos??1)*(o.banc?1:ss(.94,.99,n2[1])*(1-ss(.03,.065,bas_)));
+  if(w>0){const n=o.banc?n2:[0,1,0],h0=Math.min(...dos.map(p=>V.dot(p,n))),q3=q[3],J3=J[3];let k=0;for(let i=0;i<4;i++){put(3,Q.mul(q3,Q.ax(X,-13*k)),V.add(J3,V.mul(n2,-.062*k)));const g=Math.min(...CRANE.map(p=>V.dot(pt(3,p),n)))-h0;k=Math.max(0,Math.min(1.5,k+g/.095))}
+   k*=w;put(3,Q.mul(q3,Q.ax(X,-13*k)),V.add(J3,V.mul(n2,-.062*k)));recul=.062*k}}
  o.props0?.(api);
  [1,-1].forEach((s,i)=>{const b=4+3*i,h0=o.hand(s,api),h=bas?{...h0,g:V.add(h0.g,[0,bas,0])}:h0,d=mir(D,s),z=[0,0,1];
   const up=Q.rot(q[2],[0,1,0]),pre=V.nor(V.sub(h.g,pt(2,mir(SH,s)))),lift=ss(.1,1,V.dot(pre,up)),front=ss(.3,1,V.dot(pre,Q.rot(q[2],[0,0,1])));const S0=pt(2,V.add(mir(SH,s),[-s*.030*lift-s*.012*front,.058*lift+(h.shr||0)+(o.epaules||0),.025*front*(h.pro??.6)]));
@@ -51,12 +56,12 @@ export function pose(o){const q=Array(16),J=Array(16),X=[1,0,0];const put=(b,qq,
  [1,-1].forEach((s,i)=>{const b=10+3*i,f=pieds[s],h=pt(0,mir(HI,s)),y=Q.ax([0,1,0],s*(f.yaw||0)),qf=Q.mul(f.rot||[0,0,0,1],Q.mul(y,Q.ax(X,f.pitch||0))),pl=V.nor(f.pole||Q.rot(y,[0,0,1])),pole=V.add(pl,V.mul(Q.rot(q[0],[0,0,1]),2*ss(.85,.99,Math.abs(V.dot(pl,V.nor(V.sub(f.p,h)))))));
   const l1=V.len(V.sub(KN,HI)),l2=V.len(V.sub(AN,KN)),[k,a,dv]=ik(h,f.p,l1,l2,pole),u=(err['pied'+s]=V.len(V.sub(a,f.p)),V.nor(V.sub(k,h))),v=V.nor(V.sub(a,k)),fr=perp(dv,u),r1=V.nor(mir(V.sub(KN,HI),s)),r2=V.nor(mir(V.sub(AN,KN),s)),z=[0,0,1];
   toe[i]=f.toe||0;put(b,Q.fr(r1,perp(z,r1),u,fr),h);put(b+1,Q.fr(r2,perp(z,r2),v,perp(V.cross(V.cross(u,fr),v),v)),k);put(b+2,qf,a);
- });return{q,J,pt:ptA,pn:pt,err,open,toe,nu,bas}}
+ });return{q,J,pt:ptA,pn:pt,err,open,toe,nu,bas,recul}}
 /* ---------- peau : 27 os tirés de la pose (clavicules, torsion répartie dans le bras, l'avant-bras et la cuisse, nuque, orteils) ---------- */
 const SC=[.0205,1.4487,.048],NU=[0,1.5024,-.017],TE=[0,1.5824,.002],OR=[.108,.020,.064],REP=(()=>{const c=[SC,SH,SH,EL,EL,WR,HI,HI,KN,AN,OR];return[RP[0],RP[1],RP[2],NU,TE,...c,...c.map(v=>mir(v,-1))]})(),NB=REP.length;
 const inv=q=>[-q[0],-q[1],-q[2],q[3]],mini=(a,b)=>{const c=V.cross(a,b),q=[...c,1+V.dot(a,b)],l=Math.hypot(...q)||1;return q.map(x=>x/l)};   // plus courte rotation de a vers b
 export function peau(K,o={}){const{q,J,pn:pt}=K,B=[],put=(b,qq,p)=>{const R=REP[b],t=V.sub(p,Q.rot(qq,R)),[x,y,z,w]=qq;B[b]=[qq,[.5*(t[0]*w+t[1]*z-t[2]*y),.5*(t[1]*w+t[2]*x-t[0]*z),.5*(t[2]*w+t[0]*y-t[1]*x),-.5*(t[0]*x+t[1]*y+t[2]*z)]]};
- put(0,q[0],J[0]);put(1,q[1],J[1]);put(2,q[2],J[2]);put(3,Q.nl(q[2],q[3],.45),pt(2,NU));put(4,q[3],pt(3,TE));const F=new Float32Array(24),f=o.souffle??.4;
+ put(0,q[0],J[0]);put(1,q[1],J[1]);put(2,q[2],J[2]);put(3,Q.nl(q[2],q[3],.45),pt(2,V.add(NU,[0,0,-.5*(K.recul||0)])));put(4,q[3],pt(3,TE));const F=new Float32Array(24),f=o.souffle??.4;
  [1,-1].forEach((s,i)=>{const c=5+11*i,b=4+3*i,l=10+3*i,sc=pt(2,mir(SC,s)),qc=Q.mul(q[2],mini(V.nor(mir(V.sub(SH,SC),s)),V.nor(Q.rot(inv(q[2]),V.sub(J[b],sc)))));put(c,qc,sc);
   const u=V.nor(V.sub(J[b+1],J[b])),qa=Q.mul(qc,mini(mir(D,s),Q.rot(inv(qc),u)));put(c+1,Q.nl(qa,q[b],.35),J[b]);put(c+2,q[b],J[b]);put(c+3,K.nu[i][0],J[b+1]);put(c+4,K.nu[i][1],J[b+1]);put(c+5,q[b+2],J[b+2]);
   const d=V.nor(mir(V.sub(KN,HI),s)),v=V.nor(V.sub(J[l+1],J[l])),vl=Q.rot(inv(q[0]),v),fx=Q.ax([1,0,0],-Math.atan2(vl[2],-vl[1]+.15)*57.2958),qh=Q.mul(q[0],Q.mul(fx,mini(d,Q.rot(inv(fx),vl))));put(c+6,Q.nl(qh,q[l],.5),J[l]);put(c+7,q[l],J[l]);put(c+8,q[l+1],J[l+1]);put(c+9,q[l+2],J[l+2]);put(c+10,Q.mul(q[l+2],Q.ax([1,0,0],-(K.toe[i]||0))),pt(l+2,mir(OR,s)));
@@ -95,15 +100,15 @@ void main(){float s=sign(aX.w);vec3 R0=aP*1.99994,P=R0,N=aN*(1./max(length(aN),.
  k=uQ[int(aB.y+.5)];h=dot(k,a0)<0.?-aW.y:aW.y;a+=k*h;e+=uE[int(aB.y+.5)]*h;
  k=uQ[int(aB.z+.5)];h=dot(k,a0)<0.?-aW.z:aW.z;a+=k*h;e+=uE[int(aB.z+.5)]*h;
  k=uQ[int(aB.w+.5)];h=dot(k,a0)<0.?-aW.w:aW.w;a+=k*h;e+=uE[int(aB.w+.5)]*h;
- float l=1./length(a);a*=l;e*=l;w=mix(qr(a,P)+tq(a,e),un(aB.x,P)*aW.x+un(aB.y,P)*aW.y+un(aB.z,P)*aW.z+un(aB.w,P)*aW.w,.5);nn=qr(a,N);o=vec3(R0.x*s,R0.yz);m=vec4(aT,aX.x,length(aN));gl_Position=uM*vec4(w,1.);}`;
-const FB=LIT+`uniform vec3 uEye,uC,uSkin,uShort,uShoe,uSock,uHair;uniform sampler2D uId,uLu;varying vec3 w,o,nn;varying vec4 m;
+ float l=1./length(a);a*=l;e*=l;w=mix(qr(a,P)+tq(a,e),un(aB.x,P)*aW.x+un(aB.y,P)*aW.y+un(aB.z,P)*aW.z+un(aB.w,P)*aW.w,.5);nn=qr(a,N);o=vec3(R0.x*s,R0.yz);m=vec4(aT,aX.x+.25*s,length(aN));gl_Position=uM*vec4(w,1.);}`;
+const FB=LIT+`uniform vec3 uEye,uC,uSkin,uShort,uShoe,uSock,uHair;uniform sampler2D uId,uLu;uniform float uCo;varying vec3 w,o,nn;varying vec4 m;
 vec2 mu(vec2 p){vec4 k=texture2D(uId,vec2(p.x,p.y*.941176));return texture2D(uLu,vec2((floor(k.r*255./8.+.5)+.5)/32.,.5)).rg*min(1.,k.g*1.0282);}
 vec2 mus(vec2 u){vec2 p=u*1024.-.5,f=fract(p);p=(floor(p)+.5)/1024.;float d=1./1024.;return mix(mix(mu(p),mu(p+vec2(d,0.)),f.x),mix(mu(p+vec2(0.,d)),mu(p+vec2(d,d)),f.x),f.y);}
 float hs(vec3 p){return fract(sin(dot(floor(p),vec3(12.99,78.23,37.72)))*43758.55);}
 void main(){vec2 u=m.xy;vec3 N=normalize(nn),v=normalize(uEye-w);float e=.0016,ao=(m.w-.5)*2.,gl=.10,rim=.14;vec3 b;
  float M=floor(m.z+.5);
  if(M<.5){
-  vec2 q=mus(u);
+  vec2 q=mus(u);if((m.z-M)*uCo<0.)q.x=0.;
   float so=1.-smoothstep(.150-e,.150+e,o.y),h=q.x*(1.-so),ch=q.y;
   b=mix(uSkin,uC,h*.94);b*=mix(vec3(1.),mix(vec3(.86,.80,.84),uC*.5+.35,h),(1.-ao)*.8);b=mix(b,uSock*(.97+.03*sin(o.y*2600.)),so);
   float g=hs(o*vec3(900.,420.,900.))*.55+hs(o*vec3(420.,900.,420.)+7.)*.45;ch=smoothstep(g*.62,g*.62+.34,ch*1.02);b=mix(b,uHair*(.80+.40*g),ch);gl=mix(.09+.10*h,.03,max(ch,so));rim=.16;
@@ -151,7 +156,7 @@ export async function scene(cv,EX,opt={}){const gl=cv.getContext('webgl',{alpha:
   const pass=(sh,M)=>{const b=sh===2?pBd:sh?pBs:pB,g=sh===2?pGd:sh?pGs:pG;gl.useProgram(b.p);gl.bindBuffer(gl.ARRAY_BUFFER,vb);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib);[[3,gl.SHORT,1,0],[3,gl.BYTE,1,6],[4,gl.UNSIGNED_BYTE,0,10],[4,gl.UNSIGNED_BYTE,1,14],[2,gl.UNSIGNED_SHORT,1,18],[4,gl.BYTE,0,22]].forEach(([n,t,z,o],i)=>{gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,n,t,!!z,28,o)});
    gl.uniform4fv(b.U.uQ,Sk.a);gl.uniform4fv(b.U.uE,Sk.b);gl.uniform1fv(b.U.uF,Sk.F);gl.uniformMatrix4fv(b.U.uM,false,M);
    const com=p=>{gl.uniform3fv(p.U.uEye,eye);gl.uniform3fv(p.U.uKey,key);gl.uniform1f(p.U.uDark,+S.dark);gl.uniform1i(p.U.uSh,1)};const lm=p=>{if(p.U.uL)gl.uniformMatrix4fv(p.U.uL,false,LM)};lm(b);
-   if(!sh){com(b);gl.uniform1i(b.U.uId,4);gl.uniform1i(b.U.uLu,5);gl.uniform3fv(b.U.uC,hex(S.color));gl.uniform3fv(b.U.uSkin,S.dark?[.74,.74,.83]:[.86,.845,.865]);gl.uniform3fv(b.U.uShort,S.dark?[.27,.27,.37]:[.27,.27,.34]);gl.uniform3fv(b.U.uShoe,S.dark?[.30,.30,.41]:[.24,.24,.31]);gl.uniform3fv(b.U.uSock,S.dark?[.72,.73,.82]:[.95,.95,.97]);gl.uniform3fv(b.U.uHair,S.dark?[.20,.20,.27]:[.20,.19,.24])}for(const k of[0,1,2+(K.open[0]||0)*2,3+(K.open[1]||0)*2]){gl.drawElements(gl.TRIANGLES,PL[k][1],gl.UNSIGNED_SHORT,PL[k][0]*2)}
+   if(!sh){com(b);gl.uniform1i(b.U.uId,4);gl.uniform1i(b.U.uLu,5);gl.uniform1f(b.U.uCo,ex.cote||0);gl.uniform3fv(b.U.uC,hex(S.color));gl.uniform3fv(b.U.uSkin,S.dark?[.74,.74,.83]:[.86,.845,.865]);gl.uniform3fv(b.U.uShort,S.dark?[.27,.27,.37]:[.27,.27,.34]);gl.uniform3fv(b.U.uShoe,S.dark?[.30,.30,.41]:[.24,.24,.31]);gl.uniform3fv(b.U.uSock,S.dark?[.72,.73,.82]:[.95,.95,.97]);gl.uniform3fv(b.U.uHair,S.dark?[.20,.20,.27]:[.20,.19,.24])}for(const k of[0,1,2+(K.open[0]||0)*2,3+(K.open[1]||0)*2]){gl.drawElements(gl.TRIANGLES,PL[k][1],gl.UNSIGNED_SHORT,PL[k][0]*2)}
    gl.useProgram(g.p);[2,3,4,5].forEach(i=>gl.disableVertexAttribArray(i));gl.uniformMatrix4fv(g.U.uM,false,M);lm(g);if(!sh)com(g);
    for(const o of pr){const m=mk(o.k,o.m||MESH[o.k]);gl.bindBuffer(gl.ARRAY_BUFFER,m.v);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,m.e);gl.vertexAttribPointer(0,3,gl.FLOAT,false,24,0);gl.vertexAttribPointer(1,3,gl.FLOAT,false,24,12);gl.uniform4fv(g.U.uq,o.q||[0,0,0,1]);gl.uniform3fv(g.U.ut,o.p);gl.uniform3fv(g.U.us,o.s||[1,1,1]);if(!sh){const M=MAT[o.c||'metal'];gl.uniform3fv(g.U.uC,M[S.dark?1:0]);gl.uniform1f(g.U.uG,M[2])}gl.drawElements(gl.TRIANGLES,m.n,gl.UNSIGNED_SHORT,0)}};
   gl.disable(gl.CULL_FACE);gl.bindFramebuffer(gl.FRAMEBUFFER,fb);gl.viewport(0,0,SZ,SZ);gl.disable(gl.DEPTH_TEST);gl.enable(gl.BLEND);gl.blendEquation(gl.getExtension('EXT_blend_minmax')?.MAX_EXT||gl.FUNC_ADD);gl.blendFunc(gl.ONE,gl.ONE);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);pass(true,SM);gl.blendEquation(gl.FUNC_ADD);

@@ -172,7 +172,7 @@ export const EX={
  'Presse à cuisses':presse({}),
  'Presse à cuisses une jambe':presse({une:1}),
  'Mollets à la presse':presse({mol:1}),
- 'Presse à cuisses horizontale':{main:['quads','glutes'],sec:['adds','hams'],cam:{yaw:1.05,pitch:.12,dist:6.9,to:[0,.70,.02],sh:[0,0]},time:[1.3,.25,1.7,.4],at:t=>({pelvis:[0,.63,-.22],rot:qx(-20),spine:[1,2],head:6,hand:s=>({g:[s*.265,.62,-.10],ax:[0,.25,1],pole:[s*.6,0,-1]}),foot:s=>({p:[s*.12,.655,-.222+L(.585,.822,t)],yaw:6,rot:qx(-90),pole:[s*.12,1,0]})}),
+ 'Presse à cuisses horizontale':{main:['quads','glutes'],sec:['adds','hams'],cam:{yaw:1.05,pitch:.12,dist:6.9,to:[0,.70,.02],sh:[0,0]},time:[1.3,.25,1.7,.4],at:t=>({pelvis:[0,.63,-.22],rot:qx(-20),spine:[0,0],head:8,hand:s=>({g:[s*.265,.62,-.10],ax:[0,.25,1],pole:[s*.6,0,-1]}),foot:s=>({p:[s*.12,.655,-.222+L(.585,.822,t)],yaw:6,rot:qx(-90),pole:[s*.12,1,0]})}),
   props:t=>{const z=-.222+L(.585,.822,t)+.087,q=qx(-20);return[box([0,.494,-.13],.19,.032,.20,.03,'cuir'),box(os([0,.63,-.22],Q.rot(q,[0,.36,-.158])),.17,.40,.035,.03,'cuir',q),box([0,.25,-.15],.035,.225,.05,.01),box([0,.70,z+.022],.24,.24,.022,.014,'cadre'),box([0,.36,z+.07],.035,.30,.03,.01),box([0,.075,z+.07],.075,.045,.09,.012,'noir'),tube([-.045,.075,-.50],[-.045,.075,.98],.013,'metal'),tube([.045,.075,-.50],[.045,.075,.98],.013,'metal'),box([0,.025,.98],.26,.025,.035,.01),box([0,.025,-.15],.26,.025,.035,.01),...[-1,1].flatMap(s=>[tube([s*.265,.62,-.17],[s*.265,.62,-.02],.014,'noir'),tube([s*.265,.62,-.17],[s*.17,.50,-.17],.013)]),...colonne(0,-.88,.30,[0,1],(z-.45)*1.0,1.45),cable(sortie(0,-.88,.30),[0,.30,z+.05])]}},
  'Leg extension':legext(0),
  'Leg extension une jambe':legext(1),
