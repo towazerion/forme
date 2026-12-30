@@ -73,7 +73,7 @@ import { ACTIONS_WARM } from './sesswarm.ts';
 import { demoSlot, fillDemos } from './demo.ts';
 import { ACTIONS_IMPORT, openImport } from './importcsv.ts';
 import { ACTIONS_PROFILE, onAvFile, watchAvatars } from './profile.ts';
-import { weekSheet, PDB, PTABS, historyListHTML, PHOTOS, compressPhoto, isPhoto, loadPhotos, openExPeek, openExSheet, openMeasures, openSession, saveMeasures, setPhotos, switchRecap } from './progress.ts';
+import { weekSheet, PDB, PTABS, historyListHTML, PHOTOS, compressPhoto, isPhoto, loadPhotos, openStatList, openExPeek, openExSheet, openMeasures, openSession, saveMeasures, setPhotos, switchRecap } from './progress.ts';
 import { ACTIONS_PUBLIC } from './public.ts';
 import { pauseOn, pauseSet } from './rank.ts';
 import { canRerender, countUp, fitTitle, landOn, render, repaintColors, switchPart, subNow, PAGES, SCROLL } from './render.ts';
@@ -579,7 +579,7 @@ function restNext() {
   if (!n.rp) T.label = n.it.setsDone ? tr('Repos · série {i}/{n}', { i: n.it.setsDone + 1, n: n.it.sets }) : tr('{x} ensuite', { x: tr(n.it.name) });
 }
 export const ACTIONS = {
-  goto: (el) => { if (el.closest?.('#sheet')) closeSheet(); if (el.dataset.p) { UI.pTab = el.dataset.p; goTo(el.dataset.tab); } else go(el.dataset.tab); },
+  goto: (el) => { if (el.closest?.('#sheet')) closeSheet(); if (el.dataset.p) { UI.pTab = el.dataset.p === 'muscles' ? 'body' : el.dataset.p; goTo(el.dataset.tab); if (el.dataset.p === 'muscles') setTimeout(() => document.querySelector('.recovery')?.scrollIntoView({ behavior: smooth(), block: 'center' }), 160); } else go(el.dataset.tab); },
   'badges-go': () => { closeSheet(); UI.badgesAll = true; UI.sTab = 'me'; UI.editTpl = null; goTo('settings'); setTimeout(() => (document.querySelector('.badges')?.closest('.card') || document.querySelector('[data-k="badgesAll"]'))?.scrollIntoView({ behavior: smooth(), block: 'start' }), 160); },
   // v0.10.266 : âge et taille, sans refaire tout le parcours (« Indique ta taille dans les réglages » n'avait pas de réglage)
   'pf-edit': () => {
@@ -954,7 +954,8 @@ export const ACTIONS = {
   'measure-del': () => { const k = UI.mDay || dk(), gone = S.measures.find((m) => m.date === k); S.measures = S.measures.filter((m) => m.date !== k); save(); closeSheet(); render(); toast(tr('Mesure supprimée'), () => { if (gone && !S.measures.some((m) => m.date === k)) S.measures = [...S.measures, gone].sort((a, b) => a.date.localeCompare(b.date)); save(); render(); }); },
   'measure-key': (el) => { UI.mKey = el.dataset.k; render(); },
   ptab: (el) => { buzz(6); switchPart(PTABS.some(([k]) => k === UI.pTab) ? UI.pTab : 'activity', el.dataset.t, () => { UI.pTab = el.dataset.t; }); },
-  'stat-pick': (el) => { if (el.dataset.name === UI.statEx) return; UI.statEx = el.dataset.name; buzz(6); const at = document.querySelector('.st-ex')?.scrollLeft || 0; render(); const box = document.querySelector('.st-ex'); if (box) box.scrollLeft = at; },
+  'stat-list': () => openStatList(),
+  'stat-pick': (el) => { closeSheet(); if (el.dataset.name === UI.statEx) return; UI.statEx = el.dataset.name; buzz(6); render(); },
   'me-part': (el) => { const v = el.dataset.t; buzz(6); switchPart(UI.sTab || 'me', v, () => { UI.sTab = v; }); },
   'my-ex': (el) => { UI.myEx = el.dataset.k; buzz(6); render(); },
   // bilan : semaine ou mois (v0.9.58) ; v0.9.78 : changé sur place, sans redessiner la page

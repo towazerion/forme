@@ -33,7 +33,7 @@ export const NEWS: { ic: string; t: string; d: string; a: [string, Record<string
   { ic: 'users', t: 'À toi de jouer', d: 'Dans Amis : répondre, féliciter, faire signe. Une à trois choses à faire, chacune en un geste.', a: ['am-tab', { k: 'feed' }] },
   { ic: 'flame', t: 'Vos semaines à deux', d: 'La série continue après 10 semaines, et une semaine manquée par mois ne la coupe plus.', a: ['am-tab', { k: 'challenges' }] },
   { ic: 'calendar', t: 'Se donner rendez-vous', d: 'Depuis la fiche d\'un ami : la séance, le jour et l\'heure.', a: ['am-tab', { k: 'feed' }] },
-  { ic: 'progress', t: 'Progrès en quatre parties', d: 'Activité, Force, Muscles, Corps : plus court, et une seule liste d\'exercices.', a: ['goto', { tab: 'progress', p: 'strength' }] },
+  { ic: 'progress', t: 'Progrès en trois parties', d: 'Séances, Force, Corps : une question chacune, et une seule liste d\'exercices.', a: ['goto', { tab: 'progress', p: 'strength' }] },
   { ic: 'shield', t: 'Ça fait mal ?', d: 'En séance, un bouton sous l\'exercice : choisis l\'endroit, et la suite s\'adapte.', a: ['care-open'] },
   { ic: 'dumbbell', t: 'Une seule paire d\'haltères', d: 'Indique la tienne : on progresse en répétitions, pas en charge.', a: ['gear-open'] },
   { ic: 'bulb', t: 'Les mots de la salle', d: 'Rep, fourchette, gainage, décharge : une phrase pour chacun.', a: ['learn', { id: 'mots' }] },

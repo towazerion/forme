@@ -182,7 +182,6 @@ export default {
   'palier': 'step',
   'Aucune séance pour l\'instant.': 'No workouts yet.',
   'Voir plus ({n})': 'Show more ({n})',
-  'Exercice': 'Exercise',
   'force max estimée': 'estimated max strength',
   'charge utilisée': 'load used',
   'Records par reps et historique': 'Rep records and history',
@@ -1659,6 +1658,18 @@ export default {
   'Ton coach de salle': 'Your gym coach',
   '{n} semaines d\'affilée': '{n} weeks in a row',
   'exercices': 'exercises',
+  // Mes séries (v0.10.371)
+  'Mes séries': 'My sets',
+  // Progrès en trois parties (v0.10.371)
+  'de {a} à {b} depuis le début': 'from {a} to {b} since the start',
+  'Autre exercice': 'Other exercise',
+  'ces 7 jours, et le nombre conseillé': 'last 7 days, and the recommended number',
+  'Progrès › Séances': 'Progress › Workouts',
+  'Récupération des muscles': 'Muscle recovery',
+  'Progrès › Corps compte tes séries par muscle et te montre la fourchette conseillée.': 'Progress › Body counts your sets per muscle and shows the recommended range.',
+  'Progrès › Séances compte tes minutes d\'effort face au repère de l\'OMS.': 'Progress › Workouts compares your active minutes with the WHO guideline.',
+  'Progrès en trois parties': 'Progress in three parts',
+  'Séances, Force, Corps : une question chacune, et une seule liste d\'exercices.': 'Workouts, Strength, Body: one question each, and a single exercise list.',
   // Défi du club (v0.10.370)
   'Un objectif commun sur le mois': 'A shared goal for the month',
   // Clubs refaits (v0.10.370)
@@ -3242,7 +3253,6 @@ export default {
   'Tout voir': 'See it all',
   'Partager mon année': 'Share my year',
   'Bilan de {y}': '{y} in review',
-  'Progrès › Activité': 'Progress › Activity',
   'sans date': 'no date',
   'La même pose à chaque fois': 'The same pose every time',
   'Le même endroit, avec la lumière en face de toi.': 'The same spot, with the light facing you.',
@@ -3564,8 +3574,6 @@ export default {
   'Farce au pain': 'Bread stuffing',
   'Pain de viande': 'Meatloaf',
   // 0.10.284
-  '{n} exercices sans progrès depuis 4 séances': '{n} exercises with no progress for 4 workouts',
-  '{n} exercice sans progrès depuis 4 séances': '{n} exercise with no progress for 4 workouts',
   'prêts dans {x}': 'ready in {x}',
   'Comment c\'est calculé ?': 'How is this calculated?',
   // relecture (v0.10.286)
@@ -3961,8 +3969,6 @@ export default {
   'La série continue après 10 semaines, et une semaine manquée par mois ne la coupe plus.': 'The streak goes on past 10 weeks, and one missed week a month no longer breaks it.',
   'Se donner rendez-vous': 'Plan to train together',
   'Depuis la fiche d\'un ami : la séance, le jour et l\'heure.': 'From a friend\'s page: the workout, the day and the time.',
-  'Progrès en quatre parties': 'Progress in four parts',
-  'Activité, Force, Muscles, Corps : plus court, et une seule liste d\'exercices.': 'Activity, Strength, Muscles, Body: shorter, with a single exercise list.',
   'Voir les plus anciennes': 'Show older ones',
   // v0.10.263 petits tris
   'Arrête cet exercice. Touche « Ça fait mal ? », sous les boutons : choisis l\'endroit, et la suite de la séance s\'adapte. Douleur vive ou soudaine, gonflement, perte de force ou fourmillements : consulte un médecin.': 'Stop this exercise. Tap “Does it hurt?”, below the buttons: pick the spot, and the rest of the workout adapts. Sharp or sudden pain, swelling, loss of strength or tingling: see a doctor.',
@@ -4158,7 +4164,6 @@ export default {
   // v0.10.261 bis
   // v0.10.261
   'Mes exercices': 'My exercises',
-  'Récupération et séries par muscle': 'Recovery and sets per muscle',
   'Progrès › Force': 'Progress › Strength',
   // loupe (v0.10.258)
   'Modifier mon profil': 'Edit my profile',
@@ -5840,7 +5845,6 @@ export default {
   'Ça ne monte pas en ligne droite. Une séance moins bonne ne veut rien dire ; ce qui compte, c\'est la tendance sur un ou deux mois.': 'It does not go up in a straight line. One poor workout means nothing; what counts is the trend over a month or two.',
   'Combien de séries par semaine ?': 'How many sets a week?',
   'Environ 10 séries par muscle et par semaine, puis plus si tu récupères bien.': 'About 10 sets per muscle per week, then more if you recover well.',
-  'Progrès › Muscles compte tes séries par muscle et te montre la fourchette conseillée.': 'Progress › Muscles counts your sets per muscle and shows the recommended range.',
   'Faut-il aller jusqu\'à l\'échec ?': 'Should you train to failure?',
   'Non. S\'arrêter 1 à 3 répétitions avant suffit.': 'No. Stopping 1 to 3 reps short is enough.',
   'Aller jusqu\'à ne plus pouvoir faire une seule répétition ne développe pas nettement plus le muscle que s\'arrêter juste avant.': 'Going until you cannot do a single extra rep brings no clear muscle gain over stopping just before.',
@@ -5873,7 +5877,6 @@ export default {
   'Le cardio fait-il perdre du muscle ?': 'Does cardio kill muscle?',
   'Non. Les deux vont bien ensemble.': 'No. The two work well together.',
   'Pour la santé, l\'OMS conseille 150 à 300 minutes d\'activité modérée par semaine et 2 séances de renforcement. Après 65 ans, ajoute de l\'équilibre 3 fois par semaine.': 'For your health, the WHO suggests 150 to 300 minutes of moderate activity a week plus 2 strength workouts. After 65, add balance work 3 times a week.',
-  'Progrès › Activité compte tes minutes d\'effort face au repère de l\'OMS.': 'Progress › Activity compares your active minutes with the WHO guideline.',
   'Femmes et musculation': 'Women and lifting',
   'Les mêmes principes, les mêmes progrès en proportion.': 'Same principles, same relative progress.',
   'Pas besoin d\'un programme selon les phases du cycle : les preuves manquent. Écoute plutôt ton état du jour.': 'No need for a program built around cycle phases: the evidence is lacking. Listen to how you feel that day instead.',

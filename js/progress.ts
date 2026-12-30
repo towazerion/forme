@@ -30,7 +30,7 @@ import { chart, render } from './render.ts';
 import { bestE1rm, bestWeight, e1rm, loadTxt, memoOf, recoveryCard, repsOf, sideGap, cutOf } from './session.ts';
 import { offExRow } from './offapp.ts';
 import { focusLine } from './focusview.ts';
-import { activityGrid, fmtTons, monthCard, muscleVolumeCard, sessionRecords, sessionSets, sessionVolume, weekStreak, monthStart, periodStats, yearToShare } from './stats.ts';
+import { activityGrid, fmtTons, monthCard, lowWeek, muscleVolumeCard, sessionRecords, sessionSets, sessionVolume, weekStreak, monthStart, periodStats, yearToShare } from './stats.ts';
 import { spendRow } from './spend.ts';
 import { bar, buzz, closeSheet, ic, rowLine, showSheet, toast } from './ui.ts';
 
@@ -40,11 +40,11 @@ import { bar, buzz, closeSheet, ic, rowLine, showSheet, toast } from './ui.ts';
 /* ---------- Progrès : quatre onglets pour ne pas tout empiler (v0.10.261 : « Muscles » coupé en deux) ----------
    Activité (calendrier, semaine, mois, historique) · Force (niveau, courbe d'un exercice, records) · Muscles (récupération,
    séries par muscle) · Corps (poids, mensurations, photos). Badges : Profil ; amis et défis : onglet Amis. */
-export const PTABS = [['activity', 'Activité'], ['strength', 'Force'], ['muscles', 'Muscles'], ['body', 'Corps']];
+export const PTABS = [['activity', 'Séances'], ['strength', 'Force'], ['body', 'Corps']];
 VIEWS.progress = () => {
   const tab = PTABS.some(([k]) => k === UI.pTab) ? UI.pTab : 'activity';
   const seg = `<div class="ptabs" role="tablist" style="--i:${PTABS.findIndex(([k]) => k === tab)}">${PTABS.map(([k, l]) => `<button role="tab" aria-selected="${k === tab}" class="${k === tab ? 'on' : ''}" data-action="ptab" data-t="${k}">${tr(l)}</button>`).join('')}</div>`;
-  return seg + `<div class="ptab-body">${tab === 'strength' ? strengthTab() : tab === 'muscles' ? musclesTab() : tab === 'body' ? bodyTab() : activityTab()}</div>`;
+  return seg + `<div class="ptab-body">${tab === 'strength' ? strengthTab() : tab === 'body' ? bodyTab() : activityTab()}</div>`;
 };
 
 /** v0.9.55 : le niveau de force vit en haut de Force (js/level.ts) ; Activité garde la régularité. */
@@ -69,11 +69,24 @@ export function bestGain(today = dk()): { n: string, from: number, to: number, p
   };
   return pick(addDays(today, -91)) || pick('');
 }
-function gainHero() {
-  const g = bestGain(); if (!g) return '';
-  const m = Math.round(g.days / 30.4), w = Math.round(g.days / 7), t = m >= 2 ? tr('{n} mois', { n: m }) : tr('{n} semaines', { n: w }), pic = has3d(g.n);
-  return `<div class="card am-post pg-gain"><button class="am-open vis" style="--c:${musHex(g.n)}" data-action="ex-sheet" data-name="${esc(g.n)}"><span class="pg-t">${tr('Ta plus belle progression')}</span>
-    ${pic ? `<span class="am-art" aria-hidden="true">${thumb3d(g.n, 'xl')}</span>` : ''}<span class="pg-b"><span class="grow"><b>${esc(tr(g.n))}</b><small>${tr('de {a} à {b} en {t}', { a: ld(g.from), b: `${ld(g.to)} ${U()}`, t })}</small></span><strong>+${g.p}${tr(' %')}</strong></span></button></div>`;
+/** v0.10.371 · Force : un exercice en grand, avec sa force et sa courbe. La plus belle progression d'abord ; « Autre exercice » en change. */
+function liftCard(names: string[], prog: any[]) {
+  const n = UI.statEx, g = bestGain(), top = g && norm(g.n) === norm(n) ? g : null, p = top ? null : prog.find((x) => norm(x.name) === norm(n) && x.to > x.from && !x.r1);
+  const m = top ? Math.round(top.days / 30.4) : 0, sub = top ? tr('de {a} à {b} en {t}', { a: ld(top.from), b: `${ld(top.to)} ${U()}`, t: m >= 2 ? tr('{n} mois', { n: m }) : tr('{n} semaines', { n: Math.round(top.days / 7) }) }) : p ? tr('de {a} à {b} depuis le début', { a: ld(p.from), b: `${ld(p.to)} ${U()}` }) : '';
+  const pct = top ? top.p : p && !calm() ? Math.round(((p.to - p.from) / p.from) * 100) : 0, few = S.sessions.filter((s) => s.results.some((r) => r.name === n && r.w > 0 && r.outcome !== 'skip')).length < 2;
+  return `<div class="card am-post pg-gain"><button class="am-open vis" style="--c:${musHex(n)}" data-action="ex-sheet" data-name="${esc(n)}">${top ? `<span class="pg-t">${tr('Ta plus belle progression')}</span>` : ''}
+    ${has3d(n) ? `<span class="am-art" aria-hidden="true">${thumb3d(n, 'xl')}</span>` : ''}<span class="pg-b"><span class="grow"><b>${esc(tr(n))}</b>${sub ? `<small>${sub}</small>` : ''}</span>${pct > 0 ? `<strong>+${pct}${tr(' %')}</strong>` : ''}</span></button>
+    <div class="pg-c">${strengthTiles(n)}
+      ${few ? `<p class="small muted center" style="margin:14px 0 2px">${tr('La courbe commence à ta 2e séance avec cet exercice.')}</p>` : `${curveBox('<canvas class="chart" id="ch-ex"></canvas>', freeCut(statPts()).cut)}
+      <div class="legend">${timed(n) ? '' : `<span><i style="background:var(--brand)"></i>${tr('force max estimée')}</span>`}<span><i class="dash"></i>${tr('charge utilisée')}</span></div>${curveLine(statPts())}`}
+      <div class="pg-f"><button class="plain with-ic" data-action="ex-sheet" data-name="${esc(n)}" aria-label="${tr('Records par reps et historique')}">${tr('Historique')}${ic('chevR')}</button>${names.length > 1 ? `<button class="plain" data-action="stat-list">${tr('Autre exercice')}</button>` : ''}</div></div></div>`;
+}
+/** Les exercices qui ont une charge : ceux dont on peut tracer la courbe. */
+const liftNames = () => [...new Set<any>(S.sessions.flatMap((s) => s.results.filter((r) => r.w > 0 && r.outcome !== 'skip').map((r) => r.name)))].filter((n) => !catalogOf(n)?.bw);   // v0.10.266 : ni les tractions lestées (la formule ne voyait que le lest : « 9 kg de force max »). v0.10.114 : pas les tractions assistées (charge négative : pas de force estimée)
+export function openStatList() {
+  $('#sheet-title').textContent = tr('Autre exercice');
+  $('#sheet-body').innerHTML = liftNames().map((n) => `<button class="list-item as-row" data-action="stat-pick" data-name="${esc(n)}"${n === UI.statEx ? ' aria-current="true"' : ''}>${muscleBadge(groupOf(n), 28)}<span class="grow my-ex-n">${esc(tr(n))}</span>${n === UI.statEx ? ic('check') : ''}</button>`).join('');
+  showSheet();
 }
 export function activityTab() {
   const ws = weekStreak();
@@ -84,7 +97,7 @@ export function activityTab() {
     <button class="plain block" data-action="he-past">${tr('Ajouter une séance passée')}</button></div>${cardioCard()}`;
   // le calendrier d'abord : c'est la vue la plus parlante (régularité d'un coup d'œil). v0.10.341 : le mois en trois chiffres et les trois dernières séances ; bilans et historique ont leur page
   const paused = pauseOn();
-  return `${gainHero()}${monthStrip()}<div class="card">
+  return `<div class="card pg-month">${monthStrip()}
     <div class="row between" style="margin-bottom:12px"><h2>${tr('Régularité')}</h2>${ws ? `<span class="pill green with-ic">${ic('flame')}${tr('{n} sem. d\'affilée', { n: ws })}</span>` : ''}</div>
     ${activityGrid()}
     <div class="ag-legend small muted"><span><i class="l2"></i>${tr('séance')}</span><span><i class="l1"></i>${tr('autre activité')}</span></div>
@@ -100,7 +113,7 @@ export function activityTab() {
 export function monthStrip() {
   const today = dk(), a = periodStats(monthStart(today), today), m = fromKey(today).toLocaleDateString(LOC(), { month: 'long' }), v = a.vol ? fmtTons(a.vol) : '';
   const t = (b: string, l: string) => `<span><b>${b}</b><small>${l}</small></span>`;
-  return `<button class="card strip" data-action="sub-open" data-s="recap"><span class="strip-h"><b>${m[0].toUpperCase() + m.slice(1)}</b><span class="small muted">${tr('Bilans')}${ic('chevR')}</span></span>
+  return `<button class="strip" data-action="sub-open" data-s="recap"><span class="strip-h"><b>${m[0].toUpperCase() + m.slice(1)}</b><span class="small muted">${tr('Bilans')}${ic('chevR')}</span></span>
     <span class="strip-n">${t(String(a.n), tr(pl(a.n) ? 'séances' : 'séance'))}${t(a.min ? fmtMin(a.min * 60) : '0 min', tr('d\'entraînement'))}${v ? t(v, tr('soulevés')) : t(String(a.sets), tr(pl(a.sets) ? 'séries' : 'série'))}</span></button>`;
 }
 
@@ -151,46 +164,41 @@ export function historyListHTML() {
 
 export function strengthTab() {
   const prog = progressList();
-  const names = [...new Set<any>(S.sessions.flatMap((s) => s.results.filter((r) => r.w > 0 && r.outcome !== 'skip').map((r) => r.name)))].filter((n) => !catalogOf(n)?.bw);   // v0.10.266 : ni les tractions lestées (la formule ne voyait que le lest : « 9 kg de force max »). v0.10.114 : pas les tractions assistées (charge négative : pas de force estimée)
-  if (!names.includes(UI.statEx)) UI.statEx = names[0] || '';
-  const stuck = [...new Set<any>(S.templates.filter((t) => t.rotation).flatMap((t) => t.exercises.map((x) => x.name)))].filter((n) => !cutOf() && stagnation(n));
-  // v0.10.240 : les courbes de charge juste après le niveau (c'est ce qu'on vient chercher ici)
-  // v0.10.261 : la courbe, ce qui stagne, puis une seule liste d'exercices (avant : « Depuis le début » et « Records », la même liste deux fois)
-  // v0.10.341 : on choisit l'exercice d'une touche, sa courbe dessous ; le niveau, les calculs et les fiches sont des lignes, en bas
-  const line1 = (n) => { const w = [...S.sessions].reverse().flatMap((s) => s.results).find((r) => norm(r.name) === norm(n) && r.w > 0 && r.outcome && r.outcome !== 'skip'); return w ? tr('{w} depuis 4 séances', { w: loadTxt(topW(w), !!catalogOf(n)?.bw) }) : tr('sans progrès depuis 4 séances'); };
-  return `${names.length ? `<div class="ex-filt st-ex" role="group" aria-label="${tr('Exercice')}">${names.map((n) => `<button class="chip ${n === UI.statEx ? 'on' : ''}" aria-pressed="${n === UI.statEx}" data-action="stat-pick" data-name="${esc(n)}">${esc(tr(n))}</button>`).join('')}</div>
-  <div class="card">
-      ${strengthTiles(UI.statEx)}
-      ${S.sessions.filter((s) => s.results.some((r) => r.name === UI.statEx && r.w > 0 && r.outcome !== 'skip')).length < 2 ? `<p class="small muted center" style="margin:14px 0 2px">${tr('La courbe commence à ta 2e séance avec cet exercice.')}</p>` : `${curveBox('<canvas class="chart" id="ch-ex"></canvas>', freeCut(statPts()).cut)}
-      <div class="legend">${timed(UI.statEx) ? '' : `<span><i style="background:var(--brand)"></i>${tr('force max estimée')}</span>`}<span><i class="dash"></i>${tr('charge utilisée')}</span></div>${curveLine(statPts())}`}
-      <button class="plain block with-ic st-more" data-action="ex-sheet" data-name="${esc(UI.statEx)}">${tr('Records par reps et historique')}${ic('chevR')}</button>
-  </div>` : S.sessions.length ? '' : firstCard('Tes charges s\'afficheront ici', 'La courbe de chaque exercice et tes records : tout se remplit dès ta première séance.')}
-  ${stuck.length ? `<div class="card tr-set watch"><div class="watch-h"><h2>${tr('À surveiller')}</h2><p class="small muted">${tr(pl(stuck.length) ? '{n} exercices sans progrès depuis 4 séances' : '{n} exercice sans progrès depuis 4 séances', { n: stuck.length })}</p></div>
-    ${(UI.allStuck || stuck.length < 5 ? stuck : stuck.slice(0, 3)).map((n) => `<button class="tr-line" data-action="ex-sheet" data-name="${esc(n)}">${muscleBadge(groupOf(n), 28)}<span class="grow"><b>${esc(tr(n))}</b><small>${line1(n)}</small></span>${ic('chevR', 'chev')}</button>`).join('')}
-    ${stuck.length > 4 ? `<button class="plain block mini" data-action="more" data-k="allStuck" aria-expanded="${!!UI.allStuck}">${UI.allStuck ? tr('Voir moins') : tr('Voir les {n} exercices', { n: stuck.length })}</button>` : ''}
-    <p class="small muted watch-p">${tr(plusOn() ? 'À ta prochaine séance, l\'app te proposera d\'alléger ou de changer d\'exercice. Vérifie aussi ton sommeil et tes calories.' : 'Vérifie déjà ton sommeil et tes calories. Tu peux aussi remplacer l\'exercice pendant ta séance.')}${plusLine('unblock', tr('Voir quoi changer'))}</p></div>` : ''}
+  const names = liftNames(), g = names.includes(UI.statEx) ? null : bestGain();
+  if (!names.includes(UI.statEx)) UI.statEx = names.find((n) => g && norm(n) === norm(g.n)) || names[0] || '';
+  // v0.10.371 : l'exercice en grand et sa courbe, puis UNE liste (progrès, records, à surveiller) ; avant, les mêmes exercices étaient à trois endroits
+  return `${names.length ? liftCard(names, prog) : S.sessions.length ? '' : firstCard('Tes charges s\'afficheront ici', 'La courbe de chaque exercice et tes records : tout se remplit dès ta première séance.')}
   ${liftGoalsCard()}
   ${myExCard(prog)}
   <div class="card tr-set">${levelLine()}${rowLine('mx-open', 'scale', 'Calculer mon max', tr('d\'après une série'))}${rowLine('train-go', 'dumbbell', 'Tous les exercices', tr('démonstrations et conseils'), ' data-v="2"')}</div>`;
 }
 /** v0.10.261 · « Mes exercices » : une liste, deux lectures (ce que j'ai gagné, mes records). Au poids du corps : le plus de répétitions ou de secondes. */
-export function myExCard(prog = progressList()) {
+/** Exercices du programme qui n'avancent plus. */
+const stuckList = () => [...new Set<any>(S.templates.filter((t) => t.rotation).flatMap((t) => t.exercises.map((x) => x.name)))].filter((n) => !cutOf() && stagnation(n));
+export function myExCard(prog = progressList(), stuck = stuckList()) {
   const recs = [...new Set<any>(S.sessions.flatMap((s) => s.results.filter((r) => r.outcome !== 'skip').map((r) => r.name)))].map((n) => { const w = bestWeight(n); return { name: n, w, reps: w > 0 ? 0 : bestReps(n) }; })
     .filter((r) => r.w > 0 || r.reps > 0).sort((a, b) => (b.w || 0) - (a.w || 0) || b.reps - a.reps);
   if (!recs.length) return '';
-  const best = !prog.length || (UI.myEx ? UI.myEx === 'best' : !prog.some((p) => p.to > p.from || p.r1 > p.r0)), list = best ? recs : prog, shown = UI.allEx ? list : list.slice(0, 4);
+  const watch = UI.myEx === 'watch' && stuck.length > 0, best = !prog.length || (UI.myEx && UI.myEx !== 'watch' ? UI.myEx === 'best' : !prog.some((p) => p.to > p.from || p.r1 > p.r0)), list = best ? recs : prog, shown = UI.allEx ? list : list.slice(0, 4);
   const once = (n) => S.sessions.filter((s) => s.results.some((r) => norm(r.name) === norm(n) && r.w > 0 && r.outcome && r.outcome !== 'skip')).length === 1;   // « 35 → 35 kg » après une seule séance
   const row = (n, end) => `<button class="list-item as-row" data-action="ex-sheet" data-name="${esc(n)}">${muscleBadge(groupOf(n), 28)}<span class="grow my-ex-n">${esc(tr(n))}</span>${end}${ic('chevR', 'chev')}</button>`;
+  const on = watch ? 'watch' : best ? 'best' : 'prog', views = [...(prog.length ? [['prog', 'Progrès']] : []), ['best', 'Records'], ...(stuck.length ? [['watch', 'À surveiller']] : [])];
+  const line1 = (n) => { const w = [...S.sessions].reverse().flatMap((s) => s.results).find((r) => norm(r.name) === norm(n) && r.w > 0 && r.outcome && r.outcome !== 'skip'); return w ? tr('{w} depuis 4 séances', { w: loadTxt(topW(w), !!catalogOf(n)?.bw) }) : tr('sans progrès depuis 4 séances'); };
   return `<div class="card">
-    <div class="row between" style="margin-bottom:6px"><h2>${tr('Mes exercices')}</h2>${prog.length ? `<div class="seg mini portion-mode my-ex" role="group" aria-label="${tr('Mes exercices')}">${[['prog', 'Progrès'], ['best', 'Records']].map(([k, l]) => `<button class="${(k === 'best') === best ? 'on' : ''}" data-action="my-ex" data-k="${k}" aria-pressed="${(k === 'best') === best}">${tr(l)}</button>`).join('')}</div>` : ''}</div>
-    ${best ? shown.map((r) => row(r.name, `<b class="my-ex-v">${r.w > 0 ? loadTxt(r.w, !!catalogOf(r.name)?.bw) : timed(r.name) ? `${r.reps} s` : tr(pl(r.reps) ? '{n} répétitions' : '{n} répétition', { n: r.reps })}</b>`)).join('')
+    <h2>${tr('Mes exercices')}</h2>${views.length > 1 ? `<div class="seg mini portion-mode my-ex" role="group" aria-label="${tr('Mes exercices')}">${views.map(([k, l]) => `<button class="${k === on ? 'on' : ''}" data-action="my-ex" data-k="${k}" aria-pressed="${k === on}">${tr(l)}${k === 'watch' ? `<i>${stuck.length}</i>` : ''}</button>`).join('')}</div>` : ''}
+    ${watch ? `${(UI.allStuck || stuck.length < 5 ? stuck : stuck.slice(0, 3)).map((n) => `<button class="list-item as-row" data-action="ex-sheet" data-name="${esc(n)}">${muscleBadge(groupOf(n), 28)}<span class="grow my-ex-n">${esc(tr(n))}<small class="small muted">${line1(n)}</small></span>${ic('chevR', 'chev')}</button>`).join('')}
+    ${stuck.length > 4 ? `<button class="plain block" data-action="more" data-k="allStuck" aria-expanded="${!!UI.allStuck}">${UI.allStuck ? tr('Voir moins') : tr('Voir les {n} exercices', { n: stuck.length })}</button>` : ''}
+    <p class="small muted watch-p">${tr(plusOn() ? 'À ta prochaine séance, l\'app te proposera d\'alléger ou de changer d\'exercice. Vérifie aussi ton sommeil et tes calories.' : 'Vérifie déjà ton sommeil et tes calories. Tu peux aussi remplacer l\'exercice pendant ta séance.')}${plusLine('unblock', tr('Voir quoi changer'))}</p>`
+      : best ? shown.map((r) => row(r.name, `<b class="my-ex-v">${r.w > 0 ? loadTxt(r.w, !!catalogOf(r.name)?.bw) : timed(r.name) ? `${r.reps} s` : tr(pl(r.reps) ? '{n} répétitions' : '{n} répétition', { n: r.reps })}</b>`)).join('')
       : shown.map((p) => row(p.name, p.r1 ? `<span class="my-ex-v"><b>${p.r0} → ${p.r1} ${timed(p.name) ? 's' : tr('reps')}</b><small>${catalogOf(p.name)?.bw ? '+' : ''}${ld(p.to)} ${U()}</small></span>` : `<span class="my-ex-v"><b>${p.to === p.from ? '' : `${catalogOf(p.name)?.bw ? '+' : ''}${ld(p.from)} → `}${catalogOf(p.name)?.bw ? '+' : ''}${ld(p.to)} ${U()}</b>${p.to > p.from && !catalogOf(p.name)?.bw ? `<small>+${Math.round(((p.to - p.from) / p.from) * 100)}${tr(' %')}</small>` : once(p.name) ? `<small>${tr('1re fois')}</small>` : ''}</span>`)).join('')}
-    ${list.length > 4 ? `<button class="plain block" data-action="more" data-k="allEx" aria-expanded="${!!UI.allEx}">${UI.allEx ? tr('Voir moins') : tr('Voir les {n} exercices', { n: list.length })}</button>` : ''}</div>`;
+    ${!watch && list.length > 4 ? `<button class="plain block" data-action="more" data-k="allEx" aria-expanded="${!!UI.allEx}">${UI.allEx ? tr('Voir moins') : tr('Voir les {n} exercices', { n: list.length })}</button>` : ''}</div>`;
 }
-/** v0.10.261 · Muscles : ce qui est reposé, puis le nombre de séries par muscle. */
-export const musclesTab = () => (!S.sessions.length ? firstCard('Tes muscles s\'afficheront ici', 'Ce qui est reposé, et combien de séries chaque muscle a reçues : tout se remplit dès ta première séance.') : `${recoveryCard()}
-  ${muscleVolumeCard()}
-  <div class="card tr-set">${S.templates.some((t) => t.rotation && !t.cardio) ? focusLine() : ''}${rowLine('mob-list', 'waves', 'Mobilité et étirements', Object.keys(S.mob || {}).length ? mobWeekTxt() : tr('routines de 4 à 9 min'))}${rowLine('learn', 'bulb', 'Combien de séries par semaine ?', '', ' data-id="volume"')}</div>`);
+const focusRow = () => (S.templates.some((t) => t.rotation && !t.cardio) ? focusLine() : '');
+/** v0.10.371 · Corps › Muscles : ce qui est reposé, « Mes priorités » à une touche (demande du propriétaire), et la porte vers les séries. */
+const musclesCard = () => recoveryCard(`<div class="tr-set mus-set">${focusRow()}${rowLine('sub-open', 'dumbbell', 'Séries par muscle', lowWeek() || tr('ces 7 jours, et le nombre conseillé'), ' data-s="muscles"')}</div>`);
+/** Page « Séries par muscle ». */
+export const musclesPage = () => (!S.sessions.length ? firstCard('Tes muscles s\'afficheront ici', 'Ce qui est reposé, et combien de séries chaque muscle a reçues : tout se remplit dès ta première séance.') : `${muscleVolumeCard()}
+  <div class="card tr-set">${rowLine('mob-list', 'waves', 'Mobilité et étirements', Object.keys(S.mob || {}).length ? mobWeekTxt() : tr('routines de 4 à 9 min'))}${rowLine('learn', 'bulb', 'Combien de séries par semaine ?', '', ' data-id="volume"')}</div>`);
 /** Avant la première séance : une carte d'accueil plutôt que dix lignes à zéro. */
 const firstCard = (t: string, d: string) => `<div class="card empty-hero">${glassSlot('empty', 'empty-obj')}<h2>${tr(t)}</h2><p class="small muted">${tr(d)}</p>
     <button class="primary block with-ic" data-action="goto" data-tab="home">${ic('play')}${tr('Voir ma séance du jour')}</button></div>`;
@@ -213,10 +221,11 @@ export function bodyTab() {
     ${mamaGainNote()}
     ${cycleWater() ? `<p class="note info cy-water">${ic('drop')}<span>${tr('Jours de rétention d\'eau (avant et au début des règles) : le poids peut monter sans que ce soit du gras.')}</span></p>` : ''}
   </div>
-  <div class="card tr-set">${S.weights.length > 1 ? rowLine('sub-open', 'history', 'Mes pesées', tr('{n} pesées', { n: nf(S.weights.length) }), ' data-s="weighs"') : ''}${rowLine('sub-open', 'ruler', 'Mensurations', M ? tr('dernières le {d}', { d: day(M) }) : tr('bras, poitrine, taille, cuisse'), ' data-s="measures"')}${rowLine('sub-open', 'camera', 'Photos', PHOTOS.length ? tr(pl(PHOTOS.length) ? '{n} photos' : '{n} photo', { n: PHOTOS.length }) : tr('avant / après'), ' data-s="photos"')}${spendRow('tr')}
+  ${S.sessions.length ? musclesCard() : ''}
+  <div class="card tr-set">${S.sessions.length ? '' : focusRow()}${S.weights.length > 1 ? rowLine('sub-open', 'history', 'Mes pesées', tr('{n} pesées', { n: nf(S.weights.length) }), ' data-s="weighs"') : ''}${rowLine('sub-open', 'ruler', 'Mensurations', M ? tr('dernières le {d}', { d: day(M) }) : tr('bras, poitrine, taille, cuisse'), ' data-s="measures"')}${rowLine('sub-open', 'camera', 'Photos', PHOTOS.length ? tr(pl(PHOTOS.length) ? '{n} photos' : '{n} photo', { n: PHOTOS.length }) : tr('avant / après'), ' data-s="photos"')}${spendRow('tr')}
   ${cycleTracks() ? rowLine('cycle-open', 'drop', 'Mon cycle', (() => { const U = cycleUsual(), C = cycleDay(); return C && !C.hormonal ? `${tr(PHASES[C.phase].name)} · ${tr('jour {n}', { n: C.day })} · ${tr('cycle de {n} j', { n: U.len })}${U.n ? '' : ` (${tr('réglage')})`}` : tr('{n} règles notées', { n: U.known }); })()) : ''}</div>`;
 }
-Object.assign(SUBS, { history: ['progress', 'Historique', historyCard], recap: ['progress', 'Bilans', () => `<div class="sub-page">${recapCard()}</div>`], weighs: ['progress', 'Mes pesées', () => weighListHTML() || `<p class="empty">${tr('Pas encore de pesée')}</p>`], measures: ['progress', 'Mensurations', () => `<div class="sub-page">${measuresCard()}</div>`], photos: ['progress', 'Photos', () => `<div class="sub-page">${photosCard()}</div>`] });
+Object.assign(SUBS, { muscles: ['progress', 'Mes séries', musclesPage], history: ['progress', 'Historique', historyCard], recap: ['progress', 'Bilans', () => `<div class="sub-page">${recapCard()}</div>`], weighs: ['progress', 'Mes pesées', () => weighListHTML() || `<p class="empty">${tr('Pas encore de pesée')}</p>`], measures: ['progress', 'Mensurations', () => `<div class="sub-page">${measuresCard()}</div>`], photos: ['progress', 'Photos', () => `<div class="sub-page">${photosCard()}</div>`] });
 
 /** v0.9.91 · « Mes pesées » : carte à part, même présentation que l'Historique des séances ; toucher une ligne pour corriger ou supprimer. */
 export function weighListHTML() {

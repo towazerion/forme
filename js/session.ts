@@ -772,7 +772,7 @@ export function bodyMap(rec, view, label) {
   for (const z of Object.keys(colors)) colors[z] = `var(--rec-${colors[z]})`;
   return `<figure class="body-map">${bodySvg(view, colors)}<figcaption>${label}</figcaption></figure>`;
 }
-export function recoveryCard() {
+export function recoveryCard(foot = '') {
   const rec = recovery();
   // un seul « Dos » (tirage vertical et horizontal), avec le temps de récupération le plus long
   const merged = {};
@@ -783,11 +783,11 @@ export function recoveryCard() {
   }
   const busy = Object.entries<any>(merged).map(([k, v]) => [k, v[1], v[0]]).sort((a, b) => b[1].left - a[1].left);
   return `<div class="card recovery">
-    <div class="row between" style="margin-bottom:6px"><h2>${tr('Récupération')}</h2><span class="pill ${busy.length ? 'orange' : 'green'}">${busy.length ? tr('{n} en récup', { n: busy.length }) : tr('tout est prêt')}</span></div>
+    <div class="row between" style="margin-bottom:6px"><h2>${tr('Muscles')}</h2><span class="pill ${busy.length ? 'orange' : 'green'}">${busy.length ? tr('{n} en récup', { n: busy.length }) : tr('tout est prêt')}</span></div>
     <div class="body-maps">${bodyMap(rec, 'f', tr('Face'))}${bodyMap(rec, 'b', tr('Dos'))}</div>
     <div class="legend center"><span><i class="lg-ready"></i>${tr('prêt')}</span><span><i class="lg-mid"></i>${tr('en récupération')}</span><span><i class="lg-tired"></i>${tr('fatigué')}</span></div>
     ${busy.length ? [...busy.reduce((M, x) => { const t = leftTxt(x[1].left); M.set(t, [...(M.get(t) || []), x]); return M; }, new Map<string, any[]>())].map(([t, L]) => `<div class="list-item rc-line"><span class="mrow">${L.slice(0, 4).map((x) => muscleBadge(x[2], 26)).join('')}</span><span class="grow">${L.map((x, i) => esc(i ? tr(x[0]).toLowerCase() : tr(x[0]))).join(', ')}</span><span class="small muted">${tr(L.length > 1 ? 'prêts dans {x}' : 'prêt dans {x}', { x: t })}</span></div>`).join('')
-      : `<p class="small muted center" style="margin-top:8px">${tr('Tous tes muscles ont récupéré : tu peux tout travailler.')}</p>`}
+      : `<p class="small muted center" style="margin-top:8px">${tr('Tous tes muscles ont récupéré : tu peux tout travailler.')}</p>`}${foot}
   </div>`;
 }
 

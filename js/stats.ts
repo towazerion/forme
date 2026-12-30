@@ -138,10 +138,17 @@ export function lowMuscles(sets, groups) {
   const adv = !!S.settings.advanced, due = less ? null : plannedSets(), P = programGroups(); return groups.filter((g) => (!['Avant-bras', 'Cou'].includes(g) || P.includes(g)) && (sets[g] || 0) < Math.min(muscleRange(g)[0], due && !(adv && !focusOf(S.settings.profile?.focus) && S.settings.musclePrio?.[g] === 'up') ? due[g] || 0 : Infinity));
 }
 export const MV_SPANS: [number, string][] = [[7, '7 jours'], [28, '4 semaines'], [84, '12 semaines']];
+/** Les muscles un peu justes en une ligne, ou rien : la carte « Séries par muscle » et sa porte dans Corps disent la même chose. */
+function lowTxt(span: number, sets, groups) {
+  const low = S.sessions.length >= 3 && !calm() ? lowMuscles(sets, groups) : [];
+  return low.length && low.length < groups.length ? tr(span > 7 ? 'Un peu juste en moyenne : {x}.' : 'Un peu juste cette semaine : {x}.', { x: esc(low.slice(0, 3).map((g) => tr(g)).join(', ')) }) : '';
+}
+const volGroups = (sets) => [...new Set<any>([...programGroups(), ...Object.keys(sets)])].filter((g) => MUSCLE_RANGE[g]);
+export const lowWeek = () => { const s = muscleWeekly(7); return lowTxt(7, s, volGroups(s)); };
 export function muscleVolumeCard() {
   const span = plusOn() && [28, 84].includes(UI.mvSpan) ? UI.mvSpan : 7;
   const sets = muscleWeekly(span);
-  const groups = [...new Set<any>([...programGroups(), ...Object.keys(sets)])].filter((g) => MUSCLE_RANGE[g]);
+  const groups = volGroups(sets);
   if (!groups.length) return '';
   const max = Math.max(22, ...groups.map((g) => Math.max(sets[g] || 0, muscleRange(g)[1] + 2, S.settings.advanced ? plannedSets()[g] || 0 : 0)));
   const adv = !!S.settings.advanced, plan = adv ? plannedSets() : {};
@@ -154,11 +161,11 @@ export function muscleVolumeCard() {
       <b class="mv-n">${n}<span class="sr-only"> ${tr(pl(n) ? 'séries' : 'série')}, ${tr('conseillé : {a} à {b}', { a: lo, b: hi })}</span></b>`;
     return adv ? `<button class="mv-row as-btn ${st}" style="--mc:${muscleColor(full)}" data-action="mv-open" data-g="${esc(g)}">${inner}</button>` : `<div class="mv-row ${st}" style="--mc:${muscleColor(full)}">${inner}</div>`;
   };
-  const low = lowMuscles(sets, groups);
+  const low = lowTxt(span, sets, groups);
   return `<div class="card">
     <h2 style="margin-bottom:8px">${tr('Séries par muscle')}</h2>
     <div class="seg mini portion-mode mv-span" role="group" aria-label="${tr('Période')}">${MV_SPANS.map(([v, l]) => `<button class="${span === v ? 'on' : ''}" data-action="mv-span" data-v="${v}" aria-pressed="${span === v}">${tr(l)}${v > 7 ? plusDot() : ''}</button>`).join('')}</div>
-    ${S.sessions.length >= 3 && !calm() && low.length && low.length < groups.length ? `<div class="hint with-ic mv-low">${ic('info', 'blue')}<span>${tr(span > 7 ? 'Un peu juste en moyenne : {x}.' : 'Un peu juste cette semaine : {x}.', { x: esc(low.slice(0, 3).map((g) => tr(g)).join(', ')) })}</span></div>` : ''}
+    ${low ? `<div class="hint with-ic mv-low">${ic('info', 'blue')}<span>${low}</span></div>` : ''}
     <div class="mv-rows">${groups.map(row).join('')}</div>
     <p class="small muted" style="margin:10px 0 0">${span > 7 ? `${tr('Moyenne par semaine.')} ` : ''}${tr('La zone claire est la fourchette conseillée pour progresser.')}${S.settings.advanced ? ' ' + tr('Le trait : ce que ton programme prévoit par semaine. Touche un muscle pour régler son objectif.') : ''}</p>
   </div>`;

@@ -4084,8 +4084,8 @@ button.am-lb-row + .am-lb-row, .am-lb-row + button.am-lb-row { border-top: 1px s
 .two-doors { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 0 0 14px; }
 .two-doors button { min-width: 0; padding: 10px; justify-content: center; gap: 6px; font-size: 0.8438rem; }
 @media (max-width: 22.5em) { .two-doors button { flex-direction: column; gap: 4px; } }
-.my-ex.portion-mode { flex: none; margin: 0; }
-.my-ex.portion-mode button { padding: 6px 14px; font-size: 0.8125rem; }
+.my-ex.portion-mode { display: flex; width: 100%; margin: 12px 0 6px; }
+.my-ex.portion-mode button { flex: 1 1 auto; flex-direction: row; justify-content: center; min-height: 42px; padding: 6px 4px; font-size: min(0.875rem, 3.9vw); white-space: nowrap; } .my-ex.portion-mode button::before { content: none; } .my-ex i { display: inline-grid; place-items: center; min-width: 20px; height: 20px; margin-left: 5px; padding: 0 5px; border-radius: 99px; background: #f08a24; color: #2b1600; font-size: 0.75rem; font-style: normal; font-weight: 750; } .my-ex-n > small { display: block; margin-top: 2px; font-weight: 540; }
 .list-item.as-row .small { font-weight: 500; }
 .my-ex-n { min-width: min-content; }   /* à 320 px, « convergente » passait sous « 32,5 → 32,5 kg » : c'est le chiffre qui passe à la ligne */
 .my-ex-v { flex: 0 1 auto; text-align: right; }
@@ -5029,12 +5029,10 @@ button.am-who { display: flex; align-items: center; gap: 8px; width: 100%; min-h
 .streak-card .week .dot { margin-top: 0; }
 .tr-mus { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; } button.tr-main { min-height: 84px; } .ptabs + .section-label { margin-top: 14px; }
 /* v0.10.341 · Progrès : une carte par question, le reste en lignes ; pages derrière l'onglet (Historique, Bilans, Mes pesées…) */
-button.card.strip { display: block; width: 100%; padding: 14px 18px 15px; text-align: left; color: var(--text); } .strip-h { display: flex; align-items: center; justify-content: space-between; gap: 10px; } .strip-h > b { font-size: 1.0625rem; font-weight: 680; letter-spacing: -.015em; } .strip-h .muted { display: inline-flex; align-items: center; gap: 4px; font-weight: 600; } .strip-h .ic { width: 15px; height: 15px; margin: 0; }
+button.strip { display: block; width: 100%; margin: 0 0 16px; padding: 0 0 16px; background: none; border-radius: 0; box-shadow: none; border-bottom: 1px solid var(--hair); text-align: left; color: var(--text); } .strip-h { display: flex; align-items: center; justify-content: space-between; gap: 10px; } .strip-h > b { font-size: 1.0625rem; font-weight: 680; letter-spacing: -.015em; } .strip-h .muted { display: inline-flex; align-items: center; gap: 4px; font-weight: 600; } .strip-h .ic { width: 15px; height: 15px; margin: 0; }
 .strip-n { display: flex; gap: 8px 12px; margin-top: 10px; } .strip-n > span { flex: 1 1 auto; display: grid; gap: 1px; min-width: 0; } .strip-n b { font-size: min(1.25rem, 5.4vw); font-weight: 700; letter-spacing: -.02em; line-height: 1.15; } .strip-n small { font-size: 0.8125rem; font-weight: 560; color: var(--muted); }
 .tr-h button.with-ic { gap: 4px; } .tr-h button .ic { width: 15px; height: 15px; margin: 0; } .hist-card.last { padding-block: 4px; } .hist-add { margin-top: 12px; }
-.st-ex { margin: 12px -18px; padding-inline: 18px; flex-wrap: nowrap; padding-block: 0; } .st-ex + .card .stats.two { margin-top: 0 !important; } .st-ex::-webkit-scrollbar { display: none; } .st-ex .chip { flex: none; }
-button.st-more { margin-top: 8px; gap: 4px; } .st-more .ic { width: 15px; height: 15px; margin: 0; }
-.watch-h { padding: 12px 0 8px; } .watch-h p { margin: 2px 0 0; } .tr-set > p.watch-p { margin: 0; padding: 12px 0; } .tr-line > .emblem { flex: none; width: 38px; height: 38px; margin-left: -8px; }
+.watch-p { margin: 12px 0 0; } .tr-line > .emblem { flex: none; width: 38px; height: 38px; margin-left: -8px; }
 .wc-top + .bar { height: 5px; margin-top: 10px; } p.wc-d { margin-top: 6px; }
 /* une page a déjà son titre : la carte ne le répète pas, son bouton ou son choix prend la largeur */
 .sub-page > .card > .row:first-child > h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } .sub-page > .card > .row:first-child > :not(h2) { flex: 1; } .sub-page .recap-seg button { flex: 1; min-height: 38px; }
@@ -5270,6 +5268,11 @@ button.am-last { display: block; width: 100%; min-height: 42px; margin: 0 0 -8px
 /* v0.10.368 · Progrès : la plus belle progression en grand */
 .pg-gain { padding-top: 0; padding-bottom: 0; overflow: hidden; } .pg-gain .am-open.vis { margin-top: 0; display: block; } .pg-gain .am-art { height: min(58vw, 250px); padding-top: 0; } .pg-t { display: block; padding: 15px 16px 0; font-size: 1rem; font-weight: 700; }
 .pg-b { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 4px 12px; padding: 4px 16px 15px; } .pg-b .grow { flex: 1 1 9rem; min-width: 0; } .pg-b b { display: block; font-size: 1.125rem; line-height: 1.2; overflow-wrap: anywhere; } .pg-b small { display: block; margin-top: 2px; font-size: 0.9375rem; font-weight: 550; } .pg-b strong { font-size: 2.5rem; font-weight: 780; letter-spacing: -.045em; line-height: 1; white-space: nowrap; color: color-mix(in srgb, var(--c) 62%, #000); } html.dark .pg-b strong { color: color-mix(in srgb, var(--c) 62%, #fff); }
+/* v0.10.371 · Progrès en trois parties : l'exercice en grand porte sa force et sa courbe */
+.pg-c { padding: 14px 0 6px; } .pg-c .stats.two { display: flex; justify-content: space-between; gap: 4px 12px; margin: 0 0 8px !important; } .pg-c .stat { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 5px; padding: 0; background: none; box-shadow: none; border: 0; text-align: left; } .pg-c .stat + .stat { justify-content: flex-end; text-align: right; } .pg-c .stat b { font-size: 1.125rem; } .pg-c .stat span { margin: 0; font-size: 0.875rem; }
+.pg-f { display: flex; justify-content: space-between; gap: 10px; margin-top: 4px; } .pg-f .plain { width: auto; min-height: 44px; margin: 0; padding: 0; gap: 4px; font-size: 0.9375rem; font-weight: 650; color: var(--text); } .pg-f .ic { width: 16px; height: 16px; margin: 0; } .pg-gain .pg-b:first-child, .pg-gain .am-open > .pg-b:only-child { padding-top: 16px; }
+.pg-gain .am-open > .am-art:first-child { margin-top: 14px; }
+.mus-set { margin-top: 14px; border-top: 1px solid var(--hair); } .recovery:has(.mus-set) { padding-bottom: 6px; }
 /* v0.10.369 · Défis comme la maquette */
 .ch-h2 { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 42px; margin: 4px 4px 6px; font-size: 1.1875rem; font-weight: 740; letter-spacing: -.02em; } .ch-h2 h2 { font: inherit; letter-spacing: inherit; margin: 0; } .ch-h2 > .plain { flex: none; width: auto; min-height: 42px; margin: 0; padding: 0 4px; border: 0; background: none; box-shadow: none; color: var(--muted); font-size: 0.9375rem; font-weight: 600; letter-spacing: 0; }
 .card.chx > .primary, html.dark .card.chx > .primary { margin: 0; border-radius: 999px; background: linear-gradient(180deg, #f08a42, #dc6a1e); box-shadow: 0 6px 16px -6px rgba(200, 90, 20, .55); } .chx-r { margin-bottom: 52px; } .chx-r > u { position: absolute; right: -12px; top: 50%; display: grid; place-items: center; width: 32px; height: 32px; margin-top: -16px; border-radius: 50%; background: #fff; color: #e8590c; box-shadow: 0 1px 5px rgba(120, 60, 10, .2); } .chx-r > u .ic { width: 17px; height: 17px; margin: 0; }
