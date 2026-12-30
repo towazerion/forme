@@ -141,6 +141,7 @@ const row = (h: Hit) => `<button class="food-row mob-row" data-action="${h.a}" $
 const TRY = ['Mes jours et rappels', 'Ajouter une séance passée', 'Mon objectif et mes calories', 'Mon matériel et mon lieu', 'Maladie ou blessure', 'Tous les exercices', 'Amis, clubs et défis'];
 export function findHTML(q = UI.findQ || '') {
   if (fold(q).replace(/[^a-z0-9]/g, '').length < 2) return `<div class="section-label" style="margin:16px 0 6px">${tr('Souvent cherché')}</div>${TRY.map((t) => SPOTS.find((p) => p[1] === t)!).map(([i, t, s, a, d]) => row({ ic: i, t: tr(t), s: tr(s), a, d, n: 1 })).join('')}`;
+  if (fold(q).trim() === 'essai notifs') return row({ ic: 'bell', t: tr('Essayer les notifications'), s: tr('Profil › Réglages'), a: 'push-try', d: {}, n: 1 });   // v0.10.387 : l'essai, depuis l'app installée (js/push.ts)
   const G = findAll(q);
   return G.length ? G.map((g) => `<div class="section-label" style="margin:16px 0 6px">${tr(g.l)}</div>${g.hits.map(row).join('')}`).join('') : `<p class="empty">${tr('Rien trouvé. Essaie un autre mot, plus court.')}</p>`;
 }

@@ -1657,6 +1657,11 @@ export default {
   'Ton coach de salle': 'Your gym coach',
   '{n} semaines d\'affilée': '{n} weeks in a row',
   'exercices': 'exercises',
+  // notifications à l'essai, suite (v0.10.387)
+  'Essayer les notifications': 'Try notifications',
+  'Connecte-toi, puis recommence': 'Sign in, then try again',
+  // notifications à l'essai (v0.10.387)
+  'Essai des notifications terminé sur ce téléphone': 'Notification trial ended on this phone',
   // notifications d'amis (v0.10.386)
   'Demandes d\'ami': 'Friend requests',
   'Séances à deux': 'Workouts together',

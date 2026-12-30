@@ -2,6 +2,7 @@
 
 La plus récente en haut. Le fonctionnement de l'app est décrit dans le [README](README.md).
 
+- **Notifications entre amis : à l'essai, sur lien (v0.10.387)** : Les notifications entre amis sont à l'essai, seulement sur les téléphones où le lien d'essai est ouvert. Rien ne change pour les autres.
 - **Notifications entre amis : préparées, éteintes (v0.10.386)** : Notifications entre amis : le code est prêt mais éteint, rien ne change dans l'app et rien n'est demandé.
 - **Duels : le refus prévient, pas de médaille contre un ami parti (v0.10.385)** : Duels : si un ami refuse, tu le sais tout de suite et tu peux en proposer un autre. Un ami parti pendant le duel : terminé, sans médaille.
 - **Des programmes pour confirmés (v0.10.384)** : Quatre programmes tout prêts de plus : salle 5 séances, haltères 5 séances, barre de traction et sans matériel. Un exercice remplacé garde des répétitions adaptées, et les mouvements à risque de chute sont remplacés dès le 2e trimestre de grossesse.

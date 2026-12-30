@@ -3,7 +3,7 @@ import { placeObjets } from './objets.ts';
 import { ACTIONS_PLUSUI } from './plusui.ts';
 import { ACTIONS_MEET } from './meet.ts';
 import { movesWait, ACTIONS_MOVES } from './moves.ts';
-import { ACTIONS_PUSH, pushCalm, pushTidy } from './push.ts';
+import { ACTIONS_PUSH, pushCalm, pushTidy, pushTry } from './push.ts';
 import { ACTIONS_FIND, paintFind } from './find.ts';
 import { ACTIONS_XSWAP, preOf, swapIn } from './exswap.ts';
 import { ACTIONS_TRAIN, openTrain, trainFind } from './train.ts';
@@ -331,6 +331,7 @@ export function shortcutFromUrl() {
   else if (to === 'meal') { go('food'); ACTIONS['meal-add']({ dataset: {} }); }
   else if (to === 'weigh') ACTIONS.weigh();
   else if (to === 'amis' || to === 'defis') pushGo(to);
+  else if (to === 'notifs' || to === 'notifs-fin') ACTIONS['push-try']({ dataset: { off: to === 'notifs' ? '' : '1' } });   // v0.10.387 : lien d'essai (js/push.ts)
 }
 /** v0.9.93 · après la modification d'un aliment ouvert depuis un moment de la journée, la feuille de ce moment revient. */
 function slotReturn() { const b = UI.slotBack; UI.slotBack = null; if (b != null && UI.tab === 'food') setTimeout(() => openSlot(b), 280); }
@@ -1678,6 +1679,7 @@ export async function forceUpdate(btn) {
 /** Démarrage de l'app : appelé par js/app.ts une fois tous les modules chargés. */
 export function boot() {
   errorsBoot();   // erreurs non prévues : envoyées pour qu'on les corrige (errors.ts)
+  ACTIONS['push-try'] = (el) => { if (pushTry(!el.dataset.off) && !inSess()) ACTIONS['find-set']({ dataset: { k: 'others' } }); };   // v0.10.387
   Object.assign(ACTIONS, ACTIONS_FEEL, ACTIONS_CARE, ACTIONS_PERIOD, ACTIONS_SOCIAL, ACTIONS_FRIENDS, ACTIONS_PUSH, ACTIONS_AMIS, ACTIONS_CLUBS, ACTIONS_RECAP, ACTIONS_GUEST, ACTIONS_CARDS_LAZY, ACTIONS_FEEDLIFE, ACTIONS_PUBLIC, ACTIONS_IMPORT, ACTIONS_PROFILE);
   watchAvatars();   // photos de profil chargées à la demande (profile.ts)
   try { kbWatch(); } catch (e) { /* hors navigateur */ }   // v0.10.1 : clavier ouvert (ui.ts)

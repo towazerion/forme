@@ -11639,13 +11639,13 @@ const pushPhone = (ask = 'granted') => {
   ctx.Notification = ctx.window.Notification = N; ctx.PushManager = ctx.window.PushManager = class {}; ctx.caches = { open: async (k) => ({ put: async () => { P.box.add(k); } }), delete: async (k) => P.box.delete(k), has: async (k) => P.box.has(k) };
   P.serve = (code = 204) => { P.log = fakeServer({ '/rest/v1/rpc/push_': () => [code, null], '/auth/v1/logout': () => [204, null] }); };
   P.sent = () => P.log.filter((x) => /push_/.test(x.u)).map((x) => [x.u.split('/').pop(), x.body.p_off || x.body.p_endpoint]);
-  P.end = () => { Object.defineProperty(ctx, 'navigator', nav); ctx.Notification = old.N; ctx.PushManager = old.M; ctx.caches = old.C; ctx.window.PushManager = old.w; ctx.window.Notification = old.wn; T.PUSH.key = ''; T.S.care = undefined; R282.fin(); };
+  P.end = () => { Object.defineProperty(ctx, 'navigator', nav); ctx.Notification = old.N; ctx.PushManager = old.M; ctx.caches = old.C; ctx.window.PushManager = old.w; ctx.window.Notification = old.wn; T.PUSH.open = false; store.delete('forme.essai-notifs'); T.S.care = undefined; R282.fin(); };
   return P;
 };
 atest('notifications d\'amis (v0.10.386) : éteintes, rien ne se voit, rien n\'est demandé, rien ne part', async () => {
   const P = pushPhone();
   try {
-    expect(T.PUSH.key, '', 'la version publiée est éteinte tant que le propriétaire n\'a pas dit oui :');
+    expect([T.PUSH.open, T.PUSH.key.length], [false, 87], 'fermées à tous tant que le propriétaire n\'a pas dit oui :');
     R282.set({}, { push: { on: 1, ep: 'x' } }); P.serve(); P.perm = 'granted'; await T.pushSync(); expect([P.sent(), T.cloudState().push.on], [[['push_off', 'x']], 0], 'éteint après coup : ce téléphone se retire :'); P.log.length = 0; await T.pushSync(); await T.pushStart();
     expect([T.pushHTML(), T.pushOffer(), T.allMoves().some((m) => m.k === 'push-ask'), /push/.test(T.othersHTML()), P.asks, P.n, P.log.length], ['', false, false, false, 0, 0, 0]);
   } finally { P.end(); }
@@ -11653,7 +11653,7 @@ atest('notifications d\'amis (v0.10.386) : éteintes, rien ne se voit, rien n\'e
 atest('notifications d\'amis (v0.10.386) : demandées par un appui, réglées par sorte, coupées avec le compte', async () => {
   const P = pushPhone(), st = () => T.cloudState().push || {};
   try {
-    T.PUSH.key = 'BA'; R282.set({ friends: [] }); expect(T.pushOffer(), false, 'sans ami, rien :');
+    T.pushTry(true); expect(T.PUSH.open, false); R282.set({ friends: [] }); expect(T.pushOffer(), false, 'sans ami, rien :');
     R282.set({}); P.serve(); expect([T.pushOffer(), T.allMoves().some((m) => m.k === 'push-ask'), P.asks], [true, true, 0], 'proposé, rien demandé :');
     T.ACTIONS['push-no'](); expect([T.pushOffer(), P.asks], [false, 0], 'non merci :');
     R282.set({}); P.serve(); await T.ACTIONS['push-yes']({}); expect([P.asks, st().on, T.pushOffer(), P.sent()], [1, 1, false, [['push_on', []]]], 'oui :');
@@ -11666,10 +11666,13 @@ atest('notifications d\'amis (v0.10.386) : demandées par un appui, réglées pa
     // accord retiré dans le téléphone
     P.perm = 'denied'; await T.pushSync(); expect([st().on, P.sub, P.sent().at(-1)[0]], [0, null, 'push_off'], 'accord retiré :');
     P.perm = 'granted'; await T.pushStart(); expect(st().on, 1); await T.cloudSignOut(); await 0; expect([P.sent().at(-1)[0], P.sub, T.cloudState().push], ['push_off', null, undefined], 'déconnexion :');
+    expect([/push-try/.test(T.findHTML('Essai notifs')), /push-try/.test(T.findHTML('essai')), /push-try/.test(T.findHTML('notifications'))], [true, false, false], 'la loupe :');
+    { R282.set({}); P.serve(); T.pushTry(true); await T.pushStart(); const u = P.sub.unsubscribe; P.sub.unsubscribe = async () => { throw new Error('non'); }; T.pushTry(false); for (let i = 0; i < 9; i++) await 0; expect(!!P.sub, true, 'retrait raté :'); P.sub.unsubscribe = u; T.pushTidy(); for (let i = 0; i < 9; i++) await 0; expect(P.sub, null, 'réessayé au démarrage, essai fini :'); }
+    R282.set({}); P.serve(); expect([T.pushTry(true), await T.pushStart()], [true, true]); T.pushTry(false); for (let i = 0; i < 9; i++) await 0; expect([P.sent().at(-1)[0], P.sub, T.pushHTML(), T.pushTry(true)], ['push_off', null, '', true], 'fin de l\'essai :');
     // le serveur refuse, ou la personne refuse : rien n'est dit allumé
     R282.set({}); P.serve(500); expect([await T.pushStart(), !!st().on, P.sub], [false, false, null], 'serveur en panne :');
   } finally { P.end(); }
-  const Q = pushPhone('denied'); try { T.PUSH.key = 'BA'; R282.set({}); Q.serve(); await T.ACTIONS['push-yes']({}); expect([Q.n, !!(T.cloudState().push || {}).on, T.pushOffer(), Q.log.length], [0, false, false, 0], 'refusé :'); } finally { Q.end(); }
+  const Q = pushPhone('denied'); try { T.PUSH.open = true; R282.set({}); Q.serve(); await T.ACTIONS['push-yes']({}); expect([Q.n, !!(T.cloudState().push || {}).on, T.pushOffer(), Q.log.length], [0, false, false, 0], 'refusé :'); } finally { Q.end(); }
 });
 atest('notifications d\'amis (v0.10.386) : le service worker affiche toujours quelque chose, tait un duel à qui est au calme, ouvre le bon onglet', async () => {
   const on = {}, shown = [], opened = [], posted = []; let calme = false, open = false;

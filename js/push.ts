@@ -7,13 +7,17 @@ import { canRerender, render } from './render.ts';
 import { toast } from './ui.ts';
 
 /* Stedy · push.ts (v0.10.386) : être prévenu hors de l'app quand un ami fait signe.
-   ÉTEINT tant que PUSH.key est vide : rien ne s'affiche, rien n'est demandé au téléphone, rien ne part.
+   À L'ESSAI (v0.10.387) : seulement sur un téléphone où le lien d'essai a été ouvert (?go=notifs ; ?go=notifs-fin l'enlève), ou « essai notifs » cherché dans la loupe (sur iPhone, l'app installée ne voit pas le lien ouvert dans Safari). Ailleurs rien ne s'affiche, rien n'est demandé, rien ne part.
+   Pour tout le monde : PUSH.open = true, avec l'accord du propriétaire. Clé vide : éteint partout.
    Quatre sortes, deux messages par jour au plus, jamais entre 21 h et 8 h : c'est le serveur qui compte. Un prénom et une sorte, rien d'autre.
    Rien n'est demandé sans un appui. L'inscription appartient à ce téléphone et à ce compte (forme.cloud › push), jamais aux sauvegardes. */
-export const PUSH = { key: '' };
+export const PUSH = { key: 'BOOauGFC2CiDqZCALW011zpcrM8Fp8AYFJQ-xUaOgG8scNX_ir9JLmM-322oPj-RCn2CdZjBvuIb-dugJWOKzU0', open: false };   // clé publique : la clé privée reste sur le serveur
+const TRY = 'forme.essai-notifs';
+const trying = () => { try { return localStorage.getItem(TRY) === '1'; } catch (e) { return false; } };
+const pushOpen = () => !!PUSH.key && (PUSH.open || trying());
 const KINDS: [string, string][] = [['friend', 'Demandes d\'ami'], ['meet', 'Séances à deux'], ['nudge', 'Signes'], ['duel', 'Duels']];
 /** Ce navigateur sait-il le faire ? Sur iPhone, seulement depuis l'écran d'accueil (sinon PushManager n'existe pas). */
-export const pushAble = () => !!PUSH.key && !natif && !!cloudUser() && !foreignData() && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+export const pushAble = () => pushOpen() && !natif && !!cloudUser() && !foreignData() && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 const st = () => cloudState().push || {};
 const put = (d) => { const o = cloudState(); o.push = { ...(o.push || {}), ...d }; cloudPut(o); };
 export const pushIsOn = () => pushAble() && !!st().on && Notification.permission === 'granted';
@@ -71,13 +75,21 @@ export async function pushDrop() {
 }
 /** À chaque synchro : accord retiré dans le téléphone, adresse changée, langue ou fuseau changés. */
 export async function pushSync() {
-  if (!PUSH.key && cloudUser() && (st().on || st().ep)) return pushStop();   // éteint pour tout le monde : les téléphones inscrits se retirent
+  if (!pushOpen() && cloudUser() && (st().on || st().ep)) return pushStop();   // éteint pour tout le monde : les téléphones inscrits se retirent
   if (!pushAble() || !st().on) return;
   if (Notification.permission !== 'granted') return pushStop();
   try { const r = await reg(); if (!r) return; await pushCalm(); const sub = await r.pushManager.getSubscription() || await subscribe(r); if (st().on) await send(sub); } catch (e) { /* au prochain passage */ }
 }
 /** Au démarrage : une inscription restée sans compte (déconnexion ratée hors ligne) se retire. */
 export const pushTidy = () => { if (PUSH.key && !st().on) pushDrop(); };
+/** Lien d'essai ouvert. true : le réglage est là, on peut le montrer. */
+export function pushTry(on: boolean) {
+  try { if (on) localStorage.setItem(TRY, '1'); else localStorage.removeItem(TRY); } catch (e) { return false; }
+  if (!on) { pushStop(); toast(tr('Essai des notifications terminé sur ce téléphone')); return false; }
+  if (!cloudUser()) { toast(tr('Connecte-toi, puis recommence')); return false; }
+  if (!pushAble()) { toast(tr('Notifications non disponibles ici')); return false; }
+  return true;
+}
 /** Proposé une fois, dans « À toi de jouer », quand il y a un ami. */
 export const pushOffer = () => pushAble() && !st().on && !st().no && Notification.permission !== 'denied' && friendsOnly().length > 0;
 /** Profil › Ce que voient les autres. */
