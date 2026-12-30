@@ -10,7 +10,7 @@ import { withGear } from './away.ts';
 import { TARGETS, neckPair, tCredit, targetEx } from './focus.ts';
 import { NECK_NO, NECK_WARN, ZONES, care as careOf, careLoad, neckAsk, neckAsked, neckShut, careSwap, careZones, sickOn, zoneLoad, zonesTxt } from './care.ts';
 import { $, CATALOG, JOINT, S, UI, addDays, addToRotation, autoPick, capacityOf, catalogOf, dk, equipPickHTML, equipSet, esc, exerciseSetup, fits, groupOf, haveOf, haveToggle, lvOf, newExercise, nextTemplate, norm, placeDefaults, placeOf, save, timed, tplById, uid, tooLight, shortGroup } from './core.ts';
-import { demoSlot, fillDemos } from './demo.ts';
+import { demoSlot } from './demo3d.ts';
 import { own, pl, tr } from './i18n.ts';
 import { lost, mamaAlert, mamaFlag, mamaMode, mamaQuiet, ONE_LEG, mamaStop, postRest, pregInfo } from './mama.ts';
 import { busySess } from './pace.ts';
@@ -217,7 +217,7 @@ function swapOf(M: Made, i: number): string[] {
 let made: Made | null = null;
 function paint(say = false) {
   const M = made = smNow(), b = $('#sheet-body'), y = b.scrollTop;
-  $('#sheet-title').textContent = tr('Séance sur mesure'); b.innerHTML = smHTML(M); b.scrollTop = y; fillDemos(); sm().last = undefined;
+  $('#sheet-title').textContent = tr('Séance sur mesure'); b.innerHTML = smHTML(M); b.scrollTop = y; sm().last = undefined;
   if (say) srSay(`${tr(pl(M.items.length) ? '{n} exercices' : '{n} exercice', { n: M.items.length })}, ${tr('environ {n} min', { n: M.mins })}`);
 }
 const set = (o: Partial<Sm>) => { if (!sm()) return; Object.assign(sm(), o); buzz(6); paint(true); };

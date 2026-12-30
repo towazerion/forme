@@ -54,7 +54,6 @@ import './howto.ts';
 import './progress.ts';
 import './lifts.ts';   // v0.10.214 : objectifs de charge
 import './foodlog.ts';   // v0.10.237 : ajouts à la suite, codes retenus, repas types, moyenne de la semaine
-import './demogear.ts';   // v0.10.243 : matériel et muscle dans les démos
 import './find.ts';   // v0.10.247 : chercher dans Stedy
 import './exswap.ts';   // v0.10.377 : remplacer, ranger, retirer un exercice du programme
 import './train.ts';   // v0.10.336 : Entraînement (programme, autre séance, exercices)

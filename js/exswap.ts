@@ -3,7 +3,7 @@
    Ranger : maintenir une ligne et la glisser. Retirer : tout de suite, avec « Annuler ». */
 import { $, CATALOG, S, U, UI, catalogOf, equipSet, equipTxt, esc, exerciseSetup, fits, groupOf, kg, newExercise, norm, openExPicker, save, shortGroup, timed, tplById, uid } from './core.ts';
 import { careLoad, neckAsked, neckNo } from './care.ts';
-import { demoSlot, fillDemos } from './demo.ts';
+import { demoSlot } from './demo3d.ts';
 import { own, tr } from './i18n.ts';
 import { hidPut } from './made.ts';
 import { mamaFlag } from './mama.ts';
@@ -37,7 +37,7 @@ export function nearHTML(t, x) {
 function draw() {
   const c = cur(); if (!c) return closeSheet();
   $('#sheet-title').textContent = tr('Remplacer {x}', { x: tr(c.x.name) });
-  $('#sheet-body').innerHTML = nearHTML(c.t, c.x); showSheet(); fillDemos();
+  $('#sheet-body').innerHTML = nearHTML(c.t, c.x); showSheet();
 }
 
 /** Un exercice qui quitte le programme garde sa charge du moment, comme quand on refait son programme (plan.ts) : remis plus tard, il ne repart pas de rien. Rend de quoi revenir en arrière. */

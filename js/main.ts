@@ -12,7 +12,7 @@ import { ACTIONS_MADE, hidPut, hidSwap } from './made.ts';
 import { ACTIONS_RHYTHM } from './rhythm.ts';
 import { ACTIONS_AWAY, gearNow } from './away.ts';
 import { ACTIONS_REST, comingUp, nextWords, restOn, restTop } from './restbig.ts';
-import { ACTIONS_3D, slot3d } from './demo3d.ts';
+import { ACTIONS_3D, demoSlot, slot3d } from './demo3d.ts';
 import { ACTIONS_SHEET, shutsSheet } from './sessheet.ts';
 import { enterNext, keepTyping, sheetBack } from './saisie.ts';
 import { ACTIONS_PACE, backToEx, inSess, quitExtra, dropSession, markPace, toOpenEx } from './pace.ts';
@@ -76,7 +76,6 @@ import { ACTIONS_FOCUS, ACTIONS_MVPRIO, focusOb } from './focusview.ts';
 import { ACTIONS_FLOW, FL, openFlow } from './flow.ts';
 import { ACTIONS_MOB, holdBlocks } from './mobility.ts';
 import { ACTIONS_WARM } from './sesswarm.ts';
-import { demoSlot, fillDemos } from './demo.ts';
 import { ACTIONS_IMPORT, openImport } from './importcsv.ts';
 import { ACTIONS_PROFILE, onAvFile, watchAvatars } from './profile.ts';
 import { weekSheet, PDB, PTABS, historyListHTML, PHOTOS, compressPhoto, isPhoto, loadPhotos, openStatList, openExPeek, openExSheet, openMeasures, openSession, saveMeasures, setPhotos, switchRecap } from './progress.ts';
@@ -325,7 +324,7 @@ export function renderOnboard(soft = false) {
   if ($('#sheet')?.hidden !== false) setModal(true, '#onboard');
   if (!soft) { const h = el.querySelector?.('#ob-title') as HTMLElement | null; if (h) { h.tabIndex = -1; try { h.focus?.({ preventScroll: true }); } catch (e) { /* ignoré */ } } }
   if (!soft && typeof countUp === 'function') countUp(el);
-  setTimeout(() => { placeObjets(); fillDemos(); }, 0);
+  setTimeout(() => { placeObjets(); }, 0);
 }
 /** v0.10.386 · une notification d'ami touchée (sw.js) : Amis ou Défis, sans quitter une séance à l'écran. */
 function pushGo(to) { if (S.onboarded && !inSess() && cloudUser()) ACTIONS['friends-open']({ dataset: { k: to === 'defis' ? 'challenges' : 'feed' } }); }
@@ -632,7 +631,7 @@ export const ACTIONS = {
   'ex-peek': (el) => openExPeek(el.dataset.name, document.querySelector<HTMLInputElement>('#ex-q')?.value || ''),
   'ex-peek-back': () => {   // retour à la liste des exercices, avec la recherche en cours
     openExPicker(true); const q = document.querySelector<HTMLInputElement>('#ex-q');
-    if (q && UI.peekQ) { q.value = UI.peekQ; $('#ex-list').innerHTML = exListHTML(UI.peekQ); fillDemos(); }
+    if (q && UI.peekQ) { q.value = UI.peekQ; $('#ex-list').innerHTML = exListHTML(UI.peekQ); }
   },
   // v0.9.43 : unité des charges et mes disques
   'unit-set': (el) => {
@@ -835,11 +834,11 @@ export const ACTIONS = {
     // v0.10.279 : souvent la meilleure réponse à « Machine prise ? » : passer à la suite et revenir. Pas au milieu d'un enchaînement
     const [cs, ce] = S.settings.advanced ? chainOf(S.active.items, i) : [i, i], later = cs === ce && !it.outcome ? S.active.items.findIndex((x, j) => j > i && !x.outcome && x.setsDone < x.sets) : -1;
     if (later >= 0) items.unshift({ action: 'swap-later', data: { i, k: later } as any, html: `<b>${tr('Faire l\'exercice suivant et revenir')}</b><span class="small muted">${esc(tr(S.active.items[later].name))}</span>` });
-    openChoices(g ? tr('Remplacer ({g})', { g: tr(g).toLowerCase() }) : tr('Remplacer par'), items, true, 6); fillDemos();
+    openChoices(g ? tr('Remplacer ({g})', { g: tr(g).toLowerCase() }) : tr('Remplacer par'), items, true, 6);
   },
   'sheet-back': () => { buzz(6); sheetBack()?.(); },
   'ex-last': (el) => { const x = el.nextElementSibling as HTMLElement; buzz(6); x.hidden = false; el.remove(); },
-  'choices-more': (el) => { const L = [...document.querySelectorAll<HTMLElement>('#sheet-body .menu-item[hidden]')]; L.forEach((x) => { x.hidden = false; }); el.remove(); fillDemos(); L[0]?.focus({ preventScroll: true }); },
+  'choices-more': (el) => { const L = [...document.querySelectorAll<HTMLElement>('#sheet-body .menu-item[hidden]')]; L.forEach((x) => { x.hidden = false; }); el.remove(); L[0]?.focus({ preventScroll: true }); },
   'swap-pick': (el) => {
     const i = +el.dataset.i, it = S.active.items[i], name = el.dataset.name;
     if (it.setsDone > 0 && it.setsDone < it.sets && !it.outcome) return swapRest(i, name);
@@ -1324,7 +1323,7 @@ export const ACTIONS = {
     buzz(6);
     const box = $('#ex-filts'), at = [...box.querySelectorAll('.ex-filt')].map((x: any) => x.scrollLeft);
     box.innerHTML = exFiltersHTML(); [...box.querySelectorAll('.ex-filt')].forEach((x: any, i) => { x.scrollLeft = at[i] || 0; });
-    $('#ex-list').innerHTML = exListHTML($('#ex-q')?.value || ''); fillDemos(); $('#ex-list').scrollTop = 0;
+    $('#ex-list').innerHTML = exListHTML($('#ex-q')?.value || ''); $('#ex-list').scrollTop = 0;
   },
   'x-add': () => { UI.pickFor = null; UI.xr = null; UI.picked = []; openExPicker(); },
   // v0.10.278 : du bouton de l'accueil à la séance du jour, sans repasser par la liste
@@ -1350,7 +1349,7 @@ export const ACTIONS = {
     toast(tr('Fiche supprimée'), () => { S.customEx = { ...(S.customEx || {}), [k]: gone }; save(); render(); });
   },
   'ex-browse': () => { UI.pickFor = 'browse'; openExPicker(); },
-  'ex-browse-back': () => { UI.pickFor = 'browse'; openExPicker(true); const q = document.querySelector<HTMLInputElement>('#ex-q'); if (q && UI.peekQ) { q.value = UI.peekQ; $('#ex-list').innerHTML = exListHTML(UI.peekQ); fillDemos(); } },
+  'ex-browse-back': () => { UI.pickFor = 'browse'; openExPicker(true); const q = document.querySelector<HTMLInputElement>('#ex-q'); if (q && UI.peekQ) { q.value = UI.peekQ; $('#ex-list').innerHTML = exListHTML(UI.peekQ); } },
   'x-pick': (el) => {
     if (UI.pickFor === 'browse') { if (el.dataset.name) openExSheet(el.dataset.name); return; }
     if (UI.pickFor === 'hist') { const n = el.dataset.name || (prompt(tr('Nom de l\'exercice')) || '').trim().slice(0, 60); if (n) histPick(n); return; }   // v0.10.208 : séance de l'historique
@@ -1382,7 +1381,7 @@ export const ACTIONS = {
     buzz(8); UI.openX = null; save(); render();
     const box = $('#ex-list');
     if (!box) { openExPicker(true); return; }   // retour de « Exercice perso »
-    const y = box.scrollTop; box.innerHTML = exListHTML($('#ex-q')?.value || ''); fillDemos(); box.scrollTop = y;
+    const y = box.scrollTop; box.innerHTML = exListHTML($('#ex-q')?.value || ''); box.scrollTop = y;
     { const L = [...box.querySelectorAll('[data-action="x-pick"]')] as HTMLElement[]; (L[row]?.dataset.name === nm ? L[row] : L.find((b) => b.dataset.name === nm))?.focus({ preventScroll: true }); }
     if ($('#ex-done')) $('#ex-done').textContent = pickedTxt();
   },
@@ -1737,7 +1736,7 @@ export function boot() {
     if (ev.target.id === 'find-q') { UI.findQ = ev.target.value; paintFind(); return; }
     if (ev.target.id === 'hist-q') { UI.histQ = ev.target.value; UI.histN = 12; $('#hist-list').innerHTML = historyListHTML(); }
     if (ev.target.id === 'tr-q') { trainFind(ev.target.value); return; }
-    if (ev.target.id === 'ex-q') { $('#ex-list').innerHTML = exListHTML(ev.target.value); fillDemos(); }
+    if (ev.target.id === 'ex-q') { $('#ex-list').innerHTML = exListHTML(ev.target.value); }
     if (ev.target.id === 'portion-g') typePortionGrams(ev.target.value);
     if (ev.target.id === 'step-val') { const v = num(ev.target.value); if (v != null) SH.value = v; stepClear(); fitStep(); }   // − et + repartent de la valeur tapée
     if (ev.target.id === 'cd-km' && S.active?.kind === 'cardio') { const v = distK(num(ev.target.value)); S.active.km = v != null && v > 0 && v < 500 ? v : null; save(); }

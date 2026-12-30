@@ -5,8 +5,8 @@ import { careLoad, careZones, sickOn } from './care.ts';
 import { fmtSec } from './cardio.ts';
 import { afterActivity, moveBad } from './circuits.ts';
 import { $, S, UI, actsOf, addDays, capacityOf, catalogOf, daysBetween, dk, equipSet, esc, fmtDate, metKcalNet, save, timed, uid, weightStatus } from './core.ts';
-import { demoSvg } from './demo.ts';
-import { has3d, thumb3d } from './demo3d.ts';
+
+import { has3d, slot3d, thumb3d } from './demo3d.ts';
 import { openFlow } from './flow.ts';
 import type { FlowBack, FlowBlock } from './flow.ts';
 import { postInfo, pregInfo, mamaStop } from './mama.ts';
@@ -85,7 +85,7 @@ const FLEXMV: [string, number?][] = [['hamst', 40], ['calfst', 30], ['soleus', 3
 export function skillBlocks(r: SkillRun): FlowBlock[] {
   const K = skillOf(r.id), x = moveOf(r), l = short(x);
   if (K.flex) return routineBlocks(routineMoves({ id: 'toes', fam: 'daily', name: K.name, sub: '', mv: [...FLEXMV, ...FLEXMV.slice(0, 1), ['fold', 45]] } as any).mv);
-  const { sets, reps, rest } = skillSets(r), base = { l, cue: tr(cueOf(x)), art: demoSvg(x) }, T = timed(x), out: FlowBlock[] = [];
+  const { sets, reps, rest } = skillSets(r), base = { l, cue: tr(cueOf(x)), art: slot3d(x) }, T = timed(x), out: FlowBlock[] = [];
   for (let i = 1; i <= sets; i++) {
     out.push({ ...base, s: i === 1 ? 10 : rest, k: 'rest', sub: i === 1 ? 'prépare-toi' : 'souffle', say: i === 1 ? l : tr('Récupère') });
     out.push(T ? { ...base, s: reps, k: 'work', sub: 'tiens bon', side: tr('Série {a} sur {b}', { a: i, b: sets }), say: tr('C\'est parti') }
@@ -154,14 +154,14 @@ export function openSkill(id: string) {
     const aims = K.aims, aim = UI.skAim && aims.includes(UI.skAim) ? UI.skAim : aims[Math.min(K.flex || K.id === 'pull' ? 0 : profileOf().level === 'new' || capacityOf(profileOf()).gentle ? 1 : 2, aims.length - 1)]; UI.skAim = aim;
     body.push(`<p class="small muted center" style="margin:2px 0 12px">${tr(K.sub)}</p><div class="section-label" style="margin:6px 0">${tr('Ton but')}</div>
       <div class="chips sk-aims" role="radiogroup" aria-label="${tr('Ton but')}">${aims.map((a) => `<button class="chip ${a === aim ? 'on' : ''}" role="radio" aria-checked="${a === aim}" data-action="sk-aim" data-id="${id}" data-v="${a}">${esc(aimTxtOf(K, a))}</button>`).join('')}</div>
-      ${K.steps.length > 1 ? `<div class="section-label" style="margin:16px 0 4px">${tr('Les étapes')}</div><div class="mob-list">${K.steps.map(([n]) => `<div class="mob-mv">${demoSvg(n, true)}<span class="grow"><b>${esc(short(n))}</b></span></div>`).join('')}</div>` : ''}`);
+      ${K.steps.length > 1 ? `<div class="section-label" style="margin:16px 0 4px">${tr('Les étapes')}</div><div class="mob-list">${K.steps.map(([n]) => `<div class="mob-mv">${thumb3d(n)}<span class="grow"><b>${esc(short(n))}</b></span></div>`).join('')}</div>` : ''}`);
     if (no) body.push(`<div class="hint with-ic" style="margin-top:14px">${ic('info')}<span>${tr(WHY[no])}</span></div>`);
     else body.push(`${safetyHTML(K, stepAt(K, firstStep(K))[0])}<button class="primary block big" data-action="sk-start" data-id="${id}" style="margin-top:16px">${tr('Commencer par un test')}</button>`);
   } else {
     const x = moveOf(r), T = needTest(r), due = skillDue(r), Z = !K.flex && !T ? skillSets(r) : null, h = (r.hist || []).slice(-6);
     body.push(`<p class="small muted center" style="margin:2px 0 12px">${tr('But : {x}', { x: esc(aimTxtOf(K, r.aim)) })}</p>
       <div class="bar"><i style="width:${skillPct(r)}%"></i></div><p class="small muted center" style="margin:8px 0 14px">${stateTxt(r)}</p>
-      ${r.done ? '' : `<div class="mob-list"><div class="mob-mv">${K.flex ? '' : demoSvg(x, true)}<span class="grow"><b>${esc(K.flex ? tr(K.name) : short(x))}</b><small>${T ? tr(K.flex ? 'Debout, jambes presque tendues, descends doucement et sans à-coups : jusqu\'où vont tes mains ?' : timed(x) ? 'Tiens le plus longtemps possible, tant que la position reste propre.' : 'Fais-en le plus possible, tant que le geste reste propre.') : K.flex ? tr('Ischios et mollets, environ {n} min', { n: skillMin(r) }) : `${Z.sets} × ${timed(x) ? fmtSec(Z.reps) : unit(K, Z.reps, x)} · ${tr('repos {t}', { t: fmtSec(Z.rest) })} · ${tr('environ {n} min', { n: skillMin(r) })}`}</small></span></div></div>`}
+      ${r.done ? '' : `<div class="mob-list"><div class="mob-mv">${K.flex ? '' : thumb3d(x)}<span class="grow"><b>${esc(K.flex ? tr(K.name) : short(x))}</b><small>${T ? tr(K.flex ? 'Debout, jambes presque tendues, descends doucement et sans à-coups : jusqu\'où vont tes mains ?' : timed(x) ? 'Tiens le plus longtemps possible, tant que la position reste propre.' : 'Fais-en le plus possible, tant que le geste reste propre.') : K.flex ? tr('Ischios et mollets, environ {n} min', { n: skillMin(r) }) : `${Z.sets} × ${timed(x) ? fmtSec(Z.reps) : unit(K, Z.reps, x)} · ${tr('repos {t}', { t: fmtSec(Z.rest) })} · ${tr('environ {n} min', { n: skillMin(r) })}`}</small></span></div></div>`}
       ${h.length ? `<div class="section-label" style="margin:16px 0 2px">${tr('Tes tests')}</div>${[...h].reverse().map((t) => `<div class="row between nowrap sk-h"><span class="small">${fmtDate(t.id, { day: 'numeric', month: 'long' })}${K.steps.length > 1 ? ` · <span class="muted">${esc(short(stepAt(K, t.k)[0]))}</span>` : ''}</span><b class="small">${esc(unit(K, t.v, stepAt(K, t.k)[0]))}</b></div>`).join('')}` : ''}`);
     if (r.done) { const nx = K.aims.find((a) => a > Math.max(r.aim, r.m || 0)); if (nx && !no) body.push(`<button class="primary block big" data-action="sk-next" data-id="${id}" data-v="${nx}" style="margin-top:16px">${tr('Viser {x}', { x: esc(aimTxtOf(K, nx)) })}</button>`); }
     else if (no) body.push(`<div class="hint with-ic" style="margin-top:14px">${ic('info')}<span>${tr(WHY[no])}</span></div>`);
@@ -183,13 +183,13 @@ function openTest(r: SkillRun) {
     // le chrono compte ; il s'arrête au but (ou au seuil de la version suivante), pas besoin d'aller plus loin
     const max = r.k < K.steps.length - 1 ? stepAt(K, r.k)[1] : r.aim;
     closeSheet();
-    return openFlow({ title: tr('Test du jour'), blocks: holdBlocks(x, max, demoSvg(x)).map((b, i) => (i ? b : { ...b, s: 10 })), stopTxt: 'J\'arrête ici', silentEnd: true, done: ({ full, held }) => { if (full) setTimeout(() => testDone(r, held || max), 60); } });
+    return openFlow({ title: tr('Test du jour'), blocks: holdBlocks(x, max, slot3d(x)).map((b, i) => (i ? b : { ...b, s: 10 })), stopTxt: 'J\'arrête ici', silentEnd: true, done: ({ full, held }) => { if (full) setTimeout(() => testDone(r, held || max), 60); } });
   }
   UI.skV = K.flex ? null : UI.skV ?? Math.min(top(x), Math.max(1, r.m || 5));
   $('#sheet-title').textContent = tr('Test du jour');
   $('#sheet-body').innerHTML = K.flex ? `<p class="small muted center" style="margin:2px 0 12px">${tr('Échauffe-toi 2 minutes. Debout, jambes presque tendues, descends doucement et sans à-coups. Tes mains touchent :')}</p>
       ${FLEX.map((l, i) => `<button class="food-row mob-row" data-action="sk-val" data-id="${r.id}" data-v="${i + 1}"><span class="grow"><b>${tr(l)}</b></span>${ic('chevR', 'chev')}</button>`).join('')}`
-    : `<div class="mob-list"><div class="mob-mv">${demoSvg(x, true)}<span class="grow"><b>${esc(short(x))}</b></span></div></div>
+    : `<div class="mob-list"><div class="mob-mv">${thumb3d(x)}<span class="grow"><b>${esc(short(x))}</b></span></div></div>
       <p class="small muted" style="margin:10px 0">${tr(x === 'Tractions négatives' ? 'Descends en 4 à 5 secondes. Arrête-toi à 6 répétitions, ou dès que tu ne freines plus la descente.' : 'Échauffe-toi avec quelques répétitions faciles, souffle une minute, puis fais-en le plus possible sans t\'arrêter. Stop dès que le geste se dégrade.')}</p>
       <div class="se-row tm-row"><span>${tr('J\'en ai fait')}</span><button class="icon" data-action="sk-n" data-d="-1" aria-label="${tr('J\'en ai fait')}${tr(' :')} ${tr('Moins')}">${ic('minus')}</button><b class="se-val" id="sk-v">${UI.skV}</b><button class="icon" data-action="sk-n" data-d="1" data-m="${top(x)}" aria-label="${tr('J\'en ai fait')}${tr(' :')} ${tr('Plus')}">${ic('plus')}</button></div>
       <button class="primary block big" data-action="sk-val" data-id="${r.id}" style="margin-top:14px">${tr('Enregistrer')}</button>`;

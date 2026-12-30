@@ -4,7 +4,7 @@ import { pl, tr } from './i18n.ts';
 import { bedAsk, careLoad, sickOn } from './care.ts';
 import { cloudPushScores, cloudPushSummary, cloudUser } from './cloud.ts';
 import { $, JOINT, S, UI, actsOf, capacityOf, catalogOf, dk, equipSet, esc, lvOf, metKcalNet, save, timed, uid, weightStatus, weekStart } from './core.ts';
-import { demoSvg } from './demo.ts';
+import { slot3d, thumb3d } from './demo3d.ts';
 import { openFlow } from './flow.ts';
 import type { FlowBack, FlowBlock } from './flow.ts';
 import { mamaFlag, mamaNote, pregInfo, postRest, postEarly, mamaStop, lost, mamaQuiet } from './mama.ts';
@@ -76,7 +76,7 @@ const ONE = /un bras|une jambe|latéral|coquillage|quatre pattes|sur le côté|b
 export function circuitBlocks(C: Circuit, x: string[]): FlowBlock[] {
   const out: FlowBlock[] = [], hold = pregInfo() ? 25 : 0;   // grossesse : pas de longs maintiens immobiles (HAS, 2022)
   for (let n = 1; n <= C.n; n++) x.forEach((name, i) => {
-    const l = tr(name).replace(/ \((secondes|seconds)[^)]*\)/, ''), base = { l, cue: tr(cueOf(name)), art: demoSvg(name) };
+    const l = tr(name).replace(/ \((secondes|seconds)[^)]*\)/, ''), base = { l, cue: tr(cueOf(name)), art: slot3d(name) };
     out.push({ ...base, s: !out.length ? 10 : i ? C.r : C.br, k: 'rest', sub: i || n === 1 ? 'prépare-toi' : 'souffle', say: l });
     out.push({ ...base, s: hold && timed(name) ? Math.min(hold, C.w) : C.w, k: 'work', sub: ONE.test(name) ? 'change de côté à la moitié' : 'à ton rythme', say: tr('C\'est parti') });
   });
@@ -117,7 +117,7 @@ export function openCircuit(id: string) {
     ${id === 'abs' || id === 'abs2' ? `<div class="hint with-ic">${ic('info')}<span>${tr('Si le bas du dos se décolle du sol ou tire, passe en version douce. Ostéoporose ou fracture d\'une vertèbre : évite les flexions et torsions répétées du buste, et demande un avis médical.')}</span></div>` : ''}
     ${id === 'balance' ? `<div class="hint with-ic">${ic('info')}<span>${tr('Fais-le à côté d\'un plan de travail ou d\'un mur. Si tu as fait une chute cette année ou si tu as des vertiges, parles-en d\'abord à ton médecin.')}${pregInfo() ? ` ${tr('Enceinte : garde une main sur l\'appui.')}` : ''}</span></div>` : ''}
     ${id === 'chair' ? `<div class="hint with-ic">${ic('info')}<span>${tr('Prends une chaise stable, sans roulettes, calée contre un mur. Pieds à plat au sol. Relève-toi lentement à la fin. Douleur dans la poitrine, vertige ou malaise : arrête et appelle le 15 ou le 112.')}</span></div>` : ''}
-    <div class="mob-list">${M.x.map((n) => `<div class="mob-mv">${demoSvg(n, true)}<span class="grow"><b>${esc(tr(n).replace(/ \((secondes|seconds)[^)]*\)/, ''))}</b><small>${esc(mamaNote(n) || tr(cueOf(n)))}</small></span></div>`).join('')}</div>
+    <div class="mob-list">${M.x.map((n) => `<div class="mob-mv">${thumb3d(n)}<span class="grow"><b>${esc(tr(n).replace(/ \((secondes|seconds)[^)]*\)/, ''))}</b><small>${esc(mamaNote(n) || tr(cueOf(n)))}</small></span></div>`).join('')}</div>
     ${M.ok ? `<div class="go-stick"><button class="primary block big with-ic" data-action="ci-go" data-id="${id}">${ic('play')}${tr('Commencer')}${CIRC_FREE.includes(id) ? '' : plusTag('on-btn')}</button></div>` : `<p class="empty">${tr('Ce circuit ne te convient pas en ce moment. Regarde plutôt les routines de mobilité.')}</p>`}
     <button class="plain block" data-action="ci-list">${tr('Tous les circuits')}</button>`;
   showSheet();

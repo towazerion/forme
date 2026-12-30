@@ -4089,8 +4089,7 @@ test('chaque exercice du catalogue a une consigne, et presque tous une démo ani
   expect(all.filter((n) => !T.cueOf(n)), []);
   const withDemo = all.filter((n) => T.demoKey(n)).length;
   expect(all.filter((n) => !T.demoKey(n)), []);   // v0.10.76 : tous les exercices ont leur démo (écarté, abducteurs, adducteurs)
-  const svg = T.demoSvg('Squat barre', false);
-  expect([/<animate attributeName="points"/.test(svg), /aria-hidden="true"/.test(svg) && /<figcaption>/.test(svg), T.demoSvg('Squat barre', true).includes('<animate')], [true, true, false]);   // v0.10.122 : la légende suffit (pas lue deux fois)
+  expect(all.filter((n) => !T.GESTES[T.demoKey(n)] || !T.moveTxt(n)), []);
 });
 test('« Bien faire » : chaque exercice du catalogue a ses erreurs à éviter, sa respiration et sa sécurité (v0.10.11)', () => {
   const all = Object.values(T.CATALOG).flat();
@@ -5891,7 +5890,7 @@ test('présentation (v0.10.201) : un exercice du plan se remplace par un proche,
 });
 test('présentation (v0.10.391) : première séance ouverte, une ligne entière pour changer, l\'exercice prévu reste proposé, Annuler', () => {
   const d = T.UI.obP = { ...T.obDraft(), weight: 72, days: 4, minutes: 60 }, html = T.obStepHTML('plan', d), t = T.obTemplates(d)[0], x = t.exercises[0];
-  expect([d.openTpl, (html.match(/<button class="ob-ex"/g) || []).length, (html.match(/data-demo=/g) || []).length], [0, t.exercises.length, t.exercises.length]);
+  expect([d.openTpl, (html.match(/<button class="ob-ex"/g) || []).length, (html.match(/data-th=/g) || []).length], [0, t.exercises.length, t.exercises.length]);
   T.ACTIONS['ob-swap']({ dataset: { t: t.name, x: x.name } }); const alt = T.similarTo(x.name, T.obProfile(d), new Set(t.exercises.map((y) => T.norm(y.name))))[0][0];
   T.ACTIONS['ob-swap-pick']({ dataset: { t: t.name, x: x.name, name: alt } }); const h2 = T.obStepHTML('plan', d);
   expect([h2.includes('à la place de ' + T.esc(x.name)), h2.includes(`data-x="${T.esc(x.name)}"`)], [true, true]);
@@ -5937,7 +5936,7 @@ test('Mon programme (v0.10.203) : « Refaire mon programme » est dans Programme
 test('suite du catalogue (v0.10.205) : fiches complètes, démos distinctes, jamais choisies d\'office, repères de santé écrits', () => {
   const all = Object.values(T.CATALOG).flat(), lib = Object.keys(T.LIB);
   expect([all.length >= 285, lib.length >= 140, lib.filter((n) => !T.catalogOf(n)), lib.filter((n) => !T.DICT_EN[n] || !T.DICT_EN[T.LIB[n].cue])], [true, true, [], []]);
-  expect(Object.values(T.LIB).filter((x) => x.d && !T.DEMOS[x.d]).map((x) => x.d), [], 'démo inconnue');
+  expect(Object.values(T.LIB).filter((x) => x.d && !T.GESTES[x.d]).map((x) => x.d), [], 'démo inconnue');
   expect(lib.filter((n) => { const h = T.howtoOf(n); return !h || h.errors.length < 3; }), [], 'erreurs à éviter');
   // tout ce qui se fait sur le dos, sur le ventre, en sautant ou en enroulant les abdos porte son repère grossesse
   const flag = { B: /au sol (haltères|barre)|couché|décliné barre|neutre$|serré haltères|front haltères|bridge|frog|glissé/i, J: /saut(é|\b)|burpees$|explosives/i, P: /appui poitrine|araignée|en Y|superman/i, A: /crunch|sit-up|v-ups|russian|battements|creux|relevés de (genoux|jambes)|grimpeur/i };
@@ -6401,7 +6400,7 @@ test('exercices assis et circuit sur chaise (v0.10.220) : complet pour tous, en 
   T.S.settings.profile = { ...T.defaultProfile(), level: 'new', age: 78 };
   expect([T.circuitMoves(C).x.length, T.circuitMoves(C).off, T.circuitList()[0].id], [7, 0, 'chair']);
   T.S.settings.profile = { ...T.defaultProfile(), level: 'mid', age: 30 }; expect(T.circuitList()[0].id, 'wake');
-  for (const n of C.x) { const c = T.catalogOf(n); expect([T.autoPick([c.name, 0, 0, 0, 0, c.equip, c.pattern], 'w'), !!T.demoSvg(n)], [false, true], n); }
+  for (const n of C.x) { const c = T.catalogOf(n); expect([T.autoPick([c.name, 0, 0, 0, 0, c.equip, c.pattern], 'w'), !!T.slot3d(n)], [false, true], n); }
   T.S.cycle = { on: true, mode: 'preg', preg: { due: T.addDays(T.dk(), 40) } }; expect(T.circuitMoves(C).ok, true); T.S.cycle = { on: false };
 });
 
@@ -6410,10 +6409,9 @@ test('« Bien se placer » (v0.10.221) : chaque exercice du catalogue a son plac
   expect(Object.values(T.HOWTO_SETUP).filter((x) => x.length > 320), []);
 });
 
-test('démos (v0.10.221) : chaque exercice a un dessin qui existe, et les mouvements au mur, suspendus ou au sol le montrent', () => {
-  for (const c of Object.values(T.CATALOG).flat()) { const k = T.demoKey(c[0]); if (!k || !T.DEMOS[k]) throw new Error(`${c[0]} : ${k}`); }
+test('démos (v0.10.221) : chaque exercice a son geste, et les mouvements au mur, suspendus ou au sol le montrent', () => {
+  for (const c of Object.values(T.CATALOG).flat()) { const k = T.demoKey(c[0]); if (!k || !T.GESTES[k]) throw new Error(`${c[0]} : ${k}`); }
   expect(['Pompes contre un mur', 'Relevés de jambes', 'Dead bug', 'Rowing inversé (sous une table ou une barre)', 'Nordic curl', 'Marche assise'].map(T.demoKey), ['wallpush', 'hangleg', 'deadbug', 'invrow', 'nordic', 'seatmarch']);
-  for (const [k, d] of Object.entries(T.DEMOS)) for (const q of [d.a, d.b]) for (const p of Object.values(q)) if (!(p[0] >= 2 && p[0] <= 118 && p[1] >= 2 && p[1] <= 118)) throw new Error(`${k} : hors du cadre ${p}`);
   expect(T.howtoOf('Mollets assis').errors.some((x) => /Plier les genoux/.test(x)), false);
 });
 
@@ -6511,9 +6509,17 @@ test('repas en une phrase (v0.10.226) : poids toujours respecté, demi-écrémé
   expect(/Estimation/.test(T.mealListHTML('2 œufs')), true);
 });
 
-test('mouvement sur la carte en séance (v0.10.227) : cadré, sans légende, limité à cinq allers-retours, pour tout le catalogue', () => {
-  for (const c of Object.values(T.CATALOG).flat()) { const h = T.demoThumb(c[0]), m = /viewBox="(-?\d+) (-?\d+) (\d+) (\d+)"/.exec(h); if (!m || /figcaption|indefinite|NaN|undefined/.test(h) || +m[1] < -8 || +m[1] + +m[3] > 128 || +m[3] < 60) throw new Error(`${c[0]} : ${m?.[0]}`); }
-  expect(T.demoThumb('Exercice inventé'), '');
+test('images fixes du mannequin (v0.10.392) : chaque mouvement a la sienne, claire et sombre ; plus aucun dessin ; un exercice à toi montre celui qui lui ressemble', () => {
+  const dir = path.join(root, 'public', 'vig', '1'), have = new Set(fs.readdirSync(dir)), names = [...Object.values(T.CATALOG).flat().map((c) => c[0]), ...Object.keys(T.MOVES).map((k) => `mob:${k}`)], want = new Set(names.flatMap((n) => [`${T.vigSlug(n)}.webp`, `${T.vigSlug(n)}-n.webp`]));
+  expect([...want].filter((f) => !have.has(f)), [], 'image absente'); expect(want.size, names.length * 2, 'deux mouvements pour une image');
+  expect([...have].filter((f) => fs.statSync(path.join(dir, f)).size < 1200 || fs.statSync(path.join(dir, f)).size > 40000), [], 'image vide ou trop lourde');
+  for (const n of names) { const h = T.thumb3d(n) + T.slot3d(n) + T.demoSlot(n); if ((h.match(/vig\/1\//g) || []).length !== 3 || /<svg|undefined/.test(h)) throw new Error(`${n} : ${h}`); }
+  expect([T.slot3d('Exercice inventé'), /<img/.test(T.thumb3d('Exercice inventé')), /mbadge/.test(T.thumb3d('Exercice inventé'))], ['', false, true]);
+  expect(/loading="lazy"/.test(T.demoSlot('Squat barre')) && !/loading/.test(T.slot3d('Squat barre')), true); expect(/ mir"/.test(T.slot3d('mob:hamst:d')), true);
+  const was = T.S.customEx; T.S.customEx = {}; for (const [n, g, equip, pattern] of [['Mon rowing', 'Dos (tirage horizontal)', 'd', 'hpull'], ['Mon curl', 'Biceps', 'e', 'iso'], ['Ma presse', 'Quadriceps', 'm', 'squat']]) { T.S.customEx[T.norm(n)] = { name: n, g, equip, pattern }; const f = T.catalogOf(T.figOf(n)); expect([f.g, T.demoKey(f.name)], [g, T.demoKey(n)], n); expect(T.slot3d(n).includes(`data-l="${n}"`), true, n); } T.S.customEx = was;
+});
+test('images fixes (v0.10.392) : gardées à part par le service worker, hors de la liste à télécharger d\'avance', () => {
+  const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8'), v = /SERIE = '(\d+)'/.exec(sw)[1]; expect([/`stedy-vig@\$\{SCOPE\}`/.test(sw), T.thumb3d('Squat barre').includes(`./vig/${v}/`), fs.readFileSync(path.join(root, 'vite.config.ts'), 'utf8').includes("!f.startsWith('vig/')")], [true, true, true]);
 });
 
 test('coach (v0.10.228) : après une coupure, tout le programme repart allégé puis remonte, jamais seulement la première séance', () => {
@@ -12949,10 +12955,10 @@ test('Cou (relecture v0.10.318) : une priorité devenue déconseillée s\'enlèv
     foProg(null, { sex: 'f' }); for (const loss of [1, 2]) { cyc0('post', { post: { birth: day(10), loss } }); const x = carte(); expect([T.neckShut(), /naissance/.test(x), /Cou\s:\son laisse de côté pour l/.test(x)], ['loss', false, true], `perte ${loss} :`); } cyc0('post', { post: { birth: day(10) } }); expect(T.neckShut(), 'post'); T.S.cycle = { on: false };
     for (const [cycle, no] of [['preg', 'preg'], ['post', 'post'], ['natural', '']]) { T.UI.obP = { ...T.obDraft(), sex: 'f', cycle, focus: fo('own', ['neck', 'abs']) }; T.openFocus(true); foAct('fo-own'); expect([T.neckShut(T.UI.obP), T.obProfile(T.UI.obP).focus.t, foNeck(T.obTemplates(T.UI.obP)).length], [no, no ? ['abs'] : ['neck', 'abs'], no ? 0 : 4], cycle); foAct('fo-t', { k: 'neck' }); foAct('fo-t', { k: 'neck' }); expect(T.UI.fo.t.includes('neck'), false, `${cycle} : remis ?`); if (!no) foAct('neck-no'); } T.UI.obP = null; T.UI.fo = null; });
 });
-test('Cou (relecture v0.10.318) : 2 à 4 séries conseillées, jamais plus ; consignes de sécurité justes ; un dessin à une seule main levée', () => {
+test('Cou (relecture v0.10.318) : 2 à 4 séries conseillées, jamais plus ; consignes de sécurité justes ; une seule main levée', () => {
   for (const level of ['new', 'mid', 'adv']) for (const f of [null, fo('own', ['neck']), fo('v')]) { foProg(f, { level }); expect(T.muscleRange('Cou'), [2, 4], level); }
   for (const c of T.CATALOG['Cou']) expect(T.howtoOf(c[0]).safety, c[5] === 'e' ? T.HOWTO_SAFETY.e : '', c[0]); expect(T.howtoOf('Pince de disque (secondes)').safety, T.HOWTO_SAFETY.p);
-  const D = T.MORE_DEMOS.neckside; expect([D.a.w[1] < 40, D.a.w2?.[1] > 60], [true, true]);
+  expect(Object.values(T.CATALOG).flat().filter((c) => T.demoKey(c[0]) === 'neckside').length > 0, true);
 });
 
 /* ---------- v0.10.318 · alléger au retour est un choix ; séances faites sans l'app ---------- */
@@ -14275,7 +14281,6 @@ test('séance (v0.10.330) : − et + changent la charge d\'un cran qui existe ; 
 });
 test('séance (v0.10.330) : couleurs du mannequin = couleurs des muscles du style ; démos masquées par leur nom exact ; moteur 3D gardé hors ligne', () => {
   const css = css285(), dk = css.slice(css.indexOf('html.dark')); for (const [k, [a, b]] of Object.entries(T.HUE)) { expect([css.includes(`--m-${k}: ${a}`), dk.includes(`--m-${k}: ${b}`)], [true, true], k); }
-  expect(T.NO3D, [], 'v0.10.391 : le nouveau mannequin sait tout montrer');
   expect(/\(js\|css\|bin\|webp\|png\)/.test(fs.readFileSync(path.join(root, 'sw.js'), 'utf8')), true);
 });
 

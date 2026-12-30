@@ -8,6 +8,8 @@ const FILES = ['./'];
 // chacune a ses propres caches (nom suffixé par son dossier) et ne touche jamais à ceux de l'autre.
 const SCOPE = new URL(self.registration.scope).pathname;
 const CACHE = `${VERSION}@${SCOPE}`;
+// v0.10.392 : les images fixes des exercices (vig/<série>/…) ne changent jamais : gardées à part, d'une version de l'app à l'autre, au fil de ce qu'on regarde. Une nouvelle série remplace l'ancienne.
+const VIG = `${SCOPE}vig/`, VIGS = `stedy-vig@${SCOPE}`, SERIE = '1';
 const OLD = /^forme-\d+\.\d+\.\d+$/;   // caches des versions d'avant (sans dossier) : ceux de /forme/
 
 self.addEventListener('install', (e) => {
@@ -30,7 +32,9 @@ self.addEventListener('activate', (e) => {
   // v0.10.190 : jamais un cache qui ne commence pas par « forme- » (ceux des autres apps du même domaine restent intacts)
   const mine = (k) => k.startsWith('forme-') && (k.endsWith(`@${SCOPE}`) || (OLD.test(k) && !/\/next\/$/.test(SCOPE)));
   // 'forme-fonts' : l'ancien cache de Google Fonts (la police est dans l'app depuis longtemps)
-  e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => (k !== CACHE && mine(k)) || k === 'forme-fonts').map((k) => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => (k !== CACHE && mine(k)) || k === 'forme-fonts').map((k) => caches.delete(k))))
+    .then(() => caches.open(VIGS)).then((c) => c.keys().then((L) => Promise.all(L.filter((r) => !new URL(r.url).pathname.startsWith(`${VIG}${SERIE}/`)).map((r) => c.delete(r))))).catch(() => null)
+    .then(() => self.clients.claim()));
 });
 
 // Toucher la notification de fin de repos ramène sur l'app.
@@ -56,6 +60,11 @@ self.addEventListener('fetch', (e) => {
 
   if (url.origin !== self.location.origin || !url.pathname.startsWith(SCOPE)) return;   // pas les fichiers d'une autre copie de l'app
   if (url.pathname.startsWith(`${SCOPE}next/`)) return;   // l'ancienne adresse de test (elle se nettoie toute seule : public/next/)
+
+  if (url.pathname.startsWith(VIG)) {
+    e.respondWith(caches.open(VIGS).then((c) => c.match(e.request).then((hit) => hit || fetch(e.request).then((res) => { if (res.ok) c.put(e.request, res.clone()).catch(() => null); return res; }))).catch(() => fetch(e.request)));
+    return;
+  }
 
   // Fichiers de l'app : la version enregistrée d'abord (ouverture instantanée), le réseau sinon.
   e.respondWith(

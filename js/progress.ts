@@ -17,7 +17,7 @@ import { CARDIO, cardioCard, paceTxt, stageTxt, trackOf, withKm } from './cardio
 import { cloudPut, cloudState, cloudUser } from './cloud.ts';
 import { sessOf, MUSCLES, bodySvg, catalogOf, muscleColor, timed, $, addDays, avg7, BU, bwN, daysBetween, dec, distT, distV, dk, DU, esc, fmtDate, fmtMin, foodStatus, fromKey, groupOf, kg, LB, LEN, lenK, lenV, muscleBadge, norm, num, progressList, round1, S, save, stagnation, targetAt, U, UI, weekStart, weightStatus, weightTxt, bwv, actsOf, glue, ld, clockT, topW, ALSO, shortGroup } from './core.ts';
 import { PHASES, cycleDay, cycleTracks, cycleUsual, cycleWater } from './cycle.ts';
-import { demoSvg } from './demo.ts';
+
 import { has3d, musHex, sides3d, slot3d, thumb3d } from './demo3d.ts';
 import { mamaIn } from './review.ts';
 import { howtoHTML } from './howto.ts';
@@ -608,8 +608,8 @@ export function musclesFig(name) {
   const say = [tr(shortGroup(m.main)), ...m.help.map((h) => tr(shortGroup(h)).toLowerCase())];
   return `<figure class="ex-mus"><div>${bodySvg('f', c.f)}${bodySvg('b', c.b)}</div><figcaption><b>${esc(say[0])}</b>${say.length > 1 ? `<br>${esc(tr('avec {x}', { x: say.slice(1).join(', ') }))}` : ''}</figcaption></figure>`;
 }
-/** Le mouvement en 3D et ses muscles ; sans 3D, le dessin et les muscles côte à côte. */
-const topFig = (name) => { if (has3d(name)) return `${slot3d(name, 'free')}${sides3d(name)}${musclesFig(name)}`; const d = demoSvg(name), m = musclesFig(name); return d && m ? `<div class="ex-top">${d}${m}</div>` : d || m; };
+/** Le mouvement en 3D et ses muscles. */
+const topFig = (name) => { const d = slot3d(name, 'free'); return `${d}${d && has3d(name) ? sides3d(name) : ''}${musclesFig(name)}`; };
 /** v0.10.46 · « Bien faire » depuis la liste des exercices : schéma, consigne, erreurs, puis Ajouter ou revenir à la liste (recherche gardée). */
 export function openExPeek(name, q = '') {
   UI.peekQ = q;

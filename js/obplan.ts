@@ -4,7 +4,7 @@ import { obProfile, obRead, renderOnboard } from './main.ts';
 import { applySwaps, buildProgram, minHealthyKg, similarTo, tplMinutes, weightGoalFor, keepStages } from './plan.ts';
 import { buzz, closeSheet, ic, showSheet, toast } from './ui.ts';
 import { neckNo } from './care.ts';
-import { demoSlot, fillDemos } from './demo.ts';
+import { demoSlot } from './demo3d.ts';
 import { readProgram } from './minetext.ts';
 
 /* Stedy · obplan.ts : dans la présentation, tout ce qui touche au programme lui-même (v0.10.201) :
@@ -78,7 +78,7 @@ function swapSheet() {
   $('#sheet-title').textContent = tr('Remplacer {x}', { x: tr(now.name) });
   $('#sheet-body').innerHTML = `<div class="ex-flat xr-list">${back ? sec(tr('Exercice prévu'), [row(back, tr('Revenir à l\'exercice prévu'), '')]) : ''}${sec(tr('Même mouvement'), rows(same))}${sec(same.length ? tr('Autre mouvement, même muscle') : esc(tr(shortGroup(groupOf(w.x) || ''))), rows(rest))}</div>
     ${L.length < all.length ? `<button class="tinted block" data-action="ob-swap-more" style="margin-top:12px">${tr('Voir les {n} autres', { n: all.length - L.length })}</button>` : ''}`;
-  showSheet(); fillDemos();
+  showSheet();
 }
 
 /* ---------- Mon programme ---------- */
@@ -161,7 +161,7 @@ export function minePick(name) {
   }
   // v0.10.389 : la liste reste ouverte, on coche tout d'un coup
   UI.obP.mineOpen = null; buzz(8); renderOnboard(true);
-  const L = $('#ex-list'), b = $('#ex-done'); if (L?.querySelectorAll) { const y = L.scrollTop; L.innerHTML = exListHTML(($('#ex-q') as any)?.value || ''); L.scrollTop = y; fillDemos(); } else { openExPicker(true); top(); } if (b) b.textContent = pickedTxt();
+  const L = $('#ex-list'), b = $('#ex-done'); if (L?.querySelectorAll) { const y = L.scrollTop; L.innerHTML = exListHTML(($('#ex-q') as any)?.value || ''); L.scrollTop = y; } else { openExPicker(true); top(); } if (b) b.textContent = pickedTxt();
 }
 /** Unité changée en route : les charges déjà tapées suivent. */
 export function mineConvert(d, to) {
@@ -184,7 +184,7 @@ export const ACTIONS_OBPLAN: Record<string, (el: any) => any> = {
   },
   'mine-name': (el) => { const d = UI.obP; obRead(d); d.mine[+el.dataset.t].name = tr(el.dataset.n); redraw(); },
   'mine-open': (el) => { const d = UI.obP; obRead(d); d.mineOpen = d.mineOpen === el.dataset.k ? null : el.dataset.k; const [j, i] = el.dataset.k.split('.').map(Number), x = d.mine[j!]?.ex[i!]; if (x) x.chk = false; redraw(); },
-  'mine-find': (el) => { const d = UI.obP; obRead(d); UI.pickFor = 'ob'; UI.obPick = +el.dataset.t; UI.obMiss = +el.dataset.i; openExPicker(); top(); const q = $('#ex-q') as any, w = d.mine[UI.obPick].miss[UI.obMiss]?.name.split(' ')[0] || ''; if (q && exListHTML(w).includes('data-action="x-pick"')) { q.value = w; $('#ex-list').innerHTML = exListHTML(w); fillDemos(); } },
+  'mine-find': (el) => { const d = UI.obP; obRead(d); UI.pickFor = 'ob'; UI.obPick = +el.dataset.t; UI.obMiss = +el.dataset.i; openExPicker(); top(); const q = $('#ex-q') as any, w = d.mine[UI.obPick].miss[UI.obMiss]?.name.split(' ')[0] || ''; if (q && exListHTML(w).includes('data-action="x-pick"')) { q.value = w; $('#ex-list').innerHTML = exListHTML(w); } },
   'mine-mdel': (el) => { const d = UI.obP; obRead(d); d.mine[+el.dataset.t]?.miss.splice(+el.dataset.i, 1); redraw(); },
   'mine-tadd': () => { const d = UI.obP; obRead(d); d.mine.push({ id: uid(), name: '', ex: [] }); redraw(); (document.querySelector(`#ob-mine [data-mf="name"][data-t="${d.mine.length - 1}"]`) as HTMLElement | null)?.scrollIntoView({ block: 'nearest' }); },
   'mine-tdel': (el) => { const d = UI.obP, t = d.mine[+el.dataset.t]; obRead(d); if (!t || (t.ex.length && !confirm(tr('Retirer « {x} » ?', { x: t.name || letter(+el.dataset.t) })))) return; d.mine.splice(+el.dataset.t, 1); redraw(); },

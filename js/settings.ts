@@ -9,7 +9,7 @@ import { SUBS, VIEWS } from './consts.ts';
 import { avatar } from './amis.ts';
 import { restT, CARDIO, editCardioView, tplDuration } from './cardio.ts';
 import { cloudOn, cloudState, cloudUser } from './cloud.ts';
-import { APP_VERSION, BU, bwv, beforeAt, bwN, dk, equipPickHTML, esc, fmtDate, groupOf, heightT, kg, muscleBadge, S, U, UI, z2, PLACES, placeOf, haveOf, haveChips, save, glue } from './core.ts';
+import { APP_VERSION, BU, bwv, beforeAt, bwN, dk, equipPickHTML, esc, fmtDate, heightT, kg, S, U, UI, z2, PLACES, placeOf, haveOf, haveChips, save, glue } from './core.ts';
 import { csvPick } from './importcsv.ts';
 import { AVOID, DIETS } from './home.ts';
 import { cycleSettingsHTML, cycleSummary, cycleOn } from './cycle.ts';
@@ -306,7 +306,7 @@ function xBody(t, x, i) {
         <button class="danger-text" data-action="x-del" data-i="${i}" data-id="${esc(x.id)}">${ic('x')}<span>${tr('Retirer')}</span></button></div>
     </div>`;
 }
-const xPic = (n) => (groupOf(n) ? thumb3d(n) : `<span class="d3-th">${muscleBadge(null, 40)}</span>`);   // nom inconnu : pas de démo, un haltère
+const xPic = (n) => thumb3d(n);   // nom inconnu : un haltère
 export function editTplView(t) {
   if (!t) { UI.editTpl = null; return VIEWS.train(); }
   if (t.cardio) return editCardioView(t);

@@ -152,7 +152,7 @@ function draw() {
         ${o.stopTxt && b.k !== 'rest' ? `<button class="big" data-action="flow-stop">${tr(o.stopTxt)}</button>` : `<button class="icon" data-action="flow-next" aria-label="${tr('Bloc suivant')}">${ic('chevR')}</button>`}
       </div>
     </div>`;
-  place3d(); if (b.big && b.k === 'rest') { three(left); el.querySelectorAll?.('.fg-scene svg').forEach((s: any) => s.pauseAnimations?.()); }
+  place3d(); if (b.big && b.k === 'rest') three(left);
   if (same) el.querySelector?.(`[data-action="${same}"]`)?.focus?.({ preventScroll: true });
 }
 function finish(full: boolean, held = 0) {

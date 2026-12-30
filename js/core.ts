@@ -1,7 +1,7 @@
 import { natWipe } from './natif.ts';
 import { dietOk } from './home.ts';
 import { weekAvg, foodLow, foodNoted } from './foodlog.ts';
-import { demoSlot, fillDemos } from './demo.ts';
+import { demoSlot } from './demo3d.ts';
 import { gearNow } from './away.ts';
 import { tplReady } from './cardio.ts';
 import { cycleRedFlag, cycleWater, cycleLate } from './cycle.ts';
@@ -31,7 +31,7 @@ import { buyOf } from './aisle.ts';
 
 export const KEY = 'forme.v3';
 /** Version de l'app, affichée en bas du Profil : majeure.mineure.correctif (à monter à chaque mise en ligne ; la construction en tire la VERSION du service worker). */
-export const APP_VERSION = '0.10.391';
+export const APP_VERSION = '0.10.392';
 export const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 
 /** Premier élément qui correspond (typé comme un champ : value, checked, dataset… sont disponibles). */
@@ -654,7 +654,7 @@ export function openExPicker(keep = false) {
     <div id="ex-filts">${exFiltersHTML()}</div>
     <div id="ex-list" class="food-list tall ex-flat">${exListHTML()}</div>
     ${(UI.pickFor == null && tplById(UI.editTpl)) || (UI.pickFor === 'ob' && UI.obMiss == null) ? `<button class="primary block" id="ex-done" data-action="sheet-close" style="margin-top:6px">${pickedTxt()}</button>` : ``}`;
-  showSheet(); fillDemos();
+  showSheet();
 }
 /** Bas de la liste, quand on compose une séance : combien d'exercices elle a. */
 export const pickedTxt = () => { const n = (UI.pickFor === 'ob' ? UI.obP?.mine?.[UI.obPick]?.ex.length : tplById(UI.editTpl)?.exercises.length) || 0; return n ? tr(pl(n) ? 'Terminé · {n} exercices' : 'Terminé · {n} exercice', { n }) : tr('Fermer'); };
