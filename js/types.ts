@@ -110,6 +110,7 @@ export interface UiState {
   obOpen?: any;
   obPick?: number;   // présentation : séance à laquelle on ajoute un exercice (js/obplan.ts)
   obMiss?: number | null;
+  obSw?: { t: string; x: string; more?: boolean } | null;
   obWas?: number | null;
   obP?: any;
   open?: any;

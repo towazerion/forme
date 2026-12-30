@@ -2,6 +2,7 @@
 
 La plus récente en haut. Le fonctionnement de l'app est décrit dans le [README](README.md).
 
+- **Des milliers d'aliments en plus, et un programme plus clair au démarrage (v0.10.390)** : 521 plats du monde et une grande table en anglais : la recherche et « un repas en une phrase » connaissent les plats de bien plus de pays, avec leur portion habituelle. Au démarrage, le programme du coach montre l'image de chaque exercice ; toucher une ligne le remplace, avec « Annuler ». Enceinte ou avant 18 ans, les alcools de ces tables ne sont jamais proposés. Anglais relu en entier.
 - **Premier démarrage en pleine page (v0.10.389)** : deux portes d'entrée, le programme fait avec Lumi d'abord ; « Coller mon programme » lit un programme écrit dans ses notes, et ce qui est douteux est marqué « à vérifier » ; l'écran du compte devient aussi une vraie page.
 - **Stedy+ à 4,99 € par mois (v0.10.388)** : Stedy+ : le prix prévu au mois passe de 7,99 à 4,99 €. L'année reste à 39,99 €. Duels : bloquer quelqu'un n'efface plus une victoire déjà acquise. Clubs : les rendez-vous « Je viens » sont prêts, ils s'allumeront bientôt.
 - **Notifications entre amis : à l'essai, sur lien (v0.10.387)** : Les notifications entre amis sont à l'essai, seulement sur les téléphones où le lien d'essai est ouvert. Rien ne change pour les autres.

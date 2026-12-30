@@ -215,7 +215,7 @@ export function recInput(el: HTMLInputElement) {
   else if (el.id === 'rc-iq') {
     // v0.10.309 · l'aliment courant d'abord, comme dans « Ajouter un repas » : « lentilles corail » ne proposait que des pâtes aux lentilles
     const us = usualRow(el.value), all = foodHits(el.value, 12), hits = us && all[0]?.[0] !== us[0] ? [us.slice(0, 6), ...all.filter((h) => h[0] !== us[0])].slice(0, 12) : all;
-    $('#rc-hits').innerHTML = hits.map((h) => `<button class="food-row" data-action="rc-iadd" data-x="${esc(JSON.stringify(h))}"><span class="grow"><b>${esc(tr(h[0]))}</b><br><span class="small muted">${Math.round(h[1])} kcal · ${tr('{n} g prot.', { n: dec(round1(h[2])) })} · 100 ${unitOf(h[0])}</span></span>${ic('plus')}</button>`).join('') || (el.value.trim() ? `<p class="empty">${tr(bigFoods() ? 'Aucun aliment trouvé.' : 'La grande liste d\'aliments n\'est pas encore arrivée. Réessaie avec du réseau.')}</p>` : '');
+    $('#rc-hits').innerHTML = hits.map((h) => `<button class="food-row" data-action="rc-iadd" data-x="${esc(JSON.stringify(h))}"><span class="grow"><b>${esc(tr(h[0]))}</b><br><span class="small muted">${Math.round(h[1])} kcal · ${tr('{n} g prot.', { n: dec(round1(h[2])) })} · 100 ${h[6] || unitOf(h[0])}</span></span>${ic('plus')}</button>`).join('') || (el.value.trim() ? `<p class="empty">${tr(bigFoods() ? 'Aucun aliment trouvé.' : 'La grande liste d\'aliments n\'est pas encore arrivée. Réessaie avec du réseau.')}</p>` : '');
   }
 }
 export function saveRecipe() {

@@ -3754,8 +3754,6 @@ body.kb .ob-foot { padding-top: 10px; padding-bottom: 10px; }
 .ob-exs > .ob-ex { align-items: center; min-height: 48px; padding: 4px 0; color: var(--text); }
 .ob-ex b { display: block; font-size: 0.875rem; font-weight: 640; white-space: normal; }
 .ob-ex small { display: block; margin-top: 1px; font-size: 0.7812rem; font-weight: 500; color: var(--muted); }
-.ob-ex .ob-sw { flex: none; width: 40px; min-height: 40px; color: var(--muted); }
-.ob-ex .ob-sw .ic { width: 17px; height: 17px; margin: 0; }
 .ob-exs .ob-note { margin: 6px 0 0; font-size: 0.7812rem; }
 /* poids visé : le chiffre se tape */
 .ob-tgt { display: inline-flex; align-items: baseline; justify-content: center; width: 104px; cursor: text; }
@@ -5386,3 +5384,11 @@ button.ob-door.primary { min-height: 96px; }
 
 .mine-chk { color: var(--orange-ink); font-weight: 600; }
 html #gate .ob-card.gate-card { position: relative; background: none; box-shadow: none; border: 0; -webkit-backdrop-filter: none; backdrop-filter: none; } #gate .ob-card.gate-card::before, #gate .ob-card.gate-card::after { display: none; }
+
+/* v0.10.390 : sources des aliments, sous la recherche */
+.nu-src { margin: 10px 0 0; }
+.nu-src a { color: inherit; display: inline-block; padding: 12px 6px; margin: -12px 0; }
+/* v0.10.391 · le programme proposé : l'image du mouvement et toute la ligne à toucher */
+.ob-exs > .ob-ex { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 72px; padding: 6px 0; text-align: left; background: none; box-shadow: none; border-radius: 0; } .ob-exs > .ob-ex + .ob-ex { border-top: 1px solid var(--hair); } .ob-ex b { font-size: 0.9375rem; line-height: 1.25; } .ob-ex .ex-mini { width: 56px; height: 56px; } .ob-ex .ob-was { color: var(--faint); }
+.ob-ch { flex: none; display: grid; place-items: center; min-height: 32px; padding: 0 12px; border-radius: 16px; background: var(--fill); color: var(--text); font-size: 0.8125rem; font-weight: 640; }
+.ob-ch .ic { display: none; width: 17px; height: 17px; margin: 0; } @media (max-width: 21.875em) { .ob-exs > .ob-ex { gap: 8px; } .ob-ch { width: 36px; min-height: 36px; padding: 0; border-radius: 50%; } .ob-ch > span { display: none; } .ob-ch .ic { display: block; } }

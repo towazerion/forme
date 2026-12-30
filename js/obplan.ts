@@ -1,8 +1,8 @@
 import { loadEN, pl, tr } from './i18n.ts';
-import { $, catalogOf, CUSTOM_EQUIP, dec, U, UI, bwN, BU, esc, exListHTML, groupOf, newExercise, norm, num, openExPicker, pickedTxt, placeOf, round2, uid } from './core.ts';
+import { $, catalogOf, dec, U, UI, bwN, BU, equipTxt, esc, exListHTML, groupOf, newExercise, norm, num, openExPicker, pickedTxt, placeOf, round2, shortGroup, uid } from './core.ts';
 import { obProfile, obRead, renderOnboard } from './main.ts';
 import { applySwaps, buildProgram, minHealthyKg, similarTo, tplMinutes, weightGoalFor, keepStages } from './plan.ts';
-import { buzz, closeSheet, ic, openChoices, showSheet, toast } from './ui.ts';
+import { buzz, closeSheet, ic, showSheet, toast } from './ui.ts';
 import { neckNo } from './care.ts';
 import { demoSlot, fillDemos } from './demo.ts';
 import { readProgram } from './minetext.ts';
@@ -62,9 +62,23 @@ export function obTemplates(d) {
 /** Un exercice qui se charge : ni au poids du corps, ni à l'élastique, ni à la barre de traction (sans matériel, aucune charge n'est à attendre). */
 const loaded = (x) => !'weg'.includes(catalogOf(x.name)?.equip || 'm');
 export function obExRows(t, d) {
-  return `<div class="ob-exs">${t.exercises.map((x) => `<div class="ob-ex"><span class="grow"><b>${esc(tr(x.name))}</b><small>${setsTxt(x)}${x.w ? ` · ${x.w < 0 ? tr('aide') + ' ' : x.bw ? '+' : ''}${dec(round2(Math.abs(x.w)))} ${U()}` : ''}</small></span>${d.own ? ''
-    : `<button class="icon ob-sw" data-action="ob-swap" data-t="${esc(t.name)}" data-x="${esc(x.swapOf || x.name)}" aria-label="${esc(tr('Remplacer {x}', { x: tr(x.name) }))}">${ic('swap')}</button>`}</div>`).join('')}
+  // v0.10.391 : l'image du mouvement, et toute la ligne se touche pour changer l'exercice (deux flèches seules ne disaient pas à quoi elles servaient)
+  return `<div class="ob-exs">${t.exercises.map((x) => { const old = x.swapOf && norm(x.swapOf) !== norm(x.name) ? x.swapOf : '', body = `${demoSlot(x.name)}<span class="grow"><b>${esc(tr(x.name))}</b><small>${setsTxt(x)}${x.w ? ` · ${x.w < 0 ? tr('aide') + ' ' : x.bw ? '+' : ''}${dec(round2(Math.abs(x.w)))} ${U()}` : ''}</small>${old ? `<small class="ob-was">${tr('à la place de {x}', { x: esc(tr(old)) })}</small>` : ''}</span>`;
+    return d.own ? `<div class="ob-ex">${body}</div>` : `<button class="ob-ex" data-action="ob-swap" data-t="${esc(t.name)}" data-x="${esc(x.swapOf || x.name)}" aria-label="${esc(`${tr(x.name)}, ${setsTxt(x)}. ${tr('Changer')}`)}">${body}<span class="ob-ch"><span>${tr('Changer')}</span>${ic('swap')}</span></button>`; }).join('')}
     <p class="ob-note">${tr(d.own || !t.exercises.some(loaded) ? 'reps = répétitions par série.' : 'reps = répétitions par série. La charge te sera proposée en séance.')}</p></div>`;
+}
+/** v0.10.391 · « Remplacer » : l'exercice prévu d'abord s'il a changé, puis le même mouvement, puis le même muscle, chacun avec son image. Six d'abord, le reste sur demande. */
+function swapSheet() {
+  const d = UI.obP, w = UI.obSw, t = w && obTemplates(d).find((y) => y.name === w.t), now = t?.exercises.find((y) => norm(y.swapOf || y.name) === norm(w.x)); if (!now) return;
+  const taken = new Set<string>(t.exercises.map((y) => norm(y.name))), all = similarTo(w.x, obProfile(d), taken).filter((c) => norm(c[0]) !== norm(w.x));
+  const back = now.swapOf && norm(now.swapOf) !== norm(now.name) ? now.swapOf : ''; if (!all.length && !back) { toast(tr('Pas d\'exercice proche avec ton matériel')); return; }
+  const L = w.more || all.length <= 8 ? all : all.slice(0, 6), P = catalogOf(w.x)?.pattern, same = L.filter((c) => c[6] === P), rest = L.filter((c) => c[6] !== P);
+  const row = (name, sub, pick = name) => `<div class="ex-pick-row"><button class="food-row" data-action="ob-swap-pick" data-t="${esc(w.t)}" data-x="${esc(w.x)}" data-name="${esc(pick)}">${demoSlot(name)}<span class="grow"><b>${esc(tr(name))}</b><br><span class="small muted">${sub}</span></span></button></div>`;
+  const sec = (l, R) => (R.length ? `<div class="ex-group"><div class="ex-group-head"><b>${l}</b></div>${R.join('')}</div>` : ''), rows = (R) => R.map((c) => row(c[0], equipTxt(c[5])));
+  $('#sheet-title').textContent = tr('Remplacer {x}', { x: tr(now.name) });
+  $('#sheet-body').innerHTML = `<div class="ex-flat xr-list">${back ? sec(tr('Exercice prévu'), [row(back, tr('Revenir à l\'exercice prévu'), '')]) : ''}${sec(tr('Même mouvement'), rows(same))}${sec(same.length ? tr('Autre mouvement, même muscle') : esc(tr(shortGroup(groupOf(w.x) || ''))), rows(rest))}</div>
+    ${L.length < all.length ? `<button class="tinted block" data-action="ob-swap-more" style="margin-top:12px">${tr('Voir les {n} autres', { n: all.length - L.length })}</button>` : ''}`;
+  showSheet(); fillDemos();
 }
 
 /* ---------- Mon programme ---------- */
@@ -177,20 +191,12 @@ export const ACTIONS_OBPLAN: Record<string, (el: any) => any> = {
   'mine-xadd': (el) => { obRead(UI.obP); UI.pickFor = 'ob'; UI.obMiss = null; UI.obPick = +el.dataset.t; openExPicker(); top(); },
   'mine-xdel': (el) => { const d = UI.obP; obRead(d); d.mine[+el.dataset.t]?.ex.splice(+el.dataset.i, 1); d.mineOpen = null; redraw(); },
   // remplacer un exercice du programme proposé
-  'ob-swap': (el) => {
-    const d = UI.obP, { t: tn, x: from } = el.dataset; obRead(d);
-    const t = obTemplates(d).find((y) => y.name === tn); if (!t) return;
-    const now = t.exercises.find((y) => norm(y.swapOf || y.name) === norm(from)); if (!now) return;
-    const taken = new Set<string>(t.exercises.map((y) => norm(y.name)));
-    const items = similarTo(from, obProfile(d), taken).map((c) => ({ action: 'ob-swap-pick', data: { t: tn, x: from, name: c[0] }, html: `<b>${esc(tr(c[0]))}</b><span class="small muted">${tr(CUSTOM_EQUIP[c[5]] || 'Agrès de la salle')}</span>` }));
-    if (now.swapOf) items.unshift({ action: 'ob-swap-pick', data: { t: tn, x: from, name: '' }, html: `<b>${tr('Revenir à {x}', { x: esc(tr(from)) })}</b><span class="small muted">${tr('exercice prévu')}</span>` });
-    if (!items.length) { toast(tr('Pas d\'exercice proche avec ton matériel')); return; }
-    openChoices(tr('Remplacer {x}', { x: tr(now.name) }), items); top();
-  },
+  'ob-swap': (el) => { obRead(UI.obP); UI.obSw = { t: el.dataset.t, x: el.dataset.x }; swapSheet(); top(); },
+  'ob-swap-more': () => { if (!UI.obSw) return; UI.obSw.more = true; const b = $('#sheet-body'), y = b.scrollTop; swapSheet(); b.scrollTop = y; },
   'ob-swap-pick': (el) => {
     const d = UI.obP, k = `${el.dataset.t}|${norm(el.dataset.x)}`;
-    d.swaps = { ...(d.swaps || {}) };
+    const was = d.swaps; d.swaps = { ...(d.swaps || {}) };
     if (el.dataset.name) d.swaps[k] = el.dataset.name; else delete d.swaps[k];
-    closeSheet(); redraw(); toast(el.dataset.name ? tr('{x} ajouté au plan', { x: tr(el.dataset.name) }) : tr('Exercice prévu remis'));
+    closeSheet(); redraw(); toast(el.dataset.name ? tr('{x} ajouté au plan', { x: tr(el.dataset.name) }) : tr('Exercice prévu remis'), () => { if (UI.obP !== d) return; d.swaps = was; redraw(); });
   },
 };

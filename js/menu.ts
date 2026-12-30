@@ -126,10 +126,15 @@ export function recTags(r: Rec): string | null {
   return [...new Set(out)].join('');
 }
 /** Jamais proposé d'office : alcool, sodas, cafés, et ce qui n'est pas un repas à lui seul. */
-const ALCOHOL = /\b(biere|vin|champagne|whisky|vodka|rhum|cocktail|alcool\w*|cidre|pastis|liqueur|aperitif|beer|wine)\b/;
+/** v0.10.390 : les alcools et cocktails des tables ajoutées, dans les deux langues. */
+const BAR = 'whiske?ys?|gin|tequila|bourbon|brandy|cognac|rum|sake|soju|prosecco|margaritas?|pina colada|mojito|daiquiri|bloody mary|martini|manhattan(?! clam)|cosmopolitan|cape cod|screwdriver|long island|(?<!oeufs? )mimosa|sangria|irish coffee|(?:white|black) russian|highball|schnapps|hard (?:cider|seltzer|soda|lemonade)|(?<!ginger )ale|lager|stout|sidecar|mai tai|tom collins|old fashioned|gimlet|rob roy|rusty nail|stinger|grasshopper|fuzzy navel|singapore sling|sloe|kamikaze|spritz|kir|scotch|greyhound|jagerbomb|michelada|mint julep|moscow mule|orange blossom|sea ?breeze|seven and seven|glug|glogg|eaux? de vie|marsala|porto|port wine|vermouth|ouzo|raki|armagnac|calvados|kirsch|baileys|kahlua|amaretto|limoncello|aperol|campari|caipirinha|pisco|negroni|bellini|absinthe|grappa|hydromel|mead|panache|shandy|madere|sherry|punch planteur|ti punch|ricard|get 27';
+const ALCOHOL = new RegExp(`\\b(biere|vin|champagne|whisky|vodka|rhum|cocktail|alcool\\w*|alcohol\\w*|cidre|pastis|liqueur|aperitif|beer|wine|${BAR})\\b`);
+/** Sans alcool malgré le mot : racinette, cocktail de fruits ou de légumes, vinaigre, flocons « old fashioned », version sans alcool. */
+const SOBER = /\broot beer\b|\bginger beer\b|\b(?:fruit|juice|shrimp|vegetable juice|seafood) cocktail\b|\bjuice, cocktail\b|\bcocktails? (?:de|d'|sauce|aux) ?(?:fruits?|legumes|crevettes)?|\b(?:red wine|white wine|wine|champagne|sherry|cider|beer|malt) vinegar\b|\bvinegar, [^;]*|\bvinaigre (?:de|d'|au) [\w ]+|\bold[- ]fashioned (?:oat\w*|donut\w*|doughnut\w*)|\bmanhattan(?=.*clam|, )|\b(?:virgin|vierge) [\w ]+|.*\b(?:non[- ]?alcoholic|alcohol[- ]free|sans alcool)\b.*/g;
+const boozy = (f: string) => ALCOHOL.test(f.replace(SOBER, ' '));
 const NEVER = /\b(cola|coke|soda|limonade|energisante|cafe|coffee|the|tea|eau|water|huile|oil|sucre|sugar|ketchup|mayonnaise|vinaigrette|moutarde|sauce tomate)\b|^beurre$/;
 /** Enceinte (Santé.fr, mêmes repères que mamaFoodTips et recPreg) : charcuterie, poisson fumé ou cru, thon, fromages à croûte, foie, œufs crus (carbonara comprise), rôti de bœuf servi rosé. */
-const PREG_NO = /jambon|tranches|saucisson|\bfume|surimi|thon|camembert|chevre|sushi|foie|boudin|rillette|pate\b|huitre|moule|cesar|mayonnaise|tartare|carpaccio|carbonara|roti de boeuf|roast beef|cordon bleu/;
+const PREG_NO = /jambon|tranches|saucisson|\bfume|surimi|thon|camembert|chevre|sushi|foie|boudin|rillette|(?:^|[^\w])pate de (?!fruit|amande|curry|sesame)|\bpate en croute|^pate$|huitre|\bmoules?\b|cesar|mayonnaise|tartare|carpaccio|carbonara|roti de boeuf|roast beef|cordon bleu|\btuna|\bham\b|\bsmoked|\boysters?\b|\bmussels?\b|\blox\b|chirashi|sashimi|nigiri|\bmaki\b|\bliver|pepperoni|salami|bologna|mortadella|pastrami|cold cuts|goat cheese|deli-meat|\bdeli\b|capicollo|summer sausage|thuringer|luncheon|bologne|mortadelle|charcuterie|cervelas|cheese, (?:blue|brie|camembert|goat|roquefort|gorgonzola|feta)|swordfish|\bshark\b|king mackerel|mackerel, king|marlin|\brunny|soft[- ]boiled|sunny side|caesar|(?:mollus|crustace)\w*,.*\b(?:raw|crue?s?)\b|\b(?:fish|beef|egg|eggs), .*\braw\b/;
 /** Dans le texte d'une recette perso : ce qui reste cru ou coulant. */
 const PREG_RAW = /\b(crue?s?|raw|a la coque|mollets?|coulants?|rosee?s?|saignante?s?|mi-cuit|tartare|carpaccio|carbonara|mayonnaise|mousse au chocolat|tiramisu|lait cru|alcool|vin (blanc|rouge)|rhum|biere)\b/;
 /** Poudres protéinées : pas proposées enceinte, en allaitant ni avant 18 ans (pas de complément sans avis médical). */
@@ -153,7 +158,7 @@ export function wmFits(r: Rec): boolean {
   return !(pregInfo() && recPreg(r).some((s) => /^(Pas de|Remplace|Jambon|Thon|Œufs)/.test(s)));
 }
 /** Un aliment ou un plat noté par la personne : convient-il ? Le café d'un repas type passe ; seul, il n'est pas une idée (NEVER). */
-export const foodFits = (name: string) => { const t = wmTags(name); return !ALCOHOL.test(fold(name)) && (t == null ? !strict() : eats(t)) && okNames([name]) && !(vegan() && !!t?.includes('h')); };
+export const foodFits = (name: string) => { const t = wmTags(name); return !boozy(fold(name)) && (t == null ? !strict() : eats(t)) && okNames([name]) && !(vegan() && !!t?.includes('h')); };
 
 /** v0.10.363 · Un aliment inconnu de l'app, jugé sur son nom : « Gâteau aux noix », « Rôti de porc », « Verre de vin ». « Sans gluten » et « sans lactose » sont crus. */
 const PREG_SAID = /\b(crevettes?|gambas|shrimps?|prawns?|fruits de mer|roquefort|gorgonzola|bleu|blue cheese|reblochon|brie|munster|livarot|epoisses|maroilles|pont l'eveque|raclette|chorizo|saucissons?|salami|coppa|prosciutto|pancetta|bresaola|speck|ceviche|sashimi|poke|gravlax|rosette|viande des grisons|mojito|kir|punch|sangria|spritz|espadon|requin)\b/;
@@ -165,7 +170,7 @@ const DRINK = /^((verre|coupe|pinte|demi|bouteille|shot) )?(de |d')?(biere|vin|c
 const saidFits = (name: string) => {
   const f0 = fold(name).replace(/œ/g, 'oe').replace(/’/g, '\''), f = f0.replace(NOT_IT, ' '), sans = [/\bsans gluten\b|\bgluten[- ]free\b/.test(f0) ? 'g' : '', /\bsans lactose\b|\bdelactose|\blactose[- ]free\b/.test(f0) && !vegan() ? 'd' : ''].join('');
   const wheat = f0.replace(GRAIN, ' '), t = [...[...textTags(f)].filter((x) => x !== 'g' && x !== 'n'), /g/.test(textTags(wheat)) || /\b(epeautre|spelt|kamut)\b/.test(wheat) ? 'g' : '', /n/.test(textTags(f0)) ? 'n' : ''].filter((x) => x && !sans.includes(x)).join('');   // le lait d'amande garde ses fruits à coque, celui d'avoine son gluten
-  if (!/\bsans alcool\b/.test(f0) && ((pregInfo() || nursing() || isMinor(profileOf())) ? ALCOHOL.test(f) : DRINK.test(f))) return false;   // un coq au vin reste un repas pour les autres
+  if (!/\bsans alcool\b/.test(f0) && ((pregInfo() || nursing() || isMinor(profileOf())) ? boozy(f) : DRINK.test(f))) return false;   // un coq au vin reste un repas pour les autres
   return eats(t) && !(pregInfo() && (PREG_RAW.test(/[mfed]/.test(t) ? f : f.replace(/\b(crue?s?|raw)\b/g, ' ')) || PREG_SAID.test(f)));   // des carottes crues ne sont pas de la viande crue
 };
 /** v0.10.350 · Refaire son propre repas : un aliment que l'app ne connaît pas passe, le reste suit la même règle que les idées. */

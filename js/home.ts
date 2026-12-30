@@ -356,13 +356,9 @@ export function mealListHTML(q = '') {
     .map(toRow);
   // puis le reste de la table Ciqual (noms officiels, 100 g proposés ou la portion d'un plat, v0.10.283) : tous les mots tapés doivent y être
   // v0.10.66 : en anglais, chaque mot cherche aussi ses équivalents français (« chicken » → « poulet »)
-  const words = f.split(/\s+/).filter(Boolean).map((w) => (getLang() === 'en' && Object.prototype.hasOwnProperty.call(EN_FOOD_WORDS, w) ? [w, ...EN_FOOD_WORDS[w]] : [w]));
-  if (f && !ciqualRows) loadCiqual();
-  const ciq = !f || base.length >= 25 ? [] : (ciqualRows || [])
-    .filter(([n]) => { const x = folded(n); return !seen.has(norm(n)) && words.every((alts) => alts.some((w) => x.includes(w))); })
-    .sort((a, b) => (folded(a[0]).startsWith(f) ? 0 : 1) - (folded(b[0]).startsWith(f) ? 0 : 1) || a[0].length - b[0].length)
-    .slice(0, 25 - base.length)
-    .map((r) => toRow(tableRow(r)));
+  // v0.10.390 : en anglais, une table en anglais ; plats du monde dans les deux langues (js/world.ts)
+  if (f && !bigRows()) loadCiqual();
+  const ciq = !f || base.length >= 25 ? [] : bigHits(f).filter(([n]) => !seen.has(norm(n))).slice(0, 25 - base.length).map((r) => toRow(tableRow(r)));
   const lower = tr(slot === 'Petit-déj' ? 'le petit-déj' : slot === 'Collation' ? 'la collation' : slot === 'Déjeuner' ? 'le déjeuner' : 'le dîner');
   // « Comme hier » : refaire le même repas qu'hier à ce moment, en un geste
   const on = UI.tray?.day || fday(), y = f ? [] : mealsOf(addDays(on, -1)).filter((m) => m.slot === slot);
@@ -383,10 +379,10 @@ export function mealListHTML(q = '') {
     other.length ? `<div class="section-label">${tr('Autres idées')}</div>${other.map(row).join('')}` : '',
     recs.length ? `<div class="section-label">${tr('Recettes')}</div>${recs.map((x) => recRow(x)).join('')}` : '',
     base.length ? `<div class="section-label">${tr('Aliments')}</div>${base.map(row).join('')}` : '',
-    ciq.length ? `<div class="section-label">${tr(getLang() === 'en' ? 'Table Ciqual · noms officiels en français' : 'Table Ciqual')}</div>${ciq.map(row).join('')}` : '',
+    ciq.length ? `<div class="section-label">${tr('Plus d\'aliments')}</div>${ciq.map(row).join('')}<p class="small muted nu-src">${tr('Tables officielles : France, Canada, États-Unis, Allemagne, Japon. Certains plats sont calculés depuis une recette courante.')} <a href="conditions.html#aliments" target="_blank" rel="noopener">${tr('Sources')}</a></p>` : '',
   ].join('');
   // v0.10.289 : la grande liste pas encore arrivée (première visite, réseau coupé) n'est pas « rien trouvé »
-  return out || (f ? (UI.mt ||= mt0, mealTextHTML(q, true)) : '') || `<p class="empty">${tr(f && (!ciqualRows || !contentOk) ? 'La grande liste d\'aliments n\'est pas encore arrivée. Réessaie avec du réseau, ou crée-le avec « Repas perso ».' : 'Rien trouvé. Crée-le avec « Repas perso ».')}</p>`;
+  return out || (f ? (UI.mt ||= mt0, mealTextHTML(q, true)) : '') || `<p class="empty">${tr(f && (!bigRows() || !contentOk) ? 'La grande liste d\'aliments n\'est pas encore arrivée. Réessaie avec du réseau, ou crée-le avec « Repas perso ».' : 'Rien trouvé. Crée-le avec « Repas perso ».')}</p>`;
 }
 /** v0.10.312 · Ce que dit le lecteur d'écran après une recherche. Un repas compris en une phrase est lu avec son bouton (« Ton repas : Ajouter les 3 aliments · 650 kcal ») : il était annoncé « 0 résultat ». */
 export function foundTxt(html: string) {
@@ -397,27 +393,73 @@ export function foundTxt(html: string) {
 /** v0.10.209 · aliments trouvés pour une recette : [nom, kcal, prot., gluc., lip. pour 100 g, portion habituelle], aliments courants d'abord. */
 export function foodHits(q: string, limit = 12): any[][] {
   const f = fold(q).trim(); if (!f) return [];
-  if (!ciqualRows) loadCiqual();
-  const en = getLang() === 'en', words = f.split(/\s+/).map((w) => (en && Object.prototype.hasOwnProperty.call(EN_FOOD_WORDS, w) ? [w, ...EN_FOOD_WORDS[w]] : [w]));
+  if (!bigRows()) loadCiqual();
+  const en = getLang() === 'en', words = foodWords(f, en);
   const at = (n) => (folded(n).startsWith(f) || (en && fold(tr(n)).startsWith(f)) ? 0 : 1);
   const base = BASE.filter(([n]) => words.every((a) => a.some((w) => folded(n).includes(w))) || (en && fold(tr(n)).includes(f))).sort((a, b) => at(a[0]) - at(b[0])).map((b) => b.slice(0, 6));
   if (base.length >= limit) return base.slice(0, limit);
-  const more = (ciqualRows || []).filter(([n]) => { const x = folded(n); return words.every((a) => a.some((w) => x.includes(w))); }).sort((a, b) => at(a[0]) - at(b[0]) || a[0].length - b[0].length).slice(0, limit - base.length).map((r) => [...r.slice(0, 5), 100]);
+  const more = bigHits(f).slice(0, limit - base.length).map((r) => [...r.slice(0, 5), r[5] || 100, ...(r[6] ? [r[6]] : [])]);
   return [...base, ...more];
 }
-/** Les ~3 100 aliments Ciqual (ciqual.ts, 200 Ko) ne servent qu'en recherche : on les charge à la
-    première recherche, pas à l'ouverture. Une fois chargés, la recherche en cours se relance. */
-export let ciqualLoading = false;
-let ciqualRows = null;
-/** Donne la table une fois chargée (aussi utilisé par les tests). */
-export function useCiqual(rows) { ciqualRows = rows; }
-export const bigFoods = () => !!ciqualRows;
+/** Chaque mot tapé et ses variantes : pluriel ou singulier (« tacos », « berries »), et les mots français de l'anglais quand `lex`. */
+function foodWords(f: string, lex = false): string[][] {
+  return f.split(/\s+/).filter(Boolean).map((w) => { const o = [w];
+    if (w.length > 3) { if (w.endsWith('ies')) o.push(`${w.slice(0, -3)}y`); else if (/[^s]s$/.test(w)) o.push(w.slice(0, -1)); else if (/[^aeiou]y$/.test(w)) o.push(`${w.slice(0, -1)}ies`); }
+    return lex && Object.prototype.hasOwnProperty.call(EN_FOOD_WORDS, w) ? [...o, ...EN_FOOD_WORDS[w]] : o; });
+}
+/** Le nom sans ses précisions : « Paëlla, préemballée » et « Riz cajun (dirty rice) ». */
+const HEAD = (n: string) => folded(n).replace(/[,(].*$/, '').trim();
+/** v0.10.390 · La grande table de la langue affichée. Une ligne : [nom, kcal, prot., gluc., lip. pour 100 g, portion, unité, autres mots cherchés, rang].
+    Rang : 0 plat du monde, 1 table du pays, 2 table canadienne en français. Une ligne Ciqual s'arrête aux lipides. */
+let bigT: Record<string, any[][] | null> = {};
+const bigRows = () => bigT[getLang()] || null;
+function bigHits(f: string): any[][] {
+  const T = bigRows(); if (!T) return [];
+  // le texte cherché de chaque ligne ne se prépare qu'une fois ; les dernières recherches se gardent (une phrase relit les mêmes mots)
+  if (idxT !== T) { idxT = T; memo.clear(); idx = T.map((r) => { const x = fold(r[0]); return [x, r[7] ? `${x} ${fold(r[7])}` : x, ` ${x}`.replace(/[^a-z0-9]/g, ' ')]; }); }
+  const old = memo.get(f); if (old) return old;
+  const words = foodWords(f), out: any[] = [], own = T.some((r, i) => r[8] === undefined && idx[i][0].startsWith(f) && HEAD(r[0]) === f);   // « paella » : la ligne de la table qui porte ce nom avant « Paella aux fruits de mer »
+  for (let i = 0; i < T.length; i++) {
+    const r = T[i], [x, y, z] = idx[i];
+    if (!words.every((a) => a.some((w) => y.includes(w)))) continue;
+    // un début de nom, puis un début de mot (« ham » : le jambon avant le hamburger au « graham »), puis le reste
+    const k = x.startsWith(f) ? (/^[a-z]/.test(x.slice(f.length)) ? 1 : 0) : words.every((a) => a.some((w) => z.includes(` ${w}`))) ? 2 : words.every((a) => a.some((w) => x.includes(w))) ? 4 : 3;
+    out.push([k, r[8] === 0 && own && HEAD(r[0]) !== f ? 1.5 : r[8] ?? 1, r]);
+  }
+  const res = out.sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2][0].length - b[2][0].length).map((x) => x[2]);
+  if (memo.size > 40) memo.clear();
+  memo.set(f, res); return res;
+}
+let idxT: any[][] | null = null, idx: string[][] = [];
+const memo = new Map<string, any[][]>();
+/** Rang d'une ligne de la grande table (voir plus haut), -1 si le nom n'y est pas. Le repas en une phrase s'en sert. */
+export function bigRank(name: string): number {
+  const T = bigRows(); if (!T) return -1;
+  if (rankT !== T) { rankT = T; ranks = new Map(T.map((r) => [r[0], r])); }
+  const r = ranks.get(name); return r ? r[8] ?? 1 : -1;
+}
+/** La ligne qui porte ce nom exact dans la grande table. */
+export const bigRow = (name: string): any[] | null => (bigRank(name) < 0 ? null : ranks.get(name)!);
+let rankT: any[][] | null = null, ranks = new Map<string, any[]>();
+/** Les grandes tables (ciqual.ts, world.ts, foodsca.ts ; foodsen.ts en anglais) ne servent qu'en recherche : on les charge à la
+    première recherche, pas à l'ouverture. Une fois chargées, la recherche en cours se relance. */
+const bigLoad: Record<string, boolean> = {};
+/** Donne la table une fois chargée (aussi utilisé par les tests, pour les deux langues à la fois). */
+export function useCiqual(rows: any[][] | null, lang = '') { if (lang) bigT[lang] = rows; else bigT = { fr: rows, en: rows }; }
+export const bigFoods = () => !!bigRows();
+/** Réunit les tables d'une langue. `W` : lignes de world.ts. */
+export function bigTable(lang: string, W: any[][], main: any[][], ca: any[][] = []): any[][] {
+  // en français, un plat que Ciqual a déjà sous le même nom (paella, moussaka) garde la ligne Ciqual
+  const en = lang === 'en', has = new Set(en ? [] : main.map((r) => HEAD(r[0]))), names = new Set<string>(), put = (r: any[]) => { const n = fold(r[0]); return names.has(n) ? false : (names.add(n), true); };
+  return [...W.filter((w) => !has.has(fold(w[0]))).map((w): any[] => [w[en ? 1 : 0], w[2], w[3], w[4], w[5], w[6], w[7] || undefined, en ? w[8] : `${w[8] || ''} ${w[1]}`, 0]), ...main, ...ca.map((r): any[] => [...r.slice(0, 6), r[6] || undefined, '', 2])].filter(put);
+}
 export function loadCiqual() {
-  if (ciqualLoading) return;
-  ciqualLoading = true;
-  import('./ciqual.ts').then((m) => {
-    useCiqual(m.CIQUAL);
+  const l = getLang(); if (bigLoad[l]) return;
+  bigLoad[l] = true;
+  const W = import('./world.ts').then((m) => m.WORLD);
+  (l === 'en' ? Promise.all([W, import('./foodsen.ts')]).then(([w, m]) => bigTable(l, w, m.FOODS_EN)) : Promise.all([W, import('./ciqual.ts'), import('./foodsca.ts').catch(() => ({ FOODS_CA: [] as any[][] }))]).then(([w, m, c]) => bigTable(l, w, m.CIQUAL, c.FOODS_CA))).then((rows) => {
+    useCiqual(rows, l);
     const q = typeof document.querySelector === 'function' && $('#meal-q');
     for (const x of [q, typeof document.querySelector === 'function' && $('#rc-iq')]) if (x && x.value?.trim?.()) x.dispatchEvent(new Event('input', { bubbles: true }));
-  }, () => { ciqualLoading = false; });
+  }).catch(() => { bigLoad[l] = false; });
 }

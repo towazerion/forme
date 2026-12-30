@@ -3,11 +3,12 @@
 // L'app est chargée dans un faux navigateur minimal : seuls les calculs sont testés, pas l'affichage.
 import fs from 'fs';
 import path from 'path';
-import { pathToFileURL } from 'url';
+import { fileURLToPath, pathToFileURL } from 'url';
 import zlib from 'zlib';
 import { spawnSync } from 'child_process';
 
 import { createHash } from 'crypto';
+globalThis.CSS ??= { escape: (x) => x };   // chaque tranche de tests doit pouvoir partir seule
 
 /* ---------- Faux navigateur : tout objet DOM est un « bouchon » qui accepte tout ---------- */
 const stub = new Proxy(function () {}, {
@@ -35,7 +36,11 @@ const order = [...fs.readFileSync(path.join(root, 'js/app.ts'), 'utf8').matchAll
 const mods = [];
 for (const f of order) mods.push([f, await import(pathToFileURL(path.join(root, 'js', f + '.ts')).href)]);
 const M = Object.fromEntries(mods);
-M.home.useCiqual(M.ciqual.CIQUAL);
+// v0.10.390 : les vraies tables, comme dans l'app (plats du monde et Canada en français ; plats du monde, USDA et Canada en anglais)
+const { WORLD } = await import('../js/world.ts'), { FOODS_EN } = await import('../js/foodsen.ts'), { FOODS_CA } = await import('../js/foodsca.ts');
+const FR_ROWS = M.home.bigTable('fr', WORLD, M.ciqual.CIQUAL, FOODS_CA), EN_ROWS = M.home.bigTable('en', WORLD, FOODS_EN);
+const realFoods = () => { M.home.useCiqual(FR_ROWS, 'fr'); M.home.useCiqual(EN_ROWS, 'en'); };
+realFoods();
 await M.content.loadContent();   // v0.10.222 : recettes, fiches, placements
 await M.i18n.loadEN();   // v0.10.75 : dictionnaire anglais chargé à la demande dans l'app
 M.main.boot();   // comme dans le navigateur (js/app.ts)
@@ -48,7 +53,10 @@ const T = new Proxy({}, {
 /* ---------- Mini-outil de test ---------- */
 let pass = 0, fail = 0;
 const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+/** TESTS_PART=2/6 : une tranche de tests qui se suivent, pour lancer les tranches en même temps (docs/outils/check.sh). Sans cette variable : tout. */
+const [PART, PARTS] = (process.env.TESTS_PART || '0/1').split('/').map(Number), TESTS_N = fs.readFileSync(fileURLToPath(import.meta.url), 'utf8').match(/^\s*test\(/gm).length; let testNo = 0;
 function test(name, fn) {
+  if (Math.min(PARTS - 1, Math.floor((testNo++ * PARTS) / TESTS_N)) !== PART) return;
   T.saveFlush();   // chaque test est un geste à part, comme dans l'app (save() regroupe les écritures d'un même geste)
   T.S = T.defaults(); T.S.onboarded = true;
   try { fn(); pass++; console.log(`  ✓ ${name}`); } catch (e) { fail++; console.log(`  ✗ ${name}\n      ${e.message}`); }
@@ -271,7 +279,7 @@ test('table Ciqual : chargée et trouvée par la recherche', () => {
   if (!T.CIQUAL.every(([n, k, p, c, f]) => n && [k, p, c, f].every((v) => typeof v === 'number' && v >= 0))) throw new Error('valeur invalide');
   T.UI.mealSlot = 'Dîner';
   const html = T.mealListHTML('lentille corail');
-  if (!html.includes('Table Ciqual') || !html.includes('Lentille corail')) throw new Error('« lentille corail » introuvable');
+  if (!/Plus d.(?:&#39;)?aliments/.test(html) || !html.includes('Lentille corail')) throw new Error('« lentille corail » introuvable');
 });
 test('portions : macros cohérentes avec les calories', () => {
   const bad = T.FOODS.filter(([n, k, p, c, f]) => Math.abs(4 * p + 4 * c + 9 * f - k) / k > 0.35).map(([n]) => n);
@@ -4205,14 +4213,37 @@ test('Base d\'aliments en anglais : traduite et cherchable par le nom anglais (v
     expect([/Ground beef 85% lean, cooked/.test(html), /data-name="Steak haché 15 % cuit"/.test(html)], [true, true]);   // affiché en anglais, enregistré en français
   } finally { T.setLang('fr'); }
 });
-test('Table Ciqual cherchable en anglais par un lexique (v0.10.66)', () => {
-  T.useCiqual([['Ail, cru', 135, 6, 25, 0.5], ['Volaille, aile, rôtie', 230, 25, 0, 14], ['Poulet, filet, sans peau, cuit', 121, 26, 0, 1.6], ['Veau, escalope, cuite', 150, 30, 0, 3], ['Saumon, cru, élevage', 200, 20, 0, 13]]);
+test('Aliments du monde (v0.10.390, relecture) : un plat qui en dit plus que la phrase ne répond pas, portions justes, alcool et poisson cru écartés', () => {
+  const got = (q, L) => { T.setLang(L); T.S.settings.lang = L; return T.parseMeal(q + (L === 'en' ? ' and an apple' : ' et une pomme')).slice(0, -1).map((it) => `${it.hits[0]?.[0]} ${T.pickOf(it).g}`); };
   try {
-    T.setLang('en');
-    const g = T.mealListHTML('garlic'), c = T.mealListHTML('chicken breast cooked'), s = T.mealListHTML('raw salmon');
-    expect([/Ail, cru/.test(g), /Volaille/.test(g), /Poulet, filet/.test(c), /Saumon, cru/.test(s), /names in French/.test(g)], [true, false, true, true, true]);
+    expect([got('pasta with parmesan', 'en'), got('10 g parmesan', 'en'), got('2 slices of cheese pizza', 'en'), got('hummus and pita', 'en')], [['Pâtes cuites 250', 'Cheese, Parmesan, hard 20'], ['Cheese, Parmesan, hard 10'], ['Pizza margherita 220'], ['Houmous 50', 'Bread, pita 57']]);
+    expect([got('a slice of carrot cake', 'en'), got('2 cupcakes', 'en'), got('gin and tonic', 'en'), got('sweet and sour chicken', 'en')], [['Cake, carrot 80'], ['Cupcake 140'], ['Gin and tonic 225'], ['Sweet and sour chicken or turkey 189']]);
+    expect(got('bacon egg and cheese', 'en').length, 3);
+    expect([got('fried chicken', 'en'), got('roasted vegetables', 'en')[0].startsWith('Cracker'), got('black eyed peas', 'en'), got('haricots noirs', 'fr'), got('un onigiri', 'fr')], [['Escalope panée 130'], false, ['Blackeyed peas 92'], ['Haricots, noirs, grains mûrs, bouillis 100'], ['Onigiri au saumon 110']]);
+    expect([got('pâtes au parmesan', 'fr'), got('butter chicken riz', 'fr'), got('2 tiramisus', 'fr')], [['Pâtes cuites 250'], ['Butter chicken avec du riz 450'], ['Tiramisu au café, rayon frais 200']]);
   } finally { T.setLang('fr'); }
-  expect(/Ail, cru/.test(T.mealListHTML('garlic')), false);   // en français, pas de lexique
+  // les alcools des tables ne reviennent jamais dans une idée de repas ; enceinte, ni poisson cru ni thon
+  const bar = ['Alcohol, energy drink (7% alcohol by volume)', 'Moscow mule', 'Porto', 'Gin and tonic', 'Margarita', 'Whiskey sour', 'Pina colada', 'Cape Cod', 'Tequila sunrise', 'Bourbon'];
+  expect(bar.filter((n) => T.foodFits(n)), []); expect(['Ginger ale', 'Manhattan clam chowder', 'Root beer', 'Fruit cocktail, canned', 'Red wine vinegar', 'Old fashioned oatmeal', 'Virgin mojito', 'Non-alcoholic beer'].filter((n) => !T.foodFits(n)), []);
+  T.S.profile = { ...(T.S.profile || {}), sex: 'f', age: 30 }; T.S.cycle = { on: true, mode: 'preg', periods: [], log: {}, preg: { due: T.addDays(today, 120) } };
+  expect(!!T.pregInfo(), true); expect([...bar, 'Chirashi au saumon', 'Salmon chirashi', 'Tuna roll', 'Deli-meat, capicollo', 'Cheese, blue', 'Mollusks, clam, raw', 'Fish, swordfish', 'Soft boiled egg', 'Caesar salad', 'Saucisse de bologne', 'Moules marinières', 'Pâté de campagne'].filter((n) => T.againFits(n)), []); expect(['Semoule cuite', 'Pâte feuilletée'].filter((n) => !T.againFits(n)), []);
+});
+test('Aliments du monde (v0.10.390) : valeurs plausibles, deux langues, bon ordre, variantes au pluriel', () => {
+  const bad = (L) => L.filter((r) => !r[0] || r.slice(1, 5).some((v) => typeof v !== 'number' || !(v >= 0)) || r[1] > 905 || r[2] + r[3] + r[4] > 103 || (r[5] !== undefined && !(r[5] > 0 && r[5] <= 700))).map((r) => r[0]);
+  expect([bad(FR_ROWS), bad(EN_ROWS)], [[], []]);
+  expect([WORLD.length > 500, FR_ROWS.length > 9000, EN_ROWS.length > 10500], [true, true, true]);
+  // l'énergie annoncée suit les macros : une ligne décalée d'une colonne se verrait ici
+  expect(WORLD.filter((w) => Math.abs(4 * w[3] + 4 * w[4] + 9 * w[5] - w[2]) > Math.max(30, 0.3 * w[2])).map((w) => w[0]), []);
+  expect([new Set(FR_ROWS.map((r) => T.fold(r[0]))).size === FR_ROWS.length, new Set(EN_ROWS.map((r) => T.fold(r[0]))).size === EN_ROWS.length], [true, true]);
+  const names = (q) => [...T.mealListHTML(q).matchAll(/data-name="([^"]*)"/g)].map((x) => x[1]);
+  expect([names('jollof')[0], names('rougail saucisse')[0], names('cari poulet').includes('Cari de poulet (sans riz)'), names('poutine')[0], names('goulash').includes('Goulasch de bœuf')], ['Riz jollof', 'Rougail saucisse (sans riz)', true, 'Poutine', true]);
+  expect(names('paella')[0], 'Paëlla, préemballée');   // le nom exact avant « Paella aux fruits de mer »
+  T.setLang('en');
+  try {
+    expect([names('garlic').some((n) => /^Ail/.test(n)), names('kimchi')[0], names('okonomiyaki')[0], names('fish tacos').includes('Fish taco'), names('strawberry raw').length > 0], [true, 'Kimchi', 'Okonomiyaki', true, true]);
+    expect(names('raw salmon').some((n) => /cru\b/.test(n)), false);   // plus de nom français dans une recherche en anglais
+    expect(/Official food tables/.test(T.mealListHTML('kimchi')), true);
+  } finally { T.setLang('fr'); }
 });
 test('Résumé d\'une journée de repas allégée traduit en anglais (v0.10.67)', () => {
   const d = { meals: { '2020-01-05': [{ name: 'Pâtes cuites', kcal: 400, p: 15 }, { name: 'Pomme', kcal: 80, p: 0 }] } };
@@ -5858,6 +5889,14 @@ test('présentation (v0.10.201) : un exercice du plan se remplace par un proche,
   T.ACTIONS['ob-swap-pick']({ dataset: { t: t.name, x: x.name, name: '' } }); expect(Object.keys(d.swaps).length, 0, 'revenir');
   T.UI.obP = null;
 });
+test('présentation (v0.10.391) : première séance ouverte, une ligne entière pour changer, l\'exercice prévu reste proposé, Annuler', () => {
+  const d = T.UI.obP = { ...T.obDraft(), weight: 72, days: 4, minutes: 60 }, html = T.obStepHTML('plan', d), t = T.obTemplates(d)[0], x = t.exercises[0];
+  expect([d.openTpl, (html.match(/<button class="ob-ex"/g) || []).length, (html.match(/data-demo=/g) || []).length], [0, t.exercises.length, t.exercises.length]);
+  T.ACTIONS['ob-swap']({ dataset: { t: t.name, x: x.name } }); const alt = T.similarTo(x.name, T.obProfile(d), new Set(t.exercises.map((y) => T.norm(y.name))))[0][0];
+  T.ACTIONS['ob-swap-pick']({ dataset: { t: t.name, x: x.name, name: alt } }); const h2 = T.obStepHTML('plan', d);
+  expect([h2.includes('à la place de ' + T.esc(x.name)), h2.includes(`data-x="${T.esc(x.name)}"`)], [true, true]);
+  T.UI.obP = null;
+});
 test('présentation (v0.10.201) : « J\'ai déjà mon programme » : recopié tel quel, charges comprises, prêt à démarrer', () => {
   T.S.onboarded = false;
   const d = T.UI.obP = { ...T.obDraft(), weight: 80, goal: 'fat', own: true };
@@ -6439,7 +6478,7 @@ test('repas en une phrase (v0.10.225) : mot à mot, petites pièces, dictée, r�
   T.S.settings.diet = 'vegan'; T.S.recipes = [{ id: 'mine1', name: 'Poulet de mamie', n: 1, ing: [], steps: [] }]; const h = T.mealListHTML('poulet');
   expect([/mine1/.test(h), T.RECIPES.filter((r) => h.includes(`data-id="${r.id}"`)).every((r) => T.recFits(r.tags))], [true, true]);
   // tous les mots mènent à un aliment qui existe
-  const N = new Set([...T.BASE, ...T.WORDS.MORE_FOODS].map((b) => b[0])); expect([...Object.values(T.WORDS.USUAL), ...Object.values(T.WORDS.USUAL_EN), ...Object.keys(T.WORDS.PIECE)].filter((n) => !N.has(n)), []);
+  const N = new Set([...T.BASE, ...T.WORDS.MORE_FOODS, ...FR_ROWS, ...EN_ROWS].map((b) => b[0])); expect([...Object.values(T.WORDS.USUAL), ...Object.values(T.WORDS.USUAL_EN), ...Object.keys(T.WORDS.PIECE)].filter((n) => !N.has(n)), []);
   for (const f of T.WORDS.MORE_FOODS) if (Math.abs(f[2] * 4 + f[3] * 4 + f[4] * 9 - f[1]) > Math.max(25, f[1] * 0.25) && !/vin|whisky|vodka|rhum|pastis|champagne|cocktail|punch|cidre/i.test(f[0])) throw new Error(`${f[0]} : calories et nutriments ne vont pas ensemble`);
 });
 
@@ -6467,7 +6506,7 @@ test('repas en une phrase (v0.10.226) : poids toujours respecté, demi-écrémé
   for (const [q, r] of Object.entries({
     '200 ml de lait demi-écrémé': ['Lait demi-écrémé 200'], 'lait demi écrémé 200 ml, 1 banane': ['Lait demi-écrémé 200', 'Banane 120'], 'un demi avocat': ['Avocat 75'],
     'pavé de saumon 200g': ['Saumon cuit 200'], 'quinoa 150g cuit': ['Quinoa cuit 150'], 'un steak 150g': ['Steak haché 5 % cuit 150'], 'riz et rôti de porc': ['Riz blanc cuit 200', 'Rôti de porc 120'],
-    'un tacos au poulet': ['Kebab 350'], 'une galette complète jambon oeuf fromage': ['Galette complète 200'], 'soupe de potiron deux tranches de pain': ['Soupe de légumes 300', 'Pain complet 80'],
+    'un tacos au poulet': ['Kebab 350'], 'une galette complète jambon oeuf fromage': ['Galette complète 200'], 'soupe de potiron deux tranches de pain': ['Soupe au potiron, préemballée à réchauffer 300', 'Pain complet 80'],
   })) expect(read(q), r, q);
   expect(/Estimation/.test(T.mealListHTML('2 œufs')), true);
 });
@@ -7227,7 +7266,7 @@ test('reprise au poids du corps, activités comptées, calories d\'une sortie co
 test('anglais et livres (v0.10.245) : viande 80/20, tranches, « on » et « in », noms traduits', () => {
   try {
     T.setLang('en');
-    T.useCiqual(M.ciqual.CIQUAL);
+    realFoods();
     const R = (t) => T.parseMeal(t, true).map((x) => T.pickOf(x)), g = (t) => R(t).map((x) => x?.g), k = (t) => R(t).reduce((s, x) => s + (x?.kcal || 0), 0);
     expect(g('6 oz ground beef 80/20'), [170]); expect(g('ground beef 90/10')[0] < 300, true); expect(g('2 slices of cheddar'), [40]);
     expect(R('1 scoop of whey in water').some((x) => /Whey/.test(x.name)), true); expect(R('2 tbsp peanut butter on whole wheat toast').length, 2);
@@ -9217,12 +9256,12 @@ test('recherche (v0.10.283) : l\'aliment courant en premier, une vraie portion, 
   T.S.meals = { [day(3)]: [{ id: 'a', name: 'Riz blanc cuit', kcal: 233, p: 5, c: 50, f: 1, bk: 310, bp: 6, bc: 66, bf: 1, q: 0.75, g: 200, u: 'g', m: 'g', slot: 'Dîner' }] }; const h = T.mealListHTML('riz'); expect([names('riz')[0], names('riz').includes('Riz cuit'), /150 g · 233 kcal/.test(h.replace(/<\/?strong[^>]*>/g, ''))], ['Riz blanc cuit', false, true], 'déjà noté le soir :'); T.S.meals = {};
   // les portions de la table : un plat, pas une cuillère de sauce ni une tranche de pâté
   expect(['Pâtes en sauce aux fromages (spaghetti, tagliatelles…), préemballées', 'Pâté de campagne', 'Pâte feuilletée, crue', 'Canard en sauce (poivre vert, chasseur, etc.), préemballé', "Thon germon ou thon blanc, à l'huile d'olive, appertisé, égoutté", 'Nectarine ou brugnon, chair et peau, sans noyau, crue', 'Croquette de pomme de terre, surgelée, à cuire', 'Pizza au chorizo ou salami, préemballée', 'Vinaigre', 'Soupe à la tomate, déshydratée reconstituée', 'Bouillon de volaille, déshydraté'].map(T.portionW), [250, 40, 0, 300, 0, 0, 0, 350, 0, 300, 0]);
-  expect([/pour 100 g/.test(T.mealListHTML('cassoulet')), /Table Ciqual</.test(T.mealListHTML('cassoulet'))], [false, true]); T.setLang('en'); try { expect([top('almond milk')[0], top('oat milk')[0], top('oatmeal')[0], top('hash browns')[0], top('taco')[0]], ["Lait d'amande", "Lait d'avoine", "Flocons d'avoine", 'Röstis', 'Taco au bœuf']); } finally { T.setLang('fr'); }
+  expect([/pour 100 g/.test(T.mealListHTML('cassoulet')), /class="small muted nu-src"/.test(T.mealListHTML('cassoulet'))], [false, true]); T.setLang('en'); try { expect([top('almond milk')[0], top('oat milk')[0], top('oatmeal')[0], top('hash browns')[0], top('taco')[0]], ["Lait d'amande", "Lait d'avoine", "Flocons d'avoine", 'Röstis', 'Taco au bœuf']); } finally { T.setLang('fr'); }
 });
 test('phrase sans virgule (v0.10.283) : la suite n\'est plus perdue, un complément n\'est pas un aliment de plus', () => {
   const O = 'Poulet rôti avec peau 150', F = 'Frites 150', S1 = 'Salade verte 50';
   for (const [q, r] of Object.entries({ 'poulet rôti frites salade': [O, F, S1], 'steak haché pâtes au gruyère': ['Steak haché 5 % cuit 125', 'Pâtes cuites 250', 'Emmental 30'], 'poisson pané épinards': ['Colin pané 120', 'Épinards 150'], 'bœuf haché riz': ['Steak haché 5 % cuit 125', 'Riz blanc cuit 200'], 'côte de porc haricots verts': ['Côte de porc cuite 150', 'Haricots verts 150'], 'poulet basquaise riz': ['Poulet basquaise, préemballé 300', 'Riz blanc cuit 200'],
-    'kebab frites coca': ['Kebab 350', F, 'Soda (cola) 330'], 'un kebab frites sauce blanche': ['~Kebab 350', F], 'croque monsieur salade': ['Croque-monsieur 150', S1], 'poulet tandoori riz': ['~Blanc de poulet cuit 150', 'Riz blanc cuit 200'], 'poulet sauce curry': ['~Blanc de poulet cuit 150'], '300 g de poulet tandoori riz': ['~Blanc de poulet cuit 300'], 'menu big mac': ['Burger classique 220', F, 'Soda (cola) 330'], 'tomates mozzarella': ['Tomate 120', 'Mozzarella 60'], 'saumon en papillote et riz': ['Saumon cuit 125', 'Riz blanc cuit 200'],
+    'kebab frites coca': ['Kebab 350', F, 'Soda (cola) 330'], 'un kebab frites sauce blanche': ['~Kebab 350', F], 'croque monsieur salade': ['Croque-monsieur 150', S1], 'poulet tandoori riz': ['Poulet tandoori 180', 'Riz blanc cuit 200'], 'poulet sauce curry': ['~Blanc de poulet cuit 150'], '300 g de poulet tandoori riz': ['~Poulet tandoori 300'], 'menu big mac': ['Burger classique 220', F, 'Soda (cola) 330'], 'tomates mozzarella': ['Tomate 120', 'Mozzarella 60'], 'saumon en papillote et riz': ['Saumon cuit 125', 'Riz blanc cuit 200'],
     'thon riz': ['Thon au naturel (boîte) 140', 'Riz blanc cuit 200'], 'jambon beurre': ['Sandwich jambon-beurre 200'], 'thon pommes de terre': ['Thon au naturel (boîte) 140', 'Pommes de terre vapeur 250'], 'pâtes sauce tomate': ['Pâtes cuites 250', 'Sauce tomate 100'], 'saucisses lentilles': ['Saucisse de Strasbourg 140', 'Lentilles cuites 200'], 'poulet grillé riz': ['Blanc de poulet cuit 150', 'Riz blanc cuit 200'], 'purée de carottes': ['Carotte, purée 100'], 'sorbet framboise': ['~Sorbet, cône 100'], 'coca sans sucre': ['Cola zéro 330'], 'gratin de courgettes au chèvre': ['~Gratin de légumes, préemballé 250'], 'poulet rôti sans peau frites': ['~Poulet rôti avec peau 150', F] })) expect(lire283(q), r, q);
   expect(T.parseMeal('gratin de courgettes frites', true).length <= 2, true); T.setLang('en'); try { expect([lire283('pork chop green beans'), lire283('chicken burrito bowl').length, lire283('pb&j sandwich'), lire283('a ham and cheese sandwich'), lire283('2 beef tacos')], [['Côte de porc cuite 150', 'Haricots verts 150'], 4, ['Sandwich beurre de cacahuète et confiture 106'], ['Sandwich jambon-fromage 150'], ['Taco au bœuf 160']]); } finally { T.setLang('fr'); }
 });
@@ -9943,7 +9982,7 @@ atest('photos (v0.10.289) : base fermée par le téléphone, on la rouvre et la 
   } finally { ctx.indexedDB = idb; Object.assign(T.PDB, pdb); }
 });
 test('recherche d\'aliment (v0.10.289) : la grande liste pas encore arrivée n\'est pas « rien trouvé »', () => {
-  try { T.useCiqual(null); expect([/pas encore arrivée/.test(T.mealListHTML('zzqx')), /Rien trouvé/.test(T.mealListHTML('zzqx'))], [true, false]); } finally { T.useCiqual(M.ciqual.CIQUAL); }
+  try { T.useCiqual(null); expect([/pas encore arrivée/.test(T.mealListHTML('zzqx')), /Rien trouvé/.test(T.mealListHTML('zzqx'))], [true, false]); } finally { realFoods(); }
   expect([/Rien trouvé/.test(T.mealListHTML('zzqx')), /pas encore arrivée/.test(T.mealListHTML('zzqx'))], [true, false]);
   expect(/setTimeout\(\(\) => toast\(tr\('Chargement…'\)\), 700\)[\s\S]{0,120}clearTimeout\(slow\)/.test(fs.readFileSync(path.join(root, 'js/content.ts'), 'utf8')), true, 'recettes sur réseau lent :');
 });
@@ -9979,7 +10018,7 @@ atest('réseau très lent (v0.10.289, relecture) : une séance publiée a 2 min 
 });
 test('recette (v0.10.289, relecture) : ingrédient cherché avant l\'arrivée de la grande liste : ce n\'est pas « aucun aliment »', () => {
   const see = () => { let t = ''; box278((b, mk) => { mk('#rc-hits'); T.recInput({ id: 'rc-iq', value: 'zzqx', dataset: {} }); t = b['#rc-hits'].innerHTML; }); return t; };
-  try { T.useCiqual(null); expect(/pas encore arrivée/.test(see()), true); } finally { T.useCiqual(M.ciqual.CIQUAL); } expect(/Aucun aliment trouvé/.test(see()), true);
+  try { T.useCiqual(null); expect(/pas encore arrivée/.test(see()), true); } finally { realFoods(); } expect(/Aucun aliment trouvé/.test(see()), true);
 });
 
 test('écran d\'attente (v0.10.290) : Lumi dans la langue du téléphone, « la première fois » seulement à qui commence, et il disparaît dès que l\'app dessine', () => {
@@ -10602,7 +10641,7 @@ test('repas en une phrase (v0.10.309) : œufs et blancs, « 2 ou 3 », poids ent
     'lentilles corail 80g cru': ['Lentille corail, sèche 80'], '90 g de coquillettes crues': ['Pâtes crues 90'], '4 bâtonnets de poisson pané': ['Colin pané 112'], '4 macarons': ['Macaron moelleux fourré à la confiture ou à la crème 80'], 'un demi poulet': ['Poulet rôti avec peau 350'], 'un demi de bière': ['Bière 250'],
     'un tacos 3 viandes': ['Kebab 350'], '3 tacos mexicains': ['Taco au bœuf 240'], 'menu big mac avec coca zéro': ['Burger classique 220', 'Frites 150', 'Cola zéro 330'], 'menu big mac': ['Burger classique 220', 'Frites 150', 'Soda (cola) 330'], '12 makis saumon': ['~Sushis 360'], '1 scoop whey chocolat': ['Whey (poudre) 30'],
     'thé sans sucre et 2 biscottes': ['Thé 200', 'Biscottes 20'], 'un reste de pâtes d\'hier': ['Pâtes cuites 250'], 'un bout de comté': ['Comté 30'], 'un camembert entier': ['Camembert 250'], '2 tiers d\'une pizza': ['Pizza margherita 235'], 'un pack de 6 bières': ['Bière 1980'] });
-  T.setLang('en'); try { L({ '1 whole egg and 3 whites': ['Œuf entier 55', 'Blanc d\'œuf 99'], '8 pieces of salmon sushi': ['~Sushis 240'], '2 chocolate chip cookies': ['Cookie 50'], '4 fish sticks': ['Colin pané 112'], 'orange chicken with white rice': ['~Blanc de poulet cuit 150', 'Riz blanc cuit 200'] }); } finally { T.setLang('fr'); }
+  T.setLang('en'); try { L({ '1 whole egg and 3 whites': ['Œuf entier 55', 'Blanc d\'œuf 99'], '8 pieces of salmon sushi': ['Salmon sushi 240'], '2 chocolate chip cookies': ['Cookie 50'], '4 fish sticks': ['Colin pané 112'], 'orange chicken with white rice': ['Orange chicken 189', 'Riz blanc cuit 200'] }); } finally { T.setLang('fr'); }
 });
 
 test('repas en une phrase (v0.10.309), suite : cru et cuit entre parenthèses, repas de la journée, barquettes, glaces, anglais ; ingrédient d\'une recette', () => {
@@ -12094,21 +12133,21 @@ test('repas en une phrase (v0.10.313) : phrases de tous les jours, cuisines du m
     '4 toasts au saumon fumé': ['Baguette 40', 'Saumon fumé 60'], 'un toast au saumon': ['Pain complet 60', 'Saumon cuit 125'], 'une coupe de champagne et 4 petits fours': ['Champagne 125', 'Toasts ou canapés salés, garnitures diverses, préemballés 60'], 'une pinte de blonde': ['Bière 500'], 'un demi et des cacahuètes': ['Bière 250', 'Cacahuètes 30'], '2 demis': ['Bière 500'], 'un verre de blanc': ['Vin blanc 125'],
     '100 g de blanc de poulet': ['Blanc de poulet cuit 100'], '200 g de lentilles blondes': ['Lentille blonde, bouillie/cuite à l\'eau 200'], 'un thieb au poisson': ['Riz blanc cuit 250', 'Poisson blanc cuit 120', 'Légumes sautés (wok) 100'], '300 g de thiéboudienne': ['Riz blanc cuit 160', 'Poisson blanc cuit 77', 'Légumes sautés (wok) 64'],
     'un poulet dg': ['Blanc de poulet cuit 150', 'Banane plantain cuite 150', 'Légumes sautés (wok) 100'], 'de l\'attiéké avec du poisson': ['Manioc cuit 200', 'Poisson blanc cuit 150'], 'un poulet yassa avec du riz': ['Poulet curry coco 300', 'Riz blanc cuit 200'], 'un couscous merguez': ['Semoule cuite 200', 'Merguez cuite 80'], 'une harira et 3 dattes': ['Soupe chorba frik, à base de viande et de frik 300', 'Dattes 24'],
-    'une chakchouka': ['Œuf entier 110', 'Ratatouille 200'], '2 msemen au miel': ['Crêpe nature 120', 'Miel 15'], 'un tajine kefta': ['~Tajine de mouton 350'], '4 nems au poulet': ['Nems 240'], '6 gyozas au poulet et du riz': ['Gyozas (raviolis vapeur) 120', 'Riz blanc cuit 200'], '2 rouleaux de printemps': ['Rouleau de printemps 160'], '5 brochettes yakitori': ['Yakitori (brochettes japonaises grillées en sauce) 175'],
+    'une chakchouka': ['Œuf entier 110', 'Ratatouille 200'], '2 msemen au miel': ['Crêpe nature 120', 'Miel 15'], 'un tajine kefta': ['Tajine de kefta aux œufs 300'], '4 nems au poulet': ['Nems 240'], '6 gyozas au poulet et du riz': ['Gyozas (raviolis vapeur) 120', 'Riz blanc cuit 200'], '2 rouleaux de printemps': ['Rouleau de printemps 160'], '5 brochettes yakitori': ['Yakitori (brochettes japonaises grillées en sauce) 175'],
     'un bibimbap': ['Riz blanc cuit 200', 'Steak de bœuf cuit 80', 'Œuf entier 55', 'Légumes sautés (wok) 100'], '200 g de biryani': ['Riz blanc cuit 135', 'Blanc de poulet cuit 65'], 'un rougail saucisse avec du riz': ['Saucisse de Toulouse cuite 150', 'Sauce tomate 100', 'Riz blanc cuit 200'], 'un carri de porc et du riz': ['Rôti de porc 150', 'Sauce tomate 100', 'Riz blanc cuit 200'],
-    '3 samoussas et 2 bonbons piment': ['Samoussa ou samossa ou brick garni, fait maison, cuit 105', '~Falafel 40'], 'banane plantain frite et poulet': ['Banane plantain cuite 150', 'Blanc de poulet cuit 150'], '5 accras de morue': ['Accras 75'], 'une salade de chèvre chaud': ['Salade verte 60', 'Fromage de chèvre 60', 'Baguette 40', 'Vinaigrette 15'],
+    '3 samoussas et 2 bonbons piment': ['Samoussa 105', '~Falafel 40'], 'banane plantain frite et poulet': ['Banane plantain cuite 150', 'Blanc de poulet cuit 150'], '5 accras de morue': ['Accras 75'], 'une salade de chèvre chaud': ['Salade verte 60', 'Fromage de chèvre 60', 'Baguette 40', 'Vinaigrette 15'],
     'une salade niçoise': ['Salade verte 80', 'Thon au naturel (boîte) 80', 'Œuf dur 55', 'Tomate 100', 'Haricots verts 80', 'Vinaigrette 15'], 'un filet-o-fish et une petite frite': ['Burger au poisson 140', 'Frites 150'], '4 tenders': ['Nuggets de poulet 180'], 'un subway poulet 30 cm': ['Sandwich au poulet 400'], 'un monster': ['Boisson énergisante 500'],
     '150 g de poulait avec des brocolli': ['Blanc de poulet cuit 150', 'Brocoli 150'], '2 oeuf et du pin': ['Œuf entier 110', 'Pain complet 60'], 'pignons de pin': ['Pignon de pin 100'], 'des patte carbo': ['Pâtes carbonara 350'], '200g de fromage blan': ['Fromage blanc 3 % 200'], 'jambon puré': ['Jambon blanc 40', 'Purée de pommes de terre 200'], 'du rizz et du poison': ['Riz blanc cuit 200', 'Poisson blanc cuit 150'],
     'la moitié d\'une tablette de chocolat noir': ['Chocolat noir 70 % 50'], 'un pain au chocolat et demi': ['Pain au chocolat 98'], 'un steak et demi': ['Steak haché 5 % cuit 188'], '2 cuillères à soupe de riz et une cuillère à café de beurre': ['Riz blanc cuit 30', 'Beurre 5'], '250g de pâtes cuites 120g de thon et 30g de parmesan': ['Pâtes cuites 250', 'Thon au naturel (boîte) 120', 'Parmesan 30'],
     '3 chouquettes': ['Chouquette 30'], 'un mille feuille': ['Mille-feuille 100'], 'un beignet au chocolat': ['Donut 55'], '5 churros': ['Donut 125'], '8 chicken wings': ['Poulet, aile, viande et peau rôties/cuites au four 320'], '3 ailes de poulet': ['Poulet, aile, viande et peau rôties/cuites au four 120'], '6 onion rings': ['Beignet de légumes 120'],
     'un double burger et des onion rings': ['Double cheeseburger 165', 'Beignet de légumes 120'], 'une barre de chocolat au lait': ['Chocolat au lait 20'], '2 louches de purée': ['Purée de pommes de terre 240'], 'une fondue bourguignonne': ['Steak de bœuf cuit 200', 'Mayonnaise 30'], 'un pho boeuf': ['Pâtes cuites 200', 'Steak de bœuf cuit 80'], 'un garba': ['Manioc cuit 250', 'Thon au naturel (boîte) 100'],
-    'un rougail morue': ['Morue, salée, bouillie/cuite à l\'eau 120', 'Sauce tomate 100'], 'un cabri massalé': ['~Gigot d\'agneau 150'], 'une salade méchouia': ['Ratatouille 200'], 'un brik au thon': ['Samoussa ou samossa ou brick garni, fait maison, cuit 100'], 'un actimel': ['Lait fermenté à boire, nature, sucré, au L Casei 100'], 'poulet roti pome de terre': ['Poulet rôti avec peau 150', 'Pommes de terre vapeur 250'],
+    'un rougail morue': ['Morue, salée, bouillie/cuite à l\'eau 120', 'Sauce tomate 100'], 'un cabri massalé': ['~Gigot d\'agneau 150'], 'une salade méchouia': ['Ratatouille 200'], 'un brik au thon': ['Samoussa 100'], 'un actimel': ['Lait fermenté à boire, nature, sucré, au L Casei 100'], 'poulet roti pome de terre': ['Poulet rôti avec peau 150', 'Pommes de terre vapeur 250'],
     'aricots verts et jambon': ['Haricots verts 150', 'Jambon blanc 40'], 'une assiete de pate': ['Pâtes cuites 250'], 'chocola': ['Chocolat noir 70 % 20'], '200 g de fromage blanc 0% avec 30 g de muesli': ['Fromage blanc 0 % 200', 'Muesli 30'], '150 g de riz basmati, 120 g de poulet grillé, une cuillère à soupe d\'huile': ['Riz basmati cuit 150', 'Poulet, filet sans peau grillé/poêlé, bio 120', 'Huile d\'olive 13'],
     'midi : poulet 150g, riz 200g, soir : soupe et pain': ['Blanc de poulet cuit 150', 'Riz blanc cuit 200', 'Soupe de légumes 300', 'Pain complet 60'], 'une raclette avec charcuterie et pommes de terre': ['Raclette 150', 'Charcuterie (aliment moyen) 80', 'Pommes de terre vapeur 250'] });
   T.setLang('en'); try { L({ 'a cup of coffee with milk and sugar': ['Café noir 150', 'Lait demi-écrémé 40', 'Sucre 5'], 'half a cup of oats with a cup of milk': ['Flocons d\'avoine 43', 'Lait demi-écrémé 240'], 'an avocado toast with an egg': ['Avocat 75', 'Pain complet 60', 'Œuf entier 55'], '6 oz steak and a baked potato': ['Steak de bœuf cuit 170', 'Pommes de terre vapeur 200'], '1/2 lb of ground turkey': ['Escalope de dinde cuite 227'],
     '5 oz grilled chicken, 1 cup broccoli, 1/2 cup brown rice': ['Blanc de poulet cuit 142', 'Brocoli 150', 'Riz complet cuit 75'], 'a blt': ['Sandwich 200'], 'a quesadilla': ['Tortilla (wrap) 60', 'Cheddar 60'], 'a full english breakfast': ['Œuf au plat 100', 'Poitrine fumée 20', 'Saucisse de Strasbourg 70', 'Haricots blancs 100', 'Pain complet 40'], 'a california roll': ['Sushis 180'],
     'lamb biryani and naan': ['Riz blanc cuit 250', 'Gigot d\'agneau 120', 'Pain naan 90'], 'a footlong sub': ['Sandwich 400'], 'a pint and some peanuts': ['Bière 500', 'Cacahuètes 30'], 'a chicken caesar wrap and a diet coke': ['Wrap au poulet 200', 'Cola zéro 330'], 'a 12 oz can of coke': ['Soda (cola) 340'], 'a third of a pizza': ['Pizza margherita 116'], 'two thirds of a cup of rice': ['Riz blanc cuit 107'],
-    'steak and chips': ['Steak de bœuf cuit 150', 'Frites 150'], 'a slice of cheesecake': ['Cheesecake 100'], 'a roast dinner': ['Rôti de bœuf 120', 'Pommes de terre vapeur 200', 'Carottes 100'], 'a bowl of cornflakes with semi skimmed milk': ['Corn flakes 40', 'Lait demi-écrémé 250'], 'a gyro': ['Kebab 350'], '6 chicken wings': ['Chicken wings 240'], '3 oz of cheese': ['Emmental 85'],
+    'steak and chips': ['Steak de bœuf cuit 150', 'Frites 150'], 'a slice of cheesecake': ['Cheesecake 130'], 'a roast dinner': ['Rôti de bœuf 120', 'Pommes de terre vapeur 200', 'Carottes 100'], 'a bowl of cornflakes with semi skimmed milk': ['Corn flakes 40', 'Lait demi-écrémé 250'], 'a gyro': ['Kebab 350'], '6 chicken wings': ['Chicken wings 240'], '3 oz of cheese': ['Emmental 85'],
     '1.5 lbs of chicken thighs for 3': ['Cuisse de poulet cuite 227'] }); } finally { T.setLang('fr'); }
 });
 test('repas en une phrase (v0.10.313, relecture) : parts, menus décrits, nombres sans unité', () => {
@@ -14462,7 +14501,7 @@ atest('v0.10.380 : exercice choisi pour la santé absent de l\'image de la séan
 });
 
 (async () => {
-  for (const [name, fn] of atests) {
+  for (const [name, fn] of PART === PARTS - 1 ? atests : []) {
     T.S = T.defaults(); T.S.onboarded = true; running = name;
     try { await fn(); pass++; console.log(`  ✓ ${name}`); } catch (e) { fail++; console.log(`  ✗ ${name}\n      ${e.message}`); }
   }

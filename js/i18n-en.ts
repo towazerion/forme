@@ -1655,6 +1655,12 @@ export default {
   'Ton coach de salle': 'Your gym coach',
   '{n} semaines d\'affilée': '{n} weeks in a row',
   'exercices': 'exercises',
+  // v0.10.391
+  'Exercice prévu': 'Planned exercise',
+  'Revenir à l\'exercice prévu': 'Go back to the planned exercise',
+  // aliments du monde (v0.10.390)
+  'Plus d\'aliments': 'More foods',
+  'Tables officielles : France, Canada, États-Unis, Allemagne, Japon. Certains plats sont calculés depuis une recette courante.': 'Official food tables: France, Canada, United States, Germany, Japan. Some dishes are worked out from a common recipe.',
   // premier démarrage, suite (0.10.389)
   'à vérifier': 'check this',
   'Il reste {k} exercices à choisir. Touche encore Continuer pour les laisser de côté.': '{k} exercises still to pick. Tap Continue again to leave them out.',
@@ -3688,8 +3694,6 @@ export default {
   'Noté pour hier soir : {n} aliments, {k} kcal': 'Logged for last night: {n} foods, {k} kcal',
   'Noté pour hier soir : {n} aliment, {k} kcal': 'Logged for last night: {n} food, {k} kcal',
   'Le plus courant': 'Most common',
-  'Table Ciqual': 'Ciqual food data',
-  'Table Ciqual · noms officiels en français': 'Ciqual food data · names in French',
   'Pop-corn': 'Popcorn',
   'Bretzels apéritif': 'Pretzels',
   'Bretzel frais': 'Soft pretzel',
@@ -4380,7 +4384,7 @@ export default {
   // les mots de la salle (v0.10.252)
   'Les mots de la salle': 'Gym words, explained',
   'Rep, série, fourchette, gainage : une phrase pour chacun.': 'Rep, set, range, brace: one sentence each.',
-  'Rep (répétition) : un aller-retour complet du mouvement. « 10 reps », c\'est dix fois d\'affilée.': 'Rep (repetition): one full round trip of the movement. “10 reps” means ten in a row.',
+  'Rep (répétition) : un aller-retour complet du mouvement. « 10 reps », c\'est dix fois d\'affilée.': 'Rep (repetition): one complete movement, there and back. “10 reps” means ten in a row.',
   'Série : un groupe de reps, suivi d\'une pause. « 3 × 10 » : dix reps, une pause, et ça trois fois.': 'Set: a group of reps, followed by a rest. “3 × 10” means ten reps, a rest, and that three times.',
   'Fourchette : « 8-12 » veut dire entre 8 et 12 reps. Arrivé en haut, tu montes un peu la charge et tu repars du bas.': 'Range: “8-12” means between 8 and 12 reps. Once you reach the top, you add a little weight and start again from the bottom.',
   'Charge : le poids que tu soulèves. « Par haltère » : dans chaque main. « Par côté » : les disques à mettre à chaque bout de la barre.': 'Load: the weight you lift. “Per dumbbell”: in each hand. “Per side”: the plates to put on each end of the bar.',
@@ -4394,7 +4398,7 @@ export default {
   'Pas fait depuis {t} : un peu moins de reps aujourd\'hui.': 'Not done for {t}: a few fewer reps today.',
   // relecture (v0.10.251)
   'ta paire est encore trop lourde : garde {n} reps': 'your pair is still too heavy: stay at {n} reps',
-  'Première séance depuis la naissance : moins de répétitions, une série de moins.': 'First workout since the birth: fewer reps, one set fewer.',
+  'Première séance depuis la naissance : moins de répétitions, une série de moins.': 'First workout since giving birth: fewer reps, one set fewer.',
   // minuteur (v0.10.251)
   'Stop': 'Stop',
   // fiche protéines (v0.10.251)
@@ -4786,9 +4790,9 @@ export default {
   'assis au sol, tirer l\'élastique vers le ventre en serrant les omoplates, puis tendre les bras': 'sitting on the floor, pull the band toward your stomach while squeezing your shoulder blades, then extend your arms',
   'buste parallèle au sol, tirer la barre du sol vers le ventre, puis la reposer à chaque fois': 'torso parallel to the floor, pull the bar from the floor to your stomach, then set it down each time',
   'barre sur les supports juste sous les genoux, dos plat, se redresser en poussant les hanches, puis reposer': 'bar on the supports just below the knees, flat back, stand up by pushing your hips forward, then set it down',
-  'vue de dos, assis face à l\'appui : ouvrir les bras jusqu\'à la ligne des épaules, puis revenir': 'back view, seated facing the pad: open your arms to shoulder line, then return',
+  'vue de dos, assis face à l\'appui : ouvrir les bras jusqu\'à la ligne des épaules, puis revenir': 'back view, seated facing the pad: open your arms to shoulder height, then return',
   'vue de face : bras presque tendus devant toi, les écarter à hauteur d\'épaules, puis revenir': 'front view: arms almost straight in front of you, open them at shoulder height, then return',
-  'buste posé sur le banc incliné, écarter les bras jusqu\'à la ligne des épaules, puis redescendre': 'chest on the incline bench, open your arms to shoulder line, then lower slowly',
+  'buste posé sur le banc incliné, écarter les bras jusqu\'à la ligne des épaules, puis redescendre': 'chest on the incline bench, open your arms to shoulder height, then lower slowly',
   'assis, serviette sous un pied qui résiste : plier les coudes, puis redescendre lentement': 'seated, towel under one foot for resistance: bend your elbows, then lower slowly',
   'vue de face, assis bras croisés : tourner les épaules d\'un côté, puis de l\'autre': 'front view, seated with arms crossed: turn your shoulders to one side, then the other',
   'bas du dos plaqué au sol, petits battements des jambes tendues': 'lower back pressed to the floor, small kicks with straight legs',
@@ -6980,13 +6984,12 @@ export default {
   'Ajouter une séance': 'Add a workout',
   'Ajoute au moins un exercice à une séance': 'Add at least one exercise to a workout',
   'Déjà dans cette séance': 'Already in this workout',
-  'Agrès de la salle': 'Gym station',
   'Pas d\'exercice proche avec ton matériel': 'No similar exercise with your equipment',
   '{x} ajouté au plan': '{x} added to the plan',
   'Exercice prévu remis': 'Planned exercise restored',
   'Tes {n} séances s\'enchaînent dans l\'ordre, quel que soit le jour.': 'Your {n} workouts follow one another in order, whatever the day.',
   'Ta séance revient à chaque fois.': 'Your workout comes back each time.',
-  'Touche une séance pour la voir ou changer un exercice.': 'Tap a workout to see it or change an exercise.',
+  'Touche une séance pour la voir, un exercice pour le changer.': 'Tap a workout to see it, an exercise to change it.',
   'J\'ai déjà mon programme': 'I already have a program',
   'Pas conseillé en ce moment': 'Not recommended right now',
   'Quantité': 'Quantity',
@@ -8702,7 +8705,7 @@ export default {
   'Moins de 18 ans : la technique passe avant la charge. Apprends chaque mouvement avec un adulte formé (coach, professeur d\'EPS) et garde toujours 2 ou 3 reps en réserve : pas de série jusqu\'à l\'échec ni de charge maximale.': 'Under 18: technique comes before load. Learn each movement with a trained adult (coach, PE teacher) and always keep 2 or 3 reps in reserve: no sets to failure and no maximal loads.',
   '65 ans et plus : garde un appui à portée de main (mur, chaise, barre) pour les exercices debout, et relève-toi lentement après un exercice au sol ou assis : la tension peut baisser d\'un coup.': '65 and over: keep something to hold within reach (wall, chair, bar) for standing exercises, and get up slowly after an exercise on the floor or seated: your blood pressure can drop suddenly.',
   // Messages de séance des cas particuliers (v0.10.51)
-  'Première séance depuis la naissance : charges à 70 % de celles d\'avant, une série de moins.': 'First workout since the birth: loads at 70% of what they were, one set fewer.',
+  'Première séance depuis la naissance : charges à 70 % de celles d\'avant, une série de moins.': 'First workout since giving birth: loads at 70% of what they were, one set fewer.',
   'Reprise après l\'accouchement : une série de moins.': 'Getting back after giving birth: one set fewer.',
   'Grossesse : charges gardées, tu dois pouvoir parler.': 'Pregnancy: loads kept, you should be able to talk.',
   'Arrête-toi au moindre signe inhabituel.': 'Stop if anything feels unusual.',
