@@ -1528,7 +1528,7 @@ export const ACTIONS = {
         setTimeout(() => URL.revokeObjectURL(a.href), 1000);
       }
       S.lastBackup = dk(); save(); render(); toast(tr('Sauvegarde créée'));
-    } catch (e) { /* partage annulé */ }
+    } catch (e) { if (e?.name !== 'AbortError') toast(tr('Fichier impossible à créer : vérifie la place libre, puis réessaie')); }   // annulé : rien ; autre erreur : le dire
   },
   'body-local': () => {   // v0.9.73 : données de santé gardées sur le téléphone (ou de nouveau sauvegardées en ligne)
     const on = S.settings.bodyLocal !== true;
@@ -1542,7 +1542,7 @@ export const ACTIONS = {
       if (navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file], title: tr('Séances Stedy') });
       else { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); }
       toast(tr('Tableau exporté'));
-    } catch (e) { /* partage annulé */ }
+    } catch (e) { if (e?.name !== 'AbortError') toast(tr('Fichier impossible à créer : vérifie la place libre, puis réessaie')); }
   },
   import: () => $('#import-file').click(),
   // v0.10.82 · revenir aux données d'avant un import (v0.10.274 : avec un compte aussi ; ce qui a été noté depuis reste, voir undoImport dans sync.ts)
@@ -1922,7 +1922,7 @@ export function boot() {
     const fn = backTarget();
     if (fn) { fn(); setTimeout(syncBack, 0); }
   });
-  natBoot(() => { const fn = backTarget(); if (fn) { fn(); setTimeout(syncBack, 0); } return !!fn; });   // v0.10.382 : app installée (js/natif.ts)
+  natBoot(() => { const fn = backTarget(); if (fn) { fn(); setTimeout(syncBack, 0); } return !!fn; }, toast);   // v0.10.382 : app installée (js/natif.ts)
   document.addEventListener('focusin', (e: Ev) => { if (e.target.id === 'step-val') e.target.select(); });   // taper remplace la valeur
   document.addEventListener('keydown', (e: Ev) => {
     // v0.10.170 : Entrée répétée pendant la fermeture de la feuille ne valide pas deux fois (deux défis, deux séries)

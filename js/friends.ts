@@ -455,7 +455,7 @@ export async function mountGoogle() {
 }
 export async function googleNatif() {
   try { const n = await cloudNonce(); GOOGLE.nonce = n.raw; await googleDone(await natGoogle(CLOUD.google, n.hashed)); }
-  catch (e: any) { if (!/annul/.test(String(e?.message))) toast(tr('Google ne répond pas. Vérifie ta connexion à Internet.')); }
+  catch (e: any) { toast(tr(/annul/.test(String(e?.message)) ? 'Connexion Google non terminée' : 'Google ne répond pas. Vérifie ta connexion à Internet.')); }   // Google répond « annulé » aussi quand il refuse l'app : toujours le dire
 }
 export async function googleDone(resp) {
   if (!resp?.credential) return;

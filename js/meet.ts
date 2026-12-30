@@ -1,3 +1,4 @@
+import { natif } from './natif.ts';
 import { madeHid } from './made.ts';
 import { LOC, getLang, tr } from './i18n.ts';
 import { cloudCache, cloudMsg, cloudPut, cloudRpc, cloudState, cloudUser } from './cloud.ts';
@@ -177,5 +178,5 @@ export const ACTIONS_MEET: Record<string, (el: any) => any> = {
 };
 function ics(m) {
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([meetIcs(m)], { type: 'text/calendar;charset=utf-8' })); a.download = 'stedy-rendez-vous.ics'; a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 2000); toast(tr('Ouvre le fichier : ton agenda ajoute le rendez-vous'));
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000); if (!natif) toast(tr('Ouvre le fichier : ton agenda ajoute le rendez-vous'));
 }

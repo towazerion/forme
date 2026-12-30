@@ -1,3 +1,4 @@
+import { natWipe } from './natif.ts';
 import { dietOk } from './home.ts';
 import { weekAvg, foodLow, foodNoted } from './foodlog.ts';
 import { demoSlot, fillDemos } from './demo.ts';
@@ -30,7 +31,7 @@ import { buyOf } from './aisle.ts';
 
 export const KEY = 'forme.v3';
 /** Version de l'app, affichée en bas du Profil : majeure.mineure.correctif (à monter à chaque mise en ligne ; la construction en tire la VERSION du service worker). */
-export const APP_VERSION = '0.10.382';
+export const APP_VERSION = '0.10.383';
 export const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 
 /** Premier élément qui correspond (typé comme un champ : value, checked, dataset… sont disponibles). */
@@ -1079,6 +1080,7 @@ export function hydrate(d) {
 
 /** Avant d'effacer : la donnée principale et toutes ses copies partent (sinon save() recopierait l'ancienne en secours). */
 export function forgetLocal() {
+  natWipe();   // v0.10.383 : app installée, les fichiers déjà exportés s'effacent aussi
   try { for (const k of [KEY, BAK, BAK_DAY, KEY + '.avant', KEY + '.avant.at', KEY + '.avant.why', KEY + '.corrupt', KEY + '.flow', LAST_UNIT]) localStorage.removeItem(k); } catch (e) { /* rien */ }
   spareDrop(true);
 }

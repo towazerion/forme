@@ -2,6 +2,7 @@
 
 La plus récente en haut. Le fonctionnement de l'app est décrit dans le [README](README.md).
 
+- **App Android plus sûre (v0.10.383)** : App Android d'essai : les fichiers exportés sont effacés du téléphone à la réouverture et quand tu effaces tes données, une sauvegarde annulée n'est plus comptée comme faite, « Enregistrer » fonctionne, les vieilles alertes de séance ne sonnent plus.
 - **Prête pour une vraie app (v0.10.382)** : Préparation de l'app installée sur Android : partage, notifications, écran allumé, bouton Retour et connexion Google passent par le téléphone. Rien ne change dans le navigateur.
 - **Rien ne se touche (v0.10.381)** : Séance à deux : les boutons sont bien séparés. Recettes : les noms de plats se lisent en entier, les calories sur leur ligne. Petits boutons plus faciles à toucher.
 - **Partager et inviter (v0.10.380)** : Après une séance, une vraie image à partager avec ton mannequin. « On la fait à deux » : ton ami scanne et s'entraîne sans compte. Et le bilan de la semaine de ton club dans le fil.

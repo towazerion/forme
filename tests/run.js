@@ -9941,6 +9941,10 @@ test('app installée (v0.10.382) : dans un navigateur rien ne change, et les lie
   const src = fs.readFileSync(path.join(root, 'js/natif.ts'), 'utf8'), soc = fs.readFileSync(path.join(root, 'js/social.ts'), 'utf8');
   expect([M.natif.natif, M.natif.PUBLIC_URL, /appUrl = \(\) => \{ if \(natif\) return PUBLIC_URL;/.test(soc), /export function natBoot\([^\n]*\n  if \(!natif\) return;/.test(src.replace(/\r/g, ''))], [false, 'https://towazerion.github.io/forme/', true, true]);
 });
+test('app installée (v0.10.383) : effacer ses données efface les fichiers exportés, et une feuille refermée n\'est pas une sauvegarde', () => {
+  const rd = (f) => fs.readFileSync(path.join(root, f), 'utf8').replace(/\r/g, ''), n = rd('js/natif.ts'), m = rd('js/main.ts');
+  expect([/export function forgetLocal\(\) \{\n  natWipe\(\);/.test(rd('js/core.ts')), /if \(!natif\) return;\n  natWipe\(\); dropOld\(\);/.test(n), /if \(!r\?\.activityType\) throw gone\(\);/.test(n), /closest\?\.\('a\[download\]'\)/.test(n), /partage annulé \*\//.test(m)], [true, true, true, true, false]);
+});
 test('rien ne se touche (v0.10.381) : deux boutons pleins à la suite sont écartés, un nom de plat entier', () => {
   const css = fs.readFileSync(path.join(root, 'styles.css'), 'utf8');
   expect([/#sheet-body > button\.block \+ button\.block, \.go-stick\.auto \+ button\.block \{ margin-top: 8px; \}/.test(css), /\.nu-tap b \{ -webkit-line-clamp: 5; \}/.test(css)], [true, true]);
