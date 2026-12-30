@@ -1,6 +1,6 @@
 /* Stedy · exswap.ts (v0.10.377) : changer les exercices d'une séance du programme (l'écran est dans settings.ts › editTplView).
    Remplacer : un bouton sur chaque ligne, les exercices proches d'abord, un toucher et c'est fait (« Annuler » rend tout).
-   Ranger : les lignes se déplacent au doigt. Retirer : tout de suite, avec « Annuler ». */
+   Ranger : maintenir une ligne et la glisser. Retirer : tout de suite, avec « Annuler ». */
 import { $, CATALOG, S, U, UI, catalogOf, equipSet, equipTxt, esc, exerciseSetup, fits, groupOf, kg, newExercise, norm, openExPicker, save, shortGroup, timed, tplById, uid } from './core.ts';
 import { careLoad, neckAsked, neckNo } from './care.ts';
 import { demoSlot, fillDemos } from './demo.ts';
@@ -85,12 +85,21 @@ export function moveEx(a: any[], from: number, to: number) {
   const cut = (k) => { if (a[k]?.ss) a[k].ss = false; };
   cut(from - 1); cut(from); const [x] = a.splice(from, 1); a.splice(to, 0, x); cut(to - 1); ssTidy(a); return true;
 }
-let G: any = null;
-function drag(e: PointerEvent) {
-  const grip = (e.target as HTMLElement)?.closest?.<HTMLElement>('.x-grip'); if (!grip || e.button || G) return;
-  const el = grip.closest<HTMLElement>('.xcard')!, R = [...el.parentElement!.querySelectorAll<HTMLElement>('.xcard')], from = R.indexOf(el), at = R.map((r) => { const b = r.getBoundingClientRect(); return { y: b.top + scrollY, h: b.height }; });
-  G = { el, R, at, from, to: from, y0: e.clientY + scrollY, y: e.clientY, id: e.pointerId, tpl: UI.editTpl, x: grip.dataset.id }; try { grip.setPointerCapture(e.pointerId); } catch (err) { /* ignoré */ }
-  el.classList.add('x-drag'); buzz(8); G.raf = requestAnimationFrame(edge);
+/* v0.10.378 · Maintenir une ligne, n'importe où, la soulève ; on la glisse à sa place. Un toucher court ouvre toujours la ligne, un glissement rapide fait défiler. */
+const HOLD = 280;
+let G: any = null, W: any = null, ate = 0;
+const wait0 = () => { if (W) clearTimeout(W.t); W = null; };
+function press(e: PointerEvent) {
+  wait0(); const top = (e.target as HTMLElement)?.closest?.<HTMLElement>('.x-list .x-top'); if (!top || e.button || G || e.isPrimary === false) return;
+  const el = top.closest<HTMLElement>('.xcard')!; if (el.parentElement!.querySelectorAll('.xcard').length < 2) return;
+  W = { el, x: e.clientX, y: e.clientY, id: e.pointerId, t: setTimeout(lift, HOLD) };
+}
+function lift() {
+  const w = W; W = null; if (!w?.el.isConnected) return; const el: HTMLElement = w.el;
+  el.classList.add('x-drag');   // d'abord : une ligne ouverte se replie, les places se mesurent ensuite
+  const R = [...el.parentElement!.querySelectorAll<HTMLElement>('.xcard')], from = R.indexOf(el), at = R.map((r) => { const b = r.getBoundingClientRect(); return { y: b.top + scrollY, h: b.height }; });
+  G = { el, R, at, from, to: from, y0: w.y + scrollY, y: w.y, id: w.id, tpl: UI.editTpl, x: el.dataset.x }; try { el.setPointerCapture(w.id); } catch (err) { /* ignoré */ }
+  el.parentElement!.classList.add('sorting'); buzz(14); G.raf = requestAnimationFrame(edge);
 }
 function place() {
   const { el, R, at, from } = G, dy = Math.max(at[0].y - at[from].y, Math.min(at.at(-1).y + at.at(-1).h - at[from].y - at[from].h, G.y + scrollY - G.y0)), top = at[from].y + dy, end = top + at[from].h;
@@ -103,30 +112,32 @@ function place() {
 /** Près du bord, la page défile. */
 function edge() { if (!G) return; const v = G.y < 110 ? -7 : G.y > innerHeight - 130 ? 7 : 0; if (v && G.on) { scrollBy(0, v); place(); } G.raf = requestAnimationFrame(edge); }
 function drop(ok: boolean) {
-  if (!G) return; const { R, el, to, x, tpl } = G; cancelAnimationFrame(G.raf); G = null;
-  R.forEach((r) => { r.style.transform = ''; }); el.classList.remove('x-drag');
+  if (!G) return; const { R, el, to, x, tpl } = G; cancelAnimationFrame(G.raf); ate = G.on ? performance.now() : 0; G = null;
+  R.forEach((r) => { r.style.transform = ''; }); el.classList.remove('x-drag'); el.parentElement?.classList.remove('sorting');
   const a = UI.editTpl === tpl ? tplById(tpl)?.exercises : null, i = a ? a.findIndex((e) => e.id === x) : -1;   // une synchro a pu changer la liste pendant le geste
   if (ok && i >= 0 && moveEx(a, i, Math.min(to, a.length - 1))) { save(); render(); }
 }
 if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
-  document.addEventListener('pointerdown', drag as any);
-  document.addEventListener('pointermove', (e: PointerEvent) => { if (!G || e.pointerId !== G.id) return; G.y = e.clientY; G.on = true; place(); });
-  document.addEventListener('pointerup', (e: PointerEvent) => { if (G && e.pointerId === G.id) drop(true); });
-  document.addEventListener('pointercancel', () => drop(false));
-  // au clavier : les flèches déplacent la ligne
-  document.addEventListener('keydown', (e: KeyboardEvent) => {
-    const g = (e.target as HTMLElement)?.closest?.<HTMLElement>('.x-grip'), d = e.key === 'ArrowUp' ? -1 : e.key === 'ArrowDown' ? 1 : 0; if (!g || !d) return; e.preventDefault();
-    const a = tplById(UI.editTpl)?.exercises, i = a ? a.findIndex((x) => x.id === g.dataset.id) : -1; if (i < 0 || !moveEx(a, i, i + d)) return;
-    save(); render(); document.querySelector<HTMLElement>(`.x-grip[data-id="${CSS.escape(g.dataset.id!)}"]`)?.focus();
+  document.addEventListener('pointerdown', press as any);
+  document.addEventListener('pointermove', (e: PointerEvent) => {
+    if (W && e.pointerId === W.id && Math.hypot(e.clientX - W.x, e.clientY - W.y) > 8) wait0();
+    if (!G || e.pointerId !== G.id) return; G.y = e.clientY; G.on ||= Math.abs(G.y + scrollY - G.y0) > 6; if (G.on) place();
   });
+  document.addEventListener('pointerup', (e: PointerEvent) => { wait0(); if (G && e.pointerId === G.id) drop(true); });
+  document.addEventListener('pointercancel', () => { wait0(); drop(false); });
+  // la ligne qu'on vient de poser ne s'ouvre pas, et l'appui long n'ouvre pas le menu du téléphone
+  addEventListener('click', (e) => { if (ate && performance.now() - ate < 350) { e.preventDefault(); e.stopImmediatePropagation(); } ate = 0; }, true);
+  document.addEventListener('contextmenu', (e) => { if (G || (e.target as HTMLElement)?.closest?.('.x-list .x-top')) e.preventDefault(); });
 }
+/** Ligne soulevée : ni défilement, ni passage à l'onglet voisin (gestes.ts). Posé sur la liste après chaque affichage (render.ts) : ajouté pendant le geste, Chrome n'en tient pas compte. */
+const still = (e: Event) => { if (!G) return; if (e.cancelable) e.preventDefault(); e.stopPropagation(); };
+export function holdList() { document.querySelector?.('#view .x-list')?.addEventListener?.('touchmove', still, { passive: false }); }
 
 export const ACTIONS_XSWAP: Record<string, (el?: any) => any> = {
   'x-swap': (el) => { UI.xr = { id: el.dataset.id }; UI.pickFor = 'xswap'; buzz(6); const c = cur(); if (!c) return; if (nearEx(c.t, c.x).length) draw(); else openExPicker(); },
   'xr-all': (el) => { if (!UI.xr) return; UI.xr.all = !UI.xr.all; buzz(6); el.classList.toggle('on', UI.xr.all); el.setAttribute('aria-pressed', String(UI.xr.all)); },
   'xr-more': () => { if (!UI.xr) return; UI.xr.more = true; const y = $('#sheet-body').scrollTop; draw(); $('#sheet-body').scrollTop = y; },
   'xr-find': () => openExPicker(),
-  'x-order': () => { UI.xOrder = !UI.xOrder; UI.openX = null; buzz(6); render(); },
   'x-del': (el) => {
     const t = tplById(UI.editTpl), a = t?.exercises; if (!a) return; const i = xIndex(a, el); if (i < 0) return;
     const gone = a[i], prev = a[i - 1], link = !!prev?.ss, ss = !!gone.ss, load = keepLoad(gone), id = t.id;

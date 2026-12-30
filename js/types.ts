@@ -33,7 +33,6 @@ export interface UiState {
   pe?: any;   // fiche « Modifier le profil » en cours (js/profile.ts)
   act?: any;
   xr?: any;   // v0.10.377 : exercice du programme qu'on remplace { id, all, more } (js/exswap.ts)
-  xOrder?: boolean;   // v0.10.377 : on range les exercices de la séance
   picked?: string[];   // exercices ajoutés depuis que la liste est ouverte (éditeur de séance)
   feel?: any;   // « Pas au top, ou pas le temps ? » : réponses du jour, en mémoire seulement (js/feel.ts)
   restWas?: any;   // v0.10.296 : repos en cours avant la dernière série validée (rendu par « Annuler »)

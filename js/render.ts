@@ -10,6 +10,7 @@ import { logAppError } from './errors.ts';
 import { syncGate } from './friends.ts';
 import { ambient, ambientFor, fxOn, glisse, mountSpin, rootColors } from './fx.ts';
 import { skinBg, skinCols } from './skins.ts';
+import { holdList } from './exswap.ts';
 import { place3d } from './demo3d.ts';
 import { placeObjets } from './objets.ts';
 import { placePlat } from './platvif.ts';
@@ -344,7 +345,7 @@ function renderN(scrollTop = false, anim = null) {
   if (!reused) countUp();
   ambient();
   mountSpin();
-  place3d(); placeObjets(); placePlat(); sessTo(v, mv); sheetSync();   // v0.10.330 : le mannequin et la feuille ouverte suivent la séance
+  place3d(); placeObjets(); placePlat(); holdList(); sessTo(v, mv); sheetSync();   // v0.10.330 : le mannequin et la feuille ouverte suivent la séance
   // en changeant d'onglet, on retrouve son défilement ; sinon (nouvel écran) on remonte en haut
   if (leaving && key && SCROLL[key] != null) window.scrollTo(0, SCROLL[key]);
   else if (scrollTop) window.scrollTo(0, 0);

@@ -14222,6 +14222,10 @@ test('assiette dressée (v0.10.351) : chaque image existe ; féculent à gauche,
 });
 
 test('démarrage (v0.10.377) : l\'état est déclaré avant sa lecture (une sauvegarde avec un exercice au nom inconnu passait pour abîmée)', () => { const c = fs.readFileSync(path.join(root, 'js/core.ts'), 'utf8'), a = c.indexOf('export let S: State'), b = c.indexOf('export const catalogOf'), l = c.indexOf('S = load();'); expect(a > 0 && a < b && b < l, true); });
+test('déplacer un exercice (v0.10.378) : on maintient la ligne, sans bouton « Ranger » ; la liste retient le défilement après chaque affichage', () => {
+  const t = T.S.templates.find((x) => x.exercises.length > 1), h = T.editTplView(t), r = fs.readFileSync(path.join(root, 'js/render.ts'), 'utf8'), x = fs.readFileSync(path.join(root, 'js/exswap.ts'), 'utf8'); T.UI.editTpl = null;
+  expect([/x-order|x-grip/.test(h), h.includes('Maintiens un exercice'), r.includes('holdList();'), /'touchmove', still, \{ passive: false \}/.test(x), T.editTplView({ ...t, exercises: t.exercises.slice(0, 1) }).includes('Maintiens')], [false, true, true, true, false]);
+});
 test('changer un exercice du programme (v0.10.377) : même place, mêmes séries, charge gardée, ailleurs aussi, Annuler ; ranger ; retirer', () => smKeepS(() => {
   T.S = T.defaults(); T.S.onboarded = true; const X = (id, name, w, o = {}) => ({ id, name, sets: 4, min: 8, reps: 10, max: 12, w, inc: 2.5, rest: 120, note: '', fails: 1, ...o }), names = (i = 0) => T.S.templates[i].exercises.map((x) => x.name);
   T.S.templates = [{ id: 'A', name: 'A', rotation: true, exercises: [X('a1', 'Presse à cuisses', 100, { ss: true, limit: 3 }), X('a2', 'Chest press', 55, { pre: 60 }), X('a3', 'Tirage vertical', 65)] }, { id: 'B', name: 'B', rotation: true, exercises: [X('b1', 'Chest press', 55)] }];

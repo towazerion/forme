@@ -310,15 +310,15 @@ const xPic = (n) => (groupOf(n) ? thumb3d(n) : `<span class="d3-th">${muscleBadg
 export function editTplView(t) {
   if (!t) { UI.editTpl = null; return VIEWS.train(); }
   if (t.cardio) return editCardioView(t);
-  const n = t.exercises.length, go = n && !S.active && !mamaRestHero() && !mamaAlert(), sort = !!UI.xOrder && n > 1;
+  const n = t.exercises.length, go = n && !S.active && !mamaRestHero() && !mamaAlert();
   return `
-  ${n ? `<div class="section-label x-h tr-h"><span>${tr(pl(n) ? '{n} exercices' : '{n} exercice', { n })} · ${tr('environ {n} min', { n: Math.round(tplDuration(t) / 5) * 5 })}</span>${n > 1 ? `<button class="plain mini" data-action="x-order" aria-pressed="${sort}">${tr(sort ? 'Terminé' : 'Ranger')}</button>` : ''}</div>` : tplCard(t)}
-  <div class="card tr-list x-list ${sort ? 'sorting' : ''}">
-  ${t.exercises.map((x, i) => { const open = !sort && UI.openX === x.id, name = `<b>${esc(tr(x.name))}</b>`; return sort ? `<div class="xcard" data-x="${esc(x.id)}"><div class="xhead">${xPic(x.name)}<span class="grow">${name}</span></div><button class="x-grip" data-noswipe data-id="${esc(x.id)}" aria-label="${esc(tr('Déplacer {x}', { x: tr(x.name) }))}">${ic('grip')}</button></div>` : `<div class="xcard ${open ? 'open' : ''}" data-x="${esc(x.id)}">
+  ${n ? `<div class="section-label x-h"><span>${tr(pl(n) ? '{n} exercices' : '{n} exercice', { n })} · ${tr('environ {n} min', { n: Math.round(tplDuration(t) / 5) * 5 })}</span></div>` : tplCard(t)}
+  <div class="card tr-list x-list">
+  ${t.exercises.map((x, i) => { const open = UI.openX === x.id, name = `<b>${esc(tr(x.name))}</b>`; return `<div class="xcard ${open ? 'open' : ''}" data-x="${esc(x.id)}">
     <div class="x-top"><button class="xhead" data-action="x-open" data-id="${x.id}" aria-expanded="${open}">${xPic(x.name)}<span class="grow">${name}<span class="x-sum"><span class="small muted">${xSummary(x, false)}</span>${ic('chevR', 'chev')}</span></span></button><button class="icon x-sw" data-action="x-swap" data-id="${esc(x.id)}" aria-label="${esc(tr('Remplacer {x}', { x: tr(x.name) }))}">${ic('swap')}</button></div>
     ${open ? xBody(t, x, i) : ''}
   </div>`; }).join('')}
-    ${sort ? '' : `<button class="tr-line add" data-action="x-add">${ic('plus')}<span class="grow"><b>${tr('Ajouter un exercice')}</b></span></button>`}</div>
+    <button class="tr-line add" data-action="x-add">${ic('plus')}<span class="grow"><b>${tr('Ajouter un exercice')}</b></span></button></div>${n > 1 ? `<p class="small muted center x-hint">${tr('Maintiens un exercice pour le déplacer')}</p>` : ''}
   ${n ? `<div class="tpl-two">${go ? `<button class="primary with-ic" data-action="start" data-tpl="${t.id}" aria-label="${tr('Faire cette séance')}">${ic('play')}${tr('Faire')}</button>` : ''}<button class="tinted with-ic" data-action="tpl-share" data-id="${t.id}" aria-label="${tr('Partager cette séance')}">${ic('share')}${tr('Partager')}</button></div>
   <div class="section-label">${tr('Nom et place dans le programme')}</div>${tplCard(t)}` : ''}
   <button class="plain block danger-text" data-action="t-del">${tr('Supprimer cette séance')}</button>`;

@@ -438,7 +438,7 @@ export function strayTap(action: string, i: string, last: string, ms: number, au
 /** v0.10.336 · L'éditeur d'une séance. v0.10.342 : il vit dans Entraînement ; « Retour » ramène d'où l'on vient. */
 export function edOpen(id: string | null) {
   if (!UI.editTpl) UI.edFrom = UI.tab === 'train' ? '' : UI.tab;
-  UI.openX = null; UI.xOrder = false; UI.rank = false; UI.sub = ''; UI.tab = 'train'; UI.editTpl = id; render(true, 'fwd');
+  UI.openX = null; UI.rank = false; UI.sub = ''; UI.tab = 'train'; UI.editTpl = id; render(true, 'fwd');
 }
 function edBack() {
   const to = UI.edFrom || 'train'; UI.editTpl = null; UI.edFrom = ''; delete PAGES[to]; UI.tab = to; if (to === 'train') UI.trPart = 0; render(true, 'back');
