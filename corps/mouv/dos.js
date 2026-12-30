@@ -6,7 +6,7 @@ const f3=(n,x)=>EX[n]=x;
 /* ---- outils propres au fichier ---- */
 /** bras par angles : u = sens du bras, f = sens de l'avant-bras, ax = pouce, dir = sens de la main (poignet cassé) */
 const bras=(s,a,u,f,ax,o={})=>{u=N(u);f=N(f);const d=N(o.dir||f),x=perp(ax,d),n=s>0?V.cross(d,x):V.cross(x,d),O=a.pt(2,[0,0,0]),up=V.sub(a.pt(2,[0,1,0]),O),fw=V.sub(a.pt(2,[0,0,1]),O),B=mir(S0,s),P=a.pt(2,B);let S=P,g;
-  for(let k=0;k<5;k++){g=V.add(V.add(V.add(S,V.mul(u,.300)),V.mul(f,.262)),V.add(V.mul(d,.094),V.mul(n,.029)));const pre=N(V.sub(g,P)),l=ss(.1,1,V.dot(pre,up)),r=ss(.3,1,V.dot(pre,fw));S=a.pt(2,V.add(B,[-s*.018*l-s*.012*r,.05*l+(o.shr||0),.025*r*(o.pro??.6)]))}
+  for(let k=0;k<5;k++){g=V.add(V.add(V.add(S,V.mul(u,.300)),V.mul(f,.262)),V.add(V.mul(d,.094),V.mul(n,.029)));const pre=N(V.sub(g,P)),l=ss(.1,1,V.dot(pre,up)),r=ss(.3,1,V.dot(pre,fw));S=a.pt(2,V.add(B,[-s*.030*l-s*.012*r,.058*l+(o.shr||0),.025*r*(o.pro??.6)]))}
   return{g,ax,dir:d,pole:V.add(V.sub(u,f),V.mul(o.pole||[0,0,-1],.03)),shr:o.shr,pro:o.pro}};
 /** direction dans le plan de côté : a = degrés depuis « vers le bas » en allant vers l'avant ; e = écart vers l'extérieur */
 const bas=(s,a,e=0)=>[s*e,-Math.cos(a*rad),Math.sin(a*rad)];
@@ -57,7 +57,7 @@ f3('Tractions prise large',trac({w:.46,ax:AX.pron,b:1.125,m:.50,pole:s=>[s,-.9,-
 f3('Tractions supination',trac({w:.19,ax:AX.sup,main:['bi','lats'],sec:['back','rdelt','fore'],pole:s=>[s*.2,-1,.6],z1:-.03}));
 const pn=h=>[...barreFixe(h+.05),...deux(s=>[tube([s*.22,h,-.10],[s*.22,h,.10],.0145,'noir'),tube([s*.22,h,-.095],[s*.22,h+.05,0],.009,'metal'),tube([s*.22,h,.095],[s*.22,h+.05,0],.009,'metal')])];
 f3('Tractions prise neutre',trac({w:.22,ax:AX.neutre,pole:s=>[s*.3,-1,.45],app:()=>pn(2.3)}));
-f3('Tractions avec élastique',trac({w:.30,ax:AX.pron,b:1.18,pole:s=>[s*.75,-1,-.15],dz:-.03,pied:(p,t)=>s=>s>0?{p:[.055,p[1]-.02-.825,p[2]+.10],yaw:0,pitch:8,pole:[0,0,1]}:{p:[-.10,p[1]-.02-.72,p[2]-.30],yaw:4,pitch:48,pole:[0,0,1]},
+f3('Tractions avec élastique',trac({w:.30,ax:AX.pron,b:1.18,pole:s=>[s*.75,-1,-.15],dz:-.03,pied:(p,t)=>s=>s>0?{p:[.055,p[1]-.02-.812,p[2]+.10],yaw:0,pitch:8,pole:[0,0,1]}:{p:[-.10,p[1]-.02-.72,p[2]-.30],yaw:4,pitch:48,pole:[0,0,1]},
   app:(t,K,R)=>{const f=K.J[12],a=V.add(f,[0,-.088,.045]);return[...barreFixe(2.3),...[-.012,.022].map(d=>elastique([d*1.5,2.30,.018],V.add(a,[d*2.6,0,0]),.008)),elastique(V.add(a,[-.035,-.004,0]),V.add(a,[.06,-.004,0]),.009),elastique([-.03,2.316,0],[.045,2.316,0],.011)]}}));
 {const h=2.3,b=trac({w:.32,ax:AX.pron,b:1.18,pole:s=>[s*.75,-1,-.15],cam:{dist:7.2,to:[0,1.25,.1],sh:[0,.1]},
   pied:p=>s=>({p:[s*.12,p[1]-.02-.43+.045,p[2]-.40],yaw:0,pitch:80,pole:[0,0,1]}),
@@ -74,7 +74,7 @@ f3('Tractions négatives',{main:['lats'],sec:['bi','back','rdelt','fore'],cam:{y
 const susp={main:['fore'],sec:['lats','back'],time:[1.8,.2,1.8,.2]};
 f3('Suspension (secondes)',{...trac({w:.20,ax:AX.pron,pole:s=>[s*.75,-.3,.5],b:1.185,m:.012,lean:0,z1:0,cam:{yaw:.55}}),...susp});
 f3('Suspension à la serviette (secondes)',{...trac({w:.07,ax:()=>[0,1,.05],h:2.13,pole:s=>[s*.8,-.3,.3],cam:{yaw:.55}}),...susp,sec:['lats','bi'],
-  at:t=>{const p=[0,2.33-1.35+.012*t,-.035];return{pelvis:p,rot:qx(1),spine:[0,L(0,-2,t)],head:-3,hand:s=>({g:[s*.055,2.33-.20,.0],ax:[0,1,0],pole:[s,-.6,.4],dir:N([-s*.25,.75,.45]),shr:-.012}),foot:jambes(p,-.30,.74)}},
+  at:t=>{const p=[0,2.33-1.35+.012*t,-.035];return{pelvis:p,rot:qx(1),spine:[0,L(0,-2,t)],head:-3,hand:s=>({g:[s*.055,2.33-.20,.0],ax:N([0,.72,-.70]),pole:[s,-.6,.4],dir:N([-s*.2,.70,.72]),shr:-.012}),foot:jambes(p,-.30,.74)}},
   props:(t,K)=>[...barreFixe(2.33),...deux(s=>{const p=prise(K,s);return[tube([s*.02,2.345,0],V.add(p,[0,.05,0]),.019,'cadre'),tube(V.add(p,[0,.06,0]),V.add(p,[0,-.17,.0]),.019,'cadre')]}),tube([-.03,2.352,0],[.03,2.352,0],.02,'cadre')]});
 
 /* ==== pull-over ==== */
@@ -163,7 +163,7 @@ f3('Rowing haltères appui poitrine',ventre({main:['back','lats'],sec:['rdelt','
 
 /* ==== renégat, rack pull ==== */
 f3('Rowing renégat',{main:['back','lats'],sec:['abs','obl','bi','tri'],cam:{yaw:1.0,pitch:.20,dist:6.1,to:[0,.38,-.45],sh:[0,-.45]},time:[1.1,.35,1.4,.5],
-  at:t=>({pelvis:[L(0,-.025,t),.505,-.50],rot:qx(70),spine:[1,1],head:-10,hand:(s,a)=>s>0&&t>0?bras(s,a,bas(s,L(4,-92,t),L(.06,.16,t)),bas(s,L(2,6,t),L(0,-.04,t)),[0,0,1],{pole:[.2,.2,-1]}):{g:[s*.20,.057,.0],ax:[0,0,1],dir:[0,-1,0],pole:[s*.35,.2,-1]},foot:s=>({p:[s*.23,.200,-1.283],yaw:3,pitch:62,pole:[0,-1,.4]})}),
+  at:t=>({pelvis:[L(0,-.025,t),.505,-.50],rot:qx(70),spine:[1,1],head:-10,hand:(s,a)=>{const S={g:[s*.20,.057,.0],ax:[0,0,1],dir:[0,-1,0],pole:[s*.35,.2,-1]};if(s<0||!t)return S;const B=bras(s,a,bas(s,L(4,-92,t),L(.06,.16,t)),bas(s,L(2,6,t),L(0,-.04,t)),[0,0,1],{pole:[.2,.2,-1]}),k=ss(0,.22,t);return{...B,g:LV(S.g,B.g,k),dir:V.nor(LV(S.dir,B.dir||S.dir,k)),pole:LV(S.pole,B.pole,k)}},foot:s=>({p:[s*.23,.200,-1.283],yaw:3,pitch:62,pole:[0,-1,.4]})}),
   props:(t,K)=>[...halt(K,1),...halt(K,-1)]});
 f3('Rack pull',{main:['back','glutes'],sec:['low','hams','traps','fore'],cam:{yaw:1.0,pitch:.12,dist:6.5,to:[0,.88,.05],sh:[0,.05]},time:[1.5,.35,1.7,.5],
   at:t=>({pelvis:[0,L(.835,.945,t),L(-.29,0,t)],rot:qx(L(57,1,t)),spine:[L(1,0,t),L(2,0,t)],head:L(-22,0,t),hand:s=>({g:[s*.27,L(.455,.80,t)+.055*Math.sin(Math.PI*t),L(.125,.135,t)],ax:[-s,0,0],pole:[s*.5,0,-1]}),foot:s=>plat(s*.12,-.02,7)}),
@@ -181,7 +181,7 @@ f3('Curl inversé haltères',curl({ax:PR.pron,a0:12,a1:124,e0:.02,e1:.02,app:hh,
 f3('Curl marteau croisé',{...curl({ax:(s,A,k)=>V.add(pc(A),[s*.45*k,0,0]),un:2,a1:118,e0:.05,e1:-.62,u1:6,app:hh,main:['bi','fore'],sec:[]}),cam:{yaw:.25,pitch:.07,dist:5.9,to:[0,.90,0],sh:[0,0]}});
 // Zottman : un cycle entier de 0 à 1 (montée paumes en haut, rotation, descente paumes en bas, rotation)
 {const c=curl({ax:PR.sup,app:hh,main:['bi','fore'],sec:[],time:[5.4,0,.001,.25]});f3('Curl Zottman',{...c,at:t0=>{const x=lin(t0),m=x<.5?ss(0,.32,x):1-ss(.44,.90,x),f=(x<.6?ss(.32,.44,x):1-ss(.90,1,x))*Math.PI,A=L(9,132,m);
-  return{...c.at(0),hand:(s,a)=>bras(s,a,bas(s,L(2,8,m),.14),bas(s,A,L(.07,.03,m)),V.add([s*Math.cos(f),0,0],V.mul(pc(A),Math.sin(f)+.08)))}}})}
+  return{...c.at(0),hand:(s,a)=>({...bras(s,a,bas(s,L(2,8,m),.14),bas(s,A,L(.07,.03,m)),V.add([s*Math.cos(f),0,0],V.mul(pc(A),Math.sin(f)+.08))),fixe:1})}}})}
 const disques=(P,q,x0)=>[-1,1].flatMap(s=>[{k:'ps',p:P([s*x0,0,0]),q,c:'noir'},{k:'ps',p:P([s*(x0+.035),0,0]),q,s:[1,.82,.82],c:'vif'},{k:'clip',p:P([s*(x0+.065),0,0]),q}]);
 const courte=K=>{const m=mil(K),P=v=>V.add(m,v);return[tube(P([-.62,0,0]),P([.62,0,0]),.0135),...disques(P,undefined,.50)]};
 /** barre EZ : sens = 1 paumes en haut, -1 paumes en bas (barre retournée) */

@@ -3286,7 +3286,7 @@ test('programme (v0.10.343) : trois séances cardio identiques ont chacune leur 
 test('fiche d\'un exercice (v0.10.344) : le mannequin 3D partout, le dessin seulement quand la 3D manque', () => {
   const doc = globalThis.document, box = {}, mk = (q) => (box[q] ||= new Proxy({ innerHTML: '', textContent: '' }, { get: (o, k) => (k in o ? o[k] : stub), set: (o, k, v) => { o[k] = v; return true; } })); globalThis.document = new Proxy(stub, { get: (t, k) => (k === 'querySelector' ? mk : k === 'getElementById' ? (q) => mk('#' + q) : stub) });
   try { const see = (n) => { T.openExPeek(n); return box['#sheet-body'].innerHTML; };
-  expect([/data-d3=/.test(see('Tirage prise serrée')), /data-d3=/.test(see('Boxe assise')), /ex-demo/.test(see('Boxe assise'))], [true, false, true]); } finally { globalThis.document = doc; }
+  expect(['Tirage prise serrée', 'Boxe assise', 'Flexion du cou au disque'].map((n) => /data-d3=/.test(see(n))), [true, true, true]); } finally { globalThis.document = doc; }
 });
 test('Bravos (v0.10.345) : la liste met moi, mes amis puis les autres, dans l\'ordre des appuis, dix au plus, sans doublon', () => {
   const at = (n) => new Date(Date.parse('2026-12-13T10:00:00Z') + n * 6e4).toISOString(), ch = (u, n) => ({ event_id: 8, from_user: u, to_user: 'u2', kind: 'bravo', created_at: at(n) }), fr = ['f1', 'f2'].map((id) => ({ id, name: id, status: 'friend' }));
@@ -10219,6 +10219,17 @@ atest('échauffement en 3D (v0.10.334) : chaque mouvement d\'avant-séance a sa 
   const B = T.routineBlocks([['legswing', 20]]), d = B.map((b) => /data-d3="([^"]+)/.exec(b.art)?.[1]); expect(d, ['mob:legswing', 'mob:legswing', 'mob:legswing:d', 'mob:legswing:d'], 'le bon côté');
   expect(/data-d3="mob:fold"/.test(T.routineBlocks([['fold', 30]])[0].art), true, 'étirement');
 });
+atest('mannequin vivant (v0.10.391) : au repos il respire sans lâcher ses appuis ; deux répétitions ne se ressemblent pas mais durent autant', async () => {
+  const { EX } = await import('../corps/mouv/tous.js'), V = await import('../corps/vie.js'), { pose } = await import('../corps/homme.js');
+  for (const n of ['Squat barre', 'Pompes', 'mob:armcirc', 'mob:child', 'Tractions']) {
+    const e = EX[n], K = [0, 1, 2.1, 5, 7.8].map((c) => ({ R: V.attendre(e, c).R })).map((x) => ({ ...x, K: pose(x.R) })), foot = K.map((x) => x.K.J[12]), chest = K.map((x) => x.R.souffle);
+    if (Math.max(...chest) - Math.min(...chest) < 0.5) throw new Error(`${n} : ne respire pas`);
+    for (const f of foot) if (Math.hypot(...f.map((v, i) => v - foot[0][i])) > 0.012) throw new Error(`${n} : le pied glisse au repos`);
+  }
+  const e = { ...EX['Squat barre'], nom: 'Squat barre' }, d = V.duree(e), at = (r) => Array.from({ length: 40 }, (_, i) => V.temps(e, r * d + (i / 40) * d));
+  expect([at(0).join() === at(3).join(), at(3)[0] < 0.01, at(3)[39] < 0.05], [false, true, true]);
+  expect(JSON.stringify(V.attendre(e, 3, 0, 1).R), JSON.stringify(V.vivre(e, 1).R), 'en mouvement, plus rien du repos');
+});
 atest('échauffement clair (v0.10.362) : on se prépare puis on y va, jamais les deux ; les étirements tenus restent tenus', async () => {
   const EX = { ...(await import('../corps/mouv/echauf.js')).EX, ...(await import('../corps/mouv/etire.js')).EX };
   // tenu = le mannequin garde la position 2 s ou plus sans que la consigne demande de recommencer
@@ -14264,7 +14275,7 @@ test('séance (v0.10.330) : − et + changent la charge d\'un cran qui existe ; 
 });
 test('séance (v0.10.330) : couleurs du mannequin = couleurs des muscles du style ; démos masquées par leur nom exact ; moteur 3D gardé hors ligne', () => {
   const css = css285(), dk = css.slice(css.indexOf('html.dark')); for (const [k, [a, b]] of Object.entries(T.HUE)) { expect([css.includes(`--m-${k}: ${a}`), dk.includes(`--m-${k}: ${b}`)], [true, true], k); }
-  for (const n of T.NO3D) expect([!!T.catalogOf(n) && T.catalogOf(n).name === n, T.has3d(n)], [true, false], n);
+  expect(T.NO3D, [], 'v0.10.391 : le nouveau mannequin sait tout montrer');
   expect(/\(js\|css\|bin\|webp\|png\)/.test(fs.readFileSync(path.join(root, 'sw.js'), 'utf8')), true);
 });
 

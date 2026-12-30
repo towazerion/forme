@@ -8,7 +8,7 @@ import { tr } from './i18n.ts';
 import { MOVES } from './mobdata.ts';
 
 /** Démos pas encore assez justes : le dessin les remplace. */
-export const NO3D = ['Pompes piquées mains surélevées', 'Boxe assise', 'Flexion du cou au disque', 'Extension du cou au disque'];
+export const NO3D: string[] = [];
 /** off : pas encore demandé · wait : en chargement · on : prêt · no : impossible sur ce téléphone. */
 export const D3: { st: 'off' | 'wait' | 'on' | 'no'; ex: Record<string, any>; key: string; slow: boolean; turn: number | null; tries: number; heavy: number } = { st: 'off', ex: {}, key: '', slow: false, turn: null, tries: 0, heavy: 0 };
 let H: any = null, MAT: any = null, cv: HTMLCanvasElement | null = null, slot: HTMLElement | null = null, raf = 0, last = 0;
@@ -76,7 +76,7 @@ function wanted(): HTMLElement | null {
   if (sh && !sh.hidden && !sh.classList.contains('closing')) return q('#sheet-body') || (slot?.closest('#view') ? slot : null);
   return q('#view');
 }
-/** v0.10.362 · Dans le lecteur : rest, on se place, le mannequin attend immobile au départ ; go, il bouge avec toi ; held, il prend la position et la tient. Ailleurs : '' (il bouge). */
+/** v0.10.362 · Dans le lecteur : rest, on se place, le mannequin attend au départ (v0.10.391 : il respire, change d'appui, regarde autour de lui) ; go, il bouge avec toi ; held, il prend la position et la tient. Ailleurs : '' (il bouge). */
 const phase = (el: HTMLElement | null) => el?.closest<HTMLElement>('.fg-scene')?.dataset.ph || (el?.closest('#flow.e0') ? 'rest' : '');
 /** Après chaque affichage, ouverture ou fermeture de feuille. */
 export function place3d() {
@@ -90,7 +90,7 @@ export function place3d() {
     const n = el.dataset.d3!; if (!D3.ex[n] || NO3D.includes(n)) { el.classList.remove('can'); el.classList.add('flat'); if (!el.firstElementChild) el.closest('.s3-scene')?.classList.add('none'); }   // exercice à toi, sans dessin : pas de grand vide
     else {
       const key = `${n}|${el.closest('#sheet-body') ? 's' : ''}|${phase(el)}`, moved = cv.parentElement !== el;
-      if (D3.key !== key) { if (!phase(el) || D3.key.split('|')[0] !== n) { pick(n); D3.turn = null; D3.slow = false; } if (phase(el)) H.S.clock = 0; D3.key = key; }
+      if (D3.key !== key) { if (!phase(el) || D3.key.split('|')[0] !== n) { pick(n); D3.turn = null; D3.slow = false; } const p = phase(el), same = D3.key.startsWith(`${n}|`); if (p === 'rest' && same && H.S.clock > 0) homeward(n, D3.key.endsWith('|held')); else if (p) H.S.clock = 0; if (!same || !p) { H.S.att = p === 'rest' ? 1 : 0; H.S.att0 = 0; } D3.key = key; }
       if (moved) { el.prepend(cv); cv.setAttribute('aria-label', tr('Démonstration : {x}', { x: tr(MOVES[mobId(n)]?.name || n) })); el.classList.add('on'); }
       slot = el; if (moved || H.S.dark !== isDark()) paint();
       if (!raf && !still()) { last = 0; raf = requestAnimationFrame(loop); }
@@ -102,6 +102,9 @@ export function place3d() {
 const ZOOM = 0.95;
 function pick(n: string) { H.set(n); H.S.zoom = ZOOM; H.S.clock = (D3.ex[n].time?.[0] ?? 1.5) * 0.9; }
 function tint(n: string) { const h = musHex(n); H.S.dark = isDark(); H.S.color = h; MAT.vif[0] = MAT.vif[1] = rgb(h); }
+/** v0.10.391 · L'effort s'arrête : il finit son geste et revient au départ, au lieu d'y sauter. */
+let end = 0;
+function homeward(n: string, held: boolean) { const T = D3.ex[n].time || [1.5, 0.3, 1.15, 0.45], d = T.reduce((a: number, b: number) => a + b, 0), c = H.S.clock % d; if (held) H.S.clock = H.S.clock < T[0] ? d - (H.S.clock / T[0]) * T[2] : T[0] + T[1]; else H.S.clock = c; end = d; }
 /** Une image de ce que le mannequin montre, pour la copie qui s'efface (sessmove.ts). */
 export function snap3d(): HTMLCanvasElement | null {
   if (!cv || !H || !slot?.isConnected || !cv.isConnected || !cv.width) return null;
@@ -118,7 +121,7 @@ function paint() {
 }
 /** null : l'horloge du mouvement décide. */
 function pose() {
-  const p = phase(slot); if (p === 'rest') return 0; if (still()) return p === 'held' ? 1 : 0.85;
+  const p = phase(slot); if (still()) return p === 'rest' ? 0 : p === 'held' ? 1 : 0.85; if (p === 'rest') return null;
   const a = p === 'held' ? D3.ex[slot!.dataset.d3!]?.time?.[0] ?? 1.5 : 0, c = H.S.clock - a; return p === 'held' && c > 0 ? 0.98 + 0.02 * Math.cos(c * 1.5) : null;   // tenu : à peine la respiration
 }
 const covered = () => { const s = document.querySelector<HTMLElement>('#sheet'); return !!slot?.closest('#view') && !!s && !s.hidden; };
@@ -131,8 +134,9 @@ function loop(t: number) {
   if (t - last < 30) return;   // une trentaine d'images par seconde suffisent, et ménagent la batterie
   if (last) pace(t - last);
   const d = Math.min(0.1, last ? (t - last) / 1000 : 0); last = t; if (covered()) return;
-  const halt = phase(slot) === 'rest' || !!slot.closest('#flow.paused'); if (halt && D3.turn == null) return;
-  if (!halt) H.S.clock += d * (D3.slow ? 0.4 : 1);
+  const rest = phase(slot) === 'rest', halt = !!slot.closest('#flow.paused'); if (halt && D3.turn == null) return;
+  if (rest) { H.S.att0 += d; if (H.S.clock > 0) { H.S.clock += d; if (H.S.clock >= end) H.S.clock = 0; } else H.S.att = Math.min(1, H.S.att + d / 0.9); }
+  else if (!halt) { H.S.clock += d * (D3.slow ? 0.4 : 1); if (H.S.att > 0) { H.S.att = Math.max(0, H.S.att - d / 0.8); H.S.att0 += d; } }
   if (D3.turn != null) { H.S.yaw += (D3.turn - H.S.yaw) * Math.min(1, d * 7); if (Math.abs(D3.turn - H.S.yaw) < 0.004) D3.turn = null; }
   paint();
 }

@@ -6,7 +6,7 @@ const T=(a,b=2)=>v=>V.sub(a.pt(b,v),a.pt(b,[0,0,0]));   // direction du thorax (
 /** bras par directions : u = bras, f = avant-bras, ax = pouce, écrits [dehors, haut, avant] ; loc : dans le repère du thorax. Atteinte toujours exacte. */
 const bras=(a,s,u,f,ax,o={})=>{const R=o.loc?T(a):v=>v;[u,f,ax]=[u,f,ax].map(v=>R(mir(N(v),s)));u=N(u);f=N(f);ax=perp(ax,f);
   const n=s>0?V.cross(f,ax):V.cross(ax,f),k=o.open?[.078,.017]:[.094,.029],B=V.add(V.mul(u,.300),V.mul(f,.262)),W=V.add(B,V.add(V.mul(f,k[0]),V.mul(n,k[1]))),t=T(a),S0=a.pt(2,mir(SH,s));let g=V.add(S0,W);
-  for(let i=0;i<8;i++){const pre=N(V.sub(g,S0)),li=ss(.1,1,V.dot(pre,t([0,1,0]))),fr=ss(.3,1,V.dot(pre,t([0,0,1])));g=V.add(a.pt(2,V.add(mir(SH,s),[-s*.018*li-s*.012*fr,.05*li+(o.shr||0),.025*fr*(o.pro??.6)])),W)}
+  for(let i=0;i<8;i++){const pre=N(V.sub(g,S0)),li=ss(.1,1,V.dot(pre,t([0,1,0]))),fr=ss(.3,1,V.dot(pre,t([0,0,1])));g=V.add(a.pt(2,V.add(mir(SH,s),[-s*.030*li-s*.012*fr,.058*li+(o.shr||0),.025*fr*(o.pro??.6)])),W)}
   return{g,dir:f,ax,pole:perp(u,N(B)),open:o.open,shr:o.shr,pro:o.pro}};
 const az=(a,b)=>[Math.sin(a*rad)*Math.cos(b*rad),-Math.cos(a*rad),Math.sin(a*rad)*Math.sin(b*rad)];   // a = levée depuis le bas, b = 0 sur le côté, 90 devant
 const pieds=(x=.115,z=-.02,yaw=9)=>s=>plat(s*x,z,yaw);
@@ -130,7 +130,7 @@ EX['Face pull élastique']={...ARR,cam:{yaw:2.45,pitch:.12,dist:6.5,to:[0,.98,.3
 const penche=o=>({pelvis:[0,.865,-.225],rot:qx(70),spine:[2,2],head:-14,foot:s=>plat(s*.125,-.01,8),...o});
 const camP={yaw:.62,pitch:.14,dist:5.7,to:[0,.70,.05],sh:[0,.05]};
 EX['Oiseau haltères']={...ARR,cam:{...camP,yaw:2.5,pitch:.24},time:D3,at:t=>penche({hand:(s,a)=>{const e=L(6,88,t);return bras(a,s,az(e,4),az(L(1,82,t),L(30,14,t)),[-.1,0,1])}}),props:(t,K)=>[...halt(K,1),...halt(K,-1)]};
-EX['Rowing coudes ouverts haltères']={...ARR,sec:['bi','traps'],cam:{...camP,yaw:2.5,pitch:.24},time:D3,at:t=>penche({hand:(s,a)=>{const e=L(5,96,t);return bras(a,s,az(e,6),[L(.02,-.10,t),-1,.04],[-1,0,.12])}}),props:(t,K)=>[...halt(K,1),...halt(K,-1)]};
+EX['Rowing coudes ouverts haltères']={...ARR,sec:['bi','traps'],cam:{...camP,yaw:2.5,pitch:.24},time:D3,at:t=>penche({hand:(s,a)=>{const e=L(5,78,t);return bras(a,s,az(e,6),[L(.02,-.10,t),-1,.04],[-1,0,.12])}}),props:(t,K)=>[...halt(K,1),...halt(K,-1)]};
 {const Y=z=>[Math.sin(z*rad),0,Math.cos(z*rad)];   // z = écart depuis l'axe de la tête
  EX['Y-T-W allongé au sol']={...ARR,cam:{yaw:.9,pitch:.55,dist:6.5,to:[0,.08,.06],sh:[0,-.05]},time:[4,.5,4,.5],
  at:t=>{const l=L(-.12,.05,ss(0,.16,t)),T1=ss(.22,.52,t),W1=ss(.64,.96,t),c=L(L(34,90,T1),122,W1),f=L(L(31,87,T1),14,W1),u=Y(c),v=Y(f);u[1]=l;v[1]=l+.02+.03*W1;return{pelvis:[0,.119,0],rot:qx(90),spine:[-1,-1],head:L(1,-2,ss(0,.16,t)),hand:(s,a)=>bras(a,s,u,v,[0,1,0],{open:true}),foot:s=>({p:[s*.10,.084,-.862],pitch:150,yaw:0,pole:[0,-1,0]})}},
@@ -147,7 +147,7 @@ const bancVentre=()=>{const c=V.add(V.add(P0,V.mul(up0,.20)),V.mul(fr0,.128));re
 const ventre=o=>({pelvis:P0,rot:qx(90-INC),spine:[0,0],head:-6,foot:s=>orteils(s,[s*.20,0,-.80],52,6,[s*.2,-.6,.6]),...o});
 EX['Oiseau haltères appui poitrine']={...ARR,cam:{yaw:2.45,pitch:.22,dist:5.7,to:[0,.58,-.02],sh:[0,-.05]},time:D3,at:t=>ventre({hand:(s,a)=>{const e=L(5,90,t);return bras(a,s,az(e,-6),az(L(1,84,t),L(30,6,t)),[-.05,.1,1])}}),props:(t,K)=>[...bancVentre(),...halt(K,1),...halt(K,-1)]};
 EX['Élévations en Y haltères']={main:['rdelt','traps'],sec:['delts','back'],cam:{yaw:2.2,pitch:.20,dist:6.0,to:[0,.66,.08],sh:[0,0]},time:D3,
- at:t=>ventre({hand:(s,a)=>{const e=L(3,122,t),x=L(.04,.62,t),y=v=>N([x,-Math.cos(v*rad),Math.sin(v*rad)]);return bras(a,s,y(e),y(e-5*(1-t)+3*t+(t<.5?7*(1-2*t):0)),[-.05,Math.sin(e*rad),Math.cos(e*rad)])}}),props:(t,K)=>[...bancVentre(),...halt(K,1),...halt(K,-1)]};
+ at:t=>ventre({hand:(s,a)=>{const e=L(3,122,t),x=L(.04,.62,t),y=(v,k=0)=>N([x-k,-Math.cos(v*rad),Math.sin(v*rad)]);return bras(a,s,y(e),y(e+2,.16),[-.05,Math.sin(e*rad),Math.cos(e*rad)])}}),props:(t,K)=>[...bancVentre(),...halt(K,1),...halt(K,-1)]};
 EX["Serrage d'omoplates assis"]={main:['back'],sec:['rdelt','traps'],cam:{yaw:2.45,pitch:.12,dist:5.1,to:[0,.72,.02],sh:[0,.05]},time:[1.4,2,1.4,.5],
  at:t=>assis({spine:[L(1,-1,t),L(3,-4,t)],hand:(s,a)=>{const e=L(-24,38,t)*rad;return bras(a,s,[L(.14,.32,t),-Math.cos(e),-Math.sin(e)],[L(-.05,.04,t),L(.10,-.02,t),1],[-.25,1,0],{pro:L(1.2,-1,t)})}},.45,.04),props:()=>chaise(.45,-.02)};
 
@@ -180,9 +180,9 @@ EX['Extension du cou élastique']={...NQ,cam:{yaw:2.2,pitch:.08,dist:6.1,to:[0,.
 EX['Inclinaison du cou élastique']={...NQ,cam:{yaw:.22,pitch:.08,dist:6.1,to:[-.28,.95,0],sh:[-.2,0]},time:COU,at:t=>debout({foot:pieds(.15),head:[0,0,L(-20,0,t)],hand:(s,a)=>s>0?tete(a,s,[.104,1.745,.035],[-.15,.7,-.65],[-1,0,0],[1,-.8,.35]):pend(a,s,9)}),
  props:(t,K)=>[...poteau(-1.10,0,1.70,[1,0]),...bandeau(K,[-1.04,1.70,0],[[-.02,Yb,.108],[.045,Yb,.100],[.086,Yb,.03],[.086,Yb,-.04],[.045,Yb,-.108],[-.02,Yb,-.115]]),compresse(K,[.088,Yb,0],.006,.030,.045)]};
 {const dq=(K,z,d)=>{const q=Q.mul(K.q[3],QY90),c=K.pt(3,[0,1.70,z]);return[{k:'ps',p:c,q,s:[.8,.62,.62],c:'vif'},compresse(K,[0,1.70,z-d*.019],.075,.055,.007)]},QY90=qy(90);
- EX['Flexion du cou au disque']={...NQ,cam:{yaw:1.15,pitch:.24,dist:5.6,to:[0,.46,-.10],sh:[0,-.1]},time:COU,
+ EX['Flexion du cou au disque']={...NQ,cam:{yaw:2.15,pitch:.26,dist:5.6,to:[0,.46,-.10],sh:[0,-.1]},time:COU,
  at:t=>({pelvis:[0,.548,.02],rot:qx(-90),spine:[0,0],head:L(-6,24,t),hand:(s,a)=>tete(a,s,[.100,1.69,.124],[-.15,1,.05],[-1,0,0],[1,-.35,.35]),foot:s=>({p:[s*.25,.087,.44],yaw:12,pole:[s*.3,1,.6]})}),
  props:(t,K)=>[...bancPlat(-.50,.16),...dq(K,.126,1)]};
  EX['Extension du cou au disque']={...NQ,cam:{yaw:1.15,pitch:.28,dist:5.9,to:[0,.42,-.12],sh:[0,-.1]},time:COU,
- at:t=>({pelvis:[0,.550,0],rot:qx(90),spine:[0,0],head:L(30,0,t),hand:(s,a)=>tete(a,s,[.100,1.69,-.140],[-.15,1,-.05],[-1,0,0],[1,-.1,-.2]),foot:s=>({p:[s*.085,.512,-.862],pitch:150,yaw:0,pole:[0,-1,0]})}),
+ at:t=>({pelvis:[0,.550,0],rot:qx(90),spine:[0,0],head:L(30,0,t),hand:(s,a)=>tete(a,s,[.085,1.70,-.170],[-.9,.45,0],[0,0,1],[1,-.1,-.2]),foot:s=>({p:[s*.085,.512,-.862],pitch:150,yaw:0,pole:[0,-1,0]})}),
  props:(t,K)=>[...bancPlat(-.80,.49),...dq(K,-.142,-1)]}}

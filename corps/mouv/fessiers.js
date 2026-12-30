@@ -109,9 +109,9 @@ const surHanches=(K)=>haltAt(K.pt(0,[0,.965,.142]),K.q[0]),mainsHalt=(s,a)=>{con
 /** pivot en z donné, à égale distance de a et b */
 const pivot=(a,b,z)=>{const m=V.mix(a,b,.5),dy=b[1]-a[1],dz=b[2]-a[2];return[0,m[1]-(z-m[2])*dz/dy,z]};
 const surPli=t=>{const c=corpsHT(t);return V.add(c.pelvis,Q.rot(c.rot,V.sub([0,.965,.165],REST[0])))};
-const pousseMachine=(()=>{const O=pivot(surPli(0),surPli(1),-.62);O[1]=Math.min(.62,Math.max(.12,O[1]));return{...pousse({cam:{dist:6.5,to:[0,.46,-.12]},main:(s,t,a)=>({g:V.add(a.pt(0,[0,.965,.165]),[s*.315,.0,.045]),ax:[0,.35,1],pole:[s*1,.1,-.2]})}),
+const pousseMachine=(()=>{const O=pivot(surPli(0),surPli(1),-.62);O[1]=Math.min(.62,Math.max(.12,O[1]));return{...pousse({cam:{dist:6.5,to:[0,.46,-.12]},main:(s,t,a)=>({g:V.add(a.pt(0,[0,.965,.165]),[s*.275,.0,0]),ax:[-s,0,0],pole:[s*1,.1,-.2]})}),
  props:(t,K)=>{const p=K.pt(0,[0,.965,.165]);return[box([0,.385,-.50],.22,.035,.155,.03,'cuir'),box([0,.18,-.50],.04,.175,.05),box([0,.02,-.05],.05,.02,.62),box([0,.02,-.62],.42,.02,.05),box([0,.012,.40],.34,.012,.20,.01,'noir'),boudin(p,.20,.055),
-  ...S2(s=>[tube([s*.36,O[1],O[2]],[s*.36,p[1],p[2]],.018),tube([s*.36,p[1],p[2]],[s*.20,p[1],p[2]],.015),tube([s*.315,p[1],p[2]],[s*.315,p[1]+.02,p[2]+.10],.014,'noir'),axe([s*.36,O[1],O[2]],.045),box([s*.40,O[1]/2,O[2]],.02,O[1]/2,.03)]),...pile(-.62,-.66,L(0,.22,t),1.0)]}}})();
+  ...S2(s=>[tube([s*.36,O[1],O[2]],[s*.36,p[1],p[2]],.018),tube([s*.36,p[1],p[2]],[s*.20,p[1],p[2]],.015),axe([s*.36,O[1],O[2]],.045),box([s*.40,O[1]/2,O[2]],.02,O[1]/2,.03)]),...pile(-.62,-.66,L(0,.22,t),1.0)]}}})();
 /** au sol : épaules fixes sur le tapis */
 const PO={yaw:1.12,pitch:.20,dist:5.8,to:[0,.28,-.10],sh:[0,-.1]};
 const corpsPont=(t,h=25)=>{const a=L(-90,-90-h,t),rot=qx(a),sp=[L(0,3,t),L(0,h*.62,t)];return{pelvis:ancre(rot,sp,[0,1.38,-.112],[0,.014,-.58]),rot,spine:sp}};
@@ -180,12 +180,12 @@ const kickMachine=(()=>{const P=[-.02,.955,-.10],rot=qx(38),a=jb(P,rot,1,dy(128)
 /* ================= fentes, squat, pas ================= */
 /** fente arrière : la gauche reste devant, la droite recule ; croix = pied arrière en diagonale */
 const fente=(croix)=>({main:['glutes','quads'],sec:croix?['abd','adds']:['hams','adds'],cam:{yaw:croix?.70:1.10,pitch:.10,dist:6.4,to:[0,.80,-.22],sh:[0,-.2]},time:[1.5,.2,1.3,.5],
- at:t=>{const k=ss(0,.72,t),y=L(.942,croix?.60:.555,t),z=L(0,croix?-.20:-.37,t),x=L(0,croix?.05:0,t);return{pelvis:[x,y,z],rot:qx(L(1,croix?14:8,t)),spine:[0,1],head:L(0,-6,t),
+ at:t=>{const k=ss(0,.72,t),y=L(.942,croix?.60:.555,t),z=L(0,croix?-.20:-.37,t),x=L(0,croix?.05:0,t);return{pelvis:[x,y,z],rot:qx(L(1,croix?14:8,t)),spine:[0,1],head:L(0,-6,t),pend:1,
   hand:s=>{const C={pelvis:[x,y,z],rot:qx(L(1,croix?14:8,t)),spine:[0,1]};const hz=z+L(.02,croix?.12:.07,t);return{g:[x+s*L(.265,.285,t),bas(C,.275,hz),hz],ax:[0,0,1],pole:[s*.35,0,-1]}},
   foot:s=>s>0?{...plat(.105,-.02,6),pole:[.12,0,1]}:(()=>{const f=pointe(-1,[L(-.105,croix?.26:-.105,k),.0,L(.08,croix?-.50:-.80,k)],L(0,croix?46:50,k),L(6,croix?-14:0,k),[croix?.15:-.05,-.25,1]);f.p=V.add(f.p,[0,L(.007,.060,k)+.055*Math.sin(Math.PI*k),0]);return f})()}},props:(t,K)=>S2(s=>halt(K,s))});
 const sumo={main:['glutes','quads'],sec:['adds','hams'],cam:{yaw:.55,pitch:.12,dist:6.1,to:[0,.84,.0],sh:[0,0]},time:[1.6,.25,1.2,.45],
- at:t=>{const C=sumoC(t),z=L(.12,.10,t);return{...C,head:L(0,-14,t),hand:s=>({...paume(s,[s*.062,bas(C,.06,z,.63),z],[-s*.10,-1,.10],[-s,0,0]),pole:[s*.7,0,-.8]}),foot:s=>({...plat(s*.34,-.02,34),pole:[s*.85,0,1]})}},
- props:(t,K)=>{const z=L(.12,.10,t),y=bas(sumoC(t),.06,z,.63);return haltAt([0,y-.075,z],qz(90))}};
+ at:t=>{const C=sumoC(t),z=L(.12,.10,t);return{...C,head:L(0,-14,t),pend:1,hand:s=>({...paume(s,[s*.062,bas(C,.06,z,.63),z],[-s*.10,-1,.10],[-s,0,0]),pole:[s*.7,0,-.8]}),foot:s=>({...plat(s*.34,-.02,34),pole:[s*.85,0,1]})}},
+ props:(t,K)=>{const z=L(.12,.10,t),y=bas(sumoC(t),.06,z,.63)+K.bas;return haltAt([0,y-.075,z],qz(90))}};
 const sumoC=t=>({pelvis:[0,L(.91,.545,t),L(0,-.155,t)],rot:qx(L(1,24,t)),spine:[L(0,-1,t),L(1,2,t)]});
 /** pas de côté : aller vers la gauche, retour vers la droite */
 const pasCote={main:['abd'],sec:['glutes','quads'],cam:{yaw:.28,pitch:.10,dist:6.3,to:[0,.80,0],sh:[0,0]},time:[1.5,.25,1.5,.25],
