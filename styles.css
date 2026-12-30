@@ -5324,3 +5324,9 @@ button.am-last { display: block; width: 100%; min-height: 42px; margin: 0 0 -8px
 button.hero-muscles, .av-btn { position: relative; } button.hero-muscles::before, .av-btn::before { content: ''; position: absolute; inset: -7px; }
 @media (max-width: 24em) { .nu-tiles .pk .nu-tap { padding-inline: 4px; } .nu-tiles .pk .nu-tap b { font-size: 0.8438rem; } }
 @media (max-width: 21.8em) { .am-seg button { flex: 1 1 auto; font-size: 0.875rem; } }
+/* v0.10.388 · rendez-vous d'un club (js/clubmeet.ts) */
+.rdv-h, .rdv-w, .card.rdv-new { display: flex; align-items: center; gap: 12px; } .rdv-h b, .rdv-new b { display: block; font-size: 1.0625rem; overflow-wrap: anywhere; } .rdv-h small, .rdv-new small { display: block; color: var(--muted); font-size: 0.8438rem; }
+.rdv-d { flex: none; width: 54px; border-radius: 13px; overflow: hidden; text-align: center; background: rgba(127,127,127,.16); } .rdv-d i { display: block; padding: 3px 0 2px; background: #e5484d; color: #fff; font-style: normal; font-size: 0.6875rem; font-weight: 700; text-transform: uppercase; } .rdv-h .rdv-d b { font-size: 1.375rem; line-height: 1.45; }
+.rdv-w { margin: 12px 0; gap: 0; font-size: 0.9375rem; line-height: 1.35; } .rdv-w .am-av { flex: none; width: 30px; height: 30px; font-size: 0.8125rem; margin: 0 -7px 0 0; } .rdv-w .grow { margin-left: 17px; }
+.rdv-b { display: flex; flex-wrap: wrap; gap: 8px; } .rdv-b > button { flex: 1 1 auto; margin: 0; padding-inline: 10px; white-space: nowrap; font-size: 0.9375rem; } .rdv-c > .plain { margin: 8px 0 -6px; }
+.am-wk-more > .meet-line:first-child { margin-top: 0; padding-top: 0; border-top: 0; } .card.rdv-new { width: 100%; text-align: left; } .rdv-new > .ic:first-child { flex: none; width: 24px; height: 24px; margin: 0; }

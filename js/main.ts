@@ -1,6 +1,7 @@
 import { natBoot, natif } from './natif.ts';
 import { placeObjets } from './objets.ts';
 import { ACTIONS_PLUSUI } from './plusui.ts';
+import { ACTIONS_CLUBMEET } from './clubmeet.ts';
 import { ACTIONS_MEET } from './meet.ts';
 import { movesWait, ACTIONS_MOVES } from './moves.ts';
 import { ACTIONS_PUSH, pushCalm, pushTidy, pushTry } from './push.ts';
@@ -1680,7 +1681,7 @@ export async function forceUpdate(btn) {
 export function boot() {
   errorsBoot();   // erreurs non prévues : envoyées pour qu'on les corrige (errors.ts)
   ACTIONS['push-try'] = (el) => { if (pushTry(!el.dataset.off) && !inSess()) ACTIONS['find-set']({ dataset: { k: 'others' } }); };   // v0.10.387
-  Object.assign(ACTIONS, ACTIONS_FEEL, ACTIONS_CARE, ACTIONS_PERIOD, ACTIONS_SOCIAL, ACTIONS_FRIENDS, ACTIONS_PUSH, ACTIONS_AMIS, ACTIONS_CLUBS, ACTIONS_RECAP, ACTIONS_GUEST, ACTIONS_CARDS_LAZY, ACTIONS_FEEDLIFE, ACTIONS_PUBLIC, ACTIONS_IMPORT, ACTIONS_PROFILE);
+  Object.assign(ACTIONS, ACTIONS_CLUBMEET, ACTIONS_FEEL, ACTIONS_CARE, ACTIONS_PERIOD, ACTIONS_SOCIAL, ACTIONS_FRIENDS, ACTIONS_PUSH, ACTIONS_AMIS, ACTIONS_CLUBS, ACTIONS_RECAP, ACTIONS_GUEST, ACTIONS_CARDS_LAZY, ACTIONS_FEEDLIFE, ACTIONS_PUBLIC, ACTIONS_IMPORT, ACTIONS_PROFILE);
   watchAvatars();   // photos de profil chargées à la demande (profile.ts)
   try { kbWatch(); } catch (e) { /* hors navigateur */ }   // v0.10.1 : clavier ouvert (ui.ts)
   // v0.9.55 : l'ancien rang devient un badge ; le niveau de force du jour est retenu (sans fête, v0.9.56 : il peut baisser)

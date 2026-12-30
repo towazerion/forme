@@ -2,6 +2,7 @@
 
 La plus récente en haut. Le fonctionnement de l'app est décrit dans le [README](README.md).
 
+- **Stedy+ à 4,99 € par mois (v0.10.388)** : Stedy+ : le prix prévu au mois passe de 7,99 à 4,99 €. L'année reste à 39,99 €. Duels : bloquer quelqu'un n'efface plus une victoire déjà acquise. Clubs : les rendez-vous « Je viens » sont prêts, ils s'allumeront bientôt.
 - **Notifications entre amis : à l'essai, sur lien (v0.10.387)** : Les notifications entre amis sont à l'essai, seulement sur les téléphones où le lien d'essai est ouvert. Rien ne change pour les autres.
 - **Notifications entre amis : préparées, éteintes (v0.10.386)** : Notifications entre amis : le code est prêt mais éteint, rien ne change dans l'app et rien n'est demandé.
 - **Duels : le refus prévient, pas de médaille contre un ami parti (v0.10.385)** : Duels : si un ami refuse, tu le sais tout de suite et tu peux en proposer un autre. Un ami parti pendant le duel : terminé, sans médaille.

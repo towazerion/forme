@@ -460,9 +460,12 @@ export async function cloudRefresh() {
   // v0.9.90 : le fil de mes amis et le mien se lisent à part : avec plusieurs clubs actifs, les 120 dernières lignes
   // toutes sources confondues pouvaient ne plus contenir aucune séance d'ami
   const fids = [me, ...(links || []).filter((l) => l.status === 'accepted').map((l) => (l.a === me ? l.b : l.a))].slice(0, 150);
-  const [ffeed, invited] = await Promise.all([
+  // v0.10.388 : rendez-vous de mes clubs (js/clubmeet.ts). Tables pas encore posées sur le serveur : on ne redemande que six heures après
+  const was = cloudState().cache || {}, noMeets = Date.now() - (+was.cmNo || 0) < 6 * 36e5;
+  const [ffeed, invited, cmeets] = await Promise.all([
     cloudGet('feed', `select=id,user_id,kind,data,created_at&user_id=in.(${fids.join(',')})&order=created_at.desc&limit=80`).catch(() => null),
     cloudRpc('invite_count').catch(() => null),   // parrainage (badge Recruteur)
+    !guilds?.length || noMeets ? null : cloudGet('club_meets', `select=id,guild_id,by_user,n,at,off,club_goers(user_id,yes)&at=gt.${new Date(Date.now() - 2 * 36e5).toISOString()}&order=at&limit=20`).catch((e) => (e?.status === 404 ? 404 : was.cmeets)),
   ]);
   const friends = cloudFriendList(me, links, people, sums);
   // le serveur montre aussi le fil des membres de mes clubs : l'onglet Fil garde mes amis et moi, les clubs ont le leur
@@ -472,7 +475,7 @@ export async function cloudRefresh() {
     avs: Object.fromEntries((people || []).filter((p) => p.av).map((p) => [p.id, [p.av, +p.av_v || 0]])),
     me: await withAdult((people || []).find((p) => p.id === me)) || cloudState().profile || null,
     feed: ffeed ? [...new Map([...ffeed.filter((e) => mine.has(e.user_id)), ...all.filter((e) => mine.has(e.user_id))].map((e) => [e.id, e])).values()].sort((x, y) => (x.created_at < y.created_at ? 1 : -1)).slice(0, 100) : all.filter((e) => mine.has(e.user_id)), cheers: cheers || [], nudges: nudges || [], challenges: chs || [], members: members || [],
-    guilds: guilds || [], gmembers: gm || [], comments: comments || [], gfeed: all.filter((e) => ['session', 'cardio'].includes(e.kind)).slice(0, 80),
+    guilds: guilds || [], gmembers: gm || [], ...(cmeets === 404 ? { cmNo: Date.now() } : noMeets ? { cmNo: was.cmNo } : Array.isArray(cmeets) ? { cmeets } : {}), comments: comments || [], gfeed: all.filter((e) => ['session', 'cardio'].includes(e.kind)).slice(0, 80),
     sums: Object.fromEntries((sums || []).map((x) => [x.user_id, x.data])), invited: typeof invited === 'number' ? invited : cloudState().cache?.invited || 0, at: Date.now() };
   // v0.9.90 : prénoms de ceux qui réagissent à mes séances publiques sans être amis (sinon « Quelqu'un »)
   const unknown = [...new Set<string>([...cache.cheers.filter((x) => x.to_user === me).map((x) => x.from_user), ...cache.comments.filter((x) => x.to_user === me).map((x) => x.user_id)])].filter((id) => id && id !== me && !cache.names[id]).slice(0, 100);

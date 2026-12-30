@@ -1,3 +1,4 @@
+import { clubMeets } from './clubmeet.ts';
 import { weekLog } from './rank.ts';
 import { lastWeek, lastWeekTxt, teamEnd } from './after.ts';
 import { pl, tr } from './i18n.ts';
@@ -67,6 +68,8 @@ export function allMoves(c = cloudCache(), me = cloudUser()?.id, today = dk(), n
   }
   // v0.10.386 · être prévenu hors de l'app : proposé une fois (js/push.ts, éteint pour l'instant)
   if (!quiet && pushOffer()) out.push({ k: 'push-ask', soft: true, u: '#', t: 'soon', html: tr('Te prévenir quand un ami te fait signe ?'), btn: tr('Oui'), act: 'push-yes', no: 'push-no' });
+  // v0.10.388 · un rendez-vous de club sans ma réponse (js/clubmeet.ts)
+  if (!quiet) for (const m of clubMeets('', c, me, +now)) if (m.said == null && !m.off && m.at > +now) out.push({ k: `cmeet-${m.id}`, soft: true, u: m.by, t: 'soon', html: tr('{x} propose « {s} » au club, {w}', { x: b(nameOf(m.by, c)), s: esc(tr(m.name)), w: whenTxt(m, today) }), btn: tr('Je viens'), act: 'rdv-yes', d: { id: m.id }, no: 'rdv-no' });
   // 8 · un mot sous une de mes séances, resté sans réponse
   const mine = [...(c.feed || []), ...(c.gfeed || [])].filter((e) => e.user_id === me), says: Move[] = [];
   for (const e of mine) {

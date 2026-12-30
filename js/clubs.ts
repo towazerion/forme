@@ -1,4 +1,5 @@
 import { bravoLabel } from './feedlife.ts';
+import { clubMeetHTML } from './clubmeet.ts';
 import { calm, calmTxt, boardRow } from './duo.ts';
 import { dayPlan } from './day.ts';
 import { obj3 } from './objets.ts';
@@ -185,6 +186,7 @@ export function clubPageHTML(id, c = cloudCache()) {
   return `${cover(clubColor(g), clubObj(g), esc(g.name), `${tr('Club privé')} · ${membersTxt(ms.length)}`, stack + inv, UI.club === g.id)}
     ${alone ? `<p class="cl-why">${tr('Le club démarre dès que quelqu\'un te rejoint.')}</p>` : weekBox({ g, ms, wk }, clubFaces(g, ms, rows, c), foot)}
     ${wait.length ? `<div class="ch-line soc-line mv-line"><span class="grow mv-go">${waitTxt(wait)}</span>${ping('tinted mini')}</div>` : ''}
+    ${alone ? '' : clubMeetHTML(g, c)}
     ${ch ? chHTML : ''}
     ${alone ? '' : `<div class="ch-h2"><h2>${tr('Dans le club')}</h2></div>
     <div class="card cl-feed">${feed.length ? (all ? feed.slice(0, 4) : feed).map(ev).join('') : `<p class="small muted center" style="margin:12px 0">${tr('Rien pour l\'instant. La prochaine séance de chacun apparaîtra ici.')}</p>`}</div>${all ? `<button class="plain block mini" data-action="more" data-k="clFeed">${tr('Voir plus')}</button>` : ''}`}

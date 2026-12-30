@@ -2293,3 +2293,139 @@ revoke all on function public.push_wake(), public.push_from_nudge(), public.push
 -- drop trigger if exists push_nudge on public.nudges; drop trigger if exists push_friend on public.friendships; drop trigger if exists push_duel on public.challenges;
 -- drop table if exists public.push_queue, public.push_subs, public.push_conf;
 -- drop function if exists public.push_from_nudge(), public.push_from_friend(), public.push_from_duel(), public.push_wake(), public.push_add(uuid, uuid, text), public.push_on(text, text, text, text, text, text[]), public.push_off(text), public.push_key(text, jsonb), public.push_take(bigint), public.push_drop(text);
+
+-- =========================================================
+-- v0.10.388 · Bloquer quelqu'un tient aussi côté serveur, entre amis communs et dans un club commun.
+-- Seulement des règles de LECTURE plus strictes : rien n'est effacé, tout revient si le blocage est levé. Se relance sans risque.
+
+-- 1. Commentaires : ceux d'une personne bloquée ne se lisent plus, même sous la séance d'un ami commun (dans les deux sens).
+drop policy if exists "lire les commentaires" on public.comments;
+create policy "lire les commentaires" on public.comments for select to authenticated
+  using (user_id = auth.uid() or (not public.blocked_with(user_id) and (to_user = auth.uid() or public.can_read_event_f(event_id))));
+
+-- 2. Bravos : pareil, qu'ils viennent d'elle ou soient pour elle.
+drop policy if exists "lire les encouragements" on public.cheers;
+create policy "lire les encouragements" on public.cheers for select to authenticated
+  using (from_user = auth.uid() or ((to_user = auth.uid() or public.is_friend(to_user) or public.shares_guild(to_user))
+    and not public.blocked_with(from_user) and not public.blocked_with(to_user)));
+
+-- 3. Signes, séances proposées (jour et heure), invitations de club : plus lisibles par l'un ni par l'autre.
+drop policy if exists "lire mes relances" on public.nudges;
+create policy "lire mes relances" on public.nudges for select to authenticated
+  using (auth.uid() in (to_user, from_user) and not public.blocked_with(to_user) and not public.blocked_with(from_user));
+
+-- 4. Duel commencé avant le blocage, ou défi chacun pour soi d'un ami commun : le score de l'autre ne se lit plus. Dans un défi d'équipe ou de club, le total compte toujours tout le monde, sans nom.
+drop policy if exists "lire les scores de mes défis" on public.challenge_members;
+create policy "lire les scores de mes défis" on public.challenge_members for select to authenticated
+  using ((public.in_challenge(challenge_id) or public.club_challenge(challenge_id))
+    and not (public.blocked_with(user_id) and exists (select 1 from public.challenges c where c.id = challenge_id and (c.t = 'p' or (not c.team and c.guild is null)))));
+
+-- 5. Une invitation de club envoyée avant le blocage ne s'accepte plus.
+create or replace function public.club_answer(p_id bigint, p_yes boolean) returns public.guilds
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := public.me(); n public.nudges; g public.guilds;
+begin
+  select * into n from public.nudges where id = p_id and to_user = me and kind = 'club';
+  if n.id is null or public.blocked_with(n.from_user) then raise exception 'gone'; end if;
+  delete from public.nudges where to_user = me and kind = 'club' and data ->> 'g' = n.data ->> 'g';
+  if not coalesce(p_yes, false) then return null; end if;
+  select * into g from public.guilds where id = (n.data ->> 'g')::uuid;
+  if g.id is null or not exists (select 1 from public.guild_members where guild_id = g.id and user_id = n.from_user) then raise exception 'gone'; end if;
+  if exists (select 1 from public.guild_members where guild_id = g.id and user_id = me) then return g; end if;
+  -- écarté du club : seule une invitation du chef le fait revenir
+  if exists (select 1 from public.guild_bans where guild_id = g.id and user_id = me) then
+    if n.from_user is distinct from g.owner then raise exception 'gone'; end if;
+    delete from public.guild_bans where guild_id = g.id and user_id = me;
+  end if;
+  if (select count(*) from public.guild_members where user_id = me) >= 5 then raise exception 'too_many'; end if;
+  if (select count(*) from public.guild_members where guild_id = g.id) >= 30 then raise exception 'full'; end if;
+  insert into public.guild_members (guild_id, user_id) values (g.id, me);
+  return g;
+end $$;
+
+-- =========================================================
+-- v0.10.388 · Rendez-vous d'un club (js/clubmeet.ts) : une séance, un jour, une heure ; chaque membre dit « Je viens » ou non.
+-- Pas de lieu, exprès : l'app est ouverte dès 15 ans, ça se dit entre soi. Sans ces tables, l'app ne montre rien. Se relance sans risque.
+create table if not exists public.club_meets (
+  id bigint generated always as identity primary key,
+  guild_id uuid not null references public.guilds (id) on delete cascade,
+  by_user uuid not null references public.profiles (id) on delete cascade,
+  n text not null check (char_length(n) between 1 and 40 and n !~ '[<>[:cntrl:]]'),
+  at timestamptz not null,
+  off boolean not null default false,   -- annulé : ceux qui venaient le voient, rien n'est effacé
+  created_at timestamptz not null default now()
+);
+create index if not exists club_meets_guild on public.club_meets (guild_id, at);
+create table if not exists public.club_goers (
+  meet_id bigint not null references public.club_meets (id) on delete cascade,
+  user_id uuid not null references public.profiles (id) on delete cascade,
+  yes boolean not null default true,
+  primary key (meet_id, user_id)
+);
+alter table public.club_meets enable row level security;
+alter table public.club_goers enable row level security;
+revoke all on public.club_meets, public.club_goers from public, anon, authenticated;
+grant select on public.club_meets, public.club_goers to authenticated;
+
+-- Lu par les membres du club seulement, jamais entre deux personnes qui se sont bloquées. On écrit par les fonctions.
+drop policy if exists "lire les rendez-vous de mes clubs" on public.club_meets;
+create policy "lire les rendez-vous de mes clubs" on public.club_meets for select to authenticated
+  using (public.in_guild(guild_id) and not public.blocked_with(by_user));
+drop policy if exists "lire qui vient" on public.club_goers;
+create policy "lire qui vient" on public.club_goers for select to authenticated
+  using (not public.blocked_with(user_id) and exists (select 1 from public.club_meets m where m.id = meet_id));
+
+-- Proposer : dans les 15 jours, trois à venir par club, cinq par jour et par personne. Qui propose y va.
+create or replace function public.club_meet(p_guild uuid, p_n text, p_at timestamptz) returns bigint
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := public.me(); txt text := btrim(coalesce(p_n, '')); new_id bigint;
+begin
+  if not public.in_guild(p_guild) then raise exception 'not_allowed'; end if;
+  if char_length(txt) not between 1 and 40 or txt ~ '[<>[:cntrl:]]' or not public.clean_text(txt) then raise exception 'bad_name'; end if;
+  if p_at is null or p_at < now() - interval '10 minutes' or p_at > now() + interval '15 days' then raise exception 'bad_data'; end if;
+  perform 1 from public.guilds where id = p_guild for update;   -- deux propositions au même instant : l'une après l'autre
+  -- trois à la fois, en ne comptant que ceux que cette personne peut voir : pas ceux que plus aucun membre ne suit, ni ceux d'une personne bloquée
+  if (select count(*) from public.club_meets m where m.guild_id = p_guild and not m.off and m.at > now() and not public.blocked_with(m.by_user)
+    and exists (select 1 from public.club_goers g join public.guild_members b on b.guild_id = m.guild_id and b.user_id = g.user_id where g.meet_id = m.id and g.yes)) >= 3 then raise exception 'full'; end if;
+  if (select count(*) from public.club_meets where by_user = me and created_at > now() - interval '1 day') >= 5 then raise exception 'too_many'; end if;
+  insert into public.club_meets (guild_id, by_user, n, at) values (p_guild, me, txt, p_at) returning id into new_id;
+  insert into public.club_goers (meet_id, user_id) values (new_id, me);
+  return new_id;
+end $$;
+
+-- Je viens, ou je ne viens pas. Plus personne n'y va : le rendez-vous s'annule tout seul.
+create or replace function public.club_meet_go(p_id bigint, p_yes boolean) returns void
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := public.me(); m public.club_meets;
+begin
+  select * into m from public.club_meets where id = p_id for update;
+  if m.id is null or not public.in_guild(m.guild_id) or public.blocked_with(m.by_user) then raise exception 'not_allowed'; end if;
+  if m.off or m.at < now() - interval '2 hours' then raise exception 'gone'; end if;
+  insert into public.club_goers (meet_id, user_id, yes) values (p_id, me, coalesce(p_yes, false)) on conflict (meet_id, user_id) do update set yes = excluded.yes;
+  if not exists (select 1 from public.club_goers g join public.guild_members b on b.guild_id = m.guild_id and b.user_id = g.user_id where g.meet_id = p_id and g.yes) then
+    update public.club_meets set off = true where id = p_id;
+  end if;
+end $$;
+
+-- Annuler : la personne qui propose, ou le chef du club.
+create or replace function public.club_meet_off(p_id bigint) returns void
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := public.me();
+begin
+  update public.club_meets m set off = true where m.id = p_id and public.in_guild(m.guild_id)
+    and (m.by_user = me or exists (select 1 from public.guilds g where g.id = m.guild_id and g.owner = me));
+  if not found then raise exception 'not_allowed'; end if;
+end $$;
+revoke execute on function public.club_meet(uuid, text, timestamptz), public.club_meet_go(bigint, boolean), public.club_meet_off(bigint) from public, anon, authenticated;
+grant execute on function public.club_meet(uuid, text, timestamptz), public.club_meet_go(bigint, boolean), public.club_meet_off(bigint) to authenticated;
+
+-- La purge de chaque nuit (déjà programmée) : ces rendez-vous partent 30 jours après leur date, comme les séances proposées à un ami.
+create or replace function public.purge_old() returns void
+language sql security definer set search_path = '' as $$
+  delete from public.feed where created_at < now() - interval '90 days';
+  delete from public.nudges where created_at < now() - interval '30 days';
+  delete from public.club_meets where at < now() - interval '30 days';
+  delete from public.app_errors where at < now() - interval '90 days';
+  delete from public.reports where status <> 'open' and handled_at < now() - interval '1 year';
+$$;
+revoke execute on function public.purge_old() from public, anon, authenticated;

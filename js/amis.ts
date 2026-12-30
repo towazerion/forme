@@ -1,4 +1,5 @@
 import { skillPromo } from './skills.ts';
+import { clubMeetLines } from './clubmeet.ts';
 import { meetLines, metOn } from './meet.ts';
 import { lastWeekCard } from './after.ts';
 import { firstFriendHTML, movesCard, movesWait } from './moves.ts';
@@ -349,7 +350,7 @@ export function weekRings(c, me) {
   const top = duoAll(c).map((x) => ({ x, s: duoSay(x.d, x.f) })).find(({ x, s }) => s[2] && x.d.a > 0);   // seulement s'il me reste quelque chose à faire ; quand il ne manque qu'à l'autre, « Faire signe » le dit déjà dans « À toi de jouer »
   UI.duoTop = top?.x.f.id || '';   // « À toi de jouer » ne répète pas cette personne
   const line = top ? `<button class="am-wk-duo warn" data-action="fr-open" data-id="${top.x.f.id}">${ic('flame')}<span><b>${top.s[0]}</b><br>${top.s[1]}</span></button>` : '';
-  const more = `${meetLines()}${line}`;   // v0.10.365 : les visages à même l'écran, sans carte ni titre ; « Toi » ouvre le classement
+  const more = `${meetLines()}${clubMeetLines()}${line}`;   // v0.10.365 : les visages à même l'écran, sans carte ni titre ; « Toi » ouvre le classement
   return `<div class="am-wkc"><div class="am-fs">${item(me, 'Toi', true, mine, null)}
     ${fr.length < 3 ? add : ''}${list.map(({ f, idle, w }) => item(f.id, f.name, false, w, idle)).join('')}${fr.length < 3 ? '' : add}</div>
     ${more.trim() ? `<div class="card am-wk-more">${more}</div>` : ''}</div>`;

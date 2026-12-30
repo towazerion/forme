@@ -170,7 +170,7 @@ export const duelOn = (s, e, today = dk()) => social().challenges.find((c) => c.
 /** L'autre n'est plus dans mes amis (il m'a retiré, ou moi lui) : le duel restait « En cours ». Il passe dans les défis terminés et laisse la place à un autre ; sa médaille se juge
     comme avant. La liste d'amis doit avoir été lue après le début du duel (il est dedans) : sinon un téléphone en retard enterrerait un duel vivant. */
 export const duelGone = (d) => { if (d?.t !== 'p' || !d.online || !cloudUser()) return false; const c = cloudCache(); if (!c?.members?.some((m) => m.challenge_id === d.id)) return false; const foe = duelFoe(d); return !!foe && !(c.friends || []).some((f) => f.id === foe && f.status === 'friend'); };
-const duelFoe = (d) => (d.mine ? d.x : Object.keys(d.peers || {})[0]) || '';
+const duelFoe = (d) => (d.mine ? d.x : Object.keys(d.peers || {})[0] || (cloudCache()?.challenges || []).find((c) => c.id === d.id)?.owner) || '';   // v0.10.388 : bloqués, son score ne se lit plus ; le duel dit encore qui l'a proposé
 /** Son nom du jour du duel : le compte ne donne plus celui de quelqu'un qui m'a retiré ou bloqué (« Quelqu'un n'est plus dans tes amis »). */
 export const duelFoeName = (d) => { const n = (d.mine ? / contre (.+)$/.exec(d.n || '')?.[1] : d.by) || nameOf(duelFoe(d)); return ['Un ami', 'Quelqu\'un'].includes(n) ? tr(n) : n; };
 /** v0.10.266 · proposé, jamais accepté, et la semaine est entamée : ne bloque plus un autre duel. */

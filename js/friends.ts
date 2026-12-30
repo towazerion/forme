@@ -106,7 +106,7 @@ export function syncChallenges(c) {
     const L = c.members.filter((m) => m.challenge_id === x.id && m.user_id !== me), no = x.t === 'p' && !!x.mine && L.some(saidNo);
     if (no !== !!x.no) { if (no) x.no = 1; else delete x.no; ch = true; }   // v0.10.385 : refusé (js/cloud.ts › saidNo) : personne en face, et on le dit
     for (const m of L.filter((m) => x.t !== 'p' || !saidNo(m))) peers[m.user_id] = { n: nameOf(m.user_id, c, true), v: +m.value || 0, at: String(m.updated_at || '').slice(0, 10) };
-    x.peers = late ? { ...(x.peers || {}), ...peers } : peers;   // ceux qui s'en vont après la fin y restent
+    x.peers = late || (x.t === 'p' && x.e < dk()) ? { ...(x.peers || {}), ...peers } : peers;   // ceux qui s'en vont après la fin y restent ; dans un duel, dès le lendemain : bloquer n'efface pas une victoire
     // v0.10.385 : l'ami est parti pendant le duel : pas de médaille contre quelqu'un qui n'est plus là. Parti après la fin : le résultat reste
     if (x.t === 'p' && x.e >= dk()) { const gone = duelGone(x); if (gone !== !!x.gone) { if (gone) x.gone = 1; else delete x.gone; ch = true; } }
   }

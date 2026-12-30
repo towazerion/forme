@@ -39,7 +39,7 @@ import { buzz, closeSheet, toast } from './ui.ts';
    S.settings.plus = { on, plan: 'year' | 'month', since: jour du premier départ, at: heure du dernier changement (fusion entre appareils), trial: premier jour offert (le plus ancien gagne) }. */
 
 export type PlusKey = 'coach' | 'unblock' | 'focus' | 'session' | 'away' | 'cycle' | 'programs' | 'level' | 'circuits' | 'run' | 'tech' | 'kcal' | 'phrase' | 'left' | 'menu' | 'recipes' | 'spend' | 'curves' | 'muscles' | 'month' | 'year' | 'photos' | 'theme' | 'custom' | 'goals' | 'myrec';
-export const PLUS_PRICE = { month: 7.99, year: 39.99 };
+export const PLUS_PRICE = { month: 4.99, year: 39.99 };   // v0.10.388 : 7,99 → 4,99 par mois. Le seul endroit à changer
 export const TRIAL_DAYS = 30;
 /** Dans l'ordre de l'écran. s : en une ligne (listes) ; d : en une phrase (l'offre ouverte depuis cette fonction) ; a : l'action qui l'ouvre. */
 export const PLUS: { k: PlusKey; g: 'coach' | 'train' | 'food' | 'look' | 'style'; ic: string; t: string; s: string; d: string; a: [string, Record<string, string>?] }[] = [
@@ -122,7 +122,7 @@ export function trialStart(today = dk()) {
   if (!S.onboarded || today < '2026-10-01' || (t && (t <= addDays(today, 60) || late()))) return false;
   S.settings.plus = { on: false, plan: 'year', since: '', at: 0, ...(p || {}), trial: today }; return true;
 }
-/** 7,99 € / €7.99 */
+/** 4,99 € / €4.99 */
 export const eur = (n: number) => { const t = n.toFixed(2); return getLang() === 'fr' ? `${t.replace('.', ',')} €` : `€${t}`; };
 /** Prix par mois de l'offre à l'année, arrondi au centime du dessous, et l'économie en %. */
 export const plusYearly = () => ({ perMonth: Math.floor(PLUS_PRICE.year / 12 * 100) / 100, off: Math.floor((1 - PLUS_PRICE.year / (PLUS_PRICE.month * 12)) * 100) });

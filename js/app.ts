@@ -30,6 +30,7 @@ import './circuits.ts';   // v0.10.213 : circuits guidés
 import './outing.ts';   // v0.10.214 : sortie libre
 import './news.ts';
 import './learn.ts';
+import './clubmeet.ts';   // v0.10.388 : rendez-vous d'un club
 import './clubrecap.ts';   // v0.10.380 : bilan de la semaine d'un club
 import './guest.ts';   // v0.10.380 : inviter, invité d'un jour
 import './water.ts';   // v0.10.210
