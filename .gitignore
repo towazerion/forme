@@ -5,3 +5,4 @@ forme-depart-*.json
 node_modules/
 dist/
 docs/
+mobile/

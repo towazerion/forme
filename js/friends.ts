@@ -1,3 +1,4 @@
+import { natGoogle, natif } from './natif.ts';
 import { meetCard } from './meet.ts';
 import { socialGain } from './after.ts';
 import { known, nudgeSent, thanks } from './moves.ts';
@@ -435,6 +436,10 @@ export function loadGoogle() {
 export async function mountGoogle() {
   const box = $('#g-btn');
   if (!box || !CLOUD.google) return;
+  if (natif) {   // v0.10.382 : la fenêtre de Google ne s'ouvre pas dans une app, le téléphone s'en charge
+    box.innerHTML = `<button class="tinted block" data-action="g-natif">${tr('Continuer avec Google')}</button>`;
+    return;
+  }
   try {
     const g = await loadGoogle(), n = await cloudNonce();
     if (!document.body.contains(box)) return;   // l'écran a changé pendant le chargement
@@ -447,6 +452,10 @@ export async function mountGoogle() {
     box.innerHTML = `<div class="gate-off"><p class="small muted">${tr('Google ne répond pas. Vérifie ta connexion à Internet.')}</p>
       <button class="tinted block" data-action="gate-retry">${tr('Réessayer')}</button></div>`;
   }
+}
+export async function googleNatif() {
+  try { const n = await cloudNonce(); GOOGLE.nonce = n.raw; await googleDone(await natGoogle(CLOUD.google, n.hashed)); }
+  catch (e: any) { if (!/annul/.test(String(e?.message))) toast(tr('Google ne répond pas. Vérifie ta connexion à Internet.')); }
 }
 export async function googleDone(resp) {
   if (!resp?.credential) return;
@@ -663,6 +672,7 @@ export const ACTIONS_FRIENDS = {
   'fr-signin': () => openSignIn(),
   'si-back': () => openSignIn('email'),
   'gate-retry': () => renderGate(),
+  'g-natif': () => googleNatif(),
   'net-retry': async (el) => { busy(el); await onlineSync(true); busy(el, false); if (canRerender()) render(); },   // 25 s sur un réseau muet : parti ailleurs entre-temps, rien ne se redessine sous les doigts
   'gate-skip': () => {
     const o = cloudState(); o.skip = true; cloudPut(o);

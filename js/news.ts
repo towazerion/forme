@@ -1,3 +1,4 @@
+import { natif } from './natif.ts';
 import { tr } from './i18n.ts';
 import { $, S, esc, save, APP_VERSION } from './core.ts';
 import { isMinor, profileOf } from './plan.ts';
@@ -68,7 +69,7 @@ export function openNews() {
   const row = (x) => `<button class="food-row mob-row" data-action="${x.a[0]}" ${Object.entries(x.a[1] || {}).map(([k, v]) => `data-${k}="${esc(v)}"`).join(' ')}><span class="learn-ic">${ic(x.ic)}</span><span class="grow"><b>${esc(tr(x.t))}</b><br><span class="small muted">${esc(tr(x.d))}</span></span>${ic('chevR', 'chev')}</button>`;
   $('#sheet-title').textContent = tr('Quoi de neuf');
   $('#sheet-body').innerHTML = `<div class="news">${L.slice(0, 8).map(row).join('')}<details class="lr-more"><summary>${tr('Voir les plus anciennes')}${ic('chevR', 'chev')}</summary>${L.slice(8).map(row).join('')}</details></div>
-    <div class="app-version"><span>Stedy v${APP_VERSION}</span><button class="tinted" data-action="force-update">${ic('history')}${tr('Mettre à jour')}</button></div>`;
+    <div class="app-version"><span>Stedy v${APP_VERSION}</span>${natif ? '' : `<button class="tinted" data-action="force-update">${ic('history')}${tr('Mettre à jour')}</button>`}</div>`;
   showSheet();
 }
 export const ACTIONS_NEWS: Record<string, (el: any) => any> = { 'news-open': () => { openNews(); render(); } };

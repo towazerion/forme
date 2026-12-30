@@ -1,3 +1,4 @@
+import { natBoot, natif } from './natif.ts';
 import { placeObjets } from './objets.ts';
 import { ACTIONS_PLUSUI } from './plusui.ts';
 import { ACTIONS_MEET } from './meet.ts';
@@ -1921,6 +1922,7 @@ export function boot() {
     const fn = backTarget();
     if (fn) { fn(); setTimeout(syncBack, 0); }
   });
+  natBoot(() => { const fn = backTarget(); if (fn) { fn(); setTimeout(syncBack, 0); } return !!fn; });   // v0.10.382 : app installée (js/natif.ts)
   document.addEventListener('focusin', (e: Ev) => { if (e.target.id === 'step-val') e.target.select(); });   // taper remplace la valeur
   document.addEventListener('keydown', (e: Ev) => {
     // v0.10.170 : Entrée répétée pendant la fermeture de la feuille ne valide pas deux fois (deux défis, deux séries)
@@ -1962,7 +1964,7 @@ export function boot() {
   // Mode en ligne (js/cloud.ts, friends.ts) : ne fait rien tant que le projet Supabase n'est pas configuré.
   onlineBoot();
   // pas de service worker en développement (vite) : il garderait d'anciennes versions des fichiers
-  if ('serviceWorker' in navigator && location.protocol.startsWith('http') && !import.meta.env?.DEV) {
+  if (!natif && 'serviceWorker' in navigator && location.protocol.startsWith('http') && !import.meta.env?.DEV) {
     window.addEventListener('vite:preloadError', () => { if (navigator.onLine !== false) showReload(); });   // v0.10.137 : l'erreur suit son cours (chaque appel a son repli)
     navigator.serviceWorker.register('sw.js').then((reg) => {
       const watch = (w) => w && w.addEventListener('statechange', () => { if (w.state === 'installed' && navigator.serviceWorker.controller) showUpdate(w); });

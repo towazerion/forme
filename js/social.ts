@@ -1,3 +1,4 @@
+import { natif, PUBLIC_URL } from './natif.ts';
 import { madeHid, madePub } from './made.ts';
 import { calm, trainedOn, fairAsk } from './duo.ts';
 import { inSess } from './pace.ts';
@@ -35,7 +36,7 @@ import { buzz, closeSheet, ic, openChoices, openStepper, showSheet, toast } from
    Le contenu voyage après le « # » de l'adresse : cette partie n'est jamais envoyée au serveur qui héberge l'app. */
 export const b64uEnc = (str) => btoa(String.fromCharCode(...new TextEncoder().encode(str))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 export const b64uDec = (s) => new TextDecoder().decode(Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0)));
-export const appUrl = () => { try { return location.href.split('#')[0].split('?')[0]; } catch (e) { return ''; } };
+export const appUrl = () => { if (natif) return PUBLIC_URL; try { return location.href.split('#')[0].split('?')[0]; } catch (e) { return ''; } };
 export const packLink = (kind, arr) => `${appUrl()}#${kind}=${b64uEnc(JSON.stringify(arr))}`;
 /* v0.10.102 · Lien compressé pour le QR code : un programme de 3 séances donnait un lien de ~930 caractères, trop long
    pour un QR code (~850 au plus). « #z= » porte le même lien (« t=… », « d=… »…) compressé (deflate, natif dans le
@@ -740,7 +741,7 @@ export async function incomingFromUrl() {
   let h = '';
   try { h = location.hash || ''; } catch (e) { return; }
   if (!/^#[dpfctz]=/.test(h)) { const p = keptLink(); if (p && !UI.pendingLink) { if (!S.onboarded) UI.pendingLink = p; else { keepLink(''); handleIncoming(p, true); } } return; }   // t = séance partagée (v0.10.86), z = lien compressé d'un QR code (v0.10.102)
-  try { history.replaceState(history.state, '', appUrl()); } catch (e) { /* ignoré */ }   // v0.10.170 : la garde du bouton Retour reste
+  try { history.replaceState(history.state, '', location.pathname); } catch (e) { /* ignoré */ }   // v0.10.170 : la garde du bouton Retour reste
   if (h.startsWith('#z=')) { h = await expandLink(h); if (!h) { toast(tr('Lien non reconnu')); return; } }
   // v0.10.380 : ami ou club, sans compte : l'écran d'accueil dit tout de suite qui invite (guest.ts › landing) ; le code reste gardé jusqu'au compte
   if (!S.onboarded && !cloudUser() && cloudOn() && /^#[fc]=/.test(h)) { keepLink(''); handleIncoming(h, true); return; }

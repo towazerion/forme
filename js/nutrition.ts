@@ -67,7 +67,7 @@ export async function openScanner() {
   const cam = !!(det && navigator.mediaDevices?.getUserMedia);
   $('#sheet-title').textContent = tr('Scanner un produit');
   $('#sheet-body').innerHTML = `
-    ${cam ? '<div class="scan-view"><video id="scan-video" playsinline muted></video><i class="scan-frame"></i></div>' : ''}
+    ${cam ? '<div class="scan-view"><video id="scan-video" playsinline muted poster="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"></video><i class="scan-frame"></i></div>' : ''}
     <p class="small muted center" id="scan-msg">${tr(cam ? 'Démarrage de la caméra…' : 'La lecture en direct n\'est pas disponible ici : prends le code en photo ou tape les chiffres.')}</p>
     ${det ? `<label class="tinted block scan-photo">${ic('camera')}${tr('Prendre le code en photo')}<input id="scan-file" type="file" accept="image/*" capture="environment" hidden></label>` : ''}
     <div class="row nowrap" style="gap:8px;margin-top:10px"><input id="scan-code" enterkeyhint="search" aria-label="${tr('Chiffres du code-barres')}" class="grow" inputmode="numeric" placeholder="${tr('Chiffres du code-barres')}" autocomplete="off">

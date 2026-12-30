@@ -1657,6 +1657,10 @@ export default {
   'Ton coach de salle': 'Your gym coach',
   '{n} semaines d\'affilée': '{n} weeks in a row',
   'exercices': 'exercises',
+  // app installée (v0.10.382)
+  'Pour que la fin du repos sonne pile à l\'heure, autorise les alarmes sur l\'écran suivant.': 'To make the end of your rest ring right on time, allow alarms on the next screen.',
+  'Fin de repos': 'End of rest',
+  'Continuer avec Google': 'Continue with Google',
   // partage, relecture (v0.10.380)
   '{x} et toi avez bouclé votre semaine': '{x} and you completed your week',
   'L\'ajouter et rejoindre son club': 'Add it and join their club',

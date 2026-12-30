@@ -57,6 +57,7 @@ import './demogear.ts';   // v0.10.243 : matériel et muscle dans les démos
 import './find.ts';   // v0.10.247 : chercher dans Stedy
 import './exswap.ts';   // v0.10.377 : remplacer, ranger, retirer un exercice du programme
 import './train.ts';   // v0.10.336 : Entraînement (programme, autre séance, exercices)
+import './natif.ts';   // v0.10.382 : l'app installée sur le téléphone
 import './platvif.ts';   // v0.10.359 : l'assiette de Nutrition en volume
 import './objets.ts';   // v0.10.336 : objets 3D des séances
 import './comeback.ts';   // v0.10.318 : au retour d'une pause, alléger est un choix

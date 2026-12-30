@@ -1,3 +1,4 @@
+import { natif, natNotify } from './natif.ts';
 import { formeProg } from './day.ts';
 import { plusOn } from './plus.ts';
 import { plusDot, plusTag } from './plusui.ts';
@@ -484,13 +485,16 @@ if (typeof document.addEventListener === 'function') document.addEventListener('
   if (!S.settings.notif || !('Notification' in window) || Notification.permission !== 'granted') return;
   const at = cdAt(a, cdPos(a));
   let wait = at.left;
+  const later = [];
   for (let i = at.i + 1; i <= a.blocks.length && i <= at.i + 60; i++) {
     const nb = a.blocks[i], ms = Math.max(0, wait * 1000);
-    cdBg.push(setTimeout(() => navigator.serviceWorker?.ready.then((reg) => reg.showNotification(nb ? tr(nb.l) : tr('Séance terminée'), {
+    if (natif) later.push({ ms, title: nb ? tr(nb.l) : tr('Séance terminée'), body: nb ? `${tr(EFFORT[nb.i]?.name || '')} · ${fmtSec(nb.s)}` : tr('Bravo ! Dis-moi comment c\'était.') });
+    else cdBg.push(setTimeout(() => navigator.serviceWorker?.ready.then((reg) => reg.showNotification(nb ? tr(nb.l) : tr('Séance terminée'), {
       body: nb ? `${tr(EFFORT[nb.i]?.name || '')} · ${fmtSec(nb.s)}` : tr('Bravo ! Dis-moi comment c\'était.'), tag: 'forme-cardio', renotify: true,
       vibrate: [200, 100, 200], icon: 'icons/app-192.png', badge: 'icons/app-192.png' })).catch(() => {}), ms));
     if (nb) wait += nb.s;
   }
+  if (later.length) natNotify(later);
 });
 
 /* ---------- Affichage ---------- */

@@ -1,3 +1,4 @@
+import { natAwake, natif, natNotify, natNotifyClear } from './natif.ts';
 import { placeObjets } from './objets.ts';
 import { eveSay } from './foodlog.ts';
 import { miniRest } from './pace.ts';
@@ -144,6 +145,7 @@ export let wakeLock = null;
 let wakeAsk = null, wakeWant = false;
 export async function keepAwake(on) {
   wakeWant = !!on;
+  if (natif) { natAwake(wakeWant); return; }
   try {
     if (on && 'wakeLock' in navigator && !wakeLock && !wakeAsk && document.visibilityState === 'visible') {
       wakeAsk = navigator.wakeLock.request('screen');
@@ -160,6 +162,7 @@ export let bgTimer = null;
 document.addEventListener('visibilitychange', () => {
   clearTimeout(bgTimer);
   if (document.visibilityState === 'visible') {
+    if (natif) natNotifyClear();
     if (S.active || document.getElementById?.('flow')?.isConnected === true) keepAwake(true);   // v0.10.211 : le lecteur minuté aussi, hors séance
     // les bips programmés qui n'ont pas encore sonné sont annulés : le minuteur de l'écran reprend
     // v0.10.170 : repos fini pendant la veille : les bips restés en file sont arrêtés aussi (ils sonnaient en retard au retour)
@@ -169,6 +172,7 @@ document.addEventListener('visibilitychange', () => {
   }
   scheduleRestBeeps();
   if (T.on && S.settings.notif && 'Notification' in window && Notification.permission === 'granted') {
+    if (natif) { natNotify([{ ms: T.end - Date.now(), title: tr('Repos terminé'), body: tr('Série suivante !') }]); return; }
     bgTimer = setTimeout(() => {
       navigator.serviceWorker?.ready.then((reg) => reg.showNotification(tr('Repos terminé'), {
         body: tr('Série suivante !'), tag: 'forme-rest', renotify: true, vibrate: [200, 100, 200, 100, 200], icon: 'icons/app-192.png', badge: 'icons/app-192.png',
