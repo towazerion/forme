@@ -6518,6 +6518,16 @@ test('images fixes du mannequin (v0.10.392) : chaque mouvement a la sienne, clai
   expect(/loading="lazy"/.test(T.demoSlot('Squat barre')) && !/loading/.test(T.slot3d('Squat barre')), true); expect(/ mir"/.test(T.slot3d('mob:hamst:d')), true);
   const was = T.S.customEx; T.S.customEx = {}; for (const [n, g, equip, pattern] of [['Mon rowing', 'Dos (tirage horizontal)', 'd', 'hpull'], ['Mon curl', 'Biceps', 'e', 'iso'], ['Ma presse', 'Quadriceps', 'm', 'squat']]) { T.S.customEx[T.norm(n)] = { name: n, g, equip, pattern }; const f = T.catalogOf(T.figOf(n)); expect([f.g, T.demoKey(f.name)], [g, T.demoKey(n)], n); expect(T.slot3d(n).includes(`data-l="${n}"`), true, n); } T.S.customEx = was;
 });
+atest('hors ligne (v0.10.393) : une mise à jour ne prend que les textes de sa langue ; sans langue connue, ou s\'il en change, il a tout ce qu\'il faut', async () => {
+  const src = fs.readFileSync(path.join(root, 'sw.js'), 'utf8').replace(/const FILES = \[[^\]]*\];/, `const FILES = ['./', 'assets/index-AAAAAAAA.js', 'assets/i18n-en-AAAAAAAA.js', 'assets/foodsen-AAAAAAAA.js', 'assets/ciqual-AAAAAAAA.js', 'assets/foodsca-AAAAAAAA.js'];`);
+  const box = () => { const all = new Map(), H = {}, nom = (f) => (typeof f === 'string' ? f : f.url).replace(/^\.\/(?=.)/, ''), cache = (m) => ({ match: async (f) => m.get(nom(f)), add: async (f) => { m.set(nom(f), new Response('x')); }, put: async (f, r) => { m.set(nom(f), r); }, keys: async () => [] });
+    const caches = { open: async (n) => cache(all.get(n) || all.set(n, new Map()).get(n)), keys: async () => [...all.keys()] };
+    new Function('self', 'caches', 'Request', src)({ registration: { scope: 'https://x.fr/forme/' }, location: { origin: 'https://x.fr' }, addEventListener: (n, f) => { H[n] = f; }, skipWaiting() {} }, caches, class { constructor(u) { this.url = u; } });
+    return { fire: async (n, d) => { let p; H[n]({ data: d, waitUntil: (x) => { p = x; } }); await p; }, has: () => [...(all.get('forme-dev@/forme/') || new Map()).keys()].filter((f) => /assets/.test(f)).map((f) => /assets\/([\w-]+)-A/.exec(f)[1]).sort(), clear: () => all.delete('forme-dev@/forme/') }; };
+  const b = box(); await b.fire('install'); expect(b.has(), ['ciqual', 'foodsca', 'foodsen', 'i18n-en', 'index'], 'première installation');
+  await b.fire('message', { langue: 'fr' }); b.clear(); await b.fire('install'); expect(b.has(), ['ciqual', 'foodsca', 'index'], 'français');
+  await b.fire('message', { langue: 'en' }); expect(b.has(), ['ciqual', 'foodsca', 'foodsen', 'i18n-en', 'index'], 'il passe en anglais'); b.clear(); await b.fire('install'); expect(b.has(), ['foodsen', 'i18n-en', 'index'], 'anglais');
+});
 test('images fixes (v0.10.392) : gardées à part par le service worker, hors de la liste à télécharger d\'avance', () => {
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8'), v = /SERIE = '(\d+)'/.exec(sw)[1]; expect([/`stedy-vig@\$\{SCOPE\}`/.test(sw), T.thumb3d('Squat barre').includes(`./vig/${v}/`), fs.readFileSync(path.join(root, 'vite.config.ts'), 'utf8').includes("!f.startsWith('vig/')")], [true, true, true]);
 });

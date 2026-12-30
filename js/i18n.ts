@@ -19,12 +19,14 @@ export function loadEN(): Promise<void> {
 /** Le dictionnaire anglais est-il là ? */
 export const enLoaded = () => enOK;
 export const LANGS: [string, string][] = [['fr', 'Français'], ['en', 'English']];
-let lang = 'fr';
+let lang = 'fr', said: (() => void) | null = null;
+/** Prévenu quand la langue change. */
+export const onLang = (f: () => void) => { said = f; };
 /** Langue en cours : 'fr' ou 'en'. */
 export const getLang = () => lang;
 /** Change la langue (sans redessiner) ; met aussi à jour <html lang> pour les lecteurs d'écran. */
 export function setLang(l) {
-  lang = l === 'en' ? 'en' : 'fr';
+  const was = lang; lang = l === 'en' ? 'en' : 'fr'; if (was !== lang) said?.();
   try { if (typeof document !== 'undefined' && document.documentElement) document.documentElement.lang = lang; } catch (e) { /* ignoré */ }
   // v0.10.48 · le manifest suit la langue : installée en anglais, l'app a son nom, sa description et ses raccourcis en anglais
   try {

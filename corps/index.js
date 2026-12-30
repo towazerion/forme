@@ -2,6 +2,6 @@
 import { scene, MAT } from './homme.js';
 import { EX } from './mouv/tous.js';
 import corps from './homme.bin?url';
-import muscles from './h-muscles.png?url';
+import muscles from './h-muscles.webp?url';
 export { EX, MAT };
 export const ouvrir = (cv) => scene(cv, EX, { fichiers: { corps, muscles } });

@@ -22,7 +22,7 @@ import { ACTIONS_DAY, askAdapt, remindSet, remindTime } from './day.ts';
 import { merge3 } from './merge.ts';
 import { ACTIONS_STEPS, stepInput, stepsAsk } from './steps.ts';
 import { bestNow, repsNow, setTxt } from './live.ts';
-import { LANGS, getLang, loadEN, nf, own, pl, tr } from './i18n.ts';
+import { LANGS, getLang, loadEN, nf, onLang, own, pl, tr } from './i18n.ts';
 import { AFTER, SUBS, TABS, TAB_ORDER, tabRank } from './consts.ts';
 import { ACTIONS_AMIS, addSessionPhoto, sumPhotoFeed, sumPhotoPick } from './amis.ts';
 import { CARDIO, CARDIO_LV, CARDIO_MODES, cardioPlan, cardioTemplate, cdGo, cdPause, cdRaw, cdSkip, cdStop, clampStage, finishCardio, setTrack, stageLabel, stageMinutes, stageTxt, startStage, timelineHTML, tplDuration, trackBlocks, trackOf, sameTrack, cardioSplit, cdResume, cdCut, runOn, runOpen, trackFor, cdName } from './cardio.ts';
@@ -1984,6 +1984,7 @@ export function boot() {
     window.addEventListener('vite:preloadError', () => { if (navigator.onLine !== false) showReload(); });   // v0.10.137 : l'erreur suit son cours (chaque appel a son repli)
     pushTidy(); navigator.serviceWorker.addEventListener('message', (e) => { if (e.data?.go) pushGo(e.data.go); });
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') pushCalm(); });
+    const dit = () => navigator.serviceWorker.ready.then((r) => r.active?.postMessage({ langue: getLang() })).catch(() => {}); setTimeout(dit, 4000); onLang(dit);   // v0.10.393 : les mises à jour ne chargent que sa langue
     navigator.serviceWorker.register('sw.js').then((reg) => {
       const watch = (w) => w && w.addEventListener('statechange', () => { if (w.state === 'installed' && navigator.serviceWorker.controller) showUpdate(w); });
       if (reg.waiting && navigator.serviceWorker.controller) showUpdate(reg.waiting);

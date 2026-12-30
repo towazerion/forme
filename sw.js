@@ -10,6 +10,9 @@ const SCOPE = new URL(self.registration.scope).pathname;
 const CACHE = `${VERSION}@${SCOPE}`;
 // v0.10.392 : les images fixes des exercices (vig/<série>/…) ne changent jamais : gardées à part, d'une version de l'app à l'autre, au fil de ce qu'on regarde. Une nouvelle série remplace l'ancienne.
 const VIG = `${SCOPE}vig/`, VIGS = `stedy-vig@${SCOPE}`, SERIE = '1';
+// v0.10.393 : la page dit sa langue ; une mise à jour ne télécharge plus les textes et la table d'aliments de l'autre (un quart du poids). Rien de dit (première installation) : tout.
+const AUTRE = { fr: /assets\/(?:i18n-en|foodsen)-/, en: /assets\/(?:ciqual|foodsca)-/ }, NOTE = `stedy-langue@${SCOPE}`;
+const langue = () => caches.open(NOTE).then((c) => c.match('./langue')).then((r) => (r ? r.text() : '')).catch(() => '');
 const OLD = /^forme-\d+\.\d+\.\d+$/;   // caches des versions d'avant (sans dossier) : ceux de /forme/
 
 self.addEventListener('install', (e) => {
@@ -22,11 +25,17 @@ self.addEventListener('install', (e) => {
   const get = (c, f) => (HASHED.test(f) ? kept(f).then((r) => (r ? c.put(f, r) : c.add(f))) : c.add(new Request(f, { cache: 'no-cache' })));
   // v0.10.170 : le JS et le CSS de l'app aussi (sans eux, la nouvelle version ne démarrait pas : écran blanc) ; images et données restent facultatives
   const must = (f) => /\.(js|css)$/.test(f);
-  e.waitUntil(caches.open(CACHE).then((c) => get(c, './').then(() => Promise.all(FILES.filter((f) => f !== './').map((f) => (must(f) ? get(c, f) : get(c, f).catch(() => null)))))));
+  e.waitUntil(Promise.all([caches.open(CACHE), langue()]).then(([c, l]) => get(c, './').then(() => Promise.all(FILES.filter((f) => f !== './' && !AUTRE[l]?.test(f)).map((f) => (must(f) ? get(c, f) : get(c, f).catch(() => null)))))));
 });
 
 // La page demande d'appliquer la nouvelle version (bouton « Mettre à jour »).
-self.addEventListener('message', (e) => { if (e.data === 'skip') self.skipWaiting(); });
+self.addEventListener('message', (e) => {
+  if (e.data === 'skip') self.skipWaiting();
+  const l = e.data?.langue; if (l !== 'fr' && l !== 'en') return;
+  // sa langue est notée, et tout ce qu'il lui faut est là pour s'ouvrir sans réseau (elle vient peut-être de changer)
+  e.waitUntil(caches.open(NOTE).then((c) => c.put('./langue', new Response(l))).catch(() => null).then(() => caches.open(CACHE))
+    .then((c) => Promise.all(FILES.filter((f) => AUTRE[l === 'fr' ? 'en' : 'fr'].test(f)).map((f) => c.match(f).then((r) => r || c.add(f)).catch(() => null)))).catch(() => null));
+});
 
 self.addEventListener('activate', (e) => {
   // v0.10.190 : jamais un cache qui ne commence pas par « forme- » (ceux des autres apps du même domaine restent intacts)
