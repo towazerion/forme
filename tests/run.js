@@ -9937,6 +9937,10 @@ test('écran d\'attente (v0.10.290) : Lumi dans la langue du téléphone, « la 
   for (const l of ['fr', 'en']) expect((boot.match(new RegExp(`lang="${l}"`, 'g')) || []).length, 2, l); const at = ['<style>', '<div id="boot"', '<!-- feuille de style -->', '<header', '<main id="view"'].map((x) => html.indexOf(x)); expect([at.every((x) => x > 0), at.join() === [...at].sort((a, b) => a - b).join()], [true, true], 'son style, lui, la feuille de style, puis l\'app :');
   expect([/\$\('#boot'\)\?\.remove\(\)/.test(main), /reduce\) \{ \.boot \{ opacity: 1 !important; animation: none/.test(html)], [true, true]);
 });
+test('rien ne se touche (v0.10.381) : deux boutons pleins à la suite sont écartés, un nom de plat entier', () => {
+  const css = fs.readFileSync(path.join(root, 'styles.css'), 'utf8');
+  expect([/#sheet-body > button\.block \+ button\.block, \.go-stick\.auto \+ button\.block \{ margin-top: 8px; \}/.test(css), /\.nu-tap b \{ -webkit-line-clamp: 5; \}/.test(css)], [true, true]);
+});
 test('au doigt (v0.10.290) : pastilles, filtres et petits boutons à 42 px au moins', () => {
   const css = fs.readFileSync(path.join(root, 'styles.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, ''), bad = [];
   for (const m of css.matchAll(/([^{}]*)\{([^{}]*)\}/g)) { const h = /min-height: (\d+)px/.exec(m[2]); if (h && +h[1] > 20 && +h[1] < 42 && /(?:^|[\s,.>])(?:chip|am-seg button|pub-chips button)\b(?!-)|\.mini\b(?!-)/.test(m[1]) && !/am-post-h|quick-rate|seg\.mini/.test(m[1])) bad.push(m[1].trim().slice(0, 60)); }

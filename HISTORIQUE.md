@@ -2,6 +2,7 @@
 
 La plus récente en haut. Le fonctionnement de l'app est décrit dans le [README](README.md).
 
+- **Rien ne se touche (v0.10.381)** : Séance à deux : les boutons sont bien séparés. Recettes : les noms de plats se lisent en entier, les calories sur leur ligne. Petits boutons plus faciles à toucher.
 - **Partager et inviter (v0.10.380)** : Après une séance, une vraie image à partager avec ton mannequin. « On la fait à deux » : ton ami scanne et s'entraîne sans compte. Et le bilan de la semaine de ton club dans le fil.
 - **Une nouvelle page pour ton club (v0.10.379)** : Amis › Clubs : une vraie couverture pour chaque club, la semaine de tous d'un coup d'œil, et « Inviter » toujours visible.
 - **Déplacer un exercice en le maintenant (v0.10.378)** : Dans une séance de ton programme : maintiens un exercice, n'importe où sur sa ligne, et glisse-le à sa place.

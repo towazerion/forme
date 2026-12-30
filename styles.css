@@ -1013,7 +1013,7 @@ input:focus, select:focus { border-color: rgba(47, 107, 255, .6); box-shadow: 0 
 .warm-head .ic { width: 18px; height: 18px; margin: 0; color: #ff8a00; }
 .warm.done .warm-head .ic { color: var(--green-ink); }
 .warm-head b { font-size: 0.9375rem; }
-.warm-set { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 0; padding: 9px 10px; margin-top: 4px; border-radius: 13px; background: rgba(255, 255, 255, .7); text-align: left; font-variant-numeric: tabular-nums; }
+.warm-set { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 0; padding: 9px 10px; margin-top: 7px; border-radius: 13px; background: rgba(255, 255, 255, .7); text-align: left; font-variant-numeric: tabular-nums; }
 .warm-set b { width: 38px; font-weight: 700; }
 .warm-check { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; flex-shrink: 0; box-shadow: inset 0 0 0 2px rgba(255, 149, 0, .45); transition: background .25s, box-shadow .25s; }
 .warm-check .ic { width: 14px; height: 14px; margin: 0; stroke-width: 3; color: #fff; opacity: 0; transform: scale(.4); transition: opacity .2s, transform .35s var(--spring); }
@@ -5316,3 +5316,10 @@ button.am-last { display: block; width: 100%; min-height: 42px; margin: 0 0 -8px
 .gl-3d .d3 { width: 100%; height: min(34vh, 260px); margin: 0; } .cl-em.gl-em { width: 124px; height: 124px; margin: 8px auto 4px; border-radius: 36px; } .gl-em .o3 { width: 124px; height: 124px; } .gl-big { display: grid; place-items: center; margin: 8px 0 2px; } .gl-big .am-av { width: 96px; height: 96px; margin: 0; font-size: 2.25rem; }
 .card.gl-f { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 0; padding: 13px 8px; } .gl-f b { display: block; font-size: 1.1875rem; font-weight: 740; letter-spacing: -.02em; } .gl-f small { display: block; color: var(--muted); font-size: 0.8125rem; }
 .card.gu-end { text-align: center; padding: 20px 16px 16px; } .gu-av { display: flex; justify-content: center; } .gu-av .am-av { width: 64px; height: 64px; margin: 0; font-size: 1.5rem; } .gu-av .am-av + .am-av { margin-left: -12px; } .gu-end h2 { margin: 12px 0 4px; font-size: 1.5rem; } .gu-end > p { margin: 0 6px 12px; text-wrap: balance; } .gu-c { display: flex; align-items: center; gap: 12px; margin: 0 0 12px; text-align: left; } .gu-c .grow { min-width: 0; } .gu-c b { display: block; font-size: 1.0625rem; overflow-wrap: anywhere; } .gu-c small { color: var(--muted); font-size: 0.875rem; } .gu-end .plain { margin: 4px 0 6px; } .gu-end > p.small { margin: 0 6px; }
+
+/* v0.10.381 · Rien ne se touche : contrôle visuel de toute l'app (docs/outils/vue/visuel.sh) */
+#sheet-body > button.block + button.block, .go-stick.auto + button.block { margin-top: 8px; } .pr-s + .pr-c { margin-top: 4px; }
+.nu-tap b { -webkit-line-clamp: 5; } @media (max-width: 21.8em) { .tiles.nu-tiles:has(> .pk) { grid-template-columns: repeat(2, minmax(0, 1fr)); } } .cp-seg + p, .cp-seg + .small { margin-top: 12px; }
+button.hero-muscles, .av-btn { position: relative; } button.hero-muscles::before, .av-btn::before { content: ''; position: absolute; inset: -7px; }
+@media (max-width: 24em) { .nu-tiles .pk .nu-tap { padding-inline: 4px; } .nu-tiles .pk .nu-tap b { font-size: 0.8438rem; } }
+@media (max-width: 21.8em) { .am-seg button { flex: 1 1 auto; font-size: 0.875rem; } }

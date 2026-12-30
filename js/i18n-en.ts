@@ -1687,7 +1687,7 @@ export default {
   'Ma séance « {n} » sur Stedy : tu l\'essaies ?': 'My “{n}” workout on Stedy: want to try it?',
   'On fait « {n} » ensemble ? Ouvre le lien, sans compte.': 'Do “{n}” with me? Open the link, no account needed.',
   'On la fait à deux ?': 'Do it together?',
-  'Ton ami scanne avec son appareil photo. Rien à installer, pas de compte.': 'Your friend scans it with their camera. Nothing to install, no account.',
+  'Ton ami scanne le code. Rien à installer.': 'Your friend scans the code. Nothing to install.',
   'L\'inviter aussi dans « {x} »': 'Also invite them to “{x}”',
   'Tes charges et ton historique ne partent jamais.': 'Your weights and history are never sent.',
   '{x} t\'attend': '{x} is waiting for you',

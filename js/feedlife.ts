@@ -357,7 +357,7 @@ export function friendActsHTML(f) {
   const s0 = duelStart(), duel = duelOn(s0, addDays(s0, 6));
   return `<div class="fr-acts">
     <button class="primary with-ic" data-action="duo-open" data-id="${f.id}">${ic('users')}${tr('Rendez-vous')}</button>
-    <button class="tinted with-ic" data-action="fr-duel" data-id="${f.id}" ${duel ? 'disabled' : ''}>${ic('swords')}${tr(duel ? (duel.s > dk() ? 'Duel prévu' : 'Duel en cours') : 'Proposer un duel')}</button></div>`;
+    <button class="tinted with-ic" data-action="fr-duel" data-id="${f.id}" ${duel ? 'disabled' : ''}>${ic('swords')}${tr(duel ? (duel.s > dk() ? 'Duel prévu' : 'Duel en cours') : 'Duel')}</button></div>`;
 }
 /** Série à deux : les deux dernières lignes de semaines côte à côte (vert bouclée, orange en partie, gris rien). */
 export function duoCardHTML(f) {

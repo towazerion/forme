@@ -47,7 +47,7 @@ export function openPair(id = '') {
   zipLink(url).then((z) => { const svg = z && z.length < url.length ? qrSvg(z) : '', box = $('#sheet-body .pr-qr, #sheet-body .qr-slot'); if (svg && box && UI.shareLink?.url === url) box.outerHTML = `<div class="qr-box pr-qr">${svg}</div>`; });
   const go = !S.active && !mamaRestHero() && !mamaAlert(), send = navigator.share ? 'link-share' : 'link-copy';
   $('#sheet-title').textContent = tr('On la fait à deux ?');
-  $('#sheet-body').innerHTML = `<p class="muted center pr-sub">${tr('Ton ami scanne avec son appareil photo. Rien à installer, pas de compte.')}</p>
+  $('#sheet-body').innerHTML = `<p class="muted center pr-sub">${tr('Ton ami scanne le code. Rien à installer.')}</p>
     ${qr ? `<div class="qr-box pr-qr">${qr}</div>` : '<div class="qr-slot"></div>'}
     <div class="card pr-s"><span class="cl-em" style="${colorVars(AV_COLORS[1])}">${obj3(objetOf(t))}</span><span class="grow"><b>${esc(name)}</b><small>${tr(pl(ex.length) ? '{n} exercices' : '{n} exercice', { n: ex.length })} · ${tr('environ {n} min', { n: min5(ex) })}</small></span></div>
     ${g ? `<label class="switch-row pr-c"><span><b>${tr('L\'inviter aussi dans « {x} »', { x: esc(g.name) })}</b></span><input type="checkbox" class="switch" data-pair="club" ${on ? 'checked' : ''}></label>` : ''}

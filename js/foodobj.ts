@@ -59,6 +59,6 @@ export interface Tile { name: string; sub: string; obj?: string; pic?: string; t
 /** name et sub : déjà échappés. tap et plus : les attributs du bouton (data-action…). */
 export function foodTile({ name, sub, obj = '', pic = '', tap, plus = '', mark = '', wide = false, extra = '', lock = false }: Tile) {
   const m = mark ? markOf(mark) : { cls: '', attr: '', html: '' };
-  return `<div class="food-split nu-tile${wide ? ' wide' : ''}${m.cls}"${m.attr}><button class="nu-tap" ${tap}>${pic || obj3(obj)}<b>${name}</b>${sub ? `<small>${kcalUp(sub.replace(/ (?=(g|kcal|prot)\b)/g, '\u00a0'))}</small>` : ''}${extra}</button>${plus ? `<button class="icon food-plus" ${plus}>${ic(lock ? 'lock' : 'plus')}</button>` : ''}${m.html}</div>`;
+  return `<div class="food-split nu-tile${wide ? ' wide' : ''}${m.cls}"${m.attr}><button class="nu-tap" ${tap}>${pic || obj3(obj)}<b>${name}</b>${sub ? `<small>${kcalUp(sub.replace(/ · (?=[\d\u202f\u00a0,.]+ ?kcal)/, '<br>').replace(/ (?=(g|kcal|prot)\b)/g, '\u00a0'))}</small>` : ''}${extra}</button>${plus ? `<button class="icon food-plus" ${plus}>${ic(lock ? 'lock' : 'plus')}</button>` : ''}${m.html}</div>`;
 }
 export const slotObj = (slot: string) => SLOT_OBJ[slot] || 'dej';
