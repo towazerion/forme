@@ -3,7 +3,7 @@
    Le moteur se charge à part. Sans WebGL, ou s'il manque (hors ligne, première ouverture) : une icône à la place, jamais un trou. */
 import { S, catalogOf } from './core.ts';
 import { trackOf } from './cardio.ts';
-import { fxOn } from './fx.ts';
+import { calmIn, fxOn, picOf, whenCalm } from './fx.ts';
 import { ic } from './ui.ts';
 
 /** Objet → icône de secours. */
@@ -54,23 +54,32 @@ async function load() {
 export function placeObjets() {
   if (typeof document === 'undefined' || !document.body?.querySelector) return;
   const L = all(); if (!L.length) return;
-  if (O3.st === 'off') { load(); return; }
+  if (O3.st === 'off') { if (calmIn()) { whenCalm(placeObjets); return; } load(); return; }
   if (O3.st !== 'on') return;
   const big = document.querySelector<HTMLElement>('[data-o3].live');
   if (big) placeLive(big);
   next();
 }
 const imgKey = (s: HTMLElement) => `${s.dataset.o3}|${dark()}|${tint(s)}|${s.clientWidth}x${s.clientHeight}`;
-/** Les petits, un par image affichée : l'écran s'ouvre sans à-coup. */
+const oBusy = new Set<string>();
+/** Les petits : ceux déjà faits se posent tout de suite ; les autres se dessinent un par un, une fois l'écran arrivé (v0.10.376). */
 function next() {
-  if (wait || !A) return;
+  if (!A) return; let todo = false;
+  const W = [...all()].filter((s) => !s.classList.contains('live') && s.clientWidth).map((s) => [s, imgKey(s)] as const);   // tout mesurer, puis tout poser : une seule mise en page
+  for (const [s, k] of W) {
+    if (s.dataset.done === k) continue;
+    const u = IMG.get(k); if (!u) { if (!oBusy.has(k)) todo = true; continue; }
+    s.dataset.done = k; s.classList.remove('flat'); s.innerHTML = `<img src="${u}" alt="">`;
+  }
+  if (todo && !wait) { wait = 1; whenCalm(() => { wait = 0; drawOne(); next(); }); }
+}
+function drawOne() {
+  if (!A) return;
   for (const s of all()) {
     if (s.classList.contains('live') || !s.clientWidth) continue;
-    const k = imgKey(s); if (s.dataset.done === k) continue;
-    let u = IMG.get(k), made = false;
-    if (!u) { const c = document.createElement('canvas'), r = Math.min(2.5, devicePixelRatio || 1); c.width = Math.round(s.clientWidth * r); c.height = Math.round(s.clientHeight * r); draw(c, s, 0, 0); u = c.toDataURL('image/webp', 0.92); IMG.set(k, u); made = true; }
-    s.dataset.done = k; s.classList.remove('flat'); s.innerHTML = `<img src="${u}" alt="">`;
-    if (made) { wait = requestAnimationFrame(() => { wait = 0; next(); }); return; }
+    const k = imgKey(s); if (IMG.has(k) || oBusy.has(k)) continue;
+    const c = document.createElement('canvas'), r = Math.min(2.5, devicePixelRatio || 1); c.width = Math.round(s.clientWidth * r); c.height = Math.round(s.clientHeight * r); draw(c, s, 0, 0);
+    oBusy.add(k); picOf(c, 0.92, (u) => { oBusy.delete(k); IMG.set(k, u); next(); }); return;
   }
 }
 function draw(c: HTMLCanvasElement, s: HTMLElement, at: number, r: number) { A.S.dark = dark(); A.S.color = tint(s); A.dessine(c, s.dataset.o3, at, r); }
@@ -98,7 +107,7 @@ const ok = () => !!live?.isConnected && seen && !document.hidden && O3.st === 'o
 function go() { if (!raf && ok()) { last = 0; raf = requestAnimationFrame(loop); } }
 function loop(n: number) {
   raf = 0; if (!ok()) return; raf = requestAnimationFrame(loop);
-  if (wait) { last = 0; return; }   // v0.10.359 : les petits se dessinent d'abord ; le grand part ensuite, sans à-coup
+  if (wait || calmIn()) { last = 0; return; }   // v0.10.359 : les petits se dessinent d'abord ; le grand part ensuite, sans à-coup
   if (n - last < pas) return;   // 60 images par seconde ; un téléphone qui ne suit pas en fait 30, régulières
   if (last && t > 2 && DT.push(n - last) >= 60) { const m = DT.sort((a, b) => a - b)[30]!; DT.length = 0; if (m > 80) { O3.slow = true; enter = 0; paint(); return; } if (m > 24) pas = 30; }
   const d = last ? Math.min(0.05, (n - last) / 1000) : 0; last = n; if (covered()) return;

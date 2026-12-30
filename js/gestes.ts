@@ -7,6 +7,7 @@ import { go } from './main.ts';
 import { inSess } from './pace.ts';
 import { releasePress, subNow } from './render.ts';
 import { buzz, closeSheetByHand } from './ui.ts';
+import { glisse } from './fx.ts';
 import type { Ev } from './types.ts';
 
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -53,6 +54,7 @@ function movers(part: boolean): any[] {
 }
 const free = (els) => els.forEach((e) => { e.style.transform = ''; e.style.opacity = ''; });
 function follow(dx: number) {
+  glisse(400);
   const stop = stopOf(dx < 0 ? 1 : -1), w = globalThis.innerWidth || 375, x = Math.sign(dx) * (stop ? Math.min(120, Math.abs(dx) * 0.4) : Math.min(24, Math.abs(dx) * 0.1));
   const els = movers(stop?.part != null || (!stop && parts().length > 0)); if (els[0] !== SW.els[0]) { free(SW.els); SW.els = els; }
   for (const e of els) { e.style.transition = 'none'; e.style.transform = `translate3d(${x.toFixed(1)}px, 0, 0)`; e.style.opacity = stop ? Math.max(0.6, 1 - Math.abs(x) / 300).toFixed(3) : ''; }

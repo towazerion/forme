@@ -4,6 +4,24 @@ import { skinCols } from './skins.ts';
 import type { Ev } from './types.ts';
 import { tr } from './i18n.ts';
 
+/* v0.10.376 · Pendant qu'un écran glisse, aucune image 3D ne se dessine : chacune bloquait 50 à 300 ms, et le passage d'un écran à l'autre saccadait. */
+let GLISSE = 0;
+/** Un écran glisse, ou un doigt le tire : encore `ms` millisecondes. */
+export const glisse = (ms: number) => { GLISSE = Math.max(GLISSE, performance.now() + ms); };
+/** Dans combien de temps on peut dessiner (0 : tout de suite). */
+export const calmIn = () => Math.max(0, GLISSE - performance.now());
+/** Quand rien ne glisse et que l'app souffle un peu. */
+export function whenCalm(fn: () => void) {
+  const c = calmIn(); if (c) { setTimeout(() => whenCalm(fn), c + 20); return; }
+  const go = () => (calmIn() ? whenCalm(fn) : fn());
+  if (typeof requestIdleCallback === 'function') requestIdleCallback(go, { timeout: 160 }); else setTimeout(go, 30);
+}
+/** Un dessin → une image, compressée à côté (toDataURL arrêtait l'app le temps de la compression). */
+export function picOf(c: HTMLCanvasElement, q: number, done: (u: string) => void) {
+  if (typeof c.toBlob !== 'function') { done(c.toDataURL('image/webp', q)); return; }
+  c.toBlob((b) => done(b ? URL.createObjectURL(b) : c.toDataURL('image/webp', q)), 'image/webp', q);
+}
+
 /* Stedy · fx.ts : fond animé « aurore » et objets 3D en verre (WebGL 1, aucune dépendance, aucun service externe).
    FX.aurora(canvas, options) et FX.glass(canvas, options) renvoient null si WebGL est absent : l'app garde alors
    son fond en CSS. Une seule boucle d'animation, en pause hors écran, quand l'app est cachée ou si l'appareil

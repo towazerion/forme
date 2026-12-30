@@ -10042,6 +10042,11 @@ test('cartes qui se rangent (v0.10.292) : une carte qui raccourcit entraîne les
   expect(T.settlePlan(M({ a: [0, 100], b: [114, 50] }), A({ a: [0, 101], b: [115, 50] })), [], 'un pixel : rien :');
   expect(T.settle({}, null), undefined);
 });
+test('glissement d\'un écran à l\'autre (v0.10.376) : aucune image 3D ne se dessine pendant qu\'il glisse, et leur compression ne bloque pas l\'app', () => {
+  const r = (f) => fs.readFileSync(path.join(root, f), 'utf8'); T.glisse(5000); expect(T.calmIn() > 4000, true, 'un écran glisse'); let n = 0; T.whenCalm(() => { n++; }); expect(n, 0, 'rien tout de suite');
+  for (const f of ['js/demo3d.ts', 'js/objets.ts']) { expect(/toDataURL/.test(r(f)), false, f); expect(/whenCalm\(\(\) => \{[^\n]*draw(Thumb|One)/.test(r(f)), true, f); }
+  expect(/whenCalm\(placePlat\)/.test(r('js/platvif.ts')), true); expect((r('js/render.ts').match(/glisse\(340\)/g) || []).length, 4, 'onglets et parties'); expect(/function follow\(dx: number\) \{\s*glisse\(/.test(r('js/gestes.ts')), true, 'le doigt');
+});
 test('onglets (v0.10.374) : la pastille ne clignote plus à l\'arrivée ; la barre collée en haut a un fond assez plein pour se lire sur une couleur', () => {
   const css = fs.readFileSync(path.join(root, 'styles.css'), 'utf8'), g = fs.readFileSync(path.join(root, 'js/glide.ts'), 'utf8');
   expect(/const end = \(\) => \{[^\n]*transition = 'none'[^\n]*remove\('gliding'\)[^\n]*getComputedStyle[^\n]*transition = ''/.test(g), true, 'transition coupée le temps du relais');

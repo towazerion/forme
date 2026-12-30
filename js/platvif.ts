@@ -1,4 +1,4 @@
-import { fxOn } from './fx.ts';
+import { calmIn, fxOn, whenCalm } from './fx.ts';
 /* Stedy · platvif.ts (v0.10.359) : l'assiette du haut de Nutrition en volume, qui se balance et se tourne au doigt.
    Elle part de l'assiette en images déjà à l'écran (plate.ts, `.pl.vif`) : mêmes aliments, mêmes places ; le volume la recouvre une fois prêt.
    Sans WebGL, animations coupées, téléphone trop lent ou relief introuvable : l'assiette en images reste. Le moteur (corps/plat3d.js) se charge à part. */
@@ -47,8 +47,10 @@ const relief = (k: string) => { const [n, h, max] = REL[k] as number[], w = 80, 
 export async function placePlat() {
   if (typeof document === 'undefined' || !document.body?.querySelector) return;
   const pl = document.querySelector<HTMLElement>('#view .pl.vif'); if (!pl || still()) return;
+  if (st === 'wait' || st === 'no') return;
+  const neuf = st === 'off' || [...pl.querySelectorAll('img')].some((i) => REL[i.dataset.k!] && !T.a(i.dataset.k!));
+  if (neuf && calmIn()) { whenCalm(placePlat); return; }   // v0.10.376 : le relief se prépare une fois l'écran arrivé ; l'assiette en images est déjà là
   if (st === 'off') { if (tries < 3) load(); return; }
-  if (st !== 'on') return;
   if ([...pl.querySelectorAll('img')].some((i) => !REL[i.dataset.k!])) { pl.classList.remove('on'); T.cv.remove(); key = ''; return; }   // un aliment sans relief : l'assiette en images
   const C = couches(pl, REL), k = JSON.stringify(C);
   try { for (const i of pl.querySelectorAll('img')) { const n = i.dataset.k!; if (!REL[n] || T.a(n)) continue; await i.decode(); if (!T) return; T.pose(n, i, relief(n)); } } catch (e) { return; }   // image pas encore là : au prochain affichage
@@ -67,6 +69,7 @@ function go() { if (!raf && ok()) { last = 0; raf = requestAnimationFrame(loop);
 function loop(n: number) {
   raf = 0; if (!ok()) return; raf = requestAnimationFrame(loop); if (n - last < pas) return;
   if (last && t > 2 && DT.push(n - last) >= 60) { const m = DT.sort((a, b) => a - b)[30]!; DT.length = 0; if (m > 90) { off(); return; } if (m > 24) pas = 30; }   // 60 images par seconde ; un téléphone qui ne suit pas : 30 régulières ; trop lent : l'image suffit
+  if (calmIn()) { last = 0; return; }
   const d = last ? Math.min(0.05, (n - last) / 1000) : 0; last = n; if (covered()) return;
   t += d; enter = Math.max(0, enter - d * 1.4); if (held == null) turn *= Math.exp(-d * 1.6); paint();
 }

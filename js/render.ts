@@ -8,7 +8,7 @@ import { LOC, enLoaded, getLang, loadEN, nf, setLang, tr } from './i18n.ts';
 import { syncBell } from './feedlife.ts';
 import { logAppError } from './errors.ts';
 import { syncGate } from './friends.ts';
-import { ambient, ambientFor, fxOn, mountSpin, rootColors } from './fx.ts';
+import { ambient, ambientFor, fxOn, glisse, mountSpin, rootColors } from './fx.ts';
 import { skinBg, skinCols } from './skins.ts';
 import { place3d } from './demo3d.ts';
 import { placeObjets } from './objets.ts';
@@ -141,7 +141,7 @@ export const PAGES = {}, SCROLL = {};
 const PART_Y: Record<string, number> = {};
 export function switchPart(from: string, to: string, set: () => void) {
   if (from === to) { window.scrollTo({ top: 0, behavior: smooth() }); return; }
-  PART_Y[`${UI.tab}:${from}`] = window.scrollY || 0; set(); render(true);
+  PART_Y[`${UI.tab}:${from}`] = window.scrollY || 0; set(); glisse(340); render(true); glisse(340);
   const y = PART_Y[`${UI.tab}:${to}`]; if (y > 0) window.scrollTo(0, y);
 }
 export let LAST = { key: null, v: -1, day: '' };
@@ -277,6 +277,7 @@ function renderN(scrollTop = false, anim = null) {
   if (getLang() === 'en' && !enLoaded()) loadEN().then(() => { for (const k of Object.keys(PAGES)) delete PAGES[k]; const tb = document.getElementById('tabs'); if (tb) tb.dataset.ready = ''; render(); }).catch(() => {});
   if (typeof syncGate === 'function') syncGate();   // compte obligatoire : écran de connexion par-dessus (friends.ts)
   const v = $('#view'), key = pageKey(), leaving = LAST.key !== key;
+  if (anim && leaving && LAST.key) glisse(340);   // v0.10.376 : les images 3D attendent la fin du glissement
   const spots = !leaving && !anim && !scrollTop && key ? settleFrom(v) : null;   // v0.10.292 : le même écran redessiné : ses cartes glissent à leur nouvelle place (glide.ts)
   // le focus posé sur un intertitre (bouton disparu) y reste si l'écran se redessine encore (réponse du serveur)
   const cur = document.activeElement, was = focusSig(cur), sig = !leaving ? was : null, onHead = !leaving && !was && !!cur?.closest?.('#view') && cur.matches(HEADS) && headTxt(cur), near = sig ? headsBefore(cur) : onHead ? [onHead, ...headsBefore(cur)] : [], placeWas = PLACE;
@@ -349,6 +350,7 @@ function renderN(scrollTop = false, anim = null) {
   else if (scrollTop) window.scrollTo(0, 0);
   settle(v, spots);
   toastFollow();
+  if (anim && leaving) glisse(340);   // l'animation part d'ici, l'écran une fois construit
   PLACE = placeNow();
   // le retour ne compte qu'une fois (rouvrir la même séance s'annonçait par son bouton « Retour »), et reprendre sa séance se lit toujours par son nom
   const moved = !!placeWas && placeWas !== PLACE, ret = moved && CAME?.from === PLACE, back = ret && !sess ? CAME.sig : null;

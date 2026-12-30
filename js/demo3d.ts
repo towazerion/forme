@@ -3,7 +3,7 @@
    Le moteur et ses images (dossier corps/) se chargent à la première séance. Sans WebGL, sans démo 3D pour cet exercice, ou si quelque chose manque : le dessin d'avant reste. */
 import { MUSCLES, S, catalogOf, esc, groupOf } from './core.ts';
 import { demoSvg, moveSvg } from './demo.ts';
-import { HUE } from './fx.ts';
+import { HUE, calmIn, picOf, whenCalm } from './fx.ts';
 import { tr } from './i18n.ts';
 import { MOVES } from './mobdata.ts';
 
@@ -82,7 +82,7 @@ export function place3d() {
   if (typeof document === 'undefined' || !document.body?.querySelector) return;
   const el = wanted(), th = document.querySelector('.d3-th:empty');
   if (!el && !th) { if (slot && !slot.isConnected) slot = null; return; }
-  if (D3.st === 'off') { load(); return; }
+  if (D3.st === 'off') { if (!el && calmIn()) { whenCalm(place3d); return; } load(); return; }   // v0.10.376 : seulement des vignettes : le moteur se prépare après le glissement
   if (D3.st === 'no') { document.querySelectorAll<HTMLElement>('.d3-th:empty').forEach(flatThumb); return; }
   if (D3.st !== 'on' || !cv) return;
   if (el) {
@@ -136,23 +136,23 @@ function loop(t: number) {
   paint();
 }
 const flatThumb = (e: HTMLElement) => { e.innerHTML = flat2d(e.dataset.th!, true).replace(/<figcaption>.*?<\/figcaption>/, '') || ' '; };
-let thWait = 0;
-/** Une image par passage, dans le même canevas, remis comme avant : la feuille s'ouvre sans à-coup. */
+let thWait = false; const thBusy = new Set<string>();
+const thSize = (x: Element) => (x.classList.contains('xl') ? '|x' : x.classList.contains('big') ? '|b' : ''), thK = (x: HTMLElement) => thumbKey(x.dataset.th!) + thSize(x);
+/** Celles déjà faites se posent tout de suite ; les autres se dessinent une par une, une fois l'écran arrivé (v0.10.376), dans le même canevas remis comme avant. */
 function thumbs() {
-  if (thWait) return; const e = document.querySelector<HTMLElement>('.d3-th:empty'); if (!e || !cv || !H) return;
-  const n = e.dataset.th!, of = (x: Element) => (x.classList.contains('xl') ? '|x' : x.classList.contains('big') ? '|b' : ''), size = of(e), k = thumbKey(n) + size;
-  if (!D3.ex[n] || NO3D.includes(n)) flatThumb(e);
-  else {
-    let u = TH.get(k);
-    if (!u) {
-      const keep = { ...H.S }, was = D3.key.split('|')[0], w = cv.width, h = cv.height;
-      cv.width = cv.height = size === '|x' ? (D3.heavy ? 480 : 720) : size ? 384 : 168; pick(n); tint(n); H.S.t = 0.85; H.draw(); u = cv.toDataURL('image/webp', 0.9); TH.set(k, u!);
-      if (was && D3.ex[was]) { H.set(was); Object.assign(H.S, keep); } else D3.key = '';
-      cv.width = w; cv.height = h; if (slot?.isConnected) paint();
-    }
-    document.querySelectorAll<HTMLElement>('.d3-th:empty').forEach((x) => { if (x.dataset.th === n && of(x) === size) x.innerHTML = `<img src="${u}" alt="">`; });
+  if (!cv || !H) return; let todo: HTMLElement | null = null;
+  for (const e of document.querySelectorAll<HTMLElement>('.d3-th:empty')) {
+    const n = e.dataset.th!; if (!D3.ex[n] || NO3D.includes(n)) { flatThumb(e); continue; }
+    const k = thK(e), u = TH.get(k); if (u) e.innerHTML = `<img src="${u}" alt="">`; else if (!todo && !thBusy.has(k)) todo = e;
   }
-  if (document.querySelector('.d3-th:empty')) thWait = requestAnimationFrame(() => { thWait = 0; thumbs(); });
+  if (todo && !thWait) { thWait = true; whenCalm(() => { thWait = false; const e = [...document.querySelectorAll<HTMLElement>('.d3-th:empty')].find((x) => D3.ex[x.dataset.th!] && !NO3D.includes(x.dataset.th!) && !TH.has(thK(x)) && !thBusy.has(thK(x))); if (e && cv && H) drawThumb(e); thumbs(); }); }
+}
+function drawThumb(e: HTMLElement) {
+  const n = e.dataset.th!, size = thSize(e), k = thK(e), c = cv!, keep = { ...H.S }, was = D3.key.split('|')[0], w = c.width, h = c.height;
+  thBusy.add(k); c.width = c.height = size === '|x' ? (D3.heavy ? 480 : 720) : size ? 384 : 168; pick(n); tint(n); H.S.t = 0.85; H.draw();
+  picOf(c, 0.9, (u) => { thBusy.delete(k); TH.set(k, u); thumbs(); });
+  if (was && D3.ex[was]) { H.set(was); Object.assign(H.S, keep); } else D3.key = '';
+  c.width = w; c.height = h; if (slot?.isConnected) paint();
 }
 /** Face, profil, dos, lent : sous la démo de « Comment faire ». */
 export const sides3d = (name: string) => (has3d(name) ? `<div class="d3-sides">${[['f', 'Face'], ['p', 'Profil'], ['d', 'Dos'], ['l', 'Ralenti']].map(([k, t]) => `<button data-action="${k === 'l' ? 'd3-slow' : 'd3-side'}" data-k="${k}" aria-pressed="false">${tr(t)}</button>`).join('')}</div>` : '');

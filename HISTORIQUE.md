@@ -2,6 +2,7 @@
 
 La plus récente en haut. Le fonctionnement de l'app est décrit dans le [README](README.md).
 
+- **Des passages plus fluides (v0.10.376)** : Glisser d'un écran à l'autre ne saccade plus : les images 3D se dessinent une fois l'écran arrivé, une par une.
 - **Muscles : des espaces réguliers (v0.10.375)** : Dans Progrès › Corps, la légende ne touche plus le trait et les lignes sont à égale distance. La barre d'onglets ne laisse plus voir ce qui passe dessous.
 - **Des onglets plus nets (v0.10.374)** : Dans Amis et Progrès, la pastille ne clignote plus quand on change d'onglet, et la barre reste lisible quand une carte de couleur passe dessous.
 - **Une courbe de poids sans trou (v0.10.373)** : Quelques jours sans te peser ne coupent plus la courbe : un trait plus clair relie les pesées. Et elle ne bouge plus les jours où tu ne t'es pas pesé.
