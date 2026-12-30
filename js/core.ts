@@ -30,7 +30,7 @@ import { buyOf } from './aisle.ts';
 
 export const KEY = 'forme.v3';
 /** Version de l'app, affichée en bas du Profil : majeure.mineure.correctif (à monter à chaque mise en ligne ; la construction en tire la VERSION du service worker). */
-export const APP_VERSION = '0.10.376';
+export const APP_VERSION = '0.10.377';
 export const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 
 /** Premier élément qui correspond (typé comme un champ : value, checked, dataset… sont disponibles). */
@@ -268,6 +268,8 @@ export const CATALOG = {
 for (const [g, rows] of Object.entries(MORE)) CATALOG[g].push(...rows);
 /** v0.10.318 · Exercices rangés ailleurs qui font aussi travailler la poigne : ils apparaissent avec les avant-bras (liste filtrée) et y comptent (js/stats.ts). */
 export const ALSO: Record<string, string> = Object.fromEntries(['Marche du fermier haltères (secondes)', 'Marche du fermier kettlebells (secondes)', 'Marche valise haltère (secondes)', 'Marche valise kettlebell (secondes)', 'Suspension (secondes)'].map((n) => [n, 'Avant-bras']));
+/** L'état de l'app. Déclaré avant load(), qui passe par catalogOf : lu trop tôt, il faisait prendre pour abîmée une sauvegarde avec un exercice au nom inconnu (v0.10.377 ; la version construite n'était pas touchée). */
+export let S: State = undefined as any;
 /** Index nom → ligne du catalogue (près de 290 exercices : on ne relit pas toute la liste à chaque appel). */
 const CAT_IDX = new Map<string, { g: string; c: any[] }>();
 for (const [g, list] of Object.entries<any>(CATALOG)) for (const c of list) if (!CAT_IDX.has(norm(c[0]))) CAT_IDX.set(norm(c[0]), { g, c });
@@ -613,7 +615,7 @@ export function exListHTML(q = '') {
   const row = ([n, , , , , e]) => { const has = inTpl.has(norm(n)), st = exerciseSetup(n);
     // v0.10.46 · à côté de chaque exercice, « Bien faire » : consignes et schéma avant de l'ajouter
     return `<div class="ex-pick-row"><button class="food-row ${has ? 'has' : ''}" data-action="${look ? 'ex-sheet' : 'x-pick'}" data-name="${esc(n)}">${demoSlot(n)}<span class="grow"><b>${esc(tr(n))}</b><br>
-          <span class="small muted">${has ? tr('déjà dans la séance') : `${equipTxt(e)} · ${st.w ? `${kg(st.w)}\u00a0${U()}` : `<span class="nw">${st.min}-${st.max}\u00a0${/\(secondes/.test(n) ? 's' : /\(pas\)/.test(n) ? tr('pas') : 'reps'}</span>`}`}</span></span>${ic(has ? 'check' : look ? 'chevR' : 'plus')}</button>${look ? '' : `
+          <span class="small muted">${has ? tr('déjà dans la séance') : `${equipTxt(e)} · ${st.w ? `${kg(st.w)}\u00a0${U()}` : `<span class="nw">${st.min}-${st.max}\u00a0${/\(secondes/.test(n) ? 's' : /\(pas\)/.test(n) ? tr('pas') : 'reps'}</span>`}`}</span></span>${ic(has ? 'check' : look ? 'chevR' : UI.pickFor === 'xswap' ? 'swap' : 'plus')}</button>${look ? '' : `
           <button class="ex-peek" data-action="ex-peek" data-name="${esc(n)}" aria-label="${esc(tr('Bien faire : {x}', { x: tr(n) }))}">${ic('info')}</button>`}</div>`; };
   // v0.10.278 : ce qu'on vient d'ajouter reste à sa place dans « Récents », coché (la ligne partait : le deuxième appui tombait sur la suivante)
   const old = new Set([...inTpl].filter((n) => UI.pickFor != null || !(tplById(UI.editTpl)?.exercises || []).some((x) => UI.picked?.includes(x.id) && norm(x.name) === n)));
@@ -645,7 +647,7 @@ export function exFiltersHTML() {
 export function openExPicker(keep = false) {
   // à la maison ou au poids du corps, la liste s'ouvre sur ce qu'on a
   if (!keep) { UI.exEq = false; UI.exG = ''; UI.exE = placeOf(UI.pickFor === 'ob' ? UI.obP : profileOf()) !== 'gym' ? 'mine' : ''; }
-  $('#sheet-title').textContent = tr(UI.pickFor === 'browse' ? 'Tous les exercices' : 'Ajouter un exercice');
+  $('#sheet-title').textContent = UI.pickFor === 'xswap' ? tr('Autre exercice') : tr(UI.pickFor === 'browse' ? 'Tous les exercices' : 'Ajouter un exercice');
   $('#sheet-body').innerHTML = `
     <input id="ex-q" enterkeyhint="search" aria-label="${tr('Rechercher un exercice')}" type="search" placeholder="${tr('Rechercher (presse, curl, dos…)')}" autocomplete="off">
     <div id="ex-filts">${exFiltersHTML()}</div>
@@ -1113,7 +1115,7 @@ export function beforeAt() {
   try { return localStorage.getItem(KEY + '.avant') && localStorage.getItem(KEY + '.avant.why') === importWhy() ? +localStorage.getItem(KEY + '.avant.at') || Date.now() : 0; } catch (e) { return 0; }
 }
 
-export let S: State = load();
+S = load();
 dropOldCopies();
 /** Remplace tout l'état (nouvelle installation, sauvegarde reprise, données effacées). */
 let RM: Map<string, any> | null = null;

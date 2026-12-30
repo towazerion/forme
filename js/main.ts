@@ -3,6 +3,7 @@ import { ACTIONS_PLUSUI } from './plusui.ts';
 import { ACTIONS_MEET } from './meet.ts';
 import { movesWait, ACTIONS_MOVES } from './moves.ts';
 import { ACTIONS_FIND, paintFind } from './find.ts';
+import { ACTIONS_XSWAP, preOf, swapIn } from './exswap.ts';
 import { ACTIONS_TRAIN, openTrain, trainFind } from './train.ts';
 import { ACTIONS_MADE, hidPut, hidSwap } from './made.ts';
 import { ACTIONS_RHYTHM } from './rhythm.ts';
@@ -437,7 +438,7 @@ export function strayTap(action: string, i: string, last: string, ms: number, au
 /** v0.10.336 · L'éditeur d'une séance. v0.10.342 : il vit dans Entraînement ; « Retour » ramène d'où l'on vient. */
 export function edOpen(id: string | null) {
   if (!UI.editTpl) UI.edFrom = UI.tab === 'train' ? '' : UI.tab;
-  UI.openX = null; UI.rank = false; UI.sub = ''; UI.tab = 'train'; UI.editTpl = id; render(true, 'fwd');
+  UI.openX = null; UI.xOrder = false; UI.rank = false; UI.sub = ''; UI.tab = 'train'; UI.editTpl = id; render(true, 'fwd');
 }
 function edBack() {
   const to = UI.edFrom || 'train'; UI.editTpl = null; UI.edFrom = ''; delete PAGES[to]; UI.tab = to; if (to === 'train') UI.trPart = 0; render(true, 'back');
@@ -557,7 +558,7 @@ function delMeal(k, id) {
 }
 /** v0.10.117 · enchaînements (ss = « enchaîné au suivant ») après un retrait ou un déplacement : les paires touchées par
     l'échange (lo) sont défaites plutôt que d'enchaîner deux exercices que personne n'a choisis ; le dernier n'enchaîne rien. */
-function ssTidy(a, lo = -1) {
+export function ssTidy(a, lo = -1) {
   if (lo >= 0) for (const k of [lo - 1, lo, lo + 1]) if (a[k]?.ss) a[k].ss = false;
   if (a.length && a[a.length - 1].ss) a[a.length - 1].ss = false;
 }
@@ -1306,7 +1307,7 @@ export const ACTIONS = {
     box.innerHTML = exFiltersHTML(); [...box.querySelectorAll('.ex-filt')].forEach((x: any, i) => { x.scrollLeft = at[i] || 0; });
     $('#ex-list').innerHTML = exListHTML($('#ex-q')?.value || ''); fillDemos(); $('#ex-list').scrollTop = 0;
   },
-  'x-add': () => { UI.pickFor = null; UI.picked = []; openExPicker(); },
+  'x-add': () => { UI.pickFor = null; UI.xr = null; UI.picked = []; openExPicker(); },
   // v0.10.278 : du bouton de l'accueil à la séance du jour, sans repasser par la liste
   // (sans go(), qui referme l'éditeur : on tombait sur la liste)
   'tpl-edit': (el) => { closeSheet(); edOpen(tplById(el.dataset.id) ? el.dataset.id : null); },
@@ -1339,6 +1340,7 @@ export const ACTIONS = {
     // v0.10.318 : premier exercice du cou, une question de santé d'abord ; la liste revient ensuite
     if (el.dataset.name && groupOf(el.dataset.name) === 'Cou' && !neckAsked()) { const data = { ...el.dataset }, was = UI.pickFor; neckAsk(() => { UI.pickFor = was; return ACTIONS['x-pick']({ dataset: data }); }, () => { UI.pickFor = was; openExPicker(true); }); return; }
     if (UI.pickFor === 'ob' && UI.obP) { if (el.dataset.name) minePick(el.dataset.name); return; }   // v0.10.201 : programme recopié dans la présentation
+    if (UI.pickFor === 'xswap') { if (el.dataset.name) swapIn(el.dataset.name); return; }   // v0.10.377 : à la place d'un exercice du programme
     if (UI.pickFor === 'session' && S.active) {   // ajout pendant la séance (mode avancé)
       const name = el.dataset.name || (prompt(tr('Nom de l\'exercice')) || '').trim(); if (!name) return;
       if (S.active.items.some((x) => norm(x.name) === norm(name))) { toast(tr('Déjà dans la séance : ajoute-lui des séries')); return; }   // v0.10.145 : un doublon réécrivait la charge du programme
@@ -1356,7 +1358,7 @@ export const ACTIONS = {
     if (at >= 0) { P.splice(P.indexOf(t.exercises[at].id), 1); t.exercises.splice(at, 1); if (t.exercises[at - 1]?.ss) t.exercises[at - 1].ss = false; ssTidy(t.exercises); }
     else {
       if (t.exercises.some(same) && !confirm(tr('« {x} » est déjà dans la séance. L\'ajouter une deuxième fois ?', { x: tr(nm) }))) return;
-      const nx = newExercise(nm); t.exercises.push(nx); P.push(nx.id);
+      const nx: any = newExercise(nm); Object.assign(nx, preOf(nm, nx.w)); t.exercises.push(nx); P.push(nx.id);
     }
     buzz(8); UI.openX = null; save(); render();
     const box = $('#ex-list');
@@ -1365,7 +1367,6 @@ export const ACTIONS = {
     { const L = [...box.querySelectorAll('[data-action="x-pick"]')] as HTMLElement[]; (L[row]?.dataset.name === nm ? L[row] : L.find((b) => b.dataset.name === nm))?.focus({ preventScroll: true }); }
     if ($('#ex-done')) $('#ex-done').textContent = pickedTxt();
   },
-  'x-del': (el) => { const a = tplById(UI.editTpl)?.exercises; if (!a) return; const i = xIndex(a, el); if (i < 0) return; if (confirm(tr('Retirer « {x} » ?', { x: tr(a[i].name) }))) { const [gone] = a.splice(i, 1); if (a[i - 1]?.ss && !gone?.ss) a[i - 1].ss = false; ssTidy(a); save(); render(); } },
   'x-up': (el) => { const a = tplById(UI.editTpl)?.exercises; if (!a) return; const i = xIndex(a, el); if (!(i >= 1 && i < a.length)) return; [a[i - 1], a[i]] = [a[i], a[i - 1]]; ssTidy(a, i - 1); save(); buzz(8); render(); },
   'x-down': (el) => { const a = tplById(UI.editTpl)?.exercises; if (!a) return; const i = xIndex(a, el); if (!(i >= 0 && i < a.length - 1)) return; [a[i + 1], a[i]] = [a[i], a[i + 1]]; ssTidy(a, i); save(); buzz(8); render(); },
   'x-more': () => { UI.xMore = !UI.xMore; buzz(6); render(); },
@@ -1679,10 +1680,10 @@ export function boot() {
   oldRankBadge();
   mamaBoot();   // v0.10.231 : supplément d'allaitement après un an (js/mama.ts)
   // défis, liens (social.ts) ; amis en ligne, compte (friends.ts) ; onglet Amis (amis.ts)
-  Object.assign(ACTIONS, ACTIONS_COMPOSE, ACTIONS_DISHES, ACTIONS_WARM, ACTIONS_FIND, ACTIONS_TRAIN, ACTIONS_COMEBACK, ACTIONS_OFF, ACTIONS_RHYTHM, ACTIONS_PLUS, ACTIONS_THEME, ACTIONS_MADE, ACTIONS_MOVES, ACTIONS_MEET, ACTIONS_AWAY, ACTIONS_PACE, ACTIONS_REST, ACTIONS_3D, ACTIONS_SHEET, ACTIONS_STEPS, ACTIONS_CYCLE, ACTIONS_MAMA, ACTIONS_OBPLAN, ACTIONS_FLOW, ACTIONS_BACK, ACTIONS_MOB, ACTIONS_PROG, ACTIONS_HIST, ACTIONS_REC, ACTIONS_WATER, ACTIONS_FOODDAY, ACTIONS_QTY, ACTIONS_TOOLS, ACTIONS_LEARN, ACTIONS_CIRC, ACTIONS_SKILL, ACTIONS_LIFTS, ACTIONS_OUT, ACTIONS_NEWS, ACTIONS_MT, ACTIONS_DAY, ACTIONS_FOODLOG, ACTIONS_MENU, ACTIONS_SPEND, ACTIONS_REVIEW, ACTIONS_COMPARE, ACTIONS_PLUSUI, ACTIONS_FOCUS, ACTIONS_MVPRIO, ACTIONS_NECK);
+  Object.assign(ACTIONS, ACTIONS_COMPOSE, ACTIONS_DISHES, ACTIONS_WARM, ACTIONS_FIND, ACTIONS_XSWAP, ACTIONS_TRAIN, ACTIONS_COMEBACK, ACTIONS_OFF, ACTIONS_RHYTHM, ACTIONS_PLUS, ACTIONS_THEME, ACTIONS_MADE, ACTIONS_MOVES, ACTIONS_MEET, ACTIONS_AWAY, ACTIONS_PACE, ACTIONS_REST, ACTIONS_3D, ACTIONS_SHEET, ACTIONS_STEPS, ACTIONS_CYCLE, ACTIONS_MAMA, ACTIONS_OBPLAN, ACTIONS_FLOW, ACTIONS_BACK, ACTIONS_MOB, ACTIONS_PROG, ACTIONS_HIST, ACTIONS_REC, ACTIONS_WATER, ACTIONS_FOODDAY, ACTIONS_QTY, ACTIONS_TOOLS, ACTIONS_LEARN, ACTIONS_CIRC, ACTIONS_SKILL, ACTIONS_LIFTS, ACTIONS_OUT, ACTIONS_NEWS, ACTIONS_MT, ACTIONS_DAY, ACTIONS_FOODLOG, ACTIONS_MENU, ACTIONS_SPEND, ACTIONS_REVIEW, ACTIONS_COMPARE, ACTIONS_PLUSUI, ACTIONS_FOCUS, ACTIONS_MVPRIO, ACTIONS_NECK);
   ACTIONS['scan-refresh'] = () => { const c = UI.portion?.code; if (c) lookupBarcode(c, true); };
   const CSV_MAX = 20e6, BACKUP_MAX = 100e6;   // historique CSV : 20 Mo ; sauvegarde (photos comprises, une par mois pendant des années) : 100 Mo
-  const ONCE = new Set(['ob-end', 'ob-skip', 'set-done', 'celeb-close', 'finish', 'meal-copy', 'day-copy', 'meal-custom', 'act-add', 'x-pick', 'portion-ok', 'sheet-ok', 'amrap-ok', 'meal-add', 'mt-add', 'mt-one', 'finish-light', 'share-send', 'food', 'cd-skip', 'cd-pause', 'plus-start', 'plus-stop-ok', 'ob-next', 'ob-back', 'set-undo', 'meal-quick', 'set-add', 'sx-del', 'lf-add', 'lf-tray', 'wm-add', 'wm-tray', 'wm-shop', 'wm-new', 'off-save', 'back-keep', 'back-ease', 'plus-no', 'fo-go', 'fo-add', 'cp-add', 'meal-pick', 'cp-again', 'dish-del', 'q-del', 'cp-fat-ok', 'wm-now', 'rc-eat', 'pk-go', 'wm-fill', 'wm-none']);   // v0.10.109 : finish-light aussi (double toucher)
+  const ONCE = new Set(['ob-end', 'ob-skip', 'set-done', 'celeb-close', 'finish', 'meal-copy', 'day-copy', 'meal-custom', 'act-add', 'x-pick', 'x-del', 'portion-ok', 'sheet-ok', 'amrap-ok', 'meal-add', 'mt-add', 'mt-one', 'finish-light', 'share-send', 'food', 'cd-skip', 'cd-pause', 'plus-start', 'plus-stop-ok', 'ob-next', 'ob-back', 'set-undo', 'meal-quick', 'set-add', 'sx-del', 'lf-add', 'lf-tray', 'wm-add', 'wm-tray', 'wm-shop', 'wm-new', 'off-save', 'back-keep', 'back-ease', 'plus-no', 'fo-go', 'fo-add', 'cp-add', 'meal-pick', 'cp-again', 'dish-del', 'q-del', 'cp-fat-ok', 'wm-now', 'rc-eat', 'pk-go', 'wm-fill', 'wm-none']);   // v0.10.109 : finish-light aussi (double toucher)
   let lastTap = { key: '', at: 0 }, foundT: any = 0;
   document.addEventListener('click', (ev: Ev) => {
     const el = ev.target.closest<HTMLInputElement>('[data-action]');
@@ -1760,7 +1761,7 @@ export function boot() {
         const inp = document.querySelector?.<HTMLInputElement>(`[data-xid="${x.id}"][data-xf="${k}"]`);
         if (inp && x[k] != null && num(inp.value) !== x[k]) inp.value = String(x[k]);
       }
-      if (head) { head.querySelector<HTMLInputElement>('b').textContent = tr(x.name); head.querySelector<HTMLInputElement>('.small').textContent = xSummary(x); }
+      if (head) { head.querySelector<HTMLInputElement>('b').textContent = tr(x.name); head.querySelector<HTMLInputElement>('.small').textContent = xSummary(x, false); }
       // v0.10.249 · charge réglée ici : la même ailleurs, si elle y était égale (Haut corrigé, Push restait à l'ancienne)
       if (f === 'w' && x.w !== w0 && x.w != null) {
         // v0.10.343 : plusieurs « + » de suite comptent depuis la charge de départ, et « Oui » prend la charge affichée à ce moment-là

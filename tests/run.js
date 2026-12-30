@@ -9622,7 +9622,7 @@ test('message (v0.10.287) : en séance, sous l\'en-tête et avec lui ; ailleurs,
 });
 test('un nombre reste avec son unité (v0.10.287) : « repos 120 s » dans l\'éditeur, les programmes tout prêts et les programmes reçus', () => {
   expect([T.glue('4 × 8 reps · 50 kg · repos 120 s'), T.glue('3 × 30 s · 5 sports')], ['4 × 8\u00a0reps · 50\u00a0kg · repos 120\u00a0s', '3 × 30\u00a0s · 5 sports']);
-  prog278(); T.S.templates[0].exercises[0].rest = 120; T.UI.openX = null; expect([/repos\u00a02\u00a0min/.test(T.editTplView(T.S.templates[0])), /repos (?:120|2 min)/.test(T.editTplView(T.S.templates[0]))], [true, false]);
+  prog278(); T.S.templates[0].exercises[0].rest = 120; T.UI.openX = null; expect([/repos\u00a02\u00a0min/.test(T.xSummary(T.S.templates[0].exercises[0])), /repos/.test(T.xSummary(T.S.templates[0].exercises[0], false))], [true, false]);   // v0.10.377 : le repos se lit ligne ouverte
   box278((b) => { T.ACTIONS['pl-open']({ dataset: { id: T.PROGS[0].id } }); const h = b['#sheet-body'].innerHTML; expect([/repos\u00a0\d+\u00a0(?:s|min)/.test(h), /repos \d+/.test(h)], [true, false]); });
   box278((b) => { T.openTemplateInvite({ name: 'Dos', ex: [{ name: 'Tirage vertical', sets: 3, min: 8, max: 12, rest: 90 }] }); expect(/repos\u00a01\u00a0min\u00a030/.test(b['#sheet-body'].innerHTML), true); });
 });
@@ -14220,6 +14220,33 @@ test('assiette dressée (v0.10.351) : chaque image existe ; féculent à gauche,
   for (const a of F) for (const b of F) for (const c of F) { const w = new Set([a, b, c].map(T.picOf)), g = new Set(t(a, b, c).map((k) => k.replace(/-[gdp]$/, ''))); const no = [...w].filter((k) => !g.has(k)); if (no.length) throw new Error(`${a} + ${b} + ${c} : ${no} absent`); }
   for (const l of [['Brocoli', 'Carottes', 'Tomate', 'Concombre', 'Maïs', 'Avocat'], ['Riz blanc cuit', 'Brocoli', 'Avocat', 'Feta', 'Amandes', 'Tomate'], ['Blanc de poulet cuit', 'Brocoli', 'Fromage râpé', 'Crème fraîche', 'Beurre']]) expect(new Set(t(...l)).size, l.length, l.join(' + '));
 });
+
+test('démarrage (v0.10.377) : l\'état est déclaré avant sa lecture (une sauvegarde avec un exercice au nom inconnu passait pour abîmée)', () => { const c = fs.readFileSync(path.join(root, 'js/core.ts'), 'utf8'), a = c.indexOf('export let S: State'), b = c.indexOf('export const catalogOf'), l = c.indexOf('S = load();'); expect(a > 0 && a < b && b < l, true); });
+test('changer un exercice du programme (v0.10.377) : même place, mêmes séries, charge gardée, ailleurs aussi, Annuler ; ranger ; retirer', () => smKeepS(() => {
+  T.S = T.defaults(); T.S.onboarded = true; const X = (id, name, w, o = {}) => ({ id, name, sets: 4, min: 8, reps: 10, max: 12, w, inc: 2.5, rest: 120, note: '', fails: 1, ...o }), names = (i = 0) => T.S.templates[i].exercises.map((x) => x.name);
+  T.S.templates = [{ id: 'A', name: 'A', rotation: true, exercises: [X('a1', 'Presse à cuisses', 100, { ss: true, limit: 3 }), X('a2', 'Chest press', 55, { pre: 60 }), X('a3', 'Tirage vertical', 65)] }, { id: 'B', name: 'B', rotation: true, exercises: [X('b1', 'Chest press', 55)] }];
+  T.UI.editTpl = 'A'; const was = JSON.stringify(T.S.templates), act = (a, d = {}) => T.ACTIONS[a]({ dataset: d, classList: { toggle() {} }, setAttribute() {} }), swap = (id, name, all) => { act('x-swap', { id }); if (all) act('xr-all'); act('x-pick', { name }); };
+  const near = T.nearEx(T.S.templates[0], T.S.templates[0].exercises[1]).map((c) => c[0]); expect([near.includes('Chest press'), near.every((n) => T.groupOf(n) === 'Pectoraux'), near.length > 6], [false, true, true]); expect(T.catalogOf(near[0]).pattern, T.catalogOf('Chest press').pattern, 'même mouvement d\'abord :');
+  // une seule séance
+  let undo = annuler279(() => swap('a2', 'Développé couché barre')); let x = T.S.templates[0].exercises[1]; expect([names(), names(1), x.id, x.sets, x.w, x.pre, T.S.library['chest press']], [['Presse à cuisses', 'Développé couché barre', 'Tirage vertical'], ['Chest press'], 'a2', 4, null, undefined, undefined]); undo(); expect(JSON.stringify(T.S.templates), was, 'Annuler rend tout :');
+  // partout : la charge de l'ancien est gardée, et revient avec lui
+  undo = annuler279(() => swap('a2', 'Développé couché barre', true)); expect([names(1), T.S.library[T.norm('Chest press')].w, T.S.library[T.norm('Chest press')].pre], [['Développé couché barre'], 55, 60]); undo(); expect([JSON.stringify(T.S.templates), T.S.library[T.norm('Chest press')]], [was, undefined]);
+  swap('a2', 'Développé couché barre', true); swap('a2', 'Chest press'); expect([T.S.templates[0].exercises[1].w, T.S.templates[0].exercises[1].sets], [55, 4], 'remis : sa charge revient :'); T.S = { ...T.S, templates: JSON.parse(was), library: {} };
+  swap('a2', 'Tirage vertical'); expect(names(), ['Presse à cuisses', 'Chest press', 'Tirage vertical'], 'jamais deux fois :');
+  // zone ménagée, moins de 16 ans
+  T.S.settings.profile = { ...(T.S.settings.profile || {}), age: 14, level: 'new', goal: 'muscle' }; swap('a2', 'Développé couché barre'); expect(T.S.templates[0].exercises[1].min >= 10, true, '14 ans : jamais moins de 10 reps :'); T.S.templates = JSON.parse(was); T.S.library = {};
+  // choisi pour la santé : son remplaçant se tait aussi
+  T.S.care = { ...(T.S.care || {}), hid: { A: ['Chest press'] } }; swap('a2', 'Développé couché barre'); expect(T.S.care.hid.A, ['Chest press', 'Développé couché barre']); T.S.templates = JSON.parse(was); T.S.library = {};
+  // relecture : la remontée revient, la technique ne suit pas un autre muscle, une autre fourchette reste chez elle, hors programme l'identifiant change
+  swap('a2', 'Développé couché barre', true); swap('a2', 'Chest press'); expect(T.S.templates[0].exercises[1].pre, 60, 'remontée gardée :'); T.S.templates = JSON.parse(was); T.S.library = {};
+  Object.assign(T.S.templates[0].exercises[1], { tech: 'drop', prog: 'linear' }); swap('a2', 'Développé couché barre'); expect(T.S.templates[0].exercises[1].tech, 'drop'); swap('a2', 'Leg curl'); expect([T.S.templates[0].exercises[1].tech, T.S.templates[0].exercises[1].prog], [undefined, undefined]); T.S.templates = JSON.parse(was); T.S.library = {};
+  Object.assign(T.S.templates[1].exercises[0], { min: 12, max: 15, reps: 15, w: 40 }); swap('a2', 'Développé couché barre', true); expect([names(1), T.S.templates[1].exercises[0].w], [['Chest press'], 40]); T.S.templates = JSON.parse(was); T.S.library = {};
+  T.S.templates[0].rotation = false; undo = annuler279(() => swap('a2', 'Développé couché barre')); expect(T.S.templates[0].exercises[1].id === 'a2', false); undo(); T.S.templates[0].rotation = true; expect(JSON.stringify(T.S.templates), was); T.S.library = {};
+  // ranger
+  const a = T.S.templates[0].exercises; expect([T.moveEx(a, 2, 0), names(), a.some((y) => y.ss)], [true, ['Tirage vertical', 'Presse à cuisses', 'Chest press'], true]); T.moveEx(a, 0, 2); expect([names(), a.some((y) => y.ss)], [['Presse à cuisses', 'Chest press', 'Tirage vertical'], true], 'le superset non touché reste :'); T.moveEx(a, 1, 2); expect([names(), a.some((y) => y.ss)], [['Presse à cuisses', 'Tirage vertical', 'Chest press'], false], 'superset coupé :'); expect([T.moveEx(a, 0, 5), T.moveEx(a, -1, 0)], [false, false]);
+  // retirer
+  T.S.templates = JSON.parse(was); undo = annuler279(() => act('x-del', { id: 'a2' })); expect([names(), T.S.templates[0].exercises[0].ss], [['Presse à cuisses', 'Tirage vertical'], false]); undo(); expect(JSON.stringify(T.S.templates), was, 'retiré puis remis :'); T.UI.editTpl = null;
+}));
 
 (async () => {
   for (const [name, fn] of atests) {

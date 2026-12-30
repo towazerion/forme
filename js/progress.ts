@@ -615,8 +615,8 @@ export function openExPeek(name, q = '') {
   UI.peekQ = q;
   $('#sheet-title').textContent = tr(name);
   $('#sheet-body').innerHTML = `    ${topFig(name)}${cueOf(name) ? `<p class="ex-cue">${esc(tr(cueOf(name)))}</p>` : ''}${howtoHTML(name)}
-    <button class="primary block with-ic" data-action="x-pick" data-name="${esc(name)}" style="margin-top:14px">${ic('plus')}${tr('Ajouter')}</button>
-    <button class="plain block" data-action="ex-peek-back">${tr('Retour à la liste')}</button>`;
+    <button class="primary block with-ic" data-action="x-pick" data-name="${esc(name)}" style="margin-top:14px">${ic(UI.pickFor === 'xswap' ? 'swap' : 'plus')}${tr(UI.pickFor === 'xswap' ? 'Choisir cet exercice' : 'Ajouter')}</button>
+    <button class="plain block" data-action="${UI.pickFor === 'xswap' ? 'sheet-back' : 'ex-peek-back'}">${tr('Retour à la liste')}</button>`;
   showSheet();
 }
 /** v0.10.343 · Où cet exercice est dans le programme : un geste ouvre la séance sur lui, prêt à régler. Pas en séance, ni depuis cet éditeur. */

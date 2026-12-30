@@ -20,7 +20,7 @@ const NOT_KEPT = '[type="search"], [type="password"], [type="file"], [type="chec
 export const BACK = ['meal-back', 'ci-list', 'mob-list', 'learn-list', 'sk-list', 'pl-list', 'ex-peek-back', 'ex-browse-back', 'rc-open', 'plus-open', 'cp-all'];
 /** Boutons qui ouvrent une feuille de lecture ou une liste par-dessus une autre : Retour rend celle d'avant, à la même place. Depuis la loupe : tous.
     Jamais une feuille qui enregistre (série, charge, repas) : revenir dessus la validerait deux fois. */
-export const OPENS = ['plus-open', 'bravo-list', 'fr-open', 'period-open', 'ex-sheet', 'sess-list', 'sess-sets', 'ex-peek', 'learn', 'rc-view', 'rc-new', 'rc-edit', 'ci-open', 'mob-open', 'sk-open', 'pl-open', 'session-open', 'act-see', 'away-open', 'out-open', 'ci-list', 'mob-list', 'sk-list', 'learn-list', 'pl-list', 'rc-open', 'act-other', 'he-past', 'tm-open', 'mv-open', 'pub-profile', 'pub-follows', 'note-open', 'shop-open', 'days-open', 'feel-sick', 'feel-help', 'care-open', 'rc-eat', 'he-edit', 'sk-test', 'sk-start', 'sm-open', 'sm-start', 'sm-keep', 'lf-open', 'lf-see', 'lf-more', 'lf-tray', 'wm-open', 'wm-day', 'wm-week', 'wm-new', 'wm-shop', 'wm-pick', 'sp-open', 'bm-open', 'by-open', 'pc-open', 'year-card', 'mv-prio', 'plus-stop', 'off-open', 'off-edit', 'plus-all', 'fo-open', 'fo-own', 'fo-see', 'fo-t', 'sm-z'];
+export const OPENS = ['plus-open', 'bravo-list', 'fr-open', 'period-open', 'ex-sheet', 'sess-list', 'sess-sets', 'ex-peek', 'xr-find', 'learn', 'rc-view', 'rc-new', 'rc-edit', 'ci-open', 'mob-open', 'sk-open', 'pl-open', 'session-open', 'act-see', 'away-open', 'out-open', 'ci-list', 'mob-list', 'sk-list', 'learn-list', 'pl-list', 'rc-open', 'act-other', 'he-past', 'tm-open', 'mv-open', 'pub-profile', 'pub-follows', 'note-open', 'shop-open', 'days-open', 'feel-sick', 'feel-help', 'care-open', 'rc-eat', 'he-edit', 'sk-test', 'sk-start', 'sm-open', 'sm-start', 'sm-keep', 'lf-open', 'lf-see', 'lf-more', 'lf-tray', 'wm-open', 'wm-day', 'wm-week', 'wm-new', 'wm-shop', 'wm-pick', 'sp-open', 'bm-open', 'by-open', 'pc-open', 'year-card', 'mv-prio', 'plus-stop', 'off-open', 'off-edit', 'plus-all', 'fo-open', 'fo-own', 'fo-see', 'fo-t', 'sm-z'];
 /** Listes et bilans à refaire au retour si quelque chose a changé entre-temps (séance corrigée, recette renommée) ; les abonnements viennent du serveur : toujours. */
 export const REDO = ['ag-week', 'rc-open', 'rc-view', 'sk-list', 'sk-open', 'days-open', 'session-open', 'shop-open', 'pub-follows', 'feel-open', 'feel-sick', 'sick-open', 'lf-open', 'wm-open', 'wm-pick', 'bm-open', 'off-open'];
 const ALWAYS = ['pub-follows', 'feel-open'];   // la feuille d'avant ne se devine pas de ses seuls boutons : réponses « Comment tu te sens ? », liste du serveur
@@ -28,7 +28,7 @@ type By = { a: string; d: Record<string, string>; at: number };
 type Snap = { title: string; nodes: ChildNode[]; y: number; top: boolean; from: HTMLElement; at: number; by: By | null; v: number; ctx: Partial<typeof UI>; view: string; inner: [string, number, number][] };
 let stack: Snap[] = [], next: Snap | null = null, popping = false, tap: By | null = null, by: By | null = null;
 /** Ce qu'une feuille garde dans UI : l'assiette et son jour, la recette ou l'exercice en cours. Il revient avec elle (sinon l'assiette « d'hier soir » recevait le repas suivant). */
-const ctxNow = () => { const { tray, rcE, cx, pickFor, portion, customDay, mealSlot, off } = UI; return { tray, rcE, cx, pickFor, portion, customDay, mealSlot, off }; };
+const ctxNow = () => { const { tray, rcE, cx, pickFor, portion, customDay, mealSlot, off, xr } = UI; return { tray, rcE, cx, pickFor, portion, customDay, mealSlot, off, xr }; };
 type Field = { value: string; defaultValue: string };
 /** Y a-t-il quelque chose à perdre ? again : on a tapé dans cette feuille, redessinée depuis (la valeur d'origine a suivi). */
 export const typedIn = (fields: Field[], again = false) => fields.some((f) => f.value.trim() !== '' && (again || f.value !== f.defaultValue));
@@ -44,9 +44,9 @@ function takeDraft() {
   const was = typed === titleNow(); typed = '';
   if (!typedIn(fieldsOf(body), was) && !(UI.rcE?.touched && body.querySelector('#rc-name'))) return null;
   // la feuille ne suffit pas : la recette, la fiche perso ou la séance où l'on ajoute sont dans UI, que la fermeture vide
-  const title = titleNow(), nodes = [...body.childNodes], top = s.classList.contains('top'), { tray, rcE, cx, pickFor, editTpl, portion, customDay } = UI, day = tray?.day;
+  const title = titleNow(), nodes = [...body.childNodes], top = s.classList.contains('top'), { tray, rcE, cx, pickFor, editTpl, portion, customDay, xr } = UI, day = tray?.day;
   return () => {
-    putTitle(title); body.replaceChildren(...nodes); Object.assign(UI, { tray, rcE, cx, pickFor, portion, customDay }); if (body.querySelector('#cx-name')) UI.editTpl = editTpl;
+    putTitle(title); body.replaceChildren(...nodes); Object.assign(UI, { tray, rcE, cx, pickFor, portion, customDay, xr }); if (body.querySelector('#cx-name')) UI.editTpl = editTpl;
     if (tray && tray.day !== day) { UI.customDay = tray.day; if (portion && !portion.id) portion.day = tray.day; }   // rangé à « hier soir » entre-temps
     s.classList.toggle('top', top); showSheet(); typed = title;
   };

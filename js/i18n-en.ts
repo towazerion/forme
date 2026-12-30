@@ -1658,6 +1658,17 @@ export default {
   'Ton coach de salle': 'Your gym coach',
   '{n} semaines d\'affilée': '{n} weeks in a row',
   'exercices': 'exercises',
+  // changer un exercice (v0.10.377)
+  'Même mouvement': 'Same movement',
+  'Autre mouvement, même muscle': 'Other movement, same muscle',
+  'Changer aussi dans': 'Also change it in',
+  'Chercher un autre exercice': 'Find another exercise',
+  'Choisir cet exercice': 'Choose this exercise',
+  'Ranger': 'Reorder',
+  'Déplacer {x}': 'Move {x}',
+  '{a} remplacé par {b}': '{a} replaced with {b}',
+  '{x} retiré': '{x} removed',
+  'Déjà dans la séance': 'Already in the workout',
   // Mes séries (v0.10.371)
   'Mes séries': 'My sets',
   // Progrès en trois parties (v0.10.371)
