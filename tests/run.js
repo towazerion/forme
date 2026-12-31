@@ -14282,7 +14282,7 @@ test('nouveau nom (v0.10.329) : Stedy partout, « Forme » seulement pour l\'obj
 });
 
 test('thèmes (v0.10.328) : treize thèmes différents, tous annoncés ; le fond se teinte, le texte gris reste lisible dessus, et les couleurs d\'origine rendent le fond d\'origine', () => smKeepS(() => {
-  expect([T.SKINS.length, new Set(T.SKINS.map((x) => x.id)).size, new Set(T.SKINS.map((x) => x.c.join())).size], [13, 13, 13]); expect(/^Treize thèmes/.test(T.PLUS.find((x) => x.k === 'theme').s), true); expect(['ocean', 'foret', 'braise', 'rose', 'lavande', 'menthe', 'ardoise'].filter((k) => !T.SKINS.some((x) => x.id === k)), [], 'un thème déjà choisi reste :');
+  expect([T.SKINS.length, new Set(T.SKINS.map((x) => x.id)).size, new Set(T.SKINS.map((x) => x.c.join())).size], [13, 13, 13]); expect(/^Quatorze thèmes/.test(T.PLUS.find((x) => x.k === 'theme').s), true); expect(['ocean', 'foret', 'braise', 'rose', 'lavande', 'menthe', 'ardoise'].filter((k) => !T.SKINS.some((x) => x.id === k)), [], 'un thème déjà choisi reste :');
   const over = (bg, fg, a) => `#${[1, 3, 5].map((i, k) => Math.round(parseInt(bg.slice(i, i + 2), 16) * (1 - a) + fg[k] * a).toString(16).padStart(2, '0')).join('')}`, ct = (a, b) => { const [x, y] = [T.lumOf(a), T.lumOf(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
   const all = [...T.SKINS.map((x) => [x.id, x.c]), ...Array.from({ length: 36 }, (_, i) => [i * 10, T.mineCols(180, i * 10)])], bad = [];
   for (const [k, c] of all) for (const dark of [false, true]) { const b = T.skinBg(c, dark), r = ct(b, dark ? over(b, [245, 242, 255], 0.72) : over(b, [21, 19, 27], 0.68)); if (!(r >= 4.5)) bad.push(`${k} ${dark} ${r.toFixed(2)}`); if (dark ? T.lumOf(b) > 0.06 : T.lumOf(b) < 0.6) bad.push(`${k} ${b}`); } expect(bad, []);
@@ -14611,15 +14611,23 @@ test('rechargement (v0.10.404) : le fond seul, puis l\'écran d\'un coup : ni ti
   expect([/html:not\(\.pret\) :is\(\.topbar, \.tabs\) \{ visibility: hidden; \}/.test(h), /html:not\(\.pret\) \.backdrop \{ display: none; \}/.test(h), /classList\?\.add\('pret'\)[^\n]*\n\s*render\(\);/.test(mn)], [true, true, true]);
   expect([/toggle\('fx-wait', on && !AMB\.bg\?\.ready && !FX_NO\)/.test(fx), /body\.fx-wait \.backdrop i \{ display: none; \}/.test(css), /^\.(me-btn|notif-bell) \{[^}]*animation/m.test(css)], [true, true, false]);
   const src = [...h.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]).find((x) => x.includes('forme.fond')), go = (theme, fond) => { const cl = [], meta = { content: '' }, st = {}; new Function('localStorage', 'matchMedia', 'document', src)({ getItem: (k) => ({ 'forme.theme': theme, 'forme.fond': fond }[k] ?? null) }, () => ({ matches: false }), { querySelector: () => meta, documentElement: { classList: { add: (c) => cl.push(c), contains: (c) => cl.includes(c) }, style: { setProperty: (k, v) => { st[k] = v; } } } }); return [st['--bg'] || '', meta.content]; };
-  expect([go('dark', '#aabbcc,#112233'), go('light', '#aabbcc,#112233'), go('dark', null), go('dark', 'red;x,url(x)')], [['#112233', '#112233'], ['#aabbcc', '#aabbcc'], ['', '#1d1e22'], ['', '#1d1e22']]);
+  expect([go('dark', '#aabbcc,#112233'), go('light', '#aabbcc,#112233'), go('dark', null), go('dark', 'red;x,url(x)')], [['#112233', '#112233'], ['#aabbcc', '#aabbcc'], ['', '#16171a'], ['', '#16171a']]);
 });
 
 test('fond (v0.10.405) : le même sur tous les écrans, dès la première image, et la barre du téléphone de la même teinte', () => {
   const rd = (f) => fs.readFileSync(path.join(root, f), 'utf8'), h = rd('index.html'), fx = rd('js/fx.ts'), css = rd('styles.css'), nuage = /vec3 nuage\(vec2 p\)\{[\s\S]*?\n\}/.exec(fx.replace(/\r/g, ''))[0];
   expect([/uC[123]|uFocus|uEnergy|uPtr/.test(nuage), /if \(uTint < \.001\) return nuage\(p\);/.test(fx)], [false, true], 'rien du moment dans le fond :');
-  expect([/html::before \{[^}]*position: fixed[^}]*background: var\(--fond\)/.test(h), /html\.dark \{[^}]*--fond:/.test(h), /html:not\(\.teint\) \.backdrop i \{ display: none; \}/.test(css), /s3-head\)::after/.test(css)], [true, true, true, false]);
-  for (const f of ['index.html', 'js/ui.ts', 'js/render.ts']) expect([/#050506|#f4f3f7/.test(rd(f)), rd(f).includes('#1d1e22'), rd(f).includes('#f3f7fb')], [false, true, true], f);
+  expect([/html::before \{[^}]*position: fixed[^}]*background: var\(--fond\)/.test(h), /html\.dark \{[^}]*--fond:/.test(h), /html:not\(\.teint\) \.backdrop i \{ display: none; \}/.test(css), /^(?!html\.aurore).*s3-head\)::after/m.test(css)], [true, true, true, false]);
+  for (const f of ['index.html', 'js/ui.ts', 'js/render.ts']) expect([/#050506|#f4f3f7/.test(rd(f)), rd(f).includes('#16171a'), rd(f).includes('#f3f7fb')], [false, true, true], f);
 });
+
+test('thème Aurore (v0.10.406) : le fond à plusieurs couleurs demande Stedy+, reste après l\'arrêt, laisse les boutons comme ils sont ; et aucune barre de défilement', () => smKeepS(() => {
+  const rd = (f) => fs.readFileSync(path.join(root, f), 'utf8'), base = (T.S.settings.skin = '', T.ambientFor('food', true).cols);
+  T.S.settings.skin = 'aurore'; expect([T.aurore(), T.skinCols(), T.ambientFor('food', true).cols, T.fondOf(true), T.skinName()], [true, null, base, '#050506', 'Aurore']);
+  expect(T.sanitize({ ...JSON.parse(JSON.stringify(T.S)) }).settings.skin, 'aurore'); T.S.settings.skin = ''; expect([T.aurore(), T.fondOf(true)], [false, '']);
+  smGym({ plus: LOCK() }, {}); T.ACTIONS_THEME['skin-set']({ dataset: { v: 'aurore' } }); expect(T.S.settings.skin || '', '', 'sans Stedy+ :');
+  expect([/if \(uMulti > \.5\) return paint\(glow\(p\)\)/.test(rd('js/fx.ts')), /^\* \{[^}]*scrollbar-width: none; \} ::-webkit-scrollbar \{ display: none; \}/m.test(rd('styles.css'))], [true, true]);
+}));
 
 (async () => {
   for (const [name, fn] of PART === PARTS - 1 ? atests : []) {

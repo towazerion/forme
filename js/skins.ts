@@ -18,6 +18,11 @@ export const SKINS: { id: string; n: string; c: [string, string, string] }[] = [
   { id: 'cafe', n: 'Café', c: ['#96603c', '#cf9a68', '#b07a62'] },
   { id: 'ardoise', n: 'Ardoise', c: ['#64748b', '#94a3b8', '#7c8aa5'] },
 ];
+/** v0.10.406 · « Aurore » : le fond d'avant la 0.10.405, une lumière de couleur par écran et par séance. Pas de couleurs à lui : skinCols() rend null, les boutons ne changent pas. */
+export const AURORE = 'aurore', AURORE_C = ['#ff5d73', '#7a7bff', '#34c46e'];
+export const aurore = () => S.settings?.skin === AURORE;
+/** Le fond uni posé avant l'animation ; vide : le fond de l'app (--fond, index.html). */
+export const fondOf = (dark: boolean): string => { const c = skinCols(); return c ? skinBg(c, dark) : aurore() ? (dark ? '#050506' : '#f4f3f7') : ''; };
 const lin = (v: number) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
 /** Clarté perçue d'une couleur, de 0 (noir) à 1 (blanc). */
 export const lumOf = (hex: string) => { const [r, g, b] = [1, 3, 5].map((i) => lin(parseInt(hex.slice(i, i + 2), 16) / 255)); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };

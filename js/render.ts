@@ -9,7 +9,7 @@ import { syncBell } from './feedlife.ts';
 import { logAppError } from './errors.ts';
 import { syncGate } from './friends.ts';
 import { ambient, ambientFor, fxOn, glisse, mountSpin, rootColors } from './fx.ts';
-import { skinBg, skinCols } from './skins.ts';
+import { aurore, fondOf, skinCols } from './skins.ts';
 import { holdList } from './exswap.ts';
 import { clubFull } from './clubs.ts';
 import { place3d } from './demo3d.ts';
@@ -412,16 +412,17 @@ let skinned = false;
 export function repaintColors() {
   if (typeof ambientFor !== 'function') return;
   const dark = document.documentElement.classList.contains('dark'), cols = ambientFor(document.body.dataset.screen, dark).cols;
-  if (fxOn() || skinCols() || document.body.dataset.screen === 'session') rootColors(cols); else rootColors(null);   // v0.10.331 : la séance prend la couleur du muscle même sans fond animé
+  if (fxOn() || skinCols() || aurore() || document.body.dataset.screen === 'session') rootColors(cols); else rootColors(null);   // v0.10.331 : la séance prend la couleur du muscle même sans fond animé
     // fond animé coupé : un thème choisi colore quand même tout
-  if (skinCols() || skinned) {   // v0.10.328 : le fond et la barre du téléphone prennent aussi la teinte du thème
-    const root = document.documentElement.style, bg = skinCols() ? skinBg(cols, dark) : '';
+  const mis = fondOf(dark);
+  if (mis || skinned) {   // v0.10.328 : le fond et la barre du téléphone prennent aussi la teinte du thème
+    const root = document.documentElement.style, bg = mis;
     for (const k of ['--bg', '--fond']) if (bg) root.setProperty(k, bg); else root.removeProperty(k);
-    document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]').forEach((m) => { m.content = bg || (dark ? '#1d1e22' : '#f3f7fb'); });
+    document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]').forEach((m) => { m.content = bg || (dark ? '#16171a' : '#f3f7fb'); });
   }
-  try { if (skinCols()) localStorage.setItem('forme.fond', `${skinBg(cols, false)},${skinBg(cols, true)}`); else localStorage.removeItem('forme.fond'); } catch (e) { /* ignoré */ }   // v0.10.404 : index.html pose ce fond avant le premier affichage
-  document.documentElement.classList?.toggle('teint', !!skinCols());
-  skinned = !!skinCols();   // avant de remplir l'écran : changer une couleur de la racine recalcule tout ce qu'il y a dessous
+  try { if (mis) localStorage.setItem('forme.fond', `${fondOf(false)},${fondOf(true)}`); else localStorage.removeItem('forme.fond'); } catch (e) { /* ignoré */ }   // v0.10.404 : index.html pose ce fond avant le premier affichage
+  document.documentElement.classList?.toggle('teint', !!mis); document.documentElement.classList?.toggle('aurore', aurore());
+  skinned = !!mis;   // avant de remplir l'écran : changer une couleur de la racine recalcule tout ce qu'il y a dessous
   [$('#view'), $('#topbar')].forEach((el) => pageColors(el, cols));
 }
 /** Couleurs d'une page, posées sur la page elle-même (la copie qui s'en va et l'aperçu gardent donc les leurs). */

@@ -286,6 +286,12 @@ export function obRead(d) {
   if (has('ob-target')) readTarget(d, has('ob-target').value, bwk);   // v0.10.201 : poids visé, au chiffre près
   mineRead(d);
 }
+/** v0.10.406 · une étape qui dépasse de quelques pixels ne défile pas : elle se serre. Plus que ça, elle défile normalement. */
+function obTient() {
+  const p = document.querySelector?.('#onboard .ob-page'), c = p?.querySelector?.('.ob-scroll'); if (!p || !c || !(c.clientHeight > 0)) return;
+  const trop = () => c.scrollHeight - c.clientHeight; p.classList.remove('ob-tient', 'ob-serre'); const n = trop(); if (n <= 0 || n > 72) return;
+  p.classList.add('ob-tient'); if (trop() > 0) p.classList.add('ob-serre'); if (trop() > 0) p.classList.remove('ob-tient', 'ob-serre');
+}
 /** soft : mise à jour d'un choix dans l'étape en cours (pas d'animation d'entrée, le défilement reste). */
 export function renderOnboard(soft = false) {
   let el = $('#onboard');
@@ -321,6 +327,7 @@ export function renderOnboard(soft = false) {
     ${step === 'hello' ? '' : `<div class="ob-foot"><button class="primary block big" data-action="${last ? 'ob-end' : 'ob-next'}">${tr(last ? 'C\'est parti' : 'Continuer')}</button>
       ${last && plusHello(d) ? `<p class="small muted ob-plus">${tr('Stedy+ t\'est offert {n} jours, sans carte.', { n: TRIAL_DAYS })}</p>` : ''}</div>`}
   </div>`;
+  obTient();
   if (soft) { el.querySelector('.ob-page').classList.add('ob-soft'); el.querySelector('.ob-scroll').scrollTop = keepScroll; }
   if (step === 'hello') mountLumi(el);
   // v0.10.244 : l'app derrière est hors d'atteinte, et chaque étape s'annonce par son titre
@@ -1958,7 +1965,7 @@ export function boot() {
     if (e.key !== 'Escape') return;
     if ($('#celebrate')) closeCeleb(); else if (!$('#sheet').hidden) (sheetBack() || (() => ACTIONS['sheet-close']()))(); else if (UI.outOn) ACTIONS[S.outing ? 'out-quit' : 'out-close'](); else if (FL.o) ACTIONS['flow-quit'](); else if (restOn()) ACTIONS['rest-small'](); else if ($('#celebrate')) closeCeleb();
   });
-  window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => !inSess() && AFTER[UI.tab]?.(), 150); });
+  window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => (obTient(), !inSess()) && AFTER[UI.tab]?.(), 150); });
   applyTheme();
   watchHeadings();
   const again = againFrom(); if (again && S.onboarded && [...TAB_ORDER, 'train'].includes(again.tab)) UI.tab = again.tab;

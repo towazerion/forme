@@ -43,7 +43,7 @@
   color-scheme: light;
 }
 
-* { box-sizing: border-box; }
+* { box-sizing: border-box; scrollbar-width: none; } ::-webkit-scrollbar { display: none; }   /* v0.10.406 : jamais de barre de défilement, comme une app (demande du propriétaire) */
 html, body { overflow-x: clip; } /* la vue qui glisse ne doit jamais élargir la page : sinon le mobile dézoome et la barre sort de l'écran */
 html { background: var(--bg); }
 html, body { margin: 0; color: var(--text); }
@@ -387,6 +387,7 @@ button.choice, .choice { display: flex; flex-direction: column; align-items: fle
   box-shadow: var(--glass-hi), 0 14px 40px rgba(30, 40, 60, .16);
   transition: transform .45s var(--spring), opacity .3s;
 }
+html.aurore body[data-screen="session"]:has(.s3-head)::after { content: ""; position: fixed; z-index: -1; inset: 0; pointer-events: none; background: radial-gradient(120% 52% at 10% -4%, color-mix(in srgb, var(--a1) 30%, transparent), transparent 74%); }   /* thème Aurore : la séance prend la lumière du muscle */
 body.in-session .tabs { transform: translateY(140%); opacity: 0; pointer-events: none; visibility: hidden; }
 .tab-ind {
   position: absolute; z-index: 0; top: 6px; bottom: 6px; left: 6px; width: calc((100% - 12px) / var(--n, 4));
@@ -1533,7 +1534,7 @@ html.dark .sum-actions { background: rgba(30, 32, 40, .82); }
   --r-lg: 30px;
 }
 html.dark {
-  --bg: #131417; --text: #fbfaff; --muted: rgba(245, 242, 255, .72); --faint: rgba(245, 242, 255, .46); --hair: rgba(255, 255, 255, .1);
+  --bg: #0e0f12; --text: #fbfaff; --muted: rgba(245, 242, 255, .72); --faint: rgba(245, 242, 255, .46); --hair: rgba(255, 255, 255, .1);
   --glass: rgba(255, 255, 255, .06); --glass-strong: rgba(255, 255, 255, .09);
   --glass-hi: inset 0 1px 0 rgba(255, 255, 255, .1), inset 0 0 26px rgba(255, 255, 255, .025);
   --shadow: 0 30px 60px -30px rgba(0, 0, 0, .9);
@@ -4758,7 +4759,7 @@ button.card.plus-card.fp-member { background: var(--fp-deep); color: #fff; } .fp
 .skin-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 10px; }
 .skin { display: grid; justify-items: center; gap: 6px; min-height: 0; padding: 0; background: none; box-shadow: none; color: var(--text); font-size: .8125rem; font-weight: 650; }
 .skin i { display: grid; place-items: end center; width: 100%; height: 74px; padding: 0 0 10px; border-radius: 20px; background: radial-gradient(circle at 18% 12%, color-mix(in srgb, var(--c1) 75%, transparent), transparent 62%), radial-gradient(circle at 88% 22%, color-mix(in srgb, var(--c2) 75%, transparent), transparent 60%), radial-gradient(circle at 60% 110%, color-mix(in srgb, var(--c3) 60%, transparent), transparent 62%), #f4f3f7; box-shadow: inset 0 0 0 1px var(--hair); }
-.skin i.dyed { background-color: color-mix(in srgb, var(--c1) 22%, #f7f6fa); } html.dark .skin i { background-color: #0b0b0e; } html.dark .skin i.dyed { background-color: color-mix(in srgb, var(--c1) 20%, #08080b); } .skin.on i { box-shadow: 0 0 0 2px var(--card, transparent), 0 0 0 4px var(--ink); }
+.skin i.dyed { background-color: color-mix(in srgb, var(--c1) 22%, #f7f6fa); } html.dark .skin i { background-color: #0b0b0e; } .skin i.gris { background-color: #e6edf5; } html.dark .skin i.gris { background-color: #1a1b1f; } .skin i.gris u { background: linear-gradient(180deg, rgba(255, 255, 255, .26), rgba(255, 255, 255, 0) 55%), #34c46e; } html.dark .skin i.dyed { background-color: color-mix(in srgb, var(--c1) 20%, #08080b); } .skin.on i { box-shadow: 0 0 0 2px var(--card, transparent), 0 0 0 4px var(--ink); }
 .skin u { display: grid; place-items: center; width: 56%; height: 22px; border-radius: 99px; text-decoration: none; color: #fff; background: linear-gradient(180deg, rgba(255, 255, 255, .26), rgba(255, 255, 255, 0) 55%), color-mix(in srgb, var(--c1) 82%, #3a0a3a); } .skin u .ic { width: 14px; height: 14px; margin: 0; }
 .skin-mine { display: grid; gap: 12px; margin: 18px 0 0; } .skin-hue { display: grid; gap: 4px; font-size: .875rem; font-weight: 650; }
 .skin-hue input { -webkit-appearance: none; appearance: none; width: 100%; height: 42px; margin: 0; padding: 0; background: transparent; border: 0; box-shadow: none; }
@@ -5309,6 +5310,7 @@ button.hero-muscles, .av-btn { position: relative; } button.hero-muscles::before
 /* =========================================================
    v0.10.389 · Premier démarrage : une vraie page, sur le fond vivant de l'app
    ========================================================= */
+html:has(body.ob-on) { overflow: hidden; }   /* la page cachée derrière ne défile pas sous le doigt */
 body.ob-on > .topbar, body.ob-on > main, body.ob-on > .tabs, body.ob-on > .subbar { visibility: hidden; }
 html .onboard:not(.gate), html.dark .onboard:not(.gate) { padding: 0; grid-template-columns: minmax(0, 480px); justify-content: center; place-items: stretch; background: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
 html .onboard.gate, html.dark .onboard.gate { background: var(--bg); -webkit-backdrop-filter: none; backdrop-filter: none; }
@@ -5330,6 +5332,9 @@ html .onboard.gate, html.dark .onboard.gate { background: var(--bg); -webkit-bac
 .ob-page .ob-foot { padding: 12px 18px calc(env(safe-area-inset-bottom) + 14px); box-shadow: none; position: relative; } .ob-page .ob-foot > button { margin: 0; min-height: 56px; }
 .ob-page .ob-scroll { -webkit-mask-image: linear-gradient(#000 calc(100% - 28px), transparent); mask-image: linear-gradient(#000 calc(100% - 28px), transparent); }
 .ob-page .ob-plus { margin-top: 8px; text-align: center; }
+/* v0.10.406 · il manque quelques pixels : l'étape se serre et tient sans défiler (obTient, main.ts) */
+.ob-page.ob-tient .ob-scroll { padding-bottom: 6px; -webkit-mask-image: none; mask-image: none; }
+.ob-page.ob-serre .ob-head { padding-top: 4px; } .ob-page.ob-serre :is(.ob-grid, .ob-list, .ob-form, .eq-pick) { margin-top: 12px; } .ob-page.ob-serre .ob-grid { gap: 10px; } .ob-page.ob-serre .ob-grid .ob-choice { min-height: 136px; padding-block: 10px 12px; } .ob-page.ob-serre .ob-choice .ob-o3 { height: 80px; }
 /* la porte d'entrée */
 .ob-step-hello .ob-slide { min-height: 100%; display: flex; flex-direction: column; padding: 0; } .ob-step-hello .ob-hello { flex: 1 1 auto; min-height: 190px; margin: 0; } .ob-step-hello [data-lumi] { width: min(62vw, 34vh, 270px); height: min(62vw, 34vh, 270px); margin: 0; } .ob-step-hello .lumi { width: 72%; height: 72%; }
 .ob-page.ob-step-hello .ob-title, .ob-page.ob-step-hello .ob-text { text-align: center; } .ob-step-hello .ob-head { padding-bottom: 20px; }

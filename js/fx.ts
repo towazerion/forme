@@ -1,6 +1,6 @@
 import { MUSCLES, S, UI, groupOf, nextTemplate, save } from './core.ts';
 import { RANK_3D, RANK_IMG } from './rank.ts';
-import { skinCols } from './skins.ts';
+import { aurore, skinCols } from './skins.ts';
 import type { Ev } from './types.ts';
 import { tr } from './i18n.ts';
 
@@ -128,7 +128,7 @@ export const FX = (() => {
   /* ======================= Fond : aurore ======================= */
   const FS_AURORA = `precision highp float;
 varying vec2 vUv;
-uniform vec2 uRes; uniform float uTime, uDark, uFocus, uEnergy, uTint;
+uniform vec2 uRes; uniform float uTime, uDark, uFocus, uEnergy, uTint, uMulti;
 uniform vec3 uC1, uC2, uC3; uniform vec2 uPtr;
 float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float noise(vec2 p){ vec2 i = floor(p), f = fract(p); vec2 u = f * f * (3. - 2. * f);
@@ -168,10 +168,15 @@ vec3 nuage(vec2 p){
   vec2 w = vec2(fbm(p * 1.7 + vec2(0., t * .05)), fbm(p * 1.7 + vec2(5.2, -t * .045)));
   vec2 q = p + (w - .5) * .9;
   float a = smoothstep(.30, .64, fbm(q * 3.1 + vec2(t * .035, 2.))), b = smoothstep(.32, .64, fbm(q * 2.5 + vec2(7., -t * .03)));
-  if (uDark > .5) return mix(vec3(.044, .046, .052), vec3(.064, .067, .076), smoothstep(.05, 1.05, p.y)) + vec3(.106, .109, .119) * a * mix(.72, 1., p.y) + vec3(.026, .037, .058) * b;
+  if (uDark > .5) return mix(vec3(.029, .031, .036), vec3(.044, .046, .054), smoothstep(.05, 1.05, p.y)) + vec3(.090, .093, .103) * a * mix(.72, 1., p.y) + vec3(.021, .031, .050) * b;
   return mix(mix(mix(vec3(.890, .925, .958), vec3(.925, .950, .976), p.y), vec3(.735, .835, .930), b * .68), vec3(.975, .986, 1.), a * .66);
 }
-vec3 scene(vec2 p){ if (uTint < .001) return nuage(p); vec3 s = skin(p, glow(p)); return uTint > .999 ? s : mix(nuage(p), s, uTint); }
+/* v0.10.406 · thème Aurore : le fond d'avant, une lumière par écran. En sombre, douce et un peu désaturée, pour rester derrière le contenu */
+vec3 paint(vec4 L){
+  if (uDark > .5) { vec3 c = L.rgb * .36; return vec3(.018, .017, .022) + mix(c, vec3(dot(c, vec3(.333))), .32); }
+  return mix(vec3(.957, .952, .968), mix(L.rgb, vec3(1.), .25), min(L.a, 1.) * .42);
+}
+vec3 scene(vec2 p){ if (uMulti > .5) return paint(glow(p)); if (uTint < .001) return nuage(p); vec3 s = skin(p, glow(p)); return uTint > .999 ? s : mix(nuage(p), s, uTint); }
 void main(){
   float asp = uRes.x / uRes.y;
   vec2 p = vec2((vUv.x - .5) * asp, vUv.y);
@@ -186,7 +191,7 @@ void main(){
     const { gl, U } = P;
     const host = o.host || canvas.parentElement;
     const s = { t: o.seed ?? Math.random() * 40, cs: colors(o.colors), dark: o.dark ? 1 : 0, focus: o.focus ?? 0.72, focusT: o.focus ?? 0.72,
-      ptr: [0.5, 0.5], ptrT: [0.5, 0.5], acc: 1, breathe: !!o.breathe, energy: 1, level: o.energy ?? 1, levelT: o.energy ?? 1, tint: o.tint || 0, tintT: o.tint || 0 };
+      ptr: [0.5, 0.5], ptrT: [0.5, 0.5], acc: 1, breathe: !!o.breathe, energy: 1, level: o.energy ?? 1, levelT: o.energy ?? 1, tint: o.tint || 0, tintT: o.tint || 0, multi: o.multi ? 1 : 0 };
     const win = host === window;
     const rel = (e) => {
       const r = win ? { left: 0, top: 0, width: innerWidth, height: innerHeight } : host.getBoundingClientRect();
@@ -201,6 +206,7 @@ void main(){
       set colors(list) { setColors(s.cs, list); kick(); },
       set focus(v) { s.focusT = v; kick(); },
       set energy(v) { s.levelT = v; kick(); },
+      set multi(v) { if (s.multi !== (v ? 1 : 0)) { s.multi = v ? 1 : 0; it.dirty = true; kick(); } },
       set tint(v) { s.tintT = v; kick(); },
       set breathe(v) { s.breathe = !!v; kick(); },
       set dark(v) { s.dark = v ? 1 : 0; it.dirty = true; kick(); },
@@ -225,7 +231,7 @@ void main(){
         fit(canvas, gl, o.scale || 0.5, 2);
         const [c1, c2, c3] = s.cs.cur;
         gl.uniform2f(U.uRes, canvas.width, canvas.height);
-        gl.uniform1f(U.uTime, s.t); gl.uniform1f(U.uDark, s.dark); gl.uniform1f(U.uFocus, s.focus); gl.uniform1f(U.uEnergy, s.energy); gl.uniform1f(U.uTint, s.tint);
+        gl.uniform1f(U.uTime, s.t); gl.uniform1f(U.uDark, s.dark); gl.uniform1f(U.uFocus, s.focus); gl.uniform1f(U.uEnergy, s.energy); gl.uniform1f(U.uTint, s.tint); gl.uniform1f(U.uMulti, s.multi);
         gl.uniform3fv(U.uC1, c1); gl.uniform3fv(U.uC2, c2); gl.uniform3fv(U.uC3, c3);
         gl.uniform2f(U.uPtr, s.ptr[0], s.ptr[1]);
         gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -700,13 +706,13 @@ export function ambient() {
   watchFps();
   if (!AMB.bg) {
     const c = document.getElementById('fx-bg');
-    AMB.bg = c ? FX.aurora(c, { host: window, colors: cols, dark, focus, energy, tint: skinCols() ? 1 : 0, scale: 0.5, seed: 12, onready: () => { document.body.classList.add('fx-on'); document.body.classList.remove('fx-wait'); } }) : null;   // seed : la même lumière à chaque ouverture
+    AMB.bg = c ? FX.aurora(c, { host: window, colors: cols, dark, focus, energy, tint: skinCols() ? 1 : 0, multi: aurore(), scale: 0.5, seed: 12, onready: () => { document.body.classList.add('fx-on'); document.body.classList.remove('fx-wait'); } }) : null;   // seed : la même lumière à chaque ouverture
     if (!AMB.bg) { FX_NO = true; document.body.classList.remove('fx-wait'); return; }
     c.addEventListener('fx-lost', () => { AMB.bg = null; document.body.classList.remove('fx-on', 'fx-wait'); }, { once: true });
   }
   const key = cols.join() + dark;
   if (key !== AMB.key) { AMB.bg.colors = cols; AMB.key = key; }
-  AMB.bg.dark = dark; AMB.bg.focus = focus; AMB.bg.energy = energy; AMB.bg.tint = skinCols() ? 1 : 0;
+  AMB.bg.dark = dark; AMB.bg.focus = focus; AMB.bg.energy = energy; AMB.bg.tint = skinCols() ? 1 : 0; AMB.bg.multi = aurore();
   AMB.bg.breathe = document.body.classList.contains('has-timer');
   mountGlass(document, cols, dark, objOf(groups));
 
