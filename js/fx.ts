@@ -4,6 +4,12 @@ import { skinCols } from './skins.ts';
 import type { Ev } from './types.ts';
 import { tr } from './i18n.ts';
 
+/** v0.10.398 · Emblèmes et mascotte : place, normale, matière en flottants alignés. En octets serrés (10 par point), des téléphones Android les lisaient de travers, comme le mannequin. */
+export function meshFloats(v: DataView, n: number) {
+  const F = new Float32Array(n * 7);
+  for (let i = 0; i < n; i++) { const f = 8 + i * 10, o = i * 7; for (let k = 0; k < 3; k++) { F[o + k] = Math.max(-1, v.getInt16(f + k * 2, true) / 32767); F[o + 3 + k] = Math.max(-1, v.getInt8(f + 6 + k) / 127); } F[o + 6] = v.getUint8(f + 9); }
+  return F;
+}
 /* v0.10.376 · Pendant qu'un écran glisse, aucune image 3D ne se dessine : chacune bloquait 50 à 300 ms, et le passage d'un écran à l'autre saccadait. */
 let GLISSE = 0;
 /** Un écran glisse, ou un doigt le tire : encore `ms` millisecondes. */
@@ -475,12 +481,12 @@ void main(){
       const dv = new DataView(buf), nv = dv.getUint32(0, true), ni = dv.getUint32(4, true);
       s.big = nv > 65535;
       if (s.big && !gl.getExtension('OES_element_index_uint')) throw new Error('index 32 bits');
-      const vb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, new Uint8Array(buf, 8, nv * 10), gl.STATIC_DRAW);
+      const vb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, meshFloats(dv, nv), gl.STATIC_DRAW);
       const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib);
       gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, s.big ? new Uint32Array(buf.slice(8 + nv * 10)) : new Uint16Array(buf.slice(8 + nv * 10, 8 + nv * 10 + ni * 2)), gl.STATIC_DRAW);
-      gl.enableVertexAttribArray(A.p); gl.vertexAttribPointer(A.p, 3, gl.SHORT, true, 10, 0);
-      gl.enableVertexAttribArray(A.n); gl.vertexAttribPointer(A.n, 3, gl.BYTE, true, 10, 6);
-      gl.enableVertexAttribArray(A.m); gl.vertexAttribPointer(A.m, 1, gl.UNSIGNED_BYTE, false, 10, 9);
+      gl.enableVertexAttribArray(A.p); gl.vertexAttribPointer(A.p, 3, gl.FLOAT, false, 28, 0);
+      gl.enableVertexAttribArray(A.n); gl.vertexAttribPointer(A.n, 3, gl.FLOAT, false, 28, 12);
+      gl.enableVertexAttribArray(A.m); gl.vertexAttribPointer(A.m, 1, gl.FLOAT, false, 28, 24);
       gl.enable(gl.DEPTH_TEST); gl.clearColor(0, 0, 0, 0);
       s.n = ni; s.ready = true; it.dirty = true; kick();
       o.onready?.();
