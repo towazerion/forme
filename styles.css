@@ -1817,6 +1817,11 @@ button.primary:disabled, html.dark button.primary:disabled { background: var(--f
   filter: drop-shadow(0 14px 22px color-mix(in srgb, var(--rk) 45%, transparent)); }
 .rank-spin.spinning .emblem > img { visibility: hidden; }
 .rank-spin .emblem { pointer-events: none; }
+/* v0.10.399 : Élite, l'image fixe en grand (fête, écran du niveau sans 3D) : un reflet arc-en-ciel la traverse */
+.em-in .emblem[data-tier="5"]::after, .rank-spin:not(.spinning):not(.off) .emblem[data-tier="5"]::after { content: ""; position: absolute; inset: 0; pointer-events: none; mix-blend-mode: screen;
+  background: linear-gradient(115deg, transparent 38%, rgba(255, 120, 120, .5) 43%, rgba(255, 240, 130, .6) 47%, rgba(255, 255, 255, .9) 50%, rgba(120, 255, 200, .6) 53%, rgba(120, 180, 255, .5) 57%, transparent 62%) 120% 0 / 300% 100% no-repeat;
+  -webkit-mask: url(/icons/rangs/elite.webp) center / contain no-repeat; mask: url(/icons/rangs/elite.webp) center / contain no-repeat; animation: holo 3.6s ease-in-out infinite; }
+@keyframes holo { 0%, 15% { background-position: 120% 0; } 75%, 100% { background-position: -20% 0; } }
 
 /* =========================================================
    v40 : pages qui glissent latéralement (selon le sens), balayage au doigt entre onglets, micro-animations

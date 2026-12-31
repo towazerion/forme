@@ -15,12 +15,12 @@ import { once, S, actsOf, addDays, dk, fromKey, perWeekAt, weekStart } from './c
    ========================================================= */
 
 export const RANK_TIERS = [
-  { name: 'Bronze',  c: ['#f6c9a0', '#b4733f', '#5e3417'] },
+  { name: 'Bronze',  c: ['#e9b48c', '#b06a3c', '#5e3417'] },
   { name: 'Argent',  c: ['#f7f9fb', '#a9b4c0', '#56626f'] },
-  { name: 'Or',      c: ['#fff1a8', '#e2aa25', '#8a5a08'] },
-  { name: 'Platine', c: ['#d4fff5', '#3fbcab', '#12605a'] },
-  { name: 'Diamant', c: ['#e2edff', '#6c8ff0', '#2b3fa3'] },
-  { name: 'Élite',   c: ['#ffe3f6', '#b84fe0', '#4a1680'] },
+  { name: 'Or',      c: ['#f7dc94', '#d3a13a', '#7d5a14'] },
+  { name: 'Platine', c: ['#dff0eb', '#7fb0a8', '#2f5f5a'] },
+  { name: 'Diamant', c: ['#d8eefb', '#62a8d8', '#265a80'] },
+  { name: 'Élite',   c: ['#ffffff', '#9fc4e8', '#a8e6cf'] },   // holographique : ces teintes ne servent qu'autour (halo, confettis)
 ];
 export const DIV_LP = 100, TIER_LP = 300;   // 3 niveaux de 100 points par rang
 export const ELITE = RANK_TIERS.length - 1, ELITE_LP = ELITE * TIER_LP;   // Élite : 1500 points
@@ -274,15 +274,13 @@ export function nextRank(r) {
   if (r.div !== 'I') return `${r.name} ${ROMAN[ROMAN.indexOf(r.div) + 1]}`;
   return r.t + 1 === ELITE ? 'Élite' : `${RANK_TIERS[r.t + 1].name} III`;
 }
-/* ---------------- Emblèmes (rendus 3D, un par rang) ----------------
-   Blasons ailés en métal avec, au centre, le chevron du logo Stedy en gemme. Les ornements se multiplient
-   d'un rang à l'autre (Bronze : une paire de lames · Argent : + aile en V · Or : + couronne · Platine : + lames
-   et gemmes · Diamant : + pointe · Élite : + anneau doré). Images de face dans icons/rangs/<rang>.webp,
-   et un tour complet (36 vues) dans icons/rangs/tour-<rang>.webp pour l'écran du rang (js/fx.ts).
-   Le niveau (III, II, I) n'est plus dessiné sous l'emblème (v0.9.12) : il est écrit dans le libellé. */
+/* ---------------- Emblèmes (rendus 3D, un par niveau) ----------------
+   v0.10.399 : une plaque à six côtés et des chevrons qui montent, à la place des blasons ailés. Bronze, Argent, Or :
+   un, deux, trois chevrons · Platine : + un cadre · Diamant : + deux barres · Élite : + six barres, effet holographique.
+   Images de face dans icons/rangs/<niveau>.webp, modèle qui tourne dans icons/rangs/<niveau>.bin (js/fx.ts). */
 export const RANK_IMG = ['bronze', 'argent', 'or', 'platine', 'diamant', 'elite'];
-/** Teintes du modèle 3D (écran du rang) : métal principal, métal secondaire, gemme. */
-export const RANK_3D = [['#c9794a', '#8a532f', '#ff9a4a'], ['#d6dde6', '#98a4b4', '#a6d4ff'], ['#f7cd66', '#c4943a', '#ffe27a'], ['#7fd8cd', '#4a9c98', '#8ffff0'], ['#a4b2ff', '#6d73c8', '#b7e3ff'], ['#c69aff', '#f3cf78', '#ff8ce0']];
+/** Teintes du modèle 3D (écran du niveau) : cadre et chevrons, plaque, reflet de côté. */
+export const RANK_3D = [['#d08a5a', '#3a3848', '#ffd9bf'], ['#dfe3ea', '#3a3848', '#ffffff'], ['#ecc668', '#3a3848', '#fff0c4'], ['#a9cbc4', '#3a3848', '#e6fff9'], ['#a4d0ec', '#3a3848', '#e2f5ff'], ['#ffffff', '#8a8a9a', '#ffffff']];
 export const emblemSrc = (t) => `icons/rangs/${RANK_IMG[t] || RANK_IMG[0]}.webp`;
 export function emblem(t, size = 96, cls = '', _div = '') {   // le niveau (III, II, I) est écrit à côté, plus de chevrons sous l'emblème
   return `<span class="emblem ${cls}" style="--es:${size}px" data-tier="${t}" aria-hidden="true"><img src="${emblemSrc(t)}" alt="" width="${size}" height="${size}" draggable="false"></span>`;

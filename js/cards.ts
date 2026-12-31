@@ -405,7 +405,7 @@ export async function challengeContent(ch) {
 export async function momentContent(mo) {
   if (mo.kind === 'rank') {
     const t = Math.max(0, +mo.lv || 0), col = RANK_TIERS[t].c;
-    return { cols: [col[1], col[0], '#ff5d8f'], art: await loadImg(emblemSrc(t)), eyebrow: tr('Niveau de force'), title: tr(LV_NAMES[t]), date: fmtDate(dk(), { day: 'numeric', month: 'short' }),
+    return { cols: t === 5 ? ['#6fc3ff', '#8fe6c0', '#d9b8ff'] : [col[1], col[0], col[2]], art: await loadImg(emblemSrc(t)), eyebrow: tr('Niveau de force'), title: tr(LV_NAMES[t]), date: fmtDate(dk(), { day: 'numeric', month: 'short' }),
       stats: [[`${streak().n}`, '', tr('semaines d\'affilée')], [`${S.sessions.length}`, '', tr('séances')]] };
   }
   const cols = AURA_SCREEN.rank[1];

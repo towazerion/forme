@@ -1065,6 +1065,8 @@ test('service worker : la construction peut écrire la version et la liste des f
   const named = [...new Set([...src.matchAll(/['"`](icons\/[\w./-]+\.(?:png|svg|webp|bin))['"`]/g)].map((m) => m[1]))];
   expect(named.filter((f) => !fs.existsSync(path.join(root, 'public', f))), [], 'fichiers absents de public/ :');
   for (const t of ['bronze', 'argent', 'or', 'platine', 'diamant', 'elite']) for (const x of ['webp', 'bin']) if (!fs.existsSync(path.join(root, 'public/icons/rangs', `${t}.${x}`))) throw new Error(`emblème ${t}.${x} absent`);
+  // v0.10.399 : modèles entiers (taille annoncée = taille du fichier), indices dans les bornes, matières 0 (cadre, chevrons) et 1 (plaque) seulement
+  for (const t of ['bronze', 'argent', 'or', 'platine', 'diamant', 'elite']) { const b = fs.readFileSync(path.join(root, 'public/icons/rangs', `${t}.bin`)), nv = b.readUInt32LE(0), ni = b.readUInt32LE(4); if (b.length !== 8 + nv * 10 + ni * 2) throw new Error(`${t}.bin : taille`); for (let i = 0; i < nv; i++) if (b[8 + i * 10 + 9] > 1) throw new Error(`${t}.bin : matière`); for (let i = 0; i < ni; i++) if (b.readUInt16LE(8 + nv * 10 + i * 2) >= nv) throw new Error(`${t}.bin : indice`); }
   // après « npm run build » : tout ce que le service worker met en cache existe dans dist/
   const built = path.join(root, 'dist/sw.js');
   if (fs.existsSync(built)) {

@@ -2,6 +2,7 @@
 
 La plus récente en haut. Le fonctionnement de l'app est décrit dans le [README](README.md).
 
+- **Nouveaux badges de force (v0.10.399)** : Les badges du niveau de force sont redessinés : des chevrons qui montent sur une plaque sombre, un cadre et des barres en plus à chaque niveau, et un Élite holographique qui brille quand on le fait tourner.
 - **3D plus sûre sur tous les téléphones (v0.10.398)** : les emblèmes de niveau et Lumi passent au même format sûr que le mannequin. Au chargement, l'app vérifie que le mannequin est entier et bien coloré ; sinon elle montre l'image fixe.
 - **Mannequin réparé sur Android (v0.10.397)** : sur certains téléphones, le mannequin animé apparaissait déchiré et gris. Ses données sont maintenant rangées dans un format que toutes les cartes graphiques lisent, et si un téléphone le dessinait encore mal, l'app montre l'image fixe.
 - **Bouton centré en anglais (v0.10.396)** : dans Exercices, « Custom exercise » tient sur une ligne, à côté de son plus.

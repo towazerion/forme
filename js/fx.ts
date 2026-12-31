@@ -408,12 +408,12 @@ void main(){
   }
 
   /* ======================= Modèle 3D (emblèmes de rang) =======================
-     Triangles exportés de Blender (icons/rangs/<rang>.bin), métal éclairé par un studio, gemme lumineuse.
+     Triangles exportés de Blender (icons/rangs/<rang>.bin), métal éclairé par un studio ; l'Élite est holographique (uHolo).
      Se fait tourner librement au doigt (deux axes), avec de l'élan ; tourne doucement seul sinon. */
   const VS_MESH = `attribute vec3 aP; attribute vec3 aN; attribute float aM;
-uniform mat3 uR; uniform float uAsp, uDist, uF, uScale, uBlink, uEyeY; varying vec3 vN, vV; varying float vM;
+uniform mat3 uR; uniform float uAsp, uDist, uF, uScale, uBlink, uEyeY; varying vec3 vN, vV, vP; varying float vM;
 void main(){
-  vec3 a = aP * 1.6;
+  vec3 a = aP * 1.6; vP = a;
   if (aM > 3.5 && aM < 4.5) a.y = uEyeY + (a.y - uEyeY) * (1. - uBlink);   /* yeux : clignement = écrasement vertical */
   vec3 p = uR * a * uScale; vN = uR * aN; vM = aM;
   vec3 eye = vec3(0., 0., uDist); vV = normalize(p - eye);
@@ -421,7 +421,22 @@ void main(){
   gl_Position = vec4(p.x * uF / uAsp, p.y * uF, ((z - n) / (f - n) * 2. - 1.) * z, z);
 }`;
   const FS_MESH = `precision highp float;
-varying vec3 vN, vV; varying float vM; uniform vec3 uC1, uC2, uG;
+varying vec3 vN, vV, vP; varying float vM; uniform vec3 uC1, uC2, uG; uniform float uHolo;
+/* Élite : feuille holographique, l'arc-en-ciel et les paillettes glissent quand l'emblème tourne */
+vec3 holo(vec3 r, float plate){
+  float d = vP.x * .9 + vP.y * .65 + r.x * .55 + r.y * .3;
+  vec3 c = .5 + .5 * cos(6.2832 * (d + vec3(0., .33, .67)));
+  c = plate > .5 ? mix(c, vec3(dot(c, vec3(.333))), .3) * .62 + .1 : mix(c, vec3(1.), .55);
+  float b = .5 + .5 * sin((vP.x - vP.y * .45) * 13. + r.x * 7.); b *= b; b *= b;
+  c += b * (plate > .5 ? .3 : .22);
+  if (plate > .5) {
+    vec2 g = vP.xy * 17., id = floor(g), f = fract(g) - .5;
+    float h = fract(sin(dot(id, vec2(12.99, 78.23))) * 437.58), k = fract(h * 57.3);
+    f -= (vec2(h, k) - .5) * .6;
+    c += smoothstep(.13, .03, length(f)) * smoothstep(.55, 1., sin(6.2832 * (h + r.x * 1.6 + r.y)) * .5 + .5) * 1.1;
+  }
+  return c;
+}
 vec3 env(vec3 d){
   vec3 c = mix(vec3(.1, .1, .12), vec3(.42, .42, .46), smoothstep(-.6, .8, d.y));
   c += smoothstep(.6, .9, dot(d, normalize(vec3(-.5, .62, .6)))) * 3.6;
@@ -447,7 +462,8 @@ void main(){
     col = uG * (1.15 + .5 * fr) + env(r) * .35 * (.3 + fr) + pow(max(dot(r, normalize(vec3(-.5, .62, .6))), 0.), 80.) * 1.4;
   } else {
     vec3 base = vM < .5 ? uC1 : uC2;
-    col = base * (env(r) * mix(.85, 1.2, fr) + .06) + mix(base, vec3(1.), .6) * pow(max(dot(r, normalize(vec3(-.5, .62, .6))), 0.), 60.) * .9;
+    if (uHolo > .5) col = holo(r, vM) * (.72 + .28 * env(r)) + pow(max(dot(r, normalize(vec3(-.5, .62, .6))), 0.), 60.) * .6; else
+    col = base * (env(r) * mix(.85, 1.2, fr) + (vM < .5 ? .36 : .1)) + mix(base, vec3(1.), .6) * pow(max(dot(r, normalize(vec3(-.5, .62, .6))), 0.), 60.) * .9;
   }
   vec3 k = max(col - .82, 0.); col = min(col, .82) + .18 * (1. - exp(-k / .18));
   gl_FragColor = vec4(col, 1.);
@@ -461,7 +477,7 @@ void main(){
     const U: Record<string, WebGLUniformLocation> = {}, A = { p: 0, n: 0, m: 0 };
     const linked = new Promise<void>((ok, ko) => whenLinked(gl, pr, () => {
       if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) return ko(new Error('programme'));
-      gl.useProgram(pr); ['uR', 'uAsp', 'uDist', 'uF', 'uScale', 'uC1', 'uC2', 'uG', 'uBlink', 'uEyeY'].forEach((n) => { U[n] = gl.getUniformLocation(pr, n); });
+      gl.useProgram(pr); ['uR', 'uAsp', 'uDist', 'uF', 'uScale', 'uC1', 'uC2', 'uG', 'uBlink', 'uEyeY', 'uHolo'].forEach((n) => { U[n] = gl.getUniformLocation(pr, n); });
       A.p = gl.getAttribLocation(pr, 'aP'); A.n = gl.getAttribLocation(pr, 'aN'); A.m = gl.getAttribLocation(pr, 'aM'); ok();
     }));
     const soft = o.kind === 'mascot';   // la mascotte se balance et revient de face ; les emblèmes tournent
@@ -525,7 +541,7 @@ void main(){
         gl.uniform1f(U.uBlink, s.blink > 0 ? Math.sin(Math.min(1, s.blink / 2) * Math.PI) * 0.92 : 0); gl.uniform1f(U.uEyeY, (o.eyeY ?? 0.12) * 1.6);
         if (soft && !reduced) { const bob = Math.sin(s.t * 1.6) * 0.012; gl.uniform1f(U.uScale, (o.scale || 1.55) * sc * (1 + bob)); } else gl.uniform1f(U.uScale, (o.scale || 1.55) * sc);
         gl.uniform1f(U.uAsp, canvas.width / canvas.height); gl.uniform1f(U.uDist, 5.2); gl.uniform1f(U.uF, 3.4);
-        gl.uniform3fv(U.uC1, s.cols[0]); gl.uniform3fv(U.uC2, s.cols[1]); gl.uniform3fv(U.uG, s.cols[2]);
+        gl.uniform3fv(U.uC1, s.cols[0]); gl.uniform3fv(U.uC2, s.cols[1]); gl.uniform3fv(U.uG, s.cols[2]); gl.uniform1f(U.uHolo, o.holo ? 1 : 0);
         gl.drawElements(gl.TRIANGLES, s.n, s.big ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT, 0);
         return more;
       },
@@ -738,7 +754,7 @@ export function mountSpin() {
   box.prepend(cv);
   Object.assign(SPIN, { cv, t, ready: false });
   const gone = () => { if (SPIN.cv === cv) SPIN.cv = null; cv.remove(); };
-  const m = FX.mesh(cv, { url: `icons/rangs/${RANK_IMG[t]}.bin`, colors: RANK_3D[t],
+  const m = FX.mesh(cv, { url: `icons/rangs/${RANK_IMG[t]}.bin`, colors: RANK_3D[t], holo: t === RANK_3D.length - 1,
     onready: () => { if (SPIN.cv === cv) SPIN.ready = true; cv.closest('.rank-spin')?.classList.add('spinning'); }, onfail: gone });
   if (!m) gone();
   else cv.addEventListener('fx-lost', () => { cv.closest('.rank-spin')?.classList.remove('spinning'); gone(); });
