@@ -31,6 +31,8 @@ import './outing.ts';   // v0.10.214 : sortie libre
 import './news.ts';
 import './learn.ts';
 import './clubmeet.ts';   // v0.10.388 : rendez-vous d'un club
+import './clublook.ts';   // v0.10.401 : icône et photo d'un club
+import './defis.ts';   // v0.10.401 : les défis proposés
 import './clubrecap.ts';   // v0.10.380 : bilan de la semaine d'un club
 import './guest.ts';   // v0.10.380 : inviter, invité d'un jour
 import './water.ts';   // v0.10.210

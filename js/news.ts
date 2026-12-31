@@ -9,16 +9,18 @@ import { ic, showSheet } from './ui.ts';
    Une pastille sur l'avatar tant qu'on ne l'a pas ouvert (seulement si on a déjà utilisé l'app), jamais de fenêtre qui s'impose.
    n : numéro de la dernière livraison de nouveautés ; à augmenter quand on ajoute une ligne en tête de liste.
    a : le bouton qui y mène [data-action, attributs]. */
-export const NEWS_N = 23;
+export const NEWS_N = 24;
 export const NEWS: { ic: string; t: string; d: string; a: [string, Record<string, string>?] }[] = [
+  { ic: 'flag', t: 'Des défis clairs, à ta mesure', d: 'Une règle en une phrase, trois niveaux, et des routes à parcourir à plusieurs dans ton club.', a: ['am-tab', { k: 'challenges' }] },
+  { ic: 'users', t: 'Ton club a son visage', d: 'Choisis une icône parmi quinze, ou une photo que seuls les membres voient.', a: ['am-tab', { k: 'clubs' }] },
   { ic: 'calendar', t: 'Ton menu, avec tes plats', d: 'Coche ce qui te fait envie : ta semaine se remplit autour, et les courses suivent, rangées par rayon.', a: ['wm-open'] },
   { ic: 'food', t: 'Ajouter un repas, plus vite', d: 'Refais un repas d\'un appui ou compose le tien. La quantité se règle dès l\'ajout, et tout se supprime d\'un geste.', a: ['meal-add'] },
   { ic: 'dumbbell', t: 'Séance : un seul exercice à l\'écran', d: 'Le mouvement en 3D, ta série, ton repos. Tout le reste est dans les options, en haut à droite.', a: ['goto', { tab: 'home' }] },
   { ic: 'sliders', t: 'Règle ta séance avec − et +', d: 'Une seule liste, et chaque exercice se règle d\'un geste. Pour en ajouter un, choisis le muscle en images.', a: ['prog-go'] },
-  { ic: 'settings', t: 'Profil : Moi, Objectif, Réglages', d: 'Chaque réglage a sa page. Ton programme et ton matériel sont dans Entraînement.', a: ['goto', { tab: 'settings' }] },
-  { ic: 'info', t: 'Forme s\'appelle maintenant Stedy', d: 'Seul le nom change. Ton compte, tes séances et ta série restent les mêmes.', a: ['sheet-close'] },
   { ic: 'target', t: 'Mes priorités', d: 'Avec Stedy+ : choisis un à trois muscles, ton programme penche de ce côté, sans rallonger tes séances.', a: ['fo-open'] },
   { ic: 'up', t: 'Ton coach', d: 'Avec Stedy+, il dit ce qui monte et pourquoi. En version gratuite, il t\'offre une décision par semaine.', a: ['coach-open'] },
+  { ic: 'settings', t: 'Profil : Moi, Objectif, Réglages', d: 'Chaque réglage a sa page. Ton programme et ton matériel sont dans Entraînement.', a: ['goto', { tab: 'settings' }] },
+  { ic: 'info', t: 'Forme s\'appelle maintenant Stedy', d: 'Seul le nom change. Ton compte, tes séances et ta série restent les mêmes.', a: ['sheet-close'] },
   { ic: 'history', t: 'Au retour d\'une pause, tu choisis', d: 'Reprendre plus léger, garder tes charges, ou dire que tu as continué sans l\'app. Pour couper la baisse : Réglages.', a: ['off-open'] },
   { ic: 'plus', t: 'Stedy+, le coach complet', d: 'Il monte tes charges, ajuste tes calories et fait ton menu.', a: ['plus-open'] },
   { ic: 'trophy', t: 'Ton année en images', d: 'Ton année mois par mois, et une image à partager. Le détail est dans Stedy+.', a: ['by-open'] },

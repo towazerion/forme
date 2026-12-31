@@ -1,18 +1,20 @@
 import { bravoLabel } from './feedlife.ts';
 import { clubMeetHTML } from './clubmeet.ts';
+import { clubArt, clubEm, dropClubPhoto } from './clublook.ts';
+import { openClubDefis } from './defis.ts';
 import { calm, calmTxt, boardRow } from './duo.ts';
 import { dayPlan } from './day.ts';
 import { obj3 } from './objets.ts';
 import { clubFriends, shareText } from './moves.ts';
 import { pl, tr } from './i18n.ts';
 import { AV_COLORS, FRIEND_WEEKS, avatar, ringSvg, weeksOf, fairWeeks } from './amis.ts';
-import { cloudCache, cloudCreateGuild, cloudGuildCode, cloudGuildColor, cloudInvitePreview, cloudJoinGuild, cloudKick, cloudLeaveGuild, cloudMsg, cloudOn, cloudPut, cloudQueue, cloudRenameGuild, cloudReport, cloudRpc, cloudState, cloudUser } from './cloud.ts';
+import { cloudCache, cloudCreateGuild, cloudGuildCode, cloudInvitePreview, cloudJoinGuild, cloudKick, cloudLeaveGuild, cloudMsg, cloudOn, cloudPut, cloudQueue, cloudRenameGuild, cloudReport, cloudRpc, cloudState, cloudUser } from './cloud.ts';
 import { $, addDays, daysBetween, distT, dk, esc, fmtDate, round1, save, UI, weekStart, S, clockT } from './core.ts';
 import { agoTxt, busy, isFriendCode, nameOf, onlineSync, openSignIn, andList, waitCard } from './friends.ts';
 import { go, goTo } from './main.ts';
 import { countedActDays } from './rank.ts';
 import { render } from './render.ts';
-import { appUrl, chGoal, chName, chTitleTr, chVal, challengeValue, feedNums, mayTrain, monthSpan, myName, openShareLink, pairRow, pickChallenge, social, myShown } from './social.ts';
+import { appUrl, chGoal, chName, chVal, challengeValue, feedNums, mayTrain, monthSpan, myName, openShareLink, pairRow, social, myShown } from './social.ts';
 import { buzz, closeSheet, ic, openChoices, showSheet, toast } from './ui.ts';
 /* Stedy · clubs.ts : les clubs privés, sur invitation (onglet Amis › Clubs).
    · Un club = ta bande (la salle, les collègues, la famille) : 30 membres au plus, 5 clubs par personne.
@@ -122,14 +124,16 @@ export function clubChallengeGoals(wk, members, today = dk()) {
 /* ---------- Écrans ---------- */
 export const membersTxt = (n) => tr(pl(n) ? '{n} membres' : '{n} membre', { n });
 const CLUB_OBJ = ['halteres', 'kettle', 'ballon', 'disques', 'barre', 'velo'];
-export const clubObj = (g) => CLUB_OBJ[Math.max(0, AV_COLORS.indexOf(clubColor(g)))] || 'halteres';
+/** v0.10.401 · les icônes au choix (clublook.ts) ; sans choix, celle de la couleur. */
+export const CLUB_ICONS = ['halteres', 'kettle', 'barre', 'disques', 'banc', 'poulie', 'barrefixe', 'corde', 'ballon', 'velo', 'course', 'mobilite', 'chrono', 'flamme', 'maison'];
+export const clubObj = (g) => (CLUB_ICONS.includes(g?.icon) ? g.icon : '') || CLUB_OBJ[Math.max(0, AV_COLORS.indexOf(clubColor(g)))] || 'halteres';
 /** v0.10.379 · La couverture : un club est un lieu, pas une barre à remplir. Pleine page quand on y entre, carte arrondie sous les onglets. */
-const cover = (c, obj: string, title: string, sub: string, foot = '', back = false) => `<div class="cv${back ? ' full' : ''}" style="${colorVars(c)}">${obj3(obj)}${back ? `<button class="cv-bk" data-action="club-back">${ic('chevL')}${tr('Clubs')}</button>` : ''}
+const cover = (c, obj: string, title: string, sub: string, foot = '', back = false, g: any = null) => `<div class="cv${back ? ' full' : ''}" style="${colorVars(c)}">${g?.photo ? `<span class="cv-ph">${clubArt(g)}</span>` : obj3(obj)}${g && g.owner === cloudUser()?.id ? `<button class="cv-ed" data-action="club-look" data-id="${g.id}" aria-label="${tr('Changer l\'icône du club')}">${ic('camera')}</button>` : ''}${back ? `<button class="cv-bk" data-action="club-back">${ic('chevL')}${tr('Clubs')}</button>` : ''}
     <h2>${title}</h2><small>${sub}</small>${foot ? `<div class="cv-f">${foot}</div>` : ''}</div>`;
 /** Un club ouvert depuis la liste prend tout le haut de l'écran : l'en-tête de l'app se retire (render.ts). */
 export const clubFull = (c = cloudCache()) => UI.tab === 'friends' && UI.amisTab === 'clubs' && !!UI.club && (c?.guilds || []).some((x) => x.id === UI.club);
 /** Un club dans la liste : son objet, son nom, sa semaine. */
-const clubRow = ({ g, ms, wk }) => `<button class="card cl-row" data-action="club-open" data-id="${g.id}"><span class="cl-em" style="${colorVars(clubColor(g))}">${obj3(clubObj(g))}</span><span class="grow"><b>${esc(g.name)}</b><small>${membersTxt(ms.length)}</small></span>${ms.length < 2 ? '' : `<span class="cl-n"><b>${wk.done}/${wk.goal}</b><small>${tr('cette semaine')}</small></span>`}${ic('chevR', 'chev')}</button>`;
+const clubRow = ({ g, ms, wk }) => `<button class="card cl-row" data-action="club-open" data-id="${g.id}">${clubEm(g)}<span class="grow"><b>${esc(g.name)}</b><small>${membersTxt(ms.length)}</small></span>${ms.length < 2 ? '' : `<span class="cl-n"><b>${wk.done}/${wk.goal}</b><small>${tr('cette semaine')}</small></span>`}${ic('chevR', 'chev')}</button>`;
 /** La semaine : le compte, un morceau de barre par membre, les visages, un seul bouton. */
 function weekBox({ g, ms, wk }, faces: string, foot: string) {
   const max = Math.max(wk.goal, wk.done, 1);
@@ -183,7 +187,7 @@ export function clubPageHTML(id, c = cloudCache()) {
   const stack = `<button class="cv-st" data-action="club-members" data-id="${g.id}" aria-label="${tr('Membres')}">${seen.slice(0, n).map(memberAv).join('')}${seen.length > n ? `<em>+${seen.length - n}</em>` : ''}</button>`;
   const ch = clubChallenge(g, c), chHTML = `<div class="ch-h2"><h2>${tr('Défi du club')}</h2></div>${clubChallengeHTML(g, c, col)}`;
   // v0.10.379 : la couverture, la semaine, le défi s'il y en a un, les séances ; le classement, le code et les réglages sont pliés en bas
-  return `${cover(clubColor(g), clubObj(g), esc(g.name), `${tr('Club privé')} · ${membersTxt(ms.length)}`, stack + inv, UI.club === g.id)}
+  return `${cover(clubColor(g), clubObj(g), esc(g.name), `${tr('Club privé')} · ${membersTxt(ms.length)}`, stack + inv, UI.club === g.id, g)}
     ${alone ? `<p class="cl-why">${tr('Le club démarre dès que quelqu\'un te rejoint.')}</p>` : weekBox({ g, ms, wk }, clubFaces(g, ms, rows, c), foot)}
     ${wait.length ? `<div class="ch-line soc-line mv-line"><span class="grow mv-go">${waitTxt(wait)}</span>${ping('tinted mini')}</div>` : ''}
     ${alone ? '' : clubMeetHTML(g, c)}
@@ -206,7 +210,7 @@ export function clubPageHTML(id, c = cloudCache()) {
  function clubChallengeHTML(g, c, col) {
   const k = clubChallenge(g, c);
   if (!k) { const at = clubChallengeLock(g, c), txt = (b, sub) => `${obj3('disques')}<span class="grow"><b>${b}</b><small>${sub}</small></span>`;
-    return at ? `<div class="card sk-promo">${txt(tr('Pas de défi en cours'), tr('Nouveau défi possible à partir de {h}', { h: clockT(at) }))}</div>` : `<button class="card sk-promo" data-action="club-ch-new" data-id="${g.id}">${txt(tr('Lancer un défi du club'), tr('Un objectif commun sur le mois'))}${ic('chevR', 'chev')}</button>`; }
+    return at ? `<div class="card sk-promo">${txt(tr('Pas de défi en cours'), tr('Nouveau défi possible à partir de {h}', { h: clockT(at) }))}</div>` : `<button class="card sk-promo" data-action="club-ch-new" data-id="${g.id}">${txt(tr('Lancer un défi du club'), tr('Séances, semaines bouclées ou kilomètres, tous ensemble'))}${ic('chevR', 'chev')}</button>`; }
   const { x, local } = k, n = 10, full = k.v > 0 ? Math.max(1, Math.round(k.pct * n)) : 0;   // une case dès la 1re séance
   const right = k.won ? tr('réussi, bravo à vous tous') : !local ? tr('tu ne participes pas') : k.soon ? tr('commence le {d}', { d: fmtDate(x.s, { day: 'numeric', month: 'long' }) }) : tr('tu en as fait {v}', { v: chVal(x, k.mine) });
   return `<div class="card cl-ch" style="${col}">
@@ -220,19 +224,6 @@ export const clubsTabHTML = (c = cloudCache()) => (UI.club ? clubPageHTML(UI.clu
 
 /* ---------- Feuilles ---------- */
 const clubOf = (id) => (cloudCache()?.guilds || []).find((g) => g.id === id);
-const swatches = (on) => `<div class="cl-sw" role="radiogroup" aria-label="${tr('Couleur')}">${AV_COLORS.map((c, i) => `<button class="${i === on ? 'on' : ''}" style="${colorVars(c)}" data-action="club-swatch" data-k="${i}" role="radio" aria-checked="${i === on}" aria-label="${tr('Couleur {n}', { n: i + 1 })}"></button>`).join('')}</div>`;
-function openCreate() {
-  UI.clubColor = UI.clubColor ?? Math.floor(Math.random() * AV_COLORS.length);
-  $('#sheet-title').textContent = tr('Créer un club');
-  $('#sheet-body').innerHTML = `<div class="cl-lbl" id="club-name-lbl">${tr('Nom')}</div>
-    <input id="club-name" aria-labelledby="club-name-lbl" class="cl-field" maxlength="30" placeholder="${tr('La team du soir')}" autocomplete="off">
-    <div class="cl-lbl">${tr('Couleur')}</div>${swatches(UI.clubColor)}
-    <div class="cl-lbl">${tr('Objectif de la semaine')}</div>
-    <div class="cl-auto"><b>${tr('Calculé tout seul')}</b><small>${tr('Chaque semaine, Stedy additionne les séances prévues par chaque membre et fixe un objectif atteignable (environ 8 sur 10). Personne n\'a à le régler : il suit le club quand quelqu\'un arrive ou part.')}</small></div>
-    <button class="primary block big" data-action="club-create-go">${tr('Créer et inviter')}</button>
-    <button class="plain block" data-action="sheet-close" style="margin-top:6px">${tr('Annuler')}</button>`;
-  showSheet(); setTimeout(() => $('#club-name')?.focus(), 250);
-}
 export async function openClubAfterJoin(g) {
   await onlineSync(true);
   UI.amisTab = 'clubs'; UI.club = g?.id || null;
@@ -289,32 +280,10 @@ export const ACTIONS_CLUBS = {
     try { const g = await cloudJoinGuild(code); closeSheet(); toast(tr('Bienvenue dans « {x} »', { x: g.name })); buzz([30, 40, 60]); await openClubAfterJoin(g); }
     catch (e) { busy(el, false); toast(cloudMsg(e)); }
   },
-  'club-ch-new': (el) => {
-    const g = clubOf(el.dataset.id); if (!g) return;
-    const ms = clubMembers(g), k = clubChallengeGoals(clubWeek(ms), ms.length);
-    openChoices(tr('Défi du club'), [
-      { action: 'club-ch-pick', data: { id: g.id, t: 's', g: k.s1, s: k.s, e: k.e }, html: `<b>${tr('{x} à vous tous', { x: chTitleTr('s', k.s1, k.s, k.e) })}</b><span class="small muted">${tr('Chaque séance de chacun compte (une par jour et par personne)')}</span>` },
-      { action: 'club-ch-pick', data: { id: g.id, t: 'c', g: k.c1, s: k.s, e: k.e }, html: `<b>${tr('{x} à vous tous', { x: chTitleTr('c', k.c1, k.s, k.e) })}</b><span class="small muted">${tr('Séances cardio et sports notés, additionnés')}</span>` },
-    ]);
-  },
-  'club-ch-pick': (el) => { const d = el.dataset; pickChallenge(d.t, +d.g, d.s, d.e, '', true, d.id); },
+  'club-ch-new': (el) => { const g = clubOf(el.dataset.id); if (g) openClubDefis(g); },
   'club-open': (el) => { UI.club = el.dataset.id; render(true); },
   'club-more': (el) => { UI.clMore = el.dataset.id; },   // le bloc s'ouvre tout seul ; on retient seulement qu'il l'est, pour qu'une synchro ne le referme pas
   'club-back': () => { UI.club = null; render(true); },
-  'club-new': () => openCreate(),
-  'club-swatch': (el) => { UI.clubColor = +el.dataset.k; el.parentElement.querySelectorAll('button').forEach((b) => { const on = b === el; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); }); },
-  'club-create-go': async (el) => {
-    const name = ($('#club-name')?.value || '').trim();
-    if ([...name].length < 3) { toast(tr('Un nom de 3 caractères au moins')); return; }
-    busy(el);
-    try {
-      const g = await cloudCreateGuild(name);
-      if (UI.clubColor) await cloudGuildColor(g.id, UI.clubColor).catch(() => {});
-      UI.clubColor = null; closeSheet(); toast(tr('Club créé')); buzz([30, 40, 60]);
-      await openClubAfterJoin(g);
-      ACTIONS_CLUBS['club-invite']({ dataset: { id: g.id } });
-    } catch (e) { toast(cloudMsg(e)); busy(el, false); }
-  },
   /** v0.10.265 · un club en un geste : le nom est prêt, les amis actifs sont cochés. */
   'club-quick': () => {
     const L = clubFriends();
@@ -396,7 +365,7 @@ export const ACTIONS_CLUBS = {
     const g = clubOf(el.dataset.id); if (!g) return;
     const boss = g.owner === cloudUser()?.id, d = { id: g.id };
     openChoices(g.name, [
-      ...(boss ? [{ action: 'club-rename', html: tr('Renommer le club'), data: d }, { action: 'club-colors', html: tr('Changer la couleur'), data: d }] : []),
+      ...(boss ? [{ action: 'club-rename', html: tr('Renommer le club'), data: d }, { action: 'club-look', html: tr('Icône, photo et couleur'), data: d }] : g.photo && g.photo_by !== cloudUser()?.id ? [{ action: 'club-photo-report', html: tr('Signaler la photo du club'), data: d }] : []),
       { action: 'club-members', html: tr(boss ? 'Gérer les membres' : 'Voir les membres'), data: d },
       { action: 'club-leave', html: `<span class="danger-text">${tr('Quitter le club')}</span>`, data: d },
     ]);
@@ -414,17 +383,6 @@ export const ACTIONS_CLUBS = {
     busy(el);
     try { await cloudRenameGuild(el.dataset.id, name); closeSheet(); await onlineSync(true); render(); toast(tr('Club renommé')); } catch (e) { toast(cloudMsg(e)); busy(el, false); }
   },
-  'club-colors': (el) => {
-    const g = clubOf(el.dataset.id); if (!g) return;
-    UI.clubColor = +g.color || 0;
-    $('#sheet-title').textContent = tr('Couleur du club');
-    $('#sheet-body').innerHTML = `${swatches(UI.clubColor)}<button class="primary block" data-action="club-color-go" data-id="${g.id}">${tr('Enregistrer')}</button>`;
-    showSheet();
-  },
-  'club-color-go': async (el) => {
-    busy(el);
-    try { await cloudGuildColor(el.dataset.id, UI.clubColor || 0); UI.clubColor = null; closeSheet(); await onlineSync(true); render(); } catch (e) { toast(cloudMsg(e)); busy(el, false); }
-  },
   'club-members': (el) => { const g = clubOf(el.dataset.id); if (g) openMembers(g); },
   'club-kick': async (el) => {
     const g = clubOf(el.dataset.id), name = nameOf(el.dataset.u);
@@ -441,6 +399,7 @@ export const ACTIONS_CLUBS = {
     const g = clubOf(el.dataset.id), ms = clubMembers(g);
     if (!g || !confirm(ms.length < 2 ? tr('Quitter « {x} » ? Il n\'y a que toi : le club sera supprimé.', { x: g.name }) : g.owner === cloudUser()?.id ? tr('Quitter « {x} » ? Le membre le plus ancien deviendra créateur.', { x: g.name }) : tr('Quitter « {x} » ?', { x: g.name }))) return;
     try {
+      await dropClubPhoto(g);
       await cloudLeaveGuild(g.id);
       // v0.10.118 : je quitte aussi ses défis en cours (sinon mes séances y comptaient encore), et on ne m'y réinscrit pas
       const o = social(), mineCh = o.challenges.filter((c) => c.guild === g.id);

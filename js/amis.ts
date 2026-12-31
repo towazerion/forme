@@ -8,6 +8,7 @@ import { pl, tr } from './i18n.ts';
 import { AFTER, VIEWS } from './consts.ts';
 import { drawCard, loadImg, openCard, sessionContent } from './cardsLazy.ts';
 import { clubRecapsHTML } from './clubrecap.ts';
+import { chIdea, chTemplatesHTML } from './defis.ts';
 import { CloudError, cloudCache, cloudFetch, cloudFlush, cloudGet, cloudMsg, cloudOn, cloudPut, cloudRpc, cloudState, cloudUser } from './cloud.ts';
 import { clubsTabHTML } from './clubs.ts';
 import { $, addDays, daysBetween, distT, dk, DU, esc, MI, S, UI, weekStart, summarySession, perWeekAt, shortGroup } from './core.ts';
@@ -21,7 +22,7 @@ import { PUB, PUB_PHOTOS, feedChips, feedSrc, followBtn, loadPub, pubCache, pubF
 import { actWeekDays } from './rank.ts';
 import { render, switchPart } from './render.ts';
 
-import { activeChallenges, chHero, chIdea, joinTile, challengeState, chTemplatesHTML, challengeRow, cleanStr, feedNums, friendsTab, isDay, medalSvg, medalsHTML, myName, settleChallenges, social, liveDuels, duelGone } from './social.ts';
+import { activeChallenges, chHero, joinTile, challengeState, challengeRow, cleanStr, feedNums, friendsTab, isDay, medalSvg, medalsHTML, myName, settleChallenges, social, liveDuels, duelGone } from './social.ts';
 import { dataUrlBlob } from './sync.ts';
 import { ic, showSheet, toast, closeSheet } from './ui.ts';
 
@@ -424,7 +425,7 @@ VIEWS.friends = () => {
   return seg + defisHTML(c, cloudUser().id);
 };
 const soloCard = () => `<h2 class="ch-h2">${tr('Ton défi à toi')}</h2>${skillPromo()}`;
-const launchHTML = (skip: any = null, first = '') => `<div class="ch-h2"><h2>${tr('Lance un défi')}</h2><button class="plain" data-action="ch-new">${tr('Sur mesure')}</button></div>${chTemplatesHTML(skip, first)}`;
+const launchHTML = (skip: any = null, first = '') => `<div class="ch-h2"><h2>${tr('Lance un défi')}</h2><button class="plain" data-action="df-all">${tr('Tout voir')}</button></div>${chTemplatesHTML(skip, first)}`;
 /** Défis (v0.9.87) : à rejoindre, en cours, lancer, médailles, terminés. Le reste (cartes, liens, parrainage) est rangé ailleurs. */
 export function defisHTML(c, me) {
   settleChallenges();

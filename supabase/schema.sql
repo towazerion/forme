@@ -741,7 +741,7 @@ create policy "fil : supprimer les miennes" on storage.objects for delete to aut
 -- =========================================================
 -- Duel de la semaine : un défi de type « p » (pour-cent du programme), x = l'ami défié. Deux personnes au plus.
 alter table public.challenges drop constraint if exists challenges_t_check;
-alter table public.challenges add constraint challenges_t_check check (t in ('s', 'v', 'l', 'c', 'p'));
+alter table public.challenges add constraint challenges_t_check check (t in ('s', 'v', 'l', 'c', 'p', 'w', 'k'));
 
 -- Aperçu d'une invitation, lisible sans compte : le prénom de l'invitant ; pour un club, son nom, sa couleur, le nombre
 -- de membres et le défi en cours (titre, objectif, total). Rien d'autre. Les codes (8 caractères parmi 32) ne se devinent pas.
@@ -2429,3 +2429,213 @@ language sql security definer set search_path = '' as $$
   delete from public.reports where status <> 'open' and handled_at < now() - interval '1 year';
 $$;
 revoke execute on function public.purge_old() from public, anon, authenticated;
+
+-- =========================================================
+-- v0.10.401 · Défis : deux nouvelles sortes. Clubs : une icône au choix, ou une photo. Rien n'est effacé, se relance sans risque.
+
+-- 1. Défis : w = semaines bouclées (chacun sur son programme), k = kilomètres à pied.
+alter table public.challenges drop constraint if exists challenges_t_check;
+alter table public.challenges add constraint challenges_t_check check (t in ('s', 'v', 'l', 'c', 'p', 'w', 'k'));
+create or replace function public.put_challenge(p_id text, p_t text, p_g numeric, p_s date, p_e date, p_n text, p_x text, p_team boolean default false, p_guild uuid default null) returns void
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := public.me();
+begin
+  -- défi qui existe déjà et qui n'est pas le mien : mêmes règles que pour le rejoindre
+  if exists (select 1 from public.challenges where id = p_id and owner is distinct from me) then perform public.join_challenge(p_id); return; end if;
+  if (select count(*) from public.challenge_members where user_id = me) >= 50 then raise exception 'too_many'; end if;
+  p_n := btrim(coalesce(p_n, ''));
+  if char_length(p_n) not between 1 and 60 or p_n ~ '[<>[:cntrl:]]' or not public.clean_text(p_n) then raise exception 'bad_name'; end if;
+  if coalesce(p_x, '') ~ '[<>[:cntrl:]]' then raise exception 'bad_data'; end if;
+  if p_t not in ('s', 'v', 'l', 'c', 'p', 'w', 'k') or p_s is null or p_e is null or p_e < p_s or p_e - p_s > 400 then raise exception 'bad_data'; end if;
+  if p_guild is not null and not exists (select 1 from public.challenges where id = p_id) then
+    if not public.in_guild(p_guild) then raise exception 'not_allowed'; end if;
+    if exists (select 1 from public.challenges where guild = p_guild and e >= public.day_min()) then raise exception 'club_busy'; end if;
+  end if;
+  insert into public.challenges (id, owner, t, g, s, e, n, x, team, guild)
+    values (p_id, me, p_t, p_g, p_s, p_e, p_n, btrim(coalesce(p_x, '')), coalesce(p_team, false) or p_guild is not null, p_guild)
+    on conflict (id) do nothing;
+  insert into public.challenge_members (challenge_id, user_id) values (p_id, me) on conflict do nothing;
+end $$;
+
+-- 2. Clubs : l'icône ('' = celle de la couleur), et la photo ('' = pas de photo).
+--    Chaque photo a son propre fichier, « <club>/<photo>.jpg », jamais remplacé : ce qui est signalé ne peut pas être échangé en douce.
+create sequence if not exists public.club_photo_seq;
+revoke all on sequence public.club_photo_seq from public, anon, authenticated;
+alter table public.guilds add column if not exists icon text not null default '' check (icon ~ '^[a-z]{0,14}$');
+alter table public.guilds add column if not exists photo text not null default '' check (photo ~ '^([a-z0-9]{12})?$');
+alter table public.guilds add column if not exists photo_v bigint not null default 0;   -- numéro unique, cité par les signalements
+alter table public.guilds add column if not exists photo_by uuid references public.profiles (id) on delete set null;
+
+alter table public.reports add column if not exists file text not null default '';   -- la photo signalée : l'équipe la lit même si elle a été retirée du club
+
+create or replace function public.owns_guild(p_guild text) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from public.guilds g where g.id::text = p_guild and g.owner = auth.uid())
+$$;
+create or replace function public.club_file_count(p_guild text) returns int
+language sql stable security definer set search_path = '' as $$
+  select case when public.owns_guild(p_guild) then (select count(*)::int from storage.objects where bucket_id = 'clubs' and (storage.foldername(name))[1] = p_guild and owner_id = auth.uid()::text) else 999 end
+$$;
+-- Affichée ou signalée : le fichier ne s'efface pas et son nom ne se reprend pas, sinon l'équipe jugerait une autre image.
+create or replace function public.club_file_locked(p_guild text, p_file text) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from public.guilds g where g.id::text = p_guild and g.photo <> '' and p_file = g.photo || '.jpg')
+    or exists (select 1 from public.reports r where r.guild::text = p_guild and r.status = 'open' and r.file <> '' and p_file = r.file || '.jpg')
+$$;
+create or replace function public.mod_club_file(p_guild text, p_file text) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select public.is_admin() and exists (select 1 from public.reports r where r.guild::text = p_guild and r.status = 'open' and r.file <> '' and p_file = r.file || '.jpg')
+$$;
+-- Lisible par les membres du club, et par personne d'autre (ni avant d'entrer, ni par un lien). Cachée à qui l'a signalée,
+-- à tout le club dès trois signalements, et entre deux personnes qui se sont bloquées. L'équipe ne lit que les photos signalées.
+create or replace function public.can_read_club_photo(p_guild text, p_file text) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from public.guilds g where g.id::text = p_guild and g.photo <> '' and p_file = g.photo || '.jpg' and (
+    (public.in_guild(g.id) and not coalesce(public.blocked_with(g.photo_by), false)
+      and not exists (select 1 from public.reports r where r.kind = 'guild' and r.guild = g.id and r.ref = g.photo_v and r.reporter = auth.uid())
+      and (select count(distinct r.reporter) from public.reports r where r.kind = 'guild' and r.guild = g.id and r.ref = g.photo_v and r.status = 'open') < 3)))
+$$;
+
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('clubs', 'clubs', false, 262144, array['image/jpeg'])
+on conflict (id) do update set public = false, file_size_limit = excluded.file_size_limit, allowed_mime_types = excluded.allowed_mime_types;
+drop policy if exists "clubs : lire" on storage.objects;
+create policy "clubs : lire" on storage.objects for select to authenticated
+  using (bucket_id = 'clubs' and ((owner_id = (select auth.uid())::text and public.owns_guild((storage.foldername(name))[1])) or public.mod_club_file((storage.foldername(name))[1], storage.filename(name)) or public.can_read_club_photo((storage.foldername(name))[1], storage.filename(name))));
+drop policy if exists "clubs : ajouter, le créateur" on storage.objects;
+create policy "clubs : ajouter, le créateur" on storage.objects for insert to authenticated
+  with check (bucket_id = 'clubs' and public.owns_guild((storage.foldername(name))[1]) and name ~ '^[0-9a-f-]{36}/[a-z0-9]{12}\.jpg$' and public.club_file_count((storage.foldername(name))[1]) < 10
+    and not public.club_file_locked((storage.foldername(name))[1], storage.filename(name)));
+drop policy if exists "clubs : supprimer, le créateur" on storage.objects;
+create policy "clubs : supprimer, le créateur" on storage.objects for delete to authenticated
+  using (bucket_id = 'clubs' and (public.mod_club_file((storage.foldername(name))[1], storage.filename(name))
+    or (owner_id = (select auth.uid())::text and public.owns_guild((storage.foldername(name))[1]) and not public.club_file_locked((storage.foldername(name))[1], storage.filename(name)))));
+
+-- L'allure du club, d'un coup : couleur, icône, photo. Le créateur seulement. 
+-- Une photo de cette personne attend l'avis de l'équipe : pas de nouvelle d'ici là. Retirée par l'équipe : pas de nouvelle pendant 30 jours. La règle suit la personne, pas le club.
+create or replace function public.set_guild_look(p_guild uuid, p_color int, p_icon text, p_photo text) returns void
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := public.me(); g public.guilds; ph text := coalesce(p_photo, '');
+begin
+  select * into g from public.guilds where id = p_guild and owner = me for update;
+  if g.id is null then raise exception 'not_allowed'; end if;
+  if p_color is null or p_color not between 0 and 5 or coalesce(p_icon, '') !~ '^[a-z]{0,14}$' or ph !~ '^([a-z0-9]{12})?$' then raise exception 'bad_data'; end if;
+  if ph <> '' and ph <> g.photo then
+    if exists (select 1 from public.reports r where r.kind = 'guild' and r.file <> '' and r.target = me and r.status = 'done' and r.handled_at > now() - interval '30 days') then raise exception 'photo_off'; end if;
+    if exists (select 1 from public.reports r where r.kind = 'guild' and r.file <> '' and r.target = me and r.status = 'open') then raise exception 'photo_wait'; end if;
+    if not exists (select 1 from storage.objects o where o.bucket_id = 'clubs' and o.name = p_guild::text || '/' || ph || '.jpg') then raise exception 'bad_data'; end if;
+    update public.guilds set photo = ph, photo_v = nextval('public.club_photo_seq'), photo_by = me where id = p_guild;
+  elsif ph = '' then
+    update public.guilds set photo = '', photo_by = null where id = p_guild;
+  end if;
+  update public.guilds set color = p_color, icon = coalesce(p_icon, '') where id = p_guild;
+end $$;
+
+-- Qui a mis la photo quitte le club, ou supprime son compte : sa photo ne reste pas.
+create or replace function public.club_photo_leaves() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  update public.guilds set photo = '', photo_by = null where id = old.guild_id and photo_by = old.user_id;
+  return null;
+end $$;
+drop trigger if exists club_photo_leaves on public.guild_members;
+create trigger club_photo_leaves after delete on public.guild_members for each row execute function public.club_photo_leaves();
+
+-- 3. Signaler la photo du club (les 10 signalements par jour comptent ensemble).
+create or replace function public.report_club_photo(p_guild uuid) returns void
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := public.me(); g public.guilds;
+begin
+  select * into g from public.guilds where id = p_guild;
+  if g.id is null or g.photo = '' or not public.in_guild(p_guild) or g.photo_by is not distinct from me then raise exception 'not_allowed'; end if;
+  if exists (select 1 from public.reports where reporter = me and kind = 'guild' and guild = p_guild and ref = g.photo_v) then return; end if;
+  if (select count(*) from public.reports where reporter = me and created_at > now() - interval '1 day') >= 10 then raise exception 'too_many'; end if;
+  insert into public.reports (reporter, target, guild, reason, kind, ref, file) values (me, g.photo_by, p_guild, 'photo du club', 'guild', g.photo_v, g.photo);
+end $$;
+
+-- La modération voit le club et sa photo, et peut la retirer.
+create or replace function public.mod_queue() returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  if not public.is_admin() then raise exception 'not_allowed'; end if;
+  return coalesce((select jsonb_agg(jsonb_build_object('id', r.id, 'kind', r.kind, 'ref', r.ref, 'reason', r.reason, 'at', r.created_at,
+      'target', r.target, 'name', p.name, 'handle', p.handle, 'pub', p.pub, 'ban', p.pub_ban_until,
+      'n', (select count(distinct r2.reporter) from public.reports r2 where r2.status = 'open' and r2.target is not distinct from r.target and r2.kind = r.kind and coalesce(r2.ref, 0) = coalesce(r.ref, 0)),
+      'past', (select count(*) from public.reports r3 where r3.target = r.target and r3.status = 'done'),
+      'body', case when r.kind = 'comment' then (select body from public.comments where id = r.ref) end,
+      'post', case when r.kind = 'post' then (select data ->> 'n' from public.feed where id = r.ref) end,
+      'club', case when r.kind = 'guild' then (select jsonb_build_object('id', g.id, 'name', g.name, 'photo', r.file) from public.guilds g where g.id = r.guild) end,
+      'bio', case when r.kind = 'profile' then p.bio end, 'av', case when r.kind = 'profile' then p.av end, 'av_v', p.av_v) order by r.created_at)
+    from public.reports r left join public.profiles p on p.id = r.target where r.status = 'open'
+      and r.id = (select min(r4.id) from public.reports r4 where r4.status = 'open' and r4.target is not distinct from r.target and r4.kind = r.kind and coalesce(r4.ref, 0) = coalesce(r.ref, 0))
+    ), '[]'::jsonb);
+end $$;
+create or replace function public.mod_action(p_report bigint, p_action text) returns void
+language plpgsql security definer set search_path = '' as $$
+declare r public.reports;
+begin
+  if not public.is_admin() then raise exception 'not_allowed'; end if;
+  if p_action not in ('dismiss', 'remove', 'suspend') then raise exception 'bad_data'; end if;
+  select * into r from public.reports where id = p_report;
+  if r.id is null then raise exception 'gone'; end if;
+  if p_action in ('remove', 'suspend') then
+    if r.kind = 'comment' then delete from public.comments where id = r.ref; end if;
+    if r.kind = 'post' then update public.feed set data = data || '{"v":"a"}' where id = r.ref and data ->> 'v' = 'p'; end if;
+    if r.kind = 'profile' then update public.profiles set handle = case when p_action = 'remove' then null else handle end, pub = false, bio = '', av = case when av = 'photo' then '' else av end where id = r.target; end if;
+    if r.kind = 'guild' then update public.guilds set photo = '', photo_by = null where id = r.guild and photo_v = r.ref; end if;
+  end if;
+  if p_action = 'suspend' then
+    update public.profiles set pub = false, pub_ban_until = now() + interval '30 days' where id = r.target;
+    update public.feed set data = data || '{"v":"a"}' where user_id = r.target and data ->> 'v' = 'p';
+  end if;
+  update public.reports set status = case when p_action = 'dismiss' then 'dismissed' else 'done' end, handled_at = now()
+    where status = 'open' and target is not distinct from r.target and kind = r.kind and coalesce(ref, 0) = coalesce(r.ref, 0);
+  delete from public.reports where status <> 'open' and handled_at < now() - interval '1 year';   -- gardés un an après traitement
+end $$;
+
+-- Un score ne dépasse pas ce qui est possible : une semaine bouclée par semaine du défi, 100 km à pied par jour au plus.
+create or replace function public.set_score(p_id text, p_value numeric) returns void
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := public.me(); c public.challenges; days int; cap numeric;
+begin
+  select * into c from public.challenges where id = p_id;
+  if c.id is null then return; end if;
+  if public.day_min() > c.e + 1 then raise exception 'challenge_over'; end if;   -- un jour de marge pour les séances notées tard
+  days := greatest(1, least(public.day_max(), c.e) - c.s + 1);
+  cap := case c.t when 's' then days            -- une séance par jour au plus (comme dans l'app)
+                  when 'c' then days * 600      -- 10 h de cardio par jour au plus
+                  when 'p' then 100             -- duel : un pourcentage
+                  when 'l' then 200             -- progression de force en %
+                  when 'w' then ceil(days / 7.0) + 1
+                  when 'k' then days * 100
+                  else 100000 end;
+  update public.challenge_members set value = least(greatest(coalesce(p_value, 0), 0), cap), updated_at = now()
+    where challenge_id = p_id and user_id = me;
+end $$;
+
+-- 4. L'aperçu d'une invitation montre aussi l'icône. Jamais la photo : elle est réservée aux membres.
+create or replace function public.invite_preview(p_kind text, p_code text) returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+declare c text := upper(btrim(coalesce(p_code, ''))); r jsonb; gid uuid;
+begin
+  if c !~ '^[A-HJ-NP-Z2-9]{8}$' then return null; end if;
+  if p_kind = 'f' then
+    select jsonb_build_object('name', name) into r from public.profiles where code = c;
+    return r;
+  end if;
+  if p_kind = 'c' then
+    select id, jsonb_build_object('name', name, 'color', color, 'icon', icon) into gid, r from public.guilds where code = c;
+    if gid is null then return null; end if;
+    r := r || jsonb_build_object('members', (select count(*) from public.guild_members where guild_id = gid));
+    r := r || coalesce((select jsonb_build_object('ch', jsonb_build_object('n', ch.n, 't', ch.t, 'g', ch.g, 'e', ch.e,
+        'v', coalesce((select sum(m.value) from public.challenge_members m where m.challenge_id = ch.id), 0)))
+      from public.challenges ch where ch.guild = gid and ch.e >= public.day_min() order by ch.created_at desc limit 1), '{}'::jsonb);
+    return r;
+  end if;
+  return null;
+end $$;
+
+revoke execute on function public.owns_guild(text), public.club_file_count(text), public.club_file_locked(text, text), public.mod_club_file(text, text), public.can_read_club_photo(text, text), public.set_guild_look(uuid, int, text, text),
+  public.report_club_photo(uuid), public.club_photo_leaves() from public, anon, authenticated;
+grant execute on function public.owns_guild(text), public.club_file_count(text), public.club_file_locked(text, text), public.mod_club_file(text, text), public.can_read_club_photo(text, text), public.set_guild_look(uuid, int, text, text),
+  public.report_club_photo(uuid) to authenticated;

@@ -2,6 +2,7 @@
 
 La plus récente en haut. Le fonctionnement de l'app est décrit dans le [README](README.md).
 
+- **Vrais défis, icône et photo de club (v0.10.401)** : chaque défi a une règle en une phrase, des dates et des objectifs à ta mesure ; nouveaux défis en semaines pleines et en kilomètres à pied, et des routes à faire en club. Un club a son icône (quinze au choix), sa couleur, ou une photo que seuls ses membres voient et peuvent signaler.
 - **Le programme du coach d'abord (v0.10.400)** : Au premier démarrage, « Créer mon programme » passe nettement devant ; « J'ai déjà mon programme » tient sur une ligne plus discrète, juste en dessous.
 - **Nouveaux badges de force (v0.10.399)** : Les badges du niveau de force sont redessinés : des chevrons qui montent sur une plaque sombre, un cadre et des barres en plus à chaque niveau, et un Élite holographique qui brille quand on le fait tourner.
 - **3D plus sûre sur tous les téléphones (v0.10.398)** : les emblèmes de niveau et Lumi passent au même format sûr que le mannequin. Au chargement, l'app vérifie que le mannequin est entier et bien coloré ; sinon elle montre l'image fixe.

@@ -5,6 +5,7 @@ import { $, distT, DU, esc, S, save, UI } from './core.ts';
 import { agoTxt, busy, onlineSync } from './friends.ts';
 import { friendLv, lvLabel } from './level.ts';
 import { profileOf } from './plan.ts';
+import { clubEm, dropFile } from './clublook.ts';
 import { avatarHTML, heroHTML, monthYear, noteAvs, showcaseHTML } from './profile.ts';
 import { emblem } from './rank.ts';
 import { render, PAGES } from './render.ts';
@@ -238,9 +239,10 @@ export function modHTML(q) {
       ${r.body ? `<blockquote>${esc(r.body)}</blockquote>` : r.kind === 'comment' ? `<p class="small muted">${tr('Commentaire déjà supprimé.')}</p>` : ''}
       ${r.post ? `<p class="small">${tr('Séance « {x} »', { x: esc(r.post) })}</p>` : ''}
       ${r.kind === 'profile' ? `<div class="mod-prof">${r.av === 'photo' ? avatarHTML(r.target, '?', AV_COLORS[0], false, 'mod') : ''}${r.bio ? `<blockquote>${esc(r.bio)}</blockquote>` : `<p class="small muted">${tr('Pas de bio.')}</p>`}</div>` : ''}
+      ${r.kind === 'guild' ? `<div class="mod-prof">${r.club?.photo ? clubEm({ id: r.club.id, photo: r.club.photo, color: 0 }, 'gl-em') : ''}<p class="small muted">${r.club ? tr('Club « {x} »', { x: esc(r.club.name) }) : tr('Club supprimé')}</p></div>` : ''}
       ${r.reason && !(r.body && r.reason.startsWith('commentaire :')) ? `<p class="small muted">${tr('Motif : {x}', { x: esc(r.reason) })}</p>` : ''}
       <div class="mod-act"><button class="plain mini" data-action="mod-do" data-id="${r.id}" data-k="dismiss">${tr('Rien à faire')}</button>
-        ${['comment', 'post', 'profile'].includes(r.kind) ? `<button class="tinted mini" data-action="mod-do" data-id="${r.id}" data-k="remove">${tr(r.kind === 'comment' ? 'Supprimer' : r.kind === 'post' ? 'Retirer du public' : 'Retirer photo, bio et nom public')}</button>` : ''}
+        ${['comment', 'post', 'profile'].includes(r.kind) || (r.kind === 'guild' && r.club?.photo) ? `<button class="tinted mini" data-action="mod-do" data-id="${r.id}" data-k="remove">${tr(r.kind === 'guild' ? 'Retirer la photo du club' : r.kind === 'comment' ? 'Supprimer' : r.kind === 'post' ? 'Retirer du public' : 'Retirer photo, bio et nom public')}</button>` : ''}
         ${r.target ? `<button class="tinted mini danger" data-action="mod-do" data-id="${r.id}" data-k="suspend">${tr('Suspendre 30 j')}</button>` : ''}</div>
     </div>`).join('');
 }
@@ -334,6 +336,7 @@ export const ACTIONS_PUBLIC = {
     const k = el.dataset.k;
     if (k === 'suspend' && !confirm(tr('Suspendre ce compte 30 jours (profil public coupé, ses séances publiques retirées, plus de commentaires chez les inconnus) ?'))) return;
     busy(el);
-    try { await cloudRpc('mod_action', { p_report: +el.dataset.id, p_action: k }); toast(tr(k === 'dismiss' ? 'Classé' : 'Fait')); openMod(); } catch (e) { busy(el, false); toast(e?.code === 'gone' ? tr('Déjà traité') : cloudMsg(e)); if (e?.code === 'gone') openMod(); }
+    try { const r = (MOD.queue || []).find((x) => x.id === +el.dataset.id); if (k !== 'dismiss' && r?.kind === 'guild' && r.club?.photo) await dropFile(r.club.id, r.club.photo);   // avant de classer : ensuite l'équipe n'y a plus accès
+      await cloudRpc('mod_action', { p_report: +el.dataset.id, p_action: k }); toast(tr(k === 'dismiss' ? 'Classé' : 'Fait')); openMod(); } catch (e) { busy(el, false); toast(e?.code === 'gone' ? tr('Déjà traité') : cloudMsg(e)); if (e?.code === 'gone') openMod(); }
   },
 };

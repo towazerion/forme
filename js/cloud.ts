@@ -4,11 +4,12 @@ import { tr } from './i18n.ts';
 import { feedPhotoTidy, feedPhotoWipe, fairWeeks } from './amis.ts';
 import { forget, once, S, addDays, dk, groupOf, round1, save, uid, weekStart } from './core.ts';
 import { defaultVis } from './feedlife.ts';
-import { challengeValue, cleanStr, medalsSummary, myName, profileSummary, social } from './social.ts';
+import { CH_TYPES, challengeValue, cleanStr, medalsSummary, myName, profileSummary, social } from './social.ts';
 import { earnedBadges, sessionRecords, sessionSets } from './stats.ts';
 import { SHOWCASE_NO, keepProfile } from './profile.ts';
 import { pushDrop, pushStop } from './push.ts';
 import { photoWipe } from './sync.ts';
+import { clubPhotosTidy, clubPhotosWipe, dropClubPhoto } from './clublook.ts';
 import { toast } from './ui.ts';
 import type { CloudOpts } from './types.ts';
 
@@ -109,6 +110,8 @@ export const CLOUD_MSG = {
   gone: 'Cette invitation n\'est plus valable.',
   club_busy: 'Ce club a déjà un défi en cours.',
   not_allowed: 'Ce n\'est pas possible.',
+  photo_wait: 'Une photo que tu as mise est signalée. Une nouvelle sera possible quand l\'équipe l\'aura regardée.',
+  photo_off: 'Une photo que tu as mise a été retirée par l\'équipe. Une nouvelle sera possible dans un mois.',
   unknown_challenge: 'Ce défi n\'existe plus.',
   challenge_over: 'Ce défi est terminé.',
   rate_limit: 'Trop d\'essais. Patiente une minute.',
@@ -284,6 +287,7 @@ export const dropLost = () => { const o = cloudState(); if (o.lost) { delete o.l
     (un autre compte connecté ensuite ne doit jamais chiffrer avec), état de la sauvegarde. */
 export function cloudForget() {
   const o = cloudState(); if (o.push?.on || o.push?.ep) pushDrop();
+  clubPhotosWipe();
   for (const k of ['session', 'profile', 'cache', 'rc', 'rcAck', 'vaultLocked', 'backupAt', 'backupErr', 'backupSize', 'seenAt', 'sharedOnce', 'restoring', 'photoDel',
     'notifSeen', 'syncAt', 'cmHidden', 'photoTidyAt', 'play', 'loc', 'inv', 'invAsk', 'meetOk', 'cant', 'noadd', 'feedAt', 'lost', 'undone', 'guest', 'pend', 'push']) delete o[k];   // v0.9.89 : rien de l'ancien compte ne reste pour le suivant
   o.queue = [];
@@ -299,6 +303,7 @@ export async function cloudDeleteAccount() {
   await photoWipe();
   await feedPhotoWipe();
   await cloudFetch(`/storage/v1/object/avatars`, { method: 'DELETE', body: { prefixes: [`${cloudUser().id}/a.jpg`] } }).catch(() => {});
+  for (const g of cloudCache()?.guilds || []) await dropClubPhoto(g).catch(() => {});
   await cloudRpc('delete_me');
   cloudForget();
 }
@@ -401,13 +406,14 @@ export function cloudUnpost(id) {
 /** Défis : le défi lui-même (une fois), puis mon score (remplacé à chaque envoi). */
 export function cloudPushChallenge(c) {
   if (foreignData()) return false;   // v0.10.186 : un score calculé sur les séances d'un autre compte ne part pas
+  if (c.t && !CH_TYPES[c.t]) return false;   // sorte de défi plus récente que cette version : ne pas envoyer un faux score
   if (!cloudQueue('put_challenge', { p_id: c.id, p_t: c.t, p_g: c.g, p_s: c.s, p_e: c.e, p_n: c.n, p_x: c.x || '', p_team: !!c.team, ...(c.guild ? { p_guild: c.guild } : {}) }, `ch:${c.id}`)) return false;
   return cloudQueue('set_score', { p_id: c.id, p_value: challengeValue(c) }, `score:${c.id}`);
 }
 /** Mes scores de défis en ligne, après une séance (seulement les défis déjà envoyés). */
 export function cloudPushScores() {
   if (foreignData()) return;
-  for (const c of social().challenges) if (c.online && c.t !== 'v' && dk() <= addDays(c.e, 1)) cloudQueue('set_score', { p_id: c.id, p_value: challengeValue(c) }, `score:${c.id}`);
+  for (const c of social().challenges) if (c.online && c.t !== 'v' && CH_TYPES[c.t] && dk() <= addDays(c.e, 1)) cloudQueue('set_score', { p_id: c.id, p_value: challengeValue(c) }, `score:${c.id}`);
 }
 
 /* ---------- Ce que l'app lit ---------- */
@@ -483,6 +489,7 @@ export async function cloudRefresh() {
   // v0.10.186 : compte changé pendant le rafraîchissement : les amis, le fil et le profil de l'ancien compte ne sont pas rangés chez le nouveau
   if (cloudUser()?.id !== me) throw new CloudError(401, 'not_signed_in');
   const o = cloudState(); o.loc = cloudLoc(o.cache, cache, me, o.loc); o.cache = cache; if (cache.me) o.profile = cache.me; cloudPut(o);
+  clubPhotosTidy(cache.guilds).catch(() => {});
   feedPhotoTidy().catch(() => {});   // v0.9.76 : photos de séances qui ne sont plus dans le fil (une fois par jour)
   return cache;
 }
@@ -513,11 +520,11 @@ export function cloudLoc(old, now, me, log = [], at = Date.now()) {
 }
 
 /* Clubs (« guilds » côté serveur) : seulement ceux dont je suis membre, et leurs membres */
-export const cloudGuilds = () => cloudGet('guilds', 'select=id,name,code,owner,color,created_at&order=created_at');
+export const cloudGuilds = () => cloudGet('guilds', 'select=id,name,code,owner,color,icon,photo,photo_by,created_at&order=created_at').catch((e) => { if (e?.status !== 400) throw e; return cloudGet('guilds', 'select=id,name,code,owner,color,created_at&order=created_at'); });   // serveur pas encore à jour : les clubs, sans leur icône
 export const cloudGuildMembers = () => cloudGet('guild_members', 'select=guild_id,user_id,role,joined_at&order=joined_at&limit=500');
 export const cloudCreateGuild = (name) => cloudRpc('create_guild', { p_name: String(name || '').trim() });
 export const cloudRenameGuild = (id, name) => cloudRpc('rename_guild', { p_guild: id, p_name: String(name || '').trim() });
-export const cloudGuildColor = (id, color) => cloudRpc('set_guild_color', { p_guild: id, p_color: color | 0 });
+export const cloudGuildLook = (id, color, icon = '', photo = '') => cloudRpc('set_guild_look', { p_guild: id, p_color: color | 0, p_icon: icon, p_photo: photo });
 export const cloudGuildCode = (id) => cloudRpc('new_guild_code', { p_guild: id });
 export const cloudKick = (id, user) => cloudRpc('kick_member', { p_guild: id, p_user: user });
 export const cloudJoinGuild = (code) => cloudRpc('join_guild', { p_code: String(code || '').trim().toUpperCase() });

@@ -73,7 +73,7 @@ export function landing(k: any) {
   }
   if (k.kind === 'c') {
     const g = prev?.r, col = AV_COLORS[Math.min(AV_COLORS.length - 1, Math.max(0, +g?.color || 0))];
-    return `<span class="cl-em gl-em" style="${colorVars(col)}">${obj3(clubObj({ color: g?.color || 0 }))}</span>${who ? `${by}${tr('{x} t\'invite dans', { x: esc(who) })}${end}` : `<p class="gl-by"><span>${tr('Invitation dans le club')}</span></p>`}
+    return `<span class="cl-em gl-em" style="${colorVars(col)}">${obj3(clubObj({ color: g?.color || 0, icon: g?.icon }))}</span>${who ? `${by}${tr('{x} t\'invite dans', { x: esc(who) })}${end}` : `<p class="gl-by"><span>${tr('Invitation dans le club')}</span></p>`}
       <h2 class="gl-t" id="gate-title">${esc(g?.name || tr('Un club'))}</h2>${g ? `<p class="muted gl-s">${membersTxt(+g.members || 0)}</p>` : ''}
       <button class="primary block big" data-action="gate-new">${tr('Rejoindre le club')}</button>
       <p class="small muted center gl-n">${tr('Les membres verront tes séances. Jamais tes charges, ton poids ni ton cycle.')}</p>${gateSkipHTML()}${alt}`;
@@ -100,7 +100,7 @@ async function fillGuest() {
   const G = cloudState().guest; if (!G) return;
   const [f, g] = await Promise.all([G.n ? null : cloudInvitePreview('f', G.c).catch(() => null), G.g ? cloudInvitePreview('c', G.g).catch(() => null) : null]);
   const o = cloudState(); if (o.guest?.c !== G.c) return;
-  Object.assign(o.guest, { n: G.n || String(f?.name || '').slice(0, 20), ...(g?.name ? { gn: String(g.name).slice(0, 40), gc: +g.color || 0, gm: +g.members || 0 } : {}) }); cloudPut(o);
+  Object.assign(o.guest, { n: G.n || String(f?.name || '').slice(0, 20), ...(g?.name ? { gn: String(g.name).slice(0, 40), gc: +g.color || 0, gi: String(g.icon || '').slice(0, 14), gm: +g.members || 0 } : {}) }); cloudPut(o);
 }
 export const guestOn = (today = dk()) => { const G = !cloudUser() && cloudOn() ? cloudState().guest : null; return G && daysBetween(G.at, today) <= GUEST_DAYS ? G : null; };
 /** Fin de séance d'un invité sans compte. */
@@ -109,7 +109,7 @@ export function guestEnd() {
   const first = S.sessions.length === 1, club = !!G.g && !!G.gn;
   return `<div class="card gu-end"><div class="gu-av">${avatar('me', S.settings.name || tr('Toi'), true)}${avatar(`f-${G.c}`, G.n || '?')}</div><h2>${tr(first ? 'Première séance faite' : 'Séance faite')}</h2>
     <p class="muted">${G.n ? tr('Garde-la avec un compte, et suis tes séances avec {x}.', { x: esc(G.n) }) : tr('Garde-la avec un compte, et suis tes séances avec ton ami.')}</p>
-    ${club ? `<div class="gu-c"><span class="cl-em" style="${colorVars(AV_COLORS[Math.min(AV_COLORS.length - 1, Math.max(0, G.gc | 0))])}">${obj3(clubObj({ color: G.gc | 0 }))}</span><span class="grow"><b>${esc(G.gn)}</b><small>${G.n ? `${tr('{x} t\'y invite', { x: esc(G.n) })} · ` : ''}${membersTxt(G.gm | 0)}</small></span></div>` : ''}
+    ${club ? `<div class="gu-c"><span class="cl-em" style="${colorVars(AV_COLORS[Math.min(AV_COLORS.length - 1, Math.max(0, G.gc | 0))])}">${obj3(clubObj({ color: G.gc | 0, icon: G.gi }))}</span><span class="grow"><b>${esc(G.gn)}</b><small>${G.n ? `${tr('{x} t\'y invite', { x: esc(G.n) })} · ` : ''}${membersTxt(G.gm | 0)}</small></span></div>` : ''}
     <button class="primary block" data-action="guest-join">${tr('Garder ma séance et rejoindre')}</button>
     <button class="plain block" data-action="guest-no">${tr('Plus tard')}</button><p class="small muted">${tr('Ton compte est gratuit. Sans lui, ta séance reste sur ce téléphone.')}</p></div>`;
 }

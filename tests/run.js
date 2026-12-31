@@ -2238,7 +2238,7 @@ test('hors configuration : rien ne part, rien n\'est écrit', () => {
   expect([T.cloudOn(), T.cloudBoot(), T.cloudUser(), T.cloudQueue('put_summary', {}), calls, store.has(T.CLOUD_STORE)], [false, false, null, false, 0, false]);
 });
 test('résumé envoyé : seulement des totaux, même liste que put_summary dans schema.sql', () => {
-  const defs = [...sql.matchAll(/function public\.put_summary[\s\S]*?array\[([^\]]+)\]/g)];   // la dernière version (v0.9.55 : lv, et lp pour les anciennes apps)
+  const defs = [...sql.matchAll(/create or replace function public\.put_summary[\s\S]*?array\[([^\]]+)\]/g)];   // la dernière version (v0.9.55 : lv, et lp pour les anciennes apps)
   const keys = defs[defs.length - 1][1].match(/'([a-z0-9]+)'/g).map((k) => k.slice(1, -1)).filter((k) => k !== 'lp');
   expect(keys, [...T.SUMMARY_KEYS]);
   T.S.settings.name = 'Léa';
@@ -2266,6 +2266,9 @@ test('schéma : règles d\'accès sur chaque table, fonctions sûres, droits d\'
   expect([/jsonb_build_object\('name', name\) into r from public\.profiles/.test(prev), /invited_by|created_at, |data|summar|feed|backups/.test(prev)], [true, false]);
   const own = /bucket_id = '(photos|feed|avatars)' and (\(?\(storage\.foldername\(name\)\)\[1\] = \(select auth\.uid\(\)\)::text|name = \(select auth\.uid\(\)\)::text \|\| '\/a\.jpg')/;
   // photos : seulement les miennes ; fil : écrire les miennes, lire aussi celles de mes amis (et de personne d'autre)
+  // photo d'un club (v0.10.401) : le créateur écrit et supprime, les membres lisent ; jamais de remplacement
+  const club = storagePol.filter((x) => /bucket_id = 'clubs'/.test(x)); expect([club.length, club.every((x) => /owns_guild/.test(x) && /to authenticated/.test(x)), club.filter((x) => /can_read_club_photo/.test(x)).length, club.some((x) => / for (update|all) /.test(x))], [3, true, 1, false]);
+  for (const x of club) storagePol.splice(storagePol.indexOf(x), 1);
   expect([storagePol.length, storagePol.every((x) => own.test(x) && /to authenticated/.test(x)),
     storagePol.filter((x) => / for (insert|update|delete) /.test(x)).every((x) => !/is_friend/.test(x))], [13, true, true]);
 });
@@ -2956,7 +2959,7 @@ atest('onglet Défis (v0.9.48) : en cours, à rejoindre avec pastille, modèles 
   const html = T.VIEWS.friends();
   T.UI.amisTab = 'feed';
   expect([!html.includes('En cours'), !html.includes('Aucun défi en cours'), /chx[\s\S]*data-action="fr-join" data-id="cx"/.test(html), html.includes('600 min de cardio'), html.includes('am-seg-n'),
-    html.includes('>Duel<'), html.includes('Sur mesure'), html.indexOf('>Défis') < html.indexOf('>Clubs')], [true, true, true, true, true, true, true, true]);
+    html.includes('>Duel de la semaine<'), html.includes('data-action="df-all"'), html.indexOf('>Défis') < html.indexOf('>Clubs')], [true, true, true, true, true, true, true, true]);
   cloudReset();
 });
 test('club : objectif à 8 séances sur 10 de celles prévues, série, danger en fin de semaine', () => {
@@ -3186,9 +3189,9 @@ test('défi en grand (v0.10.367) : chacun sur la ligne sans se couvrir ; malade,
 });
 test('onglet Défis comme la maquette (v0.10.369) : toujours une grande carte ; malade, rien à lancer ni à rejoindre en grand', () => {
   const keep = JSON.stringify(T.S), me = 'u1', C = (o = []) => ({ friends: [{ id: 'u2', name: 'Tom', status: 'friend', sum: {} }], names: { u2: 'Tom' }, feed: [], cheers: [], nudges: [], members: [], challenges: o });
-  const x = { id: 'zz', t: 's', g: 10, s: today, e: T.addDays(today, 9), n: 'Dix', owner: 'u2' }, hero = (h) => h.slice(0, h.indexOf('ch-car')).match(/chx[\s\S]*?data-action="(ch-pick|fr-join|ch-open)"/)?.[1];
+  const x = { id: 'zz', t: 's', g: 10, s: today, e: T.addDays(today, 9), n: 'Dix', owner: 'u2' }, hero = (h) => h.slice(0, h.indexOf('ch-car')).match(/chx[\s\S]*?data-action="(df-open|fr-join|ch-open)"/)?.[1];
   try {
-    T.S.care = null; T.S.social = undefined; expect(hero(T.defisHTML(C(), me)), 'ch-pick', 'rien en cours : une idée');
+    T.S.care = null; T.S.social = undefined; expect(hero(T.defisHTML(C(), me)), 'df-open', 'rien en cours : une idée');
     let h = T.defisHTML(C([x]), me); expect([hero(h), (h.match(/data-id="zz"/g) || []).length], ['fr-join', 1], 'défi d\'un ami, une seule fois');
     T.social().challenges.push({ ...x, id: 'mien', owner: undefined, mine: true, peers: {} }); h = T.defisHTML(C([x]), me); expect([hero(h), /ch-tile[^>]*data-id="zz"/.test(h)], ['ch-open', true], 'le mien en grand, le sien dans la rangée');
     T.social().challenges.pop(); T.S.care = { zones: [], sick: { s: today, k: 'heavy' }, after: 0 }; h = T.defisHTML(C([x]), me); expect([/card chx/.test(h), h.includes('data-id="zz"')], [false, true], 'malade');
@@ -3196,7 +3199,7 @@ test('onglet Défis comme la maquette (v0.10.369) : toujours une grande carte ; 
 });
 test('modèles de défis (v0.10.265) : datés, le duel seulement avec un compte', () => {
   const h = T.chTemplatesHTML();
-  expect([(h.match(/class="ch-tile"/g) || []).length, h.includes('duel-new')], [3, false]);
+  expect([(h.match(/class="ch-tile"/g) || []).length, h.includes('duel-new')], [4, false]);
 });
 
 /* ---------- v0.9.16 : la vie du fil ---------- */
@@ -8601,7 +8604,7 @@ test('poids (v0.10.276) : une vieille pesée se compare au plan de son jour ; «
 test('à deux (v0.10.276) : équipe plutôt que duel quand l\'un des deux décroche ; « à ton rythme » part du mien', () => {
   T.S.care = undefined; T.S.cycle = { on: false }; T.S.settings.perWeek = 3; T.S.settings.perWeekLog = []; const f = (wk) => ({ id: 'u2', name: 'Léa', sum: { wk, pw: 3, w0: +T.weekStart(today).replace(/-/g, ''), total: 20, last: day(1) } });
   semaines([3, 3, 3, 3]); expect(T.teamAim(f([1, 3, 3, 3, 3])), null, 'deux réguliers : duel :'); const t = T.teamAim(f([1, 3, 1, 1, 1])); expect([t.g, t.s, t.e], [10, T.addDays(T.weekStart(today), 7), T.addDays(T.weekStart(today), 20)]);
-  semaines([1, 1, 1, 1]); expect(T.teamAim(f([1, 3, 3, 3, 3])).g, 9); const g = +/(\d+) séance/.exec(T.chTemplates().find((x) => /à ton rythme/.test(x.b)).sub)[1]; semaines([3, 3, 3, 3]); const g3 = +/(\d+) séance/.exec(T.chTemplates().find((x) => /à ton rythme/.test(x.b)).sub)[1]; expect(g < g3, true, `${g} < ${g3}`);
+  semaines([1, 1, 1, 1]); expect(T.teamAim(f([1, 3, 3, 3, 3])).g, 9); const g = +/(\d+) séance/.exec(T.chTemplates().find((x) => x.data?.k === 'mois').sub)[1]; semaines([3, 3, 3, 3]); const g3 = +/(\d+) séance/.exec(T.chTemplates().find((x) => x.data?.k === 'mois').sub)[1]; expect(g < g3, true, `${g} < ${g3}`);
 });
 
 // v0.10.276 · relecture avant publication
@@ -8643,7 +8646,7 @@ test('à deux (relecture v0.10.276) : jamais plus que les deux programmes, ni qu
   semaines([3, 3, 3, 2]); expect(T.teamAim(f([1, 3, 3, 3, 3])).g, 12); T.S.settings.perWeek = 2; semaines([2, 2, 2, 1]); expect(T.teamAim(f([1, 2, 2, 2, 2], 2)).g, 8);
   // mercredi 16 décembre 2026, 5 par semaine, une séance manquée la semaine d'avant : il reste 16 jours
   T.S.settings.perWeek = 5; T.S.sessions = []; [5, 5, 5, 4].forEach((n, i) => { for (let j = 0; j < n; j++) T.S.sessions.push({ id: `z${i}${j}`, date: T.addDays('2026-12-14', -7 * (4 - i) + j), name: 'A', results: [] }); });
-  const c = T.chTemplates('2026-12-16').find((x) => /à ton rythme/.test(x.b)).data, did = T.S.sessions.filter((s) => s.date >= '2026-12-01').length; expect(c.g - did, 11);
+  const c = T.chTemplates('2026-12-16').find((x) => x.data?.k === 'mois').data, did = T.S.sessions.filter((s) => s.date >= '2026-12-01').length; expect(c.g - did, 11);
 });
 atest('équipe et bravo (relecture v0.10.276) : « à vous deux » seulement à deux ; pas de « Merci » à un inconnu ni pour un vieux bravo', async () => {
   cloudReset(); cloudConf(); const keep = JSON.stringify(T.S), now = Date.now(), iso = (h) => new Date(now - h * 36e5).toISOString(), ws = T.weekStart(today), F = (id, name) => ({ id, name, status: 'friend', since: iso(9000), sum: { pw: 3, wk: [0, 3, 3, 3, 3, 3, 3, 3, 3, 3], w0: +ws.replace(/-/g, ''), last: today, total: 30 } });
@@ -14544,6 +14547,53 @@ atest('v0.10.380 : exercice choisi pour la santé absent de l\'image de la séan
   expect(T.sessionLink(s), null, 'pas de lien à comparer avec le fil :');
   try { const m = await T.sessionContent(s); expect([m.gold, JSON.stringify(m).includes('couché'), m.stats[1][0]], ['', false, '3'], 'les séries tues ne se comptent pas :');
     T.UI.summary = { id: 'h1', hide: ['?', 'Dips'] }; expect((await T.sessionContent(s)).stats.map((x) => x[2]), ['durée'], 'on ne sait pas quoi taire : la durée seule :'); T.UI.summary = null; expect(!!T.sessionLink(s), true); T.UI.summary = null; expect((await T.sessionContent(s)).gold.includes('couché'), true); } finally { T.UI.summary = keep; }
+});
+
+/* ---------- v0.10.401 : défis proposés, icône et photo d'un club ---------- */
+const v400 = (fn) => () => { const keep = JSON.stringify(T.S); try { T.S.care = undefined; T.S.cycle = { on: false }; T.S.activities = {}; T.S.sessions = []; T.S.settings.perWeek = 3; T.S.settings.perWeekLog = []; T.S.social = undefined; return fn(); } finally { T.setS(JSON.parse(keep)); T.UI.amisTab = 'feed'; T.UI.df = null; cloudReset(); } };
+test('défis (v0.10.401) : semaines pleines et kilomètres à pied, comptés sans rien d\'autre', v400(() => {
+  const s = '2026-12-07', e = '2027-01-03', c = { t: 'w', s, e, g: 3, x: '', peers: {} }; let n = 0;
+  for (const [w, k] of [[0, 3], [1, 2], [2, 3]]) for (let j = 0; j < k; j++) T.S.sessions.push({ id: `w${n++}`, date: T.addDays(s, 7 * w + 2 * j), name: 'A', results: [] });
+  expect([T.challengeValue(c), T.chPace(c, { v: 2 }, '2026-12-28').k, T.chPace({ ...c, g: 4 }, { v: 2 }, '2026-12-28').k], [2, 'ok', 'out'], 'une semaine manquée : trois sur quatre reste possible, quatre non :');
+  T.S.activities = { '2026-12-08': [{ id: 'a', sport: 'walk', km: 4.25, min: 50 }, { id: 'b', sport: 'bike', km: 30, min: 60 }], '2026-12-09': [{ id: 'c', sport: 'run', km: 5, min: 30 }], '2026-12-01': [{ id: 'd', sport: 'hike', km: 9, min: 120 }] };
+  T.S.sessions.push({ id: 'r', date: '2026-12-10', name: 'Course', results: [], cardio: { act: 'run', km: 3 } });
+  expect(T.challengeValue({ t: 'k', s, e }), 12.25, 'le vélo et la veille ne comptent pas :');
+}));
+test('défis (v0.10.401) : chaque proposition est lançable, datée, en trois objectifs au plus, avec sa règle et son nom traduits', v400(() => {
+  signedIn({ profile: { name: 'Moi', code: 'ABCD2345' }, cache: { friends: [], names: {}, feed: [], cheers: [], nudges: [], members: [], challenges: [], guilds: [], gmembers: [], sums: {} } });
+  const g = { id: 'g', name: 'G', owner: 'me' };
+  for (const d of [...T.defis('2026-12-15'), ...T.defis('2026-12-18'), ...T.clubDefis(g, '2026-12-15')]) {
+    expect([d.L.includes(d.g), d.L.length <= 3, d.L.every((x) => x >= 1), d.s <= d.e, T.NAMES.has(d.n), !!d.rule, !!T.countTxt(d.t)], [true, true, true, true, true, true, true], d.k);
+    for (const x of d.L) expect([T.NAMES.has(T.defiName(d, x)), !!T.DICT_EN[T.defiName(d, x)]], [true, true], `${d.k} ${x}`);
+  }
+  const km = () => T.defis('2026-12-15').find((d) => d.k === 'km'); expect(Math.max(...km().L) <= 10, true, 'sans sortie récente, dix kilomètres au plus, même « Ambitieux » :');
+  T.S.activities = { '2026-12-10': [{ id: 'a', sport: 'walk', km: 27, min: 300 }] }; expect(Math.max(...km().L), 42.2, 'jamais plus du double :'); T.S.activities = {};
+  T.S.care = { zones: [{ z: 'knee', s: '2026-12-10' }], sick: null, after: 0 }; expect([km(), T.clubDefis(g, '2026-12-15').some((d) => d.k === 'c-route')], [undefined, false], 'genou à ménager :');
+  T.S.care = { zones: [], sick: { s: T.dk(), k: 'heavy' }, after: 0 }; const C = T.clubDefis(g, T.dk()); expect([C.map((d) => d.k), C[0].L.every((x) => x <= C[0].g)], [['c-mois'], true], 'malade :');
+}));
+test('défis (v0.10.401) : malade ou enceinte, ni kilomètres, ni cardio, ni semaines pleines proposés', v400(() => {
+  const today0 = T.dk(), K = () => T.defis(today0).map((d) => d.k); expect(K().includes('km'), true);
+  T.S.care = { zones: [], sick: { s: today0, k: 'light' }, after: 0 }; expect(K().filter((k) => ['km', 'cardio', 'weekend', 'semaines'].includes(k)), []);
+}));
+test('défis (v0.10.401) : un défi déjà lancé n\'est pas proposé ni créé deux fois', v400(() => {
+  const d = T.defis().find((x) => x.k === 'mois'), el = { dataset: { k: 'mois' } }; T.ACTIONS['df-open'](el); T.ACTIONS['df-go'](el); expect([T.social().challenges.length, T.social().challenges[0].n, T.social().challenges[0].g], [1, 'Le mois complet', d.g]);
+  T.ACTIONS['df-open'](el); T.ACTIONS['df-go'](el); expect(T.chTemplates().some((x) => x.data?.k === 'km'), true); T.ACTIONS['df-open']({ dataset: { k: 'km' } }); T.ACTIONS['df-go'](); expect(T.defis(T.addDays(T.dk(), 1)).some((d) => d.k === 'km') && T.chTemplates(T.addDays(T.dk(), 1)).some((x) => x.data?.k === 'km'), false, 'le lendemain non plus :'); T.social().challenges.pop();
+  expect([T.social().challenges.length, T.chTemplates().some((x) => x.data?.k === 'mois')], [1, false]);
+}));
+test('club (v0.10.401) : l\'icône choisie, sinon celle de la couleur ; la photo jamais sur une image partagée ni une invitation', v400(() => {
+  const id = '00000000-0000-4000-8000-000000000050', g = { id, name: 'G', color: 1, icon: 'flamme', photo: 'abcdefghij01', owner: 'me' };
+  expect([T.clubObj(g), T.clubObj({ color: 1 }), T.clubObj({ color: 1, icon: 'x" onerror=' })], ['flamme', 'kettle', 'kettle']);
+  expect([T.clubEm(g).includes(`data-cp="${id}/abcdefghij01"`), T.clubEm({ ...g, photo: '../../x' }).includes('data-cp'), T.clubEm({ ...g, photo: '' }).includes('data-cp')], [true, false, false]);
+  for (const f of ['cards', 'share', 'guest', 'clubrecap']) expect(/clubArt|clubEm|data-cp|\bg\??\.photo\b/.test(fs.readFileSync(path.join(root, `js/${f}.ts`), 'utf8')), false, f);
+}));
+atest('club (v0.10.401) : une photo refusée par le serveur ne laisse aucun fichier ; acceptée, l\'ancienne s\'efface', async () => {
+  signedIn({ profile: { name: 'Moi', code: 'ABCD2345' } }); const id = '00000000-0000-4000-8000-000000000050', calls = [], f0 = globalThis.fetch; let refuse = true;
+  globalThis.fetch = async (u, o = {}) => { u = String(u); calls.push(`${o.method || 'GET'} ${u.replace(/^https?:\/\/[^/]+/, '').replace(/[a-z0-9]{12}\.jpg/, 'X.jpg')}`); if (/set_guild_look/.test(u) && refuse) return new Response(JSON.stringify({ message: 'photo_off' }), { status: 400 }); return new Response('{}', { status: 200, headers: { 'Content-Type': 'application/json' } }); };
+  try {
+    const look = { color: 1, icon: '', photo: '', src: 'data:image/jpeg;base64,/9j/4AAQ' }; let code = ''; try { await T.saveLook(id, look, 'aaaaaaaaaaaa'); } catch (e) { code = e.code; }
+    expect([code, calls.length, calls[0], calls[2].startsWith('DELETE')], ['photo_off', 3, `POST /storage/v1/object/clubs/${id}/X.jpg`, true]);
+    refuse = false; calls.length = 0; const p = await T.saveLook(id, look, 'aaaaaaaaaaaa'); expect([/^[a-z0-9]{12}$/.test(p), calls.map((x) => x.split(' ')[0]).join()], [true, 'POST,POST,DELETE']);
+  } finally { globalThis.fetch = f0; cloudReset(); }
 });
 
 (async () => {

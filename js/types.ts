@@ -60,7 +60,8 @@ export interface UiState {
   myEx?: any;
   amisTab?: any;
   club?: string | null;
-  clubColor?: number | null;
+  cl?: any;   // allure du club en cours de choix (js/clublook.ts)
+  df?: { k: string; id: string; g: number } | null;   // défi en cours de choix (js/defis.ts)
   badgesAll?: any;
   cyModes?: boolean;   // réglage du cycle : les six situations ouvertes
   feedMark?: { seen: number; t: number; by?: Record<string, { seen: number; t: number }> };   // v0.10.269 : où j'en étais dans le fil avant cette visite (by : par compte et par filtre)

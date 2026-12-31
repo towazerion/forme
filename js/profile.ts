@@ -1,5 +1,6 @@
 import { LOC, getLang, own, tr } from './i18n.ts';
 import { avatar } from './amis.ts';
+import { hydrateClubs } from './clublook.ts';
 import { CloudError, cloudCache, cloudFetch, cloudMsg, cloudPut, cloudRpc, cloudState, cloudUser, foreignData } from './cloud.ts';
 import { $, esc, S, save, smooth, UI } from './core.ts';
 import { lumi } from './home.ts';
@@ -70,6 +71,7 @@ function avUrl(id, v) {
 /** Remplit les avatars à photo présents dans la page (appelé après chaque rendu, et par l'observateur). */
 export function hydrateAvatars(root: any = typeof document !== 'undefined' ? document : null) {
   if (!root?.querySelectorAll) return;
+  hydrateClubs(root);
   for (const el of root.querySelectorAll('.am-av[data-av]:not(.ready)')) {
     el.classList.add('ready');
     avUrl(el.dataset.av, +el.dataset.v).then((u) => { if (u) { el.style.backgroundImage = `url("${u}")`; el.classList.add('on'); } });
@@ -246,7 +248,7 @@ function cropHTML() {
   const c = UI.pe.crop;
   return `<div class="crop">
     <p class="small muted center">${tr('Fais glisser pour placer ta photo, pince ou utilise le curseur pour zoomer.')}</p>
-    <div class="crop-box" id="crop-box"><img id="crop-img" src="${c.src}" alt="" draggable="false"><span class="crop-ring" aria-hidden="true"></span></div>
+    <div class="crop-box" id="crop-box"><img id="crop-img" src="${c.src}" alt="" draggable="false"><span class="crop-ring${UI.pe.square ? ' sq' : ''}" aria-hidden="true"></span></div>
     <label class="crop-zoom">${ic('minus')}<input type="range" id="crop-zoom" min="1" max="${CROP_MAX}" step="0.01" value="${c.zoom}" aria-label="Zoom">${ic('plus')}</label>
     <div class="p-edit"><button class="plain" data-action="crop-cancel">${tr('Annuler')}</button><button class="primary" data-action="crop-ok">${tr('Valider')}</button></div>
   </div>`;
@@ -379,10 +381,12 @@ export async function saveProfile(pe) {
 }
 export const ACTIONS_PROFILE = {
   'prof-edit': (el) => openProfileEdit(el?.dataset?.f || ''),
-  'crop-cancel': () => backToEdit(),
+  'crop-cancel': () => (UI.pe?.back ? UI.pe.back() : backToEdit()),
   'crop-ok': async (el) => {
     el.disabled = true;
-    try { UI.pe.photo = await cropToJpeg(UI.pe.crop, cropSize()); UI.pe.av = 'photo'; UI.pe.newPhoto = true; backToEdit(); }
+    try {
+      if (UI.pe.done) { const pe = UI.pe; let src = await cropToJpeg(pe.crop, cropSize(), pe.size); if (src.length > 33e4) src = await cropToJpeg(pe.crop, cropSize(), pe.size, 0.6); pe.done(src); return; }   // photo d'un club (clublook.ts), 256 Ko au plus
+      UI.pe.photo = await cropToJpeg(UI.pe.crop, cropSize()); UI.pe.av = 'photo'; UI.pe.newPhoto = true; backToEdit(); }
     catch (e) { el.disabled = false; toast(tr('Impossible de lire cette photo')); }
   },
   'prof-preview': () => openPreview(),
