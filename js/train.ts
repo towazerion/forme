@@ -68,14 +68,14 @@ function progHTML() {
   ${T.list.length || todo.length ? '' : `<div class="card tr-none"><p>${tr('Aucune séance dans ton programme.')}</p><button class="primary block" data-action="ob-replay">${tr('Créer mon programme')}</button></div>`}
   <div class="card tr-list">${T.on.map((x) => row(x, T, show)).join('')}${todo.map((t) => line('tpl-edit', 'dumbbell', esc(t.name), tr('à construire'), ` data-id="${esc(t.id)}"`)).join('')}${T.rest.length ? `<details class="lr-more" ${T.rest.some(({ t }) => t.id === show) ? 'open' : ''}><summary>${tr('Autres séances · {n}', { n: T.rest.length })}${ic('chevR', 'chev')}</summary>${T.rest.map((x) => row(x, T, show)).join('')}</details>` : ''}
     <button class="tr-line add" data-action="t-add">${ic('plus')}<span class="grow"><b>${tr('Nouvelle séance')}</b></span></button></div>
+  ${T.list.length || todo.length ? `<button class="tinted block with-ic tr-redo" data-action="ob-replay">${ic('zap')}${tr('Refaire mon programme')}</button>` : ''}
   ${oldProg().length ? `<button class="tinted block with-ic tr-old" data-action="prog-back">${ic('undo')}${tr('Reprendre l\'ancien programme')}</button>` : ''}
   <div class="section-label tr-h"><span>${tr('Ma semaine')}</span>${turn ? `<button class="plain mini" data-action="days-open">${tr('Mes jours')}</button>` : ''}</div>
   <div class="card tr-week">${weekDots(today)}${say || nextTxt ? `<p>${[say, nextTxt].filter(Boolean).map((x) => x.replace(/\.$/, '')).join('. ')}.</p>` : ''}</div>
   <div class="section-label">${tr('Régler mon programme')}</div>
   <div class="card tr-set">${line('rhythm-open', 'clock', 'Mon rythme', `${tr(pl(st.perWeek) ? '{n} séances par semaine' : '{n} séance par semaine', { n: st.perWeek })}${formeProg() ? ` · ${esc(profileOf().minutes)} min` : ''}`)}
     ${S.templates.some((t) => !t.cardio && !t.emergency) ? focusLine() : ''}${line('find-set', 'home', 'Mon matériel', equipSum(profileOf()), ' data-k="equip"')}${S.settings.advanced ? line('period-open', 'activity', 'Cycle de progression', periodLine()) : ''}${stageFold()}</div>
-  <div class="tr-two">${`<button class="tinted" data-action="pl-list">${tr('Programmes tout prêts')}</button>`}${shareableProgram().length >= 2 ? `<button class="tinted with-ic" data-action="prog-share">${ic('share')}${tr('Partager')}</button>` : ''}</div>
-  <button class="plain block prog-redo" data-action="ob-replay">${tr('Refaire mon programme')}</button>`;
+  <div class="tr-two">${`<button class="tinted" data-action="pl-list">${tr('Programmes tout prêts')}</button>`}${shareableProgram().length >= 2 ? `<button class="tinted with-ic" data-action="prog-share">${ic('share')}${tr('Partager')}</button>` : ''}</div>`;
 }
 
 /* ---------- Autre séance ---------- */

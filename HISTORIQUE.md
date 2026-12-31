@@ -2,6 +2,7 @@
 
 La plus récente en haut. Le fonctionnement de l'app est décrit dans le [README](README.md).
 
+- **Refaire mon programme, bien en vue (v0.10.402)** : Dans Entraînement › Programme, « Refaire mon programme » devient un vrai bouton, juste sous la liste des séances (c'était une petite ligne grise tout en bas).
 - **Vrais défis, icône et photo de club (v0.10.401)** : chaque défi a une règle en une phrase, des dates et des objectifs à ta mesure ; nouveaux défis en semaines pleines et en kilomètres à pied, et des routes à faire en club. Un club a son icône (quinze au choix), sa couleur, ou une photo que seuls ses membres voient et peuvent signaler.
 - **Le programme du coach d'abord (v0.10.400)** : Au premier démarrage, « Créer mon programme » passe nettement devant ; « J'ai déjà mon programme » tient sur une ligne plus discrète, juste en dessous.
 - **Nouveaux badges de force (v0.10.399)** : Les badges du niveau de force sont redessinés : des chevrons qui montent sur une plaque sombre, un cadre et des barres en plus à chaque niveau, et un Élite holographique qui brille quand on le fait tourner.
