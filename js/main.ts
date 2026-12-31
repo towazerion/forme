@@ -4,6 +4,7 @@ import { ACTIONS_PLUSUI } from './plusui.ts';
 import { ACTIONS_CLUBMEET } from './clubmeet.ts';
 import { ACTIONS_MEET } from './meet.ts';
 import { movesWait, ACTIONS_MOVES } from './moves.ts';
+import { reveal } from './micro.ts';
 import { ACTIONS_PUSH, pushCalm, pushTidy, pushTry } from './push.ts';
 import { ACTIONS_FIND, paintFind } from './find.ts';
 import { ACTIONS_XSWAP, preOf, swapIn } from './exswap.ts';
@@ -468,7 +469,7 @@ export function subOpen(k: string) {
   UI.editTpl = null; UI.edFrom = ''; UI.rank = false; UI.tab = s[0]; UI.sub = k; delete PAGES[`${s[0]}/${k}`]; delete (SCROLL as any)[`${s[0]}/${k}`]; render(true, 'fwd');
 }
 export function subBack() { UI.sub = ''; if (UI.subFrom) { UI.tab = UI.subFrom; delete PAGES[UI.tab]; UI.subFrom = ''; } render(true, 'back'); }
-export function goTo(tab) { delete PAGES[tab]; if (tab === UI.tab && UI.sub) UI.sub = ''; if (tab === UI.tab && !UI.editTpl && !UI.rank) { render(true); window.scrollTo({ top: 0 }); } else go(tab); }
+export function goTo(tab, anim = null) { delete PAGES[tab]; if (tab === UI.tab && UI.sub) UI.sub = ''; if (tab === UI.tab && !UI.editTpl && !UI.rank) { render(true, anim); window.scrollTo({ top: 0 }); } else go(tab); }
 export function go(tab) {
   // toucher l'onglet où l'on est déjà : retour en haut de l'écran
   if (tab === UI.tab && !UI.editTpl && !UI.rank && tab === 'friends' && UI.club) { ACTIONS['club-back'](); return; }   // v0.10.293 : dans un club, l'onglet Amis en sort
@@ -839,8 +840,8 @@ export const ACTIONS = {
     openChoices(g ? tr('Remplacer ({g})', { g: tr(g).toLowerCase() }) : tr('Remplacer par'), items, true, 6);
   },
   'sheet-back': () => { buzz(6); sheetBack()?.(); },
-  'ex-last': (el) => { const x = el.nextElementSibling as HTMLElement; buzz(6); x.hidden = false; el.remove(); },
-  'choices-more': (el) => { const L = [...document.querySelectorAll<HTMLElement>('#sheet-body .menu-item[hidden]')]; L.forEach((x) => { x.hidden = false; }); el.remove(); L[0]?.focus({ preventScroll: true }); },
+  'ex-last': (el) => { const x = el.nextElementSibling as HTMLElement; buzz(6); x.hidden = false; el.remove(); reveal([...x.children]); },
+  'choices-more': (el) => { const L = [...document.querySelectorAll<HTMLElement>('#sheet-body .menu-item[hidden]')]; L.forEach((x) => { x.hidden = false; }); el.remove(); reveal(L); L[0]?.focus({ preventScroll: true }); },
   'swap-pick': (el) => {
     const i = +el.dataset.i, it = S.active.items[i], name = el.dataset.name;
     if (it.setsDone > 0 && it.setsDone < it.sets && !it.outcome) return swapRest(i, name);

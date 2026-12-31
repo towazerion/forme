@@ -77,5 +77,5 @@ export const ACTIONS_CLUBMEET: Record<string, (el: any) => any> = {
     try { await cloudRpc('club_meet_off', { p_id: +m.id }); toast(tr('Rendez-vous annulé')); await onlineSync(true); render(); } catch (e) { busy(el, false); toast(cloudMsg(e)); }
   },
   'rdv-ics': (el) => { const m = one(el.dataset.id); if (m) meetFile({ ...m, u: m.g }, clubName(m.g)); },
-  'rdv-see': (el) => { UI.amisTab = 'clubs'; UI.club = el.dataset.id; render(true); },
+  'rdv-see': (el) => { UI.amisTab = 'clubs'; UI.club = el.dataset.id; render(true, 'fwd'); },
 };

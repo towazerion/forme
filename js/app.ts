@@ -14,6 +14,7 @@ import { loadEN } from './i18n.ts';
 import { S, phoneLang, phoneLangFresh, spareBack, spareWaits } from './core.ts';
 import './ui.ts';
 import './gestes.ts';   // v0.10.292 : balayer, tirer une feuille
+import './micro.ts';   // v0.10.403 : les petits mouvements
 import './glide.ts';   // v0.10.292 : la pastille des barres à choix glisse
 import './saisie.ts';   // v0.10.295 : saisie gardée, retour à la liste d'avant
 import './home.ts';

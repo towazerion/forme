@@ -10190,6 +10190,16 @@ test('glissement d\'un écran à l\'autre (v0.10.376) : aucune image 3D ne se de
   for (const f of ['js/demo3d.ts', 'js/objets.ts']) { expect(/toDataURL/.test(r(f)), false, f); expect(/whenCalm\(\(\) => \{[^\n]*draw(Thumb|One)/.test(r(f)), true, f); }
   expect(/whenCalm\(placePlat\)/.test(r('js/platvif.ts')), true); expect((r('js/render.ts').match(/glisse\(340\)/g) || []).length, 4, 'onglets et parties'); expect(/function follow\(dx: number\) \{\s*glisse\(/.test(r('js/gestes.ts')), true, 'le doigt');
 });
+test('petits mouvements (v0.10.403) : une feuille suivante arrive d\'un côté, le retour de l\'autre ; rien si les animations sont réduites, rien d\'autre que transform, opacity, hauteur et découpe', () => {
+  const L = []; expect([T.sheetWay(L, 'Liste'), T.sheetWay(L, 'Fiche'), T.sheetWay(L, 'Fiche'), T.sheetWay(L, 'Détail'), T.sheetWay(L, 'Liste'), L.length], [0, 1, 0, 1, -1, 1]);
+  const m = fs.readFileSync(path.join(root, 'js/micro.ts'), 'utf8'), src = fs.readdirSync(path.join(root, 'js')).filter((f) => f.endsWith('.ts')).map((f) => fs.readFileSync(path.join(root, 'js', f), 'utf8')).join('\n');
+  expect(/prefers-reduced-motion: reduce/.test(m), true); expect(/filter:|width:|boxShadow|setInterval/.test(m), false, 'rien de lourd');
+  let ran = null; T.clubMove('x', (a) => { ran = a; }); expect(ran, null, 'le club s\'ouvre même sans animation');
+  const acts = [...m.matchAll(/^const (?:LISTS|SIDES)[^\n]*/gm)].flatMap((x) => [...x[0].matchAll(/'([a-z-]+)': '/g)].map((y) => y[1])); expect(acts.length > 10, true);
+  expect(acts.filter((a) => !src.includes(`data-action="${a}"`) && !src.includes(`'${a}'`)), [], 'chaque bouton existe encore');
+  expect([/fadeAway\(el\)/.test(fs.readFileSync(path.join(root, 'js/flow.ts'), 'utf8')), /fadeAway\(/.test(fs.readFileSync(path.join(root, 'js/outing.ts'), 'utf8'))], [true, true], 'les lecteurs s\'effacent');
+  expect(/animation: fade [^;]*reverse/.test(fs.readFileSync(path.join(root, 'styles.css'), 'utf8')), false, 'même nom que l\'entrée : la sortie ne se joue pas, le voile disparaît d\'un coup');
+});
 test('onglets (v0.10.374) : la pastille ne clignote plus à l\'arrivée ; la barre collée en haut a un fond assez plein pour se lire sur une couleur', () => {
   const css = fs.readFileSync(path.join(root, 'styles.css'), 'utf8'), g = fs.readFileSync(path.join(root, 'js/glide.ts'), 'utf8');
   expect(/const end = \(\) => \{[^\n]*transition = 'none'[^\n]*remove\('gliding'\)[^\n]*getComputedStyle[^\n]*transition = ''/.test(g), true, 'transition coupée le temps du relais');

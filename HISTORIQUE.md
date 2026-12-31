@@ -2,6 +2,7 @@
 
 La plus récente en haut. Le fonctionnement de l'app est décrit dans le [README](README.md).
 
+- **Micro-animations et transitions (v0.10.403)** : Ouvrir un club agrandit sa ligne jusqu'à la page, et le retour la ramène ; d'une fiche à l'autre, la suite arrive du côté où l'on va ; filtres, mois, jours et « Voir plus » arrivent en douceur ; les − et + poussent leur chiffre, un favori répond ; les blocs à déplier s'ouvrent et se ferment en hauteur ; le voile derrière une feuille, la présentation, les fêtes et les lecteurs plein écran s'effacent au lieu de disparaître d'un coup. Rien si les animations sont réduites.
 - **Refaire mon programme, bien en vue (v0.10.402)** : Dans Entraînement › Programme, « Refaire mon programme » devient un vrai bouton, juste sous la liste des séances (c'était une petite ligne grise tout en bas).
 - **Vrais défis, icône et photo de club (v0.10.401)** : chaque défi a une règle en une phrase, des dates et des objectifs à ta mesure ; nouveaux défis en semaines pleines et en kilomètres à pied, et des routes à faire en club. Un club a son icône (quinze au choix), sa couleur, ou une photo que seuls ses membres voient et peuvent signaler.
 - **Le programme du coach d'abord (v0.10.400)** : Au premier démarrage, « Créer mon programme » passe nettement devant ; « J'ai déjà mon programme » tient sur une ligne plus discrète, juste en dessous.

@@ -14,6 +14,7 @@ import { agoTxt, busy, isFriendCode, nameOf, onlineSync, openSignIn, andList, wa
 import { go, goTo } from './main.ts';
 import { countedActDays } from './rank.ts';
 import { render } from './render.ts';
+import { clubMove } from './micro.ts';
 import { appUrl, chGoal, chName, chVal, challengeValue, feedNums, mayTrain, monthSpan, myName, openShareLink, pairRow, social, myShown } from './social.ts';
 import { buzz, closeSheet, ic, openChoices, showSheet, toast } from './ui.ts';
 /* Stedy · clubs.ts : les clubs privés, sur invitation (onglet Amis › Clubs).
@@ -281,9 +282,9 @@ export const ACTIONS_CLUBS = {
     catch (e) { busy(el, false); toast(cloudMsg(e)); }
   },
   'club-ch-new': (el) => { const g = clubOf(el.dataset.id); if (g) openClubDefis(g); },
-  'club-open': (el) => { UI.club = el.dataset.id; render(true); },
+  'club-open': (el) => { const id = el.dataset.id; clubMove(id, (m) => { UI.club = id; render(true, m); }); },
   'club-more': (el) => { UI.clMore = el.dataset.id; },   // le bloc s'ouvre tout seul ; on retient seulement qu'il l'est, pour qu'une synchro ne le referme pas
-  'club-back': () => { UI.club = null; render(true); },
+  'club-back': () => { const was = UI.club; clubMove(null, (m) => { UI.club = null; render(true, m); }, was); },
   /** v0.10.265 · un club en un geste : le nom est prêt, les amis actifs sont cochés. */
   'club-quick': () => {
     const L = clubFriends();

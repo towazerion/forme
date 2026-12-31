@@ -44,7 +44,7 @@ function card(R) {
 }
 export const clubRecapsHTML = (c = cloudCache(), today = dk()) => clubRecaps(c, today).map(card).join('');
 export const ACTIONS_RECAP = {
-  'recap-club': (el) => { UI.amisTab = 'clubs'; UI.club = el.dataset.id; UI.clFeed = false; goTo('friends'); },
+  'recap-club': (el) => { UI.amisTab = 'clubs'; UI.club = el.dataset.id; UI.clFeed = false; goTo('friends', 'fwd'); },
   'recap-share': (el) => {
     const c = cloudCache(), R = clubRecap((c?.guilds || []).find((g) => g.id === el.dataset.id), c); if (!R) return;
     openCard('club', { name: R.g.name, color: clubColor(R.g), obj: clubObj(R.g), title: recapTitle(R), done: R.done, goal: R.goal, ok: R.ok, n: R.n, members: clubMembers(R.g, c).length, ws: R.ws }, tr('Partager la semaine'));

@@ -15,7 +15,7 @@ import { plusAsk, plusOn } from './plus.ts';
 import { pauseOn, weekLog, weekPaused } from './rank.ts';
 import { comeback, cutOf, deloadDue, deloadOn, e1rm } from './session.ts';
 import { MUSCLE_RANGE, cardioKm, counted, lowMuscles, monthStart, muscleRange, periodStats, plannedSets, programGroups, setCredit, yearToShare } from './stats.ts';
-import { buzz, ic, showSheet, srSay } from './ui.ts';
+import { unfold, buzz, ic, showSheet, srSay } from './ui.ts';
 /* Stedy · review.ts (v0.10.311) : « Bilan du mois » et « Bilan de l'année » (Stedy+).
    Gratuit : la phrase, les séances, le temps, les records ; pour l'année, la première page, les mois et l'image à partager. Stedy+ : le détail.
    Rien n'est stocké : tout se recalcule des séances, repas et pesées. Une seule lecture de l'historique par bilan.
@@ -292,7 +292,7 @@ export const reviewDoors = (y: number | null) => `<div class="bm-doors ${y ? 'tw
 export const ACTIONS_REVIEW: Record<string, (el: any) => any> = {
   'bm-open': (el) => { if (el?.back) return openMonthReview('', true); buzz(6); openMonthReview(); },   // back : retour d'une fiche où quelque chose a changé (une série ajoutée), le mois affiché ne bouge pas
   'bm-go': (el) => { const d = +el.dataset.d; UI.bmM = monthStart(addDays(UI.bmM || dk(), d < 0 ? -1 : 31)); UI.bmAll = false; buzz(6); paintMonth(); const b = $('#sheet-body')?.querySelector?.(`[data-action="bm-go"][data-d="${d}"]`) as any; (b?.disabled ? $('#sheet-body').querySelector('.bm-nav .icon:not(:disabled)') : b)?.focus?.({ preventScroll: true }); },
-  'bm-all': () => { UI.bmAll = !UI.bmAll; const y = $('#sheet-body').scrollTop; paintMonth(); $('#sheet-body').scrollTop = y; $('#sheet-body')?.querySelector?.('[data-action="bm-all"]')?.focus?.({ preventScroll: true }); },
+  'bm-all': () => { UI.bmAll = !UI.bmAll; const y = $('#sheet-body').scrollTop; unfold('#sheet-body [data-action="bm-all"]', () => paintMonth()); $('#sheet-body').scrollTop = y; $('#sheet-body')?.querySelector?.('[data-action="bm-all"]')?.focus?.({ preventScroll: true }); },
   'bm-full': () => { const m = UI.bmM; plusAsk('month', () => openMonthReview(m)); },
   'by-open': (el) => { buzz(6); openYearReview(+el?.dataset?.y || undefined); },
   'by-year': (el) => { UI.byY = +el.dataset.y; buzz(6); paintYear(); },

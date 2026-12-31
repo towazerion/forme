@@ -4,6 +4,7 @@ import { $, S, esc, fmtDur } from './core.ts';
 import { lumi } from './home.ts';
 import { focusSig } from './render.ts';
 import { place3d } from './demo3d.ts';
+import { fadeAway } from './micro.ts';
 import { beep, buzz, ic, keepAwake, setModal, sheetFrom, openChoices, closeSheet, toast } from './ui.ts';
 /* Stedy · flow.ts (v0.10.206) : le lecteur plein écran à blocs minutés.
    Il sert aux routines de mobilité (js/mobility.ts), au minuteur d'intervalles et aux exercices tenus en séance (planche…).
@@ -167,7 +168,7 @@ function finish(full: boolean, held = 0) {
 export function closeFlow() {
   clearInterval(tick);
   const el = box(); FL.o = null; FL.end = null;
-  if (el) el.remove?.();
+  fadeAway(el);
   if ($('#sheet')?.hidden !== false && !$('#celebrate')) setModal(false);
   if (!S.active) keepAwake(false);
   const back = FL.from?.el?.isConnected ? FL.from.el : FL.from?.sig ? document.querySelector<HTMLElement>('#view')?.querySelector<HTMLElement>(FL.from.sig) : null;

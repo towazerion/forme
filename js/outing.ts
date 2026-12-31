@@ -7,6 +7,7 @@ import { afterActivity, countsTxt } from './circuits.ts';
 import { $, DU, S, SPORT, UI, actsOf, distT, esc, fmtDur, metKcalNet, save, uid, weightStatus, distK, num, dk, MI, clockT } from './core.ts';
 import { GPS, gpsAble, gpsStart, gpsStop, gpsTxt } from './gps.ts';
 import { lumi } from './home.ts';
+import { fadeAway } from './micro.ts';
 import { render } from './render.ts';
 import { streak } from './session.ts';
 import { beep, buzz, closeSheet, ic, keepAwake, openChoices, setModal, showSheet, toast } from './ui.ts';
@@ -94,7 +95,7 @@ function draw() {
 }
 /** Ferme l'écran sans toucher aux données. */
 export function hideOuting() {
-  clearInterval(tick); gpsStop(); UI.outOn = false; $('#flow')?.remove?.();
+  clearInterval(tick); gpsStop(); UI.outOn = false; fadeAway($('#flow'));
   if ($('#sheet')?.hidden !== false) setModal(false);
   if (!S.active) keepAwake(false);
   globalThis.dispatchEvent?.(new Event('forme:sheet'));
