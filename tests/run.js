@@ -6535,6 +6535,13 @@ atest('mannequin (v0.10.394) : allongé sur le dos, sa tête repose au sol ou su
   expect(ecart('Lever la tête, allongé sur le dos', 1) > 4, true); expect(ecart('Crunch', 1) > 4, true);
   expect(['mob:wristflex', 'mob:wristflex:d', 'Curl concentré'].map((n) => EX[n].cote), [1, -1, 1]);
 });
+atest('mannequin (v0.10.397) : la carte graphique ne lit que des flottants alignés (sinon corps déchiré et gris sur des téléphones)', async () => {
+  for (const f of fs.readdirSync(path.join(root, 'corps')).filter((x) => x.endsWith('.js'))) for (const m of fs.readFileSync(path.join(root, 'corps', f), 'utf8').matchAll(/vertexAttribPointer\(([^)]*)\)/g)) if (!/gl\.FLOAT,false/.test(m[1])) throw new Error(`${f} : ${m[1]}`);
+  const { sommets } = await import('../corps/homme.js'), v = new DataView(new ArrayBuffer(56));
+  v.setInt16(28, 32767, true); v.setInt16(30, -32767, true); v.setInt8(34, 127); v.setUint8(38, 12); v.setUint8(42, 255); v.setUint16(46, 65535, true); v.setInt8(50, 3); v.setInt8(51, 7); v.setInt8(52, -5); v.setInt8(53, -127);
+  expect([...sommets(v, 2, 28).slice(20)], [1, -1, 0, 3, 1, 0, 0, 7, 12, 0, 0, 0, 1, 0, 0, 0, 1, 0, -5, -127]);
+  expect(/H\.essai\(\)/.test(fs.readFileSync(path.join(root, 'js/demo3d.ts'), 'utf8')), true, 'essai avant de montrer le mannequin');
+});
 test('images fixes (v0.10.392) : gardées à part par le service worker, hors de la liste à télécharger d\'avance', () => {
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8'), v = /SERIE = '(\d+)'/.exec(sw)[1]; expect([/`stedy-vig@\$\{SCOPE\}`/.test(sw), T.thumb3d('Squat barre').includes(`./vig/${v}/`), fs.readFileSync(path.join(root, 'vite.config.ts'), 'utf8').includes("!f.startsWith('vig/')")], [true, true, true]);
 });

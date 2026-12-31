@@ -65,6 +65,8 @@ async function load() {
   try {
     const m = await import('../corps/index.js'); cv = document.createElement('canvas'); cv.setAttribute('role', 'img');
     H = await m.ouvrir(cv); MAT = m.MAT; D3.ex = m.EX;
+    // v0.10.397 : sur un téléphone qui lirait mal le corps, les images fixes plutôt qu'un mannequin abîmé
+    const vu = H.essai(); if (Math.min(...vu) < 4) throw new Error(`WebGL : corps mal dessiné (${vu})`);
     cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); fail(); if (D3.tries++ < 2) setTimeout(() => { D3.st = 'off'; place3d(); }, 1500); });
     turnable(cv); D3.st = 'on'; D3.key = '';
     document.querySelectorAll<HTMLElement>('.d3.flat[data-d3]').forEach((x) => { if (has3d(x.dataset.d3!)) { x.classList.remove('flat'); x.classList.add('can'); } }); place3d();   // la 3D revient après une coupure
