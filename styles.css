@@ -1517,7 +1517,7 @@ html.dark .sum-actions { background: rgba(30, 32, 40, .82); }
    ========================================================= */
 :root {
   --a1: #ff5d73; --a2: #ff9a3d; --a3: #ffc247;          /* lumière du moment, posée par fx.js */
-  --bg: #f4f3f7; --text: #15131b; --muted: rgba(21, 19, 27, .68); --faint: rgba(21, 19, 27, .46); --hair: rgba(21, 19, 27, .08);
+  --bg: #eaf1f8; --text: #15131b; --muted: rgba(21, 19, 27, .68); --faint: rgba(21, 19, 27, .46); --hair: rgba(21, 19, 27, .08);
   --glass: rgba(255, 255, 255, .46); --glass-strong: rgba(255, 255, 255, .64);
   --glass-hi: inset 0 1px 1px #fff, inset 0 0 24px rgba(255, 255, 255, .35);
   --shadow: 0 26px 50px -30px rgba(60, 40, 90, .38), 0 2px 6px rgba(60, 40, 90, .05);
@@ -1533,7 +1533,7 @@ html.dark .sum-actions { background: rgba(30, 32, 40, .82); }
   --r-lg: 30px;
 }
 html.dark {
-  --bg: #050506; --text: #fbfaff; --muted: rgba(245, 242, 255, .72); --faint: rgba(245, 242, 255, .46); --hair: rgba(255, 255, 255, .1);
+  --bg: #131417; --text: #fbfaff; --muted: rgba(245, 242, 255, .72); --faint: rgba(245, 242, 255, .46); --hair: rgba(255, 255, 255, .1);
   --glass: rgba(255, 255, 255, .06); --glass-strong: rgba(255, 255, 255, .09);
   --glass-hi: inset 0 1px 0 rgba(255, 255, 255, .1), inset 0 0 26px rgba(255, 255, 255, .025);
   --shadow: 0 30px 60px -30px rgba(0, 0, 0, .9);
@@ -1552,7 +1552,7 @@ html.dark {
 body.fx-wait .fx-bg { display: block; opacity: 0; }
 body.fx-on .fx-bg { display: block; opacity: 1; transition: opacity .6s ease; }   /* v0.10.404 : la lumière monte doucement sur le fond uni */
 body.fx-on .backdrop i, body.fx-wait .backdrop i { display: none; } body.fx-on .backdrop { display: none; }
-.backdrop, html.dark .backdrop { background: var(--bg); }
+.backdrop, html.dark .backdrop { background: none; } .backdrop::after { display: none; } html:not(.teint) .backdrop i { display: none; }   /* v0.10.405 : le fond est posé par index.html (--fond), le même partout ; les halos ne servent plus qu'aux thèmes de couleurs sans fond animé */
 .backdrop .b1, body[data-screen] .backdrop .b1 { background: radial-gradient(circle, var(--a1) 0%, transparent 65%); opacity: .5; }
 .backdrop .b2, body[data-screen] .backdrop .b2 { background: radial-gradient(circle, var(--a2) 0%, transparent 65%); opacity: .45; }
 .backdrop .b3, body[data-screen] .backdrop .b3 { background: radial-gradient(circle, var(--a3) 0%, transparent 65%); opacity: .3; }
@@ -4880,8 +4880,6 @@ body.has-timer:not(.rest-full) .s3-fit { min-height: calc(100vh - env(safe-area-
 .session-head.s3-head { flex-wrap: nowrap; } .session-head.s3-head .grow { flex: 1 1 0; min-width: 0; order: 0; } .session-head.s3-head .sub { flex-wrap: wrap; column-gap: 5px; row-gap: 0; }
 /* ---------- v0.10.331 · Séance : plus d'air autour du mannequin, passages animés (js/sessmove.ts) ---------- */
 /* la couleur du muscle éclaire le haut de l'écran */
-body[data-screen="session"]:has(.s3-head)::after { content: ""; position: fixed; z-index: -1; inset: 0; pointer-events: none; background: radial-gradient(120% 52% at 10% -4%, color-mix(in srgb, var(--a1) 32%, transparent), transparent 74%); }
-html.dark body[data-screen="session"]:has(.s3-head)::after { background: radial-gradient(120% 52% at 10% -4%, color-mix(in srgb, var(--a1) 30%, transparent), transparent 74%); }
 /* la consigne : deux lignes ; la suite est dans « Comment faire » */
 .s3-name .ex-note:not(.must) { display: -webkit-box; font-size: 0.8125rem; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 /* série légère : une ligne */

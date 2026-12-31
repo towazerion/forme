@@ -3,9 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#f4f3f7">
+  <meta name="theme-color" content="#f3f7fb">
   <!-- Thème choisi dans Réglages (ou celui du téléphone), appliqué avant l'affichage pour éviter un flash -->
-  <script>try { var t = localStorage.getItem('forme.theme') || 'auto'; if (t === 'dark' || (t === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches)) { document.documentElement.classList.add('dark'); document.querySelector('meta[name=theme-color]').content = '#050506'; } var f = (localStorage.getItem('forme.fond') || '').split(',')[document.documentElement.classList.contains('dark') ? 1 : 0]; if (/^#[0-9a-f]{6}$/.test(f || '')) { document.documentElement.style.setProperty('--bg', f); document.querySelector('meta[name=theme-color]').content = f; } } catch (e) {}</script>
+  <script>try { var t = localStorage.getItem('forme.theme') || 'auto'; if (t === 'dark' || (t === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches)) { document.documentElement.classList.add('dark'); document.querySelector('meta[name=theme-color]').content = '#1d1e22'; } var f = (localStorage.getItem('forme.fond') || '').split(',')[document.documentElement.classList.contains('dark') ? 1 : 0]; if (/^#[0-9a-f]{6}$/.test(f || '')) { document.documentElement.style.setProperty('--bg', f); document.documentElement.style.setProperty('--fond', f); document.querySelector('meta[name=theme-color]').content = f; } } catch (e) {}</script>
   <!-- v0.10.289 · le réseau coupe avant la fin du chargement : un message et « Réessayer » (avant : une page vide, sans un mot), et ça repart tout seul quand il revient. La feuille de style, elle, se redemande. Rien ne change tant que ça charge. -->
   <script>(function () {
     var told = 0, css = 0;
@@ -43,7 +43,10 @@
   <meta name="apple-mobile-web-app-title" content="Stedy">
   <link rel="preload" href="/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
   <style>
-    html { background: var(--bg, #f4f3f7); } html.dark { background: var(--bg, #050506); }
+    /* v0.10.405 · le fond de toute l'app, dès la première image : des nuages fixes, les mêmes teintes que le fond animé (nuage() dans js/fx.ts) qui se pose dessus en fondu */
+    html { background: var(--bg, #eaf1f8); --fond: radial-gradient(70% 34% at 88% 8%, rgba(203, 222, 241, .8), transparent), radial-gradient(80% 30% at 8% 44%, rgba(203, 222, 241, .6), transparent), radial-gradient(80% 36% at 90% 84%, rgba(203, 222, 241, .7), transparent), linear-gradient(#f3f7fb, #eaf1f7); }
+    html.dark { background: var(--bg, #131417); --fond: radial-gradient(75% 30% at 85% 6%, rgba(255, 255, 255, .06), transparent), radial-gradient(80% 28% at 6% 42%, rgba(255, 255, 255, .05), transparent), radial-gradient(80% 34% at 92% 82%, rgba(210, 225, 255, .045), transparent), linear-gradient(#1b1c20, #0f1013); }
+    html::before { content: ""; position: fixed; inset: 0; z-index: -3; pointer-events: none; background: var(--fond); }
     /* v0.10.404 · tant que l'app n'a pas dessiné son écran : le fond seul. Avant, on voyait un titre « Stedy », une barre vide et des halos d'une autre couleur, remplacés aussitôt */
     html:not(.pret) :is(.topbar, .tabs) { visibility: hidden; } html:not(.pret) .backdrop { display: none; }
     .boot { position: fixed; inset: 0; z-index: 1; display: grid; place-content: center; justify-items: center; gap: 10px; padding: 24px; text-align: center; pointer-events: none; opacity: 0; animation: boot-in .3s ease .6s forwards; font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #16161a; }

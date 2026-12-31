@@ -395,7 +395,7 @@ export function applyTheme(animate = false) {
   if (animate) { root.classList.add('theme-fade'); setTimeout(() => root.classList.remove('theme-fade'), 450); }
   root.classList.toggle('dark', dark);
   try { localStorage.setItem(THEME_KEY, t); } catch (e) { /* ignoré */ }
-  document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]').forEach((m) => { m.removeAttribute('media'); m.content = dark ? '#050506' : '#f4f3f7'; });
+  document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]').forEach((m) => { m.removeAttribute('media'); m.content = dark ? '#1d1e22' : '#f3f7fb'; });
 }
 /** La phrase sous le réglage du thème. */
 export const themeTxt = (t) => tr(t === 'dark' ? 'Toujours sombre' : t === 'light' ? 'Toujours clair' : 'Suit le réglage du téléphone');

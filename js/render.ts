@@ -416,10 +416,11 @@ export function repaintColors() {
     // fond animé coupé : un thème choisi colore quand même tout
   if (skinCols() || skinned) {   // v0.10.328 : le fond et la barre du téléphone prennent aussi la teinte du thème
     const root = document.documentElement.style, bg = skinCols() ? skinBg(cols, dark) : '';
-    if (bg) root.setProperty('--bg', bg); else root.removeProperty('--bg');
-    document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]').forEach((m) => { m.content = bg || (dark ? '#050506' : '#f4f3f7'); });
+    for (const k of ['--bg', '--fond']) if (bg) root.setProperty(k, bg); else root.removeProperty(k);
+    document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]').forEach((m) => { m.content = bg || (dark ? '#1d1e22' : '#f3f7fb'); });
   }
   try { if (skinCols()) localStorage.setItem('forme.fond', `${skinBg(cols, false)},${skinBg(cols, true)}`); else localStorage.removeItem('forme.fond'); } catch (e) { /* ignoré */ }   // v0.10.404 : index.html pose ce fond avant le premier affichage
+  document.documentElement.classList?.toggle('teint', !!skinCols());
   skinned = !!skinCols();   // avant de remplir l'écran : changer une couleur de la racine recalcule tout ce qu'il y a dessous
   [$('#view'), $('#topbar')].forEach((el) => pageColors(el, cols));
 }

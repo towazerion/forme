@@ -14611,7 +14611,14 @@ test('rechargement (v0.10.404) : le fond seul, puis l\'écran d\'un coup : ni ti
   expect([/html:not\(\.pret\) :is\(\.topbar, \.tabs\) \{ visibility: hidden; \}/.test(h), /html:not\(\.pret\) \.backdrop \{ display: none; \}/.test(h), /classList\?\.add\('pret'\)[^\n]*\n\s*render\(\);/.test(mn)], [true, true, true]);
   expect([/toggle\('fx-wait', on && !AMB\.bg\?\.ready && !FX_NO\)/.test(fx), /body\.fx-wait \.backdrop i \{ display: none; \}/.test(css), /^\.(me-btn|notif-bell) \{[^}]*animation/m.test(css)], [true, true, false]);
   const src = [...h.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]).find((x) => x.includes('forme.fond')), go = (theme, fond) => { const cl = [], meta = { content: '' }, st = {}; new Function('localStorage', 'matchMedia', 'document', src)({ getItem: (k) => ({ 'forme.theme': theme, 'forme.fond': fond }[k] ?? null) }, () => ({ matches: false }), { querySelector: () => meta, documentElement: { classList: { add: (c) => cl.push(c), contains: (c) => cl.includes(c) }, style: { setProperty: (k, v) => { st[k] = v; } } } }); return [st['--bg'] || '', meta.content]; };
-  expect([go('dark', '#aabbcc,#112233'), go('light', '#aabbcc,#112233'), go('dark', null), go('dark', 'red;x,url(x)')], [['#112233', '#112233'], ['#aabbcc', '#aabbcc'], ['', '#050506'], ['', '#050506']]);
+  expect([go('dark', '#aabbcc,#112233'), go('light', '#aabbcc,#112233'), go('dark', null), go('dark', 'red;x,url(x)')], [['#112233', '#112233'], ['#aabbcc', '#aabbcc'], ['', '#1d1e22'], ['', '#1d1e22']]);
+});
+
+test('fond (v0.10.405) : le même sur tous les écrans, dès la première image, et la barre du téléphone de la même teinte', () => {
+  const rd = (f) => fs.readFileSync(path.join(root, f), 'utf8'), h = rd('index.html'), fx = rd('js/fx.ts'), css = rd('styles.css'), nuage = /vec3 nuage\(vec2 p\)\{[\s\S]*?\n\}/.exec(fx.replace(/\r/g, ''))[0];
+  expect([/uC[123]|uFocus|uEnergy|uPtr/.test(nuage), /if \(uTint < \.001\) return nuage\(p\);/.test(fx)], [false, true], 'rien du moment dans le fond :');
+  expect([/html::before \{[^}]*position: fixed[^}]*background: var\(--fond\)/.test(h), /html\.dark \{[^}]*--fond:/.test(h), /html:not\(\.teint\) \.backdrop i \{ display: none; \}/.test(css), /s3-head\)::after/.test(css)], [true, true, true, false]);
+  for (const f of ['index.html', 'js/ui.ts', 'js/render.ts']) expect([/#050506|#f4f3f7/.test(rd(f)), rd(f).includes('#1d1e22'), rd(f).includes('#f3f7fb')], [false, true, true], f);
 });
 
 (async () => {

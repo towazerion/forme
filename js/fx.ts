@@ -155,11 +155,6 @@ vec4 glow(vec2 p){
   vec3 hue = add / max((a1 + a2 + a3) * k, 1e-4);
   return vec4(uDark > .5 ? add * .75 : hue, amt);
 }
-vec3 paint(vec4 L){
-  /* sombre : lumière plus douce et un peu désaturée, pour rester derrière le contenu */
-  if (uDark > .5) { vec3 c = L.rgb * .36; return vec3(.018, .017, .022) + mix(c, vec3(dot(c, vec3(.333))), .32); }
-  return mix(vec3(.957, .952, .968), mix(L.rgb, vec3(1.), .25), min(L.a, 1.) * .42);
-}
 /* v0.10.328 · thème choisi : toute la page prend ses couleurs, du haut vers le bas (uTint à 0 : rien ne change) */
 vec3 skin(vec2 p, vec4 L){
   float w = fbm(p * 1.5 + vec2(uTime * .02, 4.)) - .5, y = clamp(p.y + w * .55, 0., 1.);
@@ -167,7 +162,16 @@ vec3 skin(vec2 p, vec4 L){
   if (uDark > .5) return vec3(.014, .013, .018) + g * g * .10 + g * .055 + L.rgb * .34;
   return mix(mix(vec3(.975, .972, .98), g, .2), mix(L.rgb, vec3(1.), .18), min(L.a, 1.) * .42);
 }
-vec3 scene(vec2 p){ vec4 L = glow(p); vec3 c = paint(L); return uTint > .001 ? mix(c, skin(p, L), uTint) : c; }
+/* v0.10.405 · le fond de toute l'app : des nuages lents, gris en sombre, à peine bleus en clair. Le même sur chaque écran : rien ici ne dépend des couleurs du moment */
+vec3 nuage(vec2 p){
+  float t = uTime;
+  vec2 w = vec2(fbm(p * 1.7 + vec2(0., t * .05)), fbm(p * 1.7 + vec2(5.2, -t * .045)));
+  vec2 q = p + (w - .5) * .9;
+  float a = smoothstep(.30, .64, fbm(q * 3.1 + vec2(t * .035, 2.))), b = smoothstep(.32, .64, fbm(q * 2.5 + vec2(7., -t * .03)));
+  if (uDark > .5) return mix(vec3(.044, .046, .052), vec3(.064, .067, .076), smoothstep(.05, 1.05, p.y)) + vec3(.106, .109, .119) * a * mix(.72, 1., p.y) + vec3(.026, .037, .058) * b;
+  return mix(mix(mix(vec3(.890, .925, .958), vec3(.925, .950, .976), p.y), vec3(.735, .835, .930), b * .68), vec3(.975, .986, 1.), a * .66);
+}
+vec3 scene(vec2 p){ if (uTint < .001) return nuage(p); vec3 s = skin(p, glow(p)); return uTint > .999 ? s : mix(nuage(p), s, uTint); }
 void main(){
   float asp = uRes.x / uRes.y;
   vec2 p = vec2((vUv.x - .5) * asp, vUv.y);
