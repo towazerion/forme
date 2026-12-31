@@ -13,7 +13,7 @@ import { APP_VERSION, BU, $, bwv, beforeAt, bwN, dk, equipPickHTML, esc, fmtDate
 import { csvPick } from './importcsv.ts';
 import { AVOID, DIETS } from './home.ts';
 import { cycleSettingsHTML, cycleSummary, cycleOn } from './cycle.ts';
-import { accountHTML, accountSummary, agoTxt, syncLine, othersHTML, shareOn } from './friends.ts';
+import { accountHTML, accountSummary, agoTxt, othersHTML, shareOn } from './friends.ts';
 import { fxOn } from './fx.ts';
 import { LANGS, getLang, nf, pl, tr } from './i18n.ts';
 import { levelRow } from './level.ts';
@@ -27,7 +27,7 @@ import { BADGES, badgeDone, badgesCard } from './stats.ts';
 import { hasSecret } from './sync.ts';
 import { thumb3d } from './demo3d.ts';
 import { skinName } from './theme.ts';
-import { ic, rowLine, showSheet, themeTxt, toast } from './ui.ts';
+import { ic, openChoices, rowLine, showSheet, themeTxt, toast } from './ui.ts';
 import { NOTE_LEN } from './errors.ts';
 
 /* Stedy · settings.ts : Réglages.
@@ -44,51 +44,58 @@ function planNow() {
   const unsafe = adv && adv.dir !== 0 && (st.kcal < adv.lo || (adv.hi != null && st.kcal > adv.hi));
   return { st, pf, G, mk, preg, adv, end, kcalShown, tuned, off, unsafe };
 }
-const planTiles = ({ st, preg, adv, end, kcalShown, unsafe }: ReturnType<typeof planNow>) => `<div class="plan-tiles">
+const planNums = ({ st, preg, end, kcalShown, unsafe }: ReturnType<typeof planNow>) => `<div class="plan-tiles">
       <div class="ob-kcal ${unsafe ? 'max' : ''}"><b>${unsafe ? ic('lock') : ''}${nf(kcalShown)}</b><small>${tr('kcal / jour')}</small></div>
       <div><b>${st.protein} g</b><small>${tr('protéines')}</small></div>
       <div><b>${end ? `${bwN(end.kg)}<i>${BU()}</i>` : '–'}</b><small>${end ? tr('vers le {d}', { d: fmtDate(end.date, { day: 'numeric', month: 'short' }) }) : tr(preg ? 'poids visé' : 'objectif')}</small></div>
-    </div>
-    ${unsafe ? `<p class="ob-limit max">${ic('info')}<span><b>${tr('Au-delà de la limite de Stedy.')}</b> ${adv.minor ? tr('Avant 18 ans, Stedy reste dans la zone conseillée : ton corps grandit encore.') + ' ' : ''}${st.kcal < adv.lo ? tr('Sous {k} kcal par jour, tu perdrais surtout du muscle et de l\'énergie.', { k: nf(adv.lo) }) : tr('Au-delà de {k} kcal par jour, c\'est surtout du gras.', { k: nf(adv.hi) })} ${tr('Pour un objectif aussi poussé, parles-en à un professionnel de santé.')}</span></p>` : ''}`;
-const PARTS_ME: [string, string][] = [['me', 'Moi'], ['goal', 'Objectif'], ['set', 'Réglages']];
+    </div>`;
+const planTiles = (P: ReturnType<typeof planNow>) => { const { st, adv, unsafe } = P; return `${planNums(P)}
+    ${unsafe ? `<p class="ob-limit max">${ic('info')}<span><b>${tr('Au-delà de la limite de Stedy.')}</b> ${adv.minor ? tr('Avant 18 ans, Stedy reste dans la zone conseillée : ton corps grandit encore.') + ' ' : ''}${st.kcal < adv.lo ? tr('Sous {k} kcal par jour, tu perdrais surtout du muscle et de l\'énergie.', { k: nf(adv.lo) }) : tr('Au-delà de {k} kcal par jour, c\'est surtout du gras.', { k: nf(adv.hi) })} ${tr('Pour un objectif aussi poussé, parles-en à un professionnel de santé.')}</span></p>` : ''}`; };
+/** v0.10.408 · Couleur du carré d'une ligne, une par famille : entraînement bleu, corps orange, app turquoise, compte vert. */
+const TINT: Record<string, string> = { goal: '#34c759', train: '#3b9cff', body: '#ff9f0a', cycle: '#ff5d73', app: '#2fc4c9', acc: '#34c759', learn: '#ffcc33', calm: '#9aa3b2' };
+const tint = (k: string) => ` style="--c:${TINT[k]}"`;
+/** Un groupe de lignes ou de réglages, avec son titre. */
+export const setGroup = (title: string, ...rows: string[]) => `${title ? `<h2 class="set-t">${tr(title)}</h2>` : ''}<div class="card tr-set set-l">${rows.join('')}</div>`;
 /** Une ligne qui ouvre une page de réglages (SETS). */
-const setLine = (k: string) => { const x = SETS[k]; return rowLine('sub-open', x[0], x[1], x[2](), ` data-s="set-${k}"`); };
-/** v0.10.342 · Les pages du Profil : [icône, titre, où on en est, contenu]. Chacune s'ouvre par sa ligne, avec « Retour ». Le matériel est du côté d'Entraînement. */
-export const SETS: Record<string, [string, string, () => string, () => string]> = {
-  general: ['settings', 'Affichage et unités', () => `${getLang() === 'en' ? 'English' : 'Français'} · ${S.settings.unit || 'kg'} · ${S.settings.distUnit || 'km'}`, () => generalHTML()],
-  session: ['dumbbell', 'Pendant la séance', () => tr('sons, voix, notification, mode avancé'), () => duringHTML()],
-  cycle: ['drop', 'Cycle et grossesse', () => esc(cycleSummary()), () => cycleSettingsHTML()],
-  others: ['eye', 'Ce que voient les autres', () => (shareOn() ? tr('tes séances, jamais tes charges') : tr('rien : tes séances restent pour toi')), () => othersHTML()],
-  account: ['users', 'Compte et données', () => accountSummary(), () => accountHTML(`<div class="set-sub">${tr('Copie de tes données')}</div>${dataHTML(true)}`) + (cloudUser() ? '' : `<div class="set-sub" style="margin-top:16px">${tr('Tes données')}</div>${dataHTML(true)}`)],   // v0.9.73 : sans compte aussi, exporter et importer
-  data: ['database', 'Données', () => dataSummary(), () => dataHTML()],
-  help: ['info', 'Aide et contact', () => tr('Questions fréquentes · nous écrire'), () => helpHTML()],
-  diet: ['food', 'Régime et allergies', () => { const st = S.settings; return [(st.diet || 'all') === 'all' ? ((st.avoid || []).length ? '' : tr('je mange de tout')) : tr(DIETS[st.diet]?.name || ''), ...(st.avoid || []).map((k) => tr(AVOID[k] || ''))].filter(Boolean).join(' · '); }, () => dietHTML()],
-  hand: ['sliders', 'Régler à la main', () => [...(mamaNoGoal() ? [] : [tr('dates, poids visé')]), ...(mamaKcal() != null ? [] : [tr('calories')]), tr('protéines')].join(', '), () => handHTML()],
-  equip: ['home', 'Mon matériel', () => equipSum(profileOf()), () => equipHTML()],
+const setLine = (k: string) => { const x = SETS[k]; return rowLine('sub-open', x[0], x[1], x[2](), ` data-s="set-${k}"${tint(x[4])}`); };
+/** Les pages du Profil : [icône, titre, où on en est, contenu, couleur]. Chacune s'ouvre par sa ligne, avec « Retour ». Le matériel est du côté d'Entraînement.
+    v0.10.408 : « Réglages » (la roue) et « Mon objectif » sont des pages aussi, il n'y a plus d'onglets. */
+export const SETS: Record<string, [string, string, () => string, () => string, string]> = {
+  all: ['settings', 'Réglages', () => tr('séance, affichage, compte, aide'), () => allHTML(), 'calm'],
+  goal: ['target', 'Mon objectif', () => esc(tr((GOALS[profileOf().goal] || GOALS.muscle).name)), () => goalHTML(), 'goal'],
+  general: ['palette', 'Affichage et unités', () => `${themeWord()} · ${getLang() === 'en' ? 'English' : 'français'} · ${S.settings.unit || 'kg'}`, () => generalHTML(), 'app'],
+  session: ['sound', 'Pendant la séance', () => tr('sons, voix, mode avancé'), () => duringHTML(), 'app'],
+  cycle: ['drop', 'Cycle et grossesse', () => esc(cycleSummary()), () => cycleSettingsHTML(), 'cycle'],
+  others: ['eye', 'Ce que voient les autres', () => (shareOn() ? tr('tes séances, jamais tes charges') : tr('rien : tes séances restent pour toi')), () => othersHTML(), 'acc'],
+  account: ['users', 'Compte et données', () => accountSummary(), () => accountHTML(dataHTML(true)) + (cloudUser() ? '' : dataHTML(true)), 'acc'],   // v0.9.73 : sans compte aussi, exporter et importer
+  data: ['database', 'Données', () => dataSummary(), () => dataHTML(), 'acc'],
+  help: ['info', 'Aide et contact', () => tr('Questions fréquentes · nous écrire'), () => helpHTML(), 'calm'],
+  diet: ['food', 'Régime, allergies, eau', () => { const st = S.settings; return [(st.diet || 'all') === 'all' ? ((st.avoid || []).length ? '' : tr('je mange de tout')) : tr(DIETS[st.diet]?.name || ''), ...(st.avoid || []).map((k) => tr(AVOID[k] || '')), st.waterOff ? '' : tr('eau suivie')].filter(Boolean).join(' · '); }, () => dietHTML(), 'body'],
+  hand: ['sliders', 'Régler à la main', () => [...(mamaNoGoal() ? [] : [tr('dates, poids visé')]), ...(mamaKcal() != null ? [] : [tr('calories')]), tr('protéines')].join(', '), () => handHTML(), 'calm'],
+  equip: ['home', 'Mon matériel', () => equipSum(profileOf()), () => equipHTML(), 'train'],
 };
-for (const [k, x] of Object.entries(SETS)) SUBS[`set-${k}`] = [k === 'equip' ? 'train' : 'settings', x[1], () => (k === 'hand' ? x[3]() : `<div class="card set-page">${x[3]()}</div>`)];
+/** Les pages déjà faites de groupes : pas de carte autour. */
+const BARE = ['all', 'goal', 'hand', 'general', 'session', 'account', 'data'];
+for (const [k, x] of Object.entries(SETS)) SUBS[`set-${k}`] = [k === 'equip' ? 'train' : 'settings', x[1], () => (BARE.includes(k) ? x[3]() : `<div class="card set-page">${x[3]()}</div>`)];
+const themeWord = () => tr({ light: 'clair', dark: 'sombre' }[S.settings.theme as string] || 'thème auto');
 
+const swRow = (k: string, on: any, t: string, small: string) => `<label class="switch-row"><span><b>${tr(t)}</b><small>${tr(small)}</small></span><input type="checkbox" class="switch" data-setting="${k}" ${on ? 'checked' : ''}></label>`;
 function generalHTML() {
-  const st = S.settings;
-  return `<div class="switch-row theme-row lang-row"><span><b>${tr('Langue')}</b><small>${getLang() === 'en' ? tr('Sauf tes propres noms et notes.') : 'English (beta)'}</small></span>
-      <div class="seg mini portion-mode" role="group" aria-label="${tr('Langue')}">${LANGS.map(([v, l]) => `<button class="${getLang() === v ? 'on' : ''}" data-action="lang-set" data-l="${v}" lang="${v}">${l}</button>`).join('')}</div></div>
-    <div class="switch-row theme-row"><span><b>${tr('Thème')}</b><small>${themeTxt(st.theme)}</small></span>
-      <div class="seg mini portion-mode" role="group" aria-label="${tr('Thème')}">${[['auto', 'Auto'], ['light', 'Clair'], ['dark', 'Sombre']].map(([v, l]) => `<button class="${(st.theme || 'auto') === v ? 'on' : ''}" data-action="theme" data-t="${v}">${tr(l)}</button>`).join('')}</div></div>
-    <button class="switch-row as-btn" data-action="skin-open"><span><b>${tr('Couleurs')}${plusTag()}</b><small class="skin-now">${skinName()}</small></span>${ic('chevR', 'go-ic')}</button>
-    <div class="switch-row unit-row"><span><b>${tr('Unité des charges')}</b><small>${tr('barres, haltères, machines')}</small></span><div class="seg unit-seg" role="group" aria-label="${tr('Unité des charges')}">${['kg', 'lb'].map((u) => `<button class="${(st.unit || 'kg') === u ? 'on' : ''}" data-action="unit-set" data-u="${u}">${u}</button>`).join('')}</div></div>
-    <div class="switch-row unit-row"><span><b>${tr('Unité du poids du corps')}</b><small>${tr('pesées, objectif de poids')}</small></span><div class="seg unit-seg" role="group" aria-label="${tr('Unité du poids du corps')}">${['kg', 'lb'].map((u) => `<button class="${(st.bwUnit || 'kg') === u ? 'on' : ''}" data-action="bwunit-set" data-u="${u}">${u}</button>`).join('')}</div></div>
-    <div class="switch-row unit-row"><span><b>${tr('Unité des distances')}</b><small>${tr('marche, course, vélo, mensurations')}</small></span><div class="seg unit-seg" role="group" aria-label="${tr('Unité des distances')}">${['km', 'mi'].map((u) => `<button class="${(st.distUnit || 'km') === u ? 'on' : ''}" data-action="dist-set" data-u="${u}">${u}</button>`).join('')}</div></div>
-    <label class="switch-row"><span><b>${tr('Suivre l\'eau')}</b><small>${tr('Une ligne dans Nutrition, un appui par verre')}</small></span><input type="checkbox" class="switch" data-setting="waterOff" ${st.waterOff ? '' : 'checked'}></label>
-    <label class="switch-row"><span><b>${tr('Fond animé')}</b><small>${tr(!st.fxSet && st.fx !== false && !fxOn() ? 'Coupé d\'office : ce téléphone est un peu juste pour l\'aurore et la 3D. Tu peux le rallumer.' : 'Aurore et objet en 3D ; coupe-le pour économiser la batterie')}</small></span><input type="checkbox" class="switch" data-setting="fx" ${fxOn() ? 'checked' : ''}></label>`;
+  const st = S.settings, auto = !['light', 'dark'].includes(st.theme as string);
+  const unit = (l: string, a: string, now: string, U2: string[]) => `<div class="switch-row unit-row"><span><b>${tr(l)}</b></span><div class="seg unit-seg" role="group" aria-label="${tr(l)}">${U2.map((u) => `<button class="${now === u ? 'on' : ''}" aria-pressed="${now === u}" data-action="${a}" data-u="${u}">${u}</button>`).join('')}</div></div>`;
+  return setGroup('Apparence', `<div class="set-seg"><b>${tr('Thème')}</b><small${auto ? '' : ' hidden'}>${themeTxt(st.theme)}</small>
+      <div class="seg mini portion-mode" role="group" aria-label="${tr('Thème')}">${[['auto', 'Auto'], ['light', 'Clair'], ['dark', 'Sombre']].map(([v, l]) => `<button class="${(st.theme || 'auto') === v ? 'on' : ''}" aria-pressed="${(st.theme || 'auto') === v}" data-action="theme" data-t="${v}">${tr(l)}</button>`).join('')}</div></div>`,
+    rowLine('skin-open', 'palette', 'Couleurs', `<span class="skin-now">${skinName()}</span>`, tint('app'), plusTag()),
+    swRow('fx', fxOn(), 'Fond animé', !st.fxSet && st.fx !== false && !fxOn() ? 'Coupé d\'office : ce téléphone est un peu juste pour l\'aurore et la 3D. Tu peux le rallumer.' : 'à couper pour économiser la batterie'))
+    + setGroup('Langue', `<div class="set-seg"><div class="seg mini portion-mode" role="group" aria-label="${tr('Langue')}">${LANGS.map(([v, l]) => `<button class="${getLang() === v ? 'on' : ''}" aria-pressed="${getLang() === v}" data-action="lang-set" data-l="${v}" lang="${v}">${l}</button>`).join('')}</div><small>${getLang() === 'en' ? tr('Sauf tes propres noms et notes.') : 'English (beta)'}</small></div>`)
+    + setGroup('Unités', unit('Charges soulevées', 'unit-set', st.unit || 'kg', ['kg', 'lb']), unit('Poids du corps', 'bwunit-set', st.bwUnit || 'kg', ['kg', 'lb']), unit('Distances et mensurations', 'dist-set', st.distUnit || 'km', ['km', 'mi']));
 }
 function duringHTML() {
   const st = S.settings;
-  return `<label class="switch-row"><span><b>${tr('Sons')}</b><small>${tr('Bip de fin de repos et de record')}</small></span><input type="checkbox" class="switch" data-setting="sound" ${st.sound ? 'checked' : ''}></label>
-    <label class="switch-row"><span><b>${tr('Voix pendant la muscu')}</b><small>${tr(U() === 'lb' ? 'À la fin du repos : « Série 3, 8 répétitions, 130 livres » ; avec les sons' : 'À la fin du repos : « Série 3, 8 répétitions, 60 kilos » ; avec les sons')}</small></span><input type="checkbox" class="switch" data-setting="gymVoice" ${st.gymVoice ? 'checked' : ''}></label>
-    <label class="switch-row"><span><b>${tr('Voix pendant le cardio')}</b><small>${tr('Annonce chaque bloc (« Course lente, 2 minutes ») ; avec les sons')}</small></span><input type="checkbox" class="switch" data-setting="voice" ${st.voice !== false ? 'checked' : ''}></label>
-    <label class="switch-row"><span><b>${tr('Notification')}</b><small>${tr('Fin de repos et changement de bloc cardio quand l\'app est en arrière-plan')}</small></span><input type="checkbox" class="switch" data-setting="notif" ${st.notif ? 'checked' : ''}></label>
-    <label class="switch-row"><span><b>${tr('Alléger après une pause')}</b><small>${tr('Après 10 jours sans séance, tes charges baissent un peu, puis remontent. Coupé : elles ne bougent pas.')}</small></span><input type="checkbox" class="switch" data-setting="easeBack" ${st.easeBack === false ? '' : 'checked'}></label>
-    <label class="switch-row"><span><b>${tr('Mode avancé')}</b><small>${tr('Reps en réserve, supersets et séries lourdes, ordre et nombre de séries, cycles de progression')}</small></span><input type="checkbox" class="switch" data-setting="advanced" ${st.advanced ? 'checked' : ''}></label>`;
+  return setGroup('Sons et voix', swRow('sound', st.sound, 'Sons', 'fin de repos et record'), swRow('gymVoice', st.gymVoice, 'Voix pendant la muscu', 'annonce la série, les reps et la charge'), swRow('voice', st.voice !== false, 'Voix pendant le cardio', 'annonce chaque bloc'))
+    + `<p class="small muted set-n">${tr('Les voix ont besoin des sons.')}</p>`
+    + setGroup('Téléphone en poche', swRow('notif', st.notif, 'Notification', 'fin de repos et bloc suivant, app en arrière-plan'))
+    + setGroup('Tes charges', swRow('easeBack', st.easeBack !== false, 'Alléger après une pause', 'Après 10 jours sans séance, tes charges baissent un peu, puis remontent.'), swRow('advanced', st.advanced, 'Mode avancé', 'reps en réserve, supersets, techniques, cycles'));
 }
 function dietHTML() {
   const st = S.settings;
@@ -96,7 +103,9 @@ function dietHTML() {
     <div class="chips diet-chips" role="group" aria-label="${tr('Régime alimentaire')}">${Object.entries<any>(DIETS).map(([k, d]) => `<button class="chip ${(st.diet || 'all') === k ? 'on' : ''}" data-action="diet-set" data-v="${k}">${tr(d.name)}</button>`).join('')}</div>
     <div class="plan-lab">${tr('Allergies et intolérances')}</div>
     <div class="chips avoid-chips" role="group" aria-label="${tr('Allergies et intolérances')}">${Object.entries<any>(AVOID).map(([k, l]) => `<button class="chip ${(st.avoid || []).includes(k) ? 'on' : ''}" data-action="avoid-set" data-v="${k}" aria-pressed="${(st.avoid || []).includes(k)}">${tr(l)}</button>`).join('')}</div>
-    <p class="small muted" style="margin-top:6px">${(st.avoid || []).length ? `${tr('Vérifie toujours l\'étiquette : un plat peut contenir des traces.')} ` : ''}${tr(st.diet === 'vegan' ? 'Les idées de repas et de collations suivent ce choix. Végan : un complément de vitamine B12 est indispensable, parles-en à ton médecin ou ton pharmacien.' : 'Les idées de repas et de collations suivent ce choix. La recherche trouve toujours tout.')}</p>`;
+    <p class="small muted" style="margin-top:6px">${(st.avoid || []).length ? `${tr('Vérifie toujours l\'étiquette : un plat peut contenir des traces.')} ` : ''}${tr(st.diet === 'vegan' ? 'Les idées de repas et de collations suivent ce choix. Végan : un complément de vitamine B12 est indispensable, parles-en à ton médecin ou ton pharmacien.' : 'Les idées de repas et de collations suivent ce choix. La recherche trouve toujours tout.')}</p>
+    <div class="set-sub">${tr('Eau')}</div>
+    ${swRow('waterOff', !st.waterOff, 'Suivre l\'eau', 'Une ligne dans Nutrition, un appui par verre')}`;
 }
 function equipHTML() {
   const pf = profileOf();
@@ -117,10 +126,11 @@ function handHTML() {
   return `<div class="card plan-card">${planTiles(P)}<div class="plan-hand">${goal}</div></div>`;
 }
 
-/* ---------- Le Profil : Moi, Objectif, Réglages (v0.10.342) ----------
-   Une longue page de dix cartes devient trois parties courtes. Le programme et le matériel vivent dans Entraînement. */
+/* ---------- Le Profil (v0.10.408, choix du propriétaire) ----------
+   Une page : ma carte, mon objectif, mon programme, mon corps. Tout ce qui règle l'app est derrière la roue (page « Réglages »).
+   Avant (0.10.342), trois onglets : il fallait deviner lequel ouvrir. */
 function meTab() {
-  const { unsafe, off, adv } = planNow();   // ce qui demande une décision se voit dès l'ouverture du Profil
+  const P = planNow();
   const st = S.settings, sk = streak(), pf = profileOf(), me = myPublicCard(), nSess = S.sessions.length, bDone = BADGES.filter(badgeDone).length;
   const inRot = S.templates.filter((t) => t.rotation), mainT = inRot.length ? inRot : S.templates.filter((t) => !t.emergency), member = plusState() === 'paid';   // v0.10.322 : abonné, la carte Stedy+ sert moins : tout en bas
   // v0.10.236 : le point vert de l'avatar mène à quelque chose : la nouveauté est en haut tant qu'on ne l'a pas ouverte
@@ -139,11 +149,24 @@ function meTab() {
   </div>
   ${UI.badgesAll ? badgesCard() : ''}
   ${member ? '' : plusRowHTML()}
-  <div class="card tr-set">${unsafe || off ? rowLine('plan-go', 'info', 'Mon objectif', `<span class="rec-warn">${unsafe ? tr('Au-delà de la limite de Stedy.') : tr('Calcul conseillé : {k} kcal', { k: nf(adv.kcal) })}</span>`) : ''}${rowLine('prog-go', 'dumbbell', 'Mon programme', mainT.length ? `${tr(pl(mainT.length) ? '{n} séances' : '{n} séance', { n: mainT.length })} · ${esc(namesShort(mainT.map((t) => tr(t.name))))}` : tr('Aucune séance pour l\'instant'))}
-    ${rowLine('learn-list', 'bulb', 'Comprendre', tr('{n} fiches courtes et sourcées', { n: FICHES_N }))}${setLine('help')}${rowLine('news-open', 'zap', 'Quoi de neuf', `Stedy v${APP_VERSION}`)}</div>
+  ${goalCard(P)}
+  ${setGroup('', rowLine('prog-go', 'dumbbell', 'Mon programme', mainT.length ? `${tr(pl(mainT.length) ? '{n} séances' : '{n} séance', { n: mainT.length })} · ${esc(namesShort(mainT.map((t) => tr(t.name))))}` : tr('Aucune séance pour l\'instant'), tint('train')), rowLine('days-open', 'calendar', 'Mes jours et rappels', daysSum(), ` data-rm="1"${tint('train')}`))}
+  ${setGroup('Mon corps', rowLine('pf-edit', 'user', 'Âge, taille et niveau', [pf.age ? tr('{n} ans', { n: pf.age }) : '', pf.height ? heightT(pf.height) : '', esc(tr(LEVELS[pf.level]?.name || 'Débutant')), pf.cardio && pf.cardio !== 'none' ? `${tr(pf.cardio === 'main' ? 'Surtout du cardio' : 'Cardio en complément')}${tr(' :')} ${esc(tr((CARDIO[pf.cardioAct] || CARDIO.walk).name).toLowerCase())}` : ''].filter(Boolean).join(' · '), tint('body')), setLine('diet'), pf.sex === 'm' && !cycleOn() ? '' : setLine('cycle'))}
+  ${setGroup('', setLine('all'))}
   ${member ? plusRowHTML() : ''}`;
 }
-function goalTab() {
+/** Mon objectif en un coup d'œil ; ce qui demande une décision remplace le petit titre. Toute la carte ouvre la page. */
+function goalCard(P: ReturnType<typeof planNow>) {
+  const { G, preg, unsafe, off, adv } = P;
+  return `<button class="card goal-card" data-action="plan-go"${tint('goal')}><span class="gc-h">${ic('target')}<span class="grow">${unsafe || off ? `<small class="rec-warn">${unsafe ? tr('Au-delà de la limite de Stedy.') : tr('Calcul conseillé : {k} kcal', { k: nf(adv.kcal) })}</small>` : `<small>${tr('Mon objectif')}</small>`}<b>${tr(preg || pregInfo() ? 'Grossesse' : mamaNoGoal() ? 'Récupération' : G.name)}</b></span>${ic('chevR', 'chev')}</span>${planNums(P)}</button>`;
+}
+/** La page « Réglages », derrière la roue. */
+function allHTML() {
+  return setGroup('L\'app', setLine('session'), setLine('general'))
+    + setGroup('Compte et partage', cloudUser() ? setLine('others') : '', setLine(cloudOn() ? 'account' : 'data'))
+    + setGroup('Aide et nouveautés', rowLine('learn-list', 'bulb', 'Comprendre', tr('{n} fiches courtes et sourcées', { n: FICHES_N }), tint('learn')), setLine('help'), rowLine('news-open', 'zap', 'Quoi de neuf', `Stedy v${APP_VERSION}`, tint('calm')));
+}
+function goalHTML() {
   const P = planNow(), { st, pf, G, mk, preg, adv, tuned, off } = P, vs = adv ? spendVs() : '';   // v0.10.311 : la dépense mesurée contredit la formule
   // ce qui demande une décision (calcul qui a changé, grossesse) reste écrit ; l'explication ordinaire s'ouvre d'un geste
   return `<div class="card plan-card"><h2>${tr(preg ? 'Grossesse' : 'Je veux')}</h2>
@@ -156,23 +179,12 @@ function goalTab() {
     ${adv ? `<details class="why-fold"><summary>${tr('Pourquoi ces chiffres ?')}${ic('chevR', 'chev')}</summary><p>${esc(tr(adv.recomp ? 'Tu montes tes charges petit à petit, avec beaucoup de protéines, et tu manges ce que tu dépenses : le muscle se construit.' : G.desc))}</p>
       <p>${tuned ? `<b>${tr('Ajusté d\'après ta balance.')}</b> ${tr('Le calcul de départ donnait {k} kcal.', { k: nf(adv.kcal) })} ` : ''}${esc(kcalWhy(off || tuned ? adv : { ...adv, kcal: st.kcal }, G))}</p>${vs ? `<p class="plan-vs">${vs}</p>` : ''}</details>` : ''}
   </div>
-  <div class="section-label">${tr('Ma journée, hors sport')}</div>
+  <h2 class="set-t">${tr('Ma journée, hors sport')}</h2>
   <div class="seg mini portion-mode day-seg" role="group" aria-label="${tr('Activité de la journée')}">${Object.entries<any>(DAILY).map(([k, d]) => `<button class="${(pf.daily || 'sit') === k ? 'on' : ''}" aria-pressed="${(pf.daily || 'sit') === k}" data-action="daily-set" data-v="${k}">${tr(d.short)}</button>`).join('')}</div>
   <p class="small muted day-note">${tr('Tes sports s\'ajoutent le jour même : Nutrition › Sport.')}</p>
-  <div class="card tr-set">${rowLine('pf-edit', 'user', 'Mon âge et ma taille', [pf.age ? tr('{n} ans', { n: pf.age }) : '', pf.height ? heightT(pf.height) : '', esc(tr(LEVELS[pf.level]?.name || 'Débutant')), pf.cardio && pf.cardio !== 'none' ? `${tr(pf.cardio === 'main' ? 'Surtout du cardio' : 'Cardio en complément')}${tr(' :')} ${esc(tr((CARDIO[pf.cardioAct] || CARDIO.walk).name).toLowerCase())}` : ''].filter(Boolean).join(' · '))}
-    ${setLine('diet')}${mk != null ? '' : spendRow('tr')}${setLine('hand')}</div>
-  <button class="plain block prog-redo" data-action="ob-replay">${tr('Refaire mon programme')}</button>`;
+  ${setGroup('Aller plus loin', mk != null ? '' : spendRow('tr'), setLine('hand'), rowLine('ob-replay', 'dumbbell', 'Refaire mon programme', '', tint('train')))}`;
 }
-function setTab() {
-  const pf = profileOf(), cyFirst = pf.sex === 'f' || cycleOn(), cy = pf.sex === 'm' && !cycleOn() ? '' : setLine('cycle');   // v0.10.264 : en dernier pour qui ne s'en sert pas ; toujours dans la loupe
-  return `<div class="card tr-set">${setLine('general')}${setLine('session')}${rowLine('days-open', 'calendar', 'Mes jours et rappels', daysSum(), ' data-rm="1"')}${cyFirst ? cy : ''}</div>
-  <div class="card tr-set">${cloudUser() ? setLine('others') : ''}${setLine(cloudOn() ? 'account' : 'data')}${cyFirst ? '' : cy}</div>`;
-}
-VIEWS.settings = () => {
-  const k = PARTS_ME.some(([x]) => x === UI.sTab) ? UI.sTab : 'me';
-  return `<div class="ptabs" role="tablist" style="--i:${PARTS_ME.findIndex(([x]) => x === k)}">${PARTS_ME.map(([x, l]) => `<button role="tab" aria-selected="${x === k}" class="${x === k ? 'on' : ''}" data-action="me-part" data-t="${x}">${tr(l)}</button>`).join('')}</div>
-  <div class="ptab-body">${k === 'goal' ? goalTab() : k === 'set' ? setTab() : meTab()}</div>`;
-};
+VIEWS.settings = () => meTab();
 
 /* ---------- Rappels ----------
    Sans serveur, une app web ne peut pas programmer une notification quand elle est fermée.
@@ -199,16 +211,13 @@ export function undoImportHTML() {
     <p class="small muted center" style="margin:4px 0 0">${tr('Copie du {d}, gardée 14 jours.', { d: fmtDate(dk(new Date(at)), { day: 'numeric', month: 'long' }) })}</p>`;
 }
 export function dataHTML(inAccount = false) {
-  // v0.10.300 : une ligne par geste, avec ce qu'il fait ; « Effacer » n'est plus collé à « Exporter », il est tout en bas
-  const row = (a: string, icon: string, l: string, s: string) => `<button class="set-h dt-row" data-action="${a}">${icon}<span class="grow"><b>${tr(l)}</b><small>${tr(s)}</small></span></button>`;
-  const file = `<div class="dt-rows">${row('export', ic('share'), 'Exporter', 'copie complète, photos comprises')}
-    ${row('import', ic('up', 'flip'), 'Importer', cloudUser() ? 'remplace tes données, ici et en ligne' : 'remplace tes données')}
-    ${row('export-csv', ic('database'), 'Tableau (CSV)', 'séances, repas et pesées')}
-    ${row('imp-pick', ic('history'), 'Importer depuis Strong ou Hevy', 's\'ajoute, sans rien remplacer')}</div>${csvPick}<input type="file" id="import-file" accept="application/json,.json" hidden>${undoImportHTML()}`;
-  const wipe = `<button class="plain block danger-text" data-action="reset" style="margin-top:8px">${tr('Effacer mes données')}</button>`;
+  // v0.10.408 : trois lignes ; le choix du fichier s'ouvre d'un appui (openData), « Effacer » reste tout en bas
+  const rows = [rowLine('dt-out', 'share', 'Exporter', tr('copie complète ou tableau'), tint('train')), rowLine('dt-in', 'download', 'Importer', tr('une copie, Strong ou Hevy'), tint('train'))];
+  const files = `${csvPick}<input type="file" id="import-file" accept="application/json,.json" hidden>${undoImportHTML()}`;
+  const wipe = setGroup('Effacer', rowLine('reset', 'trash', 'Effacer mes données', tr('sur ce téléphone, sans retour'), tint('cycle')));
   if (!cloudUser()) {
-    return `<p class="small muted" style="margin-bottom:12px">${tr('Sans compte, tout reste sur ce téléphone, photos comprises : rien n\'est envoyé. Si tu le perds ou changes de téléphone, seul un fichier exporté permet de tout retrouver.')}</p>
-      ${cloudOn() && !inAccount ? `<button class="tinted block" data-action="fr-signin">${tr(S.owner ? 'Me reconnecter à mon compte' : 'Créer un compte : tout sera sauvegardé')}</button>` : ''}${file}${wipe}`;
+    return `${inAccount ? '' : `<div class="card set-page">`}${inAccount ? '' : `<p class="small muted">${tr('Sans compte, tout reste sur ce téléphone, photos comprises : rien n\'est envoyé. Si tu le perds ou changes de téléphone, seul un fichier exporté permet de tout retrouver.')}</p>
+      ${cloudOn() ? `<button class="tinted block" style="margin-top:12px" data-action="fr-signin">${tr(S.owner ? 'Me reconnecter à mon compte' : 'Créer un compte : tout sera sauvegardé')}</button>` : ''}</div>`}${setGroup('Mes données', ...rows)}${inAccount ? `<p class="small muted set-n">${tr('Sans compte, tout reste sur ce téléphone, photos comprises : rien n\'est envoyé. Si tu le perds ou changes de téléphone, seul un fichier exporté permet de tout retrouver.')}</p>` : ''}${files}${wipe}`;
   }
   const cy = hasSecret(), ok = S.settings.healthCloud === true, bl = S.settings.bodyLocal === true;
   const online = ['Séances, programme et charges', ...(bl ? [] : ['Nutrition et repas', 'Pesées et mensurations']), 'Sports en plus', 'Photos de progression', 'Réglages'];
@@ -217,12 +226,16 @@ export function dataHTML(inAccount = false) {
   if (S.care?.zones?.length || S.care?.sick) here.push('Blessure ou maladie notée (donnée de santé)');
   if (cy && !ok) here.push(inAccount ? 'Ton cycle : « Sauvegarder mon cycle » est coupé, plus haut' : 'Ton cycle : tu n\'as pas accepté de le sauvegarder (Compte et données)');
   const li = (xs) => `<ul class="data-list">${xs.map((x) => `<li>${esc(tr(x))}</li>`).join('')}</ul>`;
-  return `${inAccount ? '' : `<p class="small muted" style="margin-bottom:12px">${tr('Tes données vivent sur ton compte. Ce téléphone en garde une copie pour s\'ouvrir tout de suite et marcher sans réseau ; chaque appareil connecté voit les mêmes données.')}</p>`}
-    ${file}
-    <div class="set-sub">${tr('Confidentialité')}</div>
-    <label class="switch-row"><span><b>${tr('Garder poids, mensurations et repas sur ce téléphone')}</b><small>${tr(bl ? 'Ils ne partent plus en ligne : seul un fichier exporté les garde si tu changes de téléphone.' : 'Ce sont des données de santé : coche pour qu\'elles ne quittent plus ce téléphone.')}</small></span><input type="checkbox" class="switch" data-action="body-local" ${bl ? 'checked' : ''}></label>
-    <details class="stage-fold dt-where"><summary>${ic('database')}<span class="grow">${tr('Où sont mes données ?')}</span>${ic('chevR', 'chev')}</summary><div class="data-where"><b>${tr('Sur ton compte')}</b>${li(online)}<b>${tr('Seulement sur ce téléphone')}</b>${li(here)}</div></details>
-    ${inAccount ? '' : `${syncLine()}${wipe}`}`;
+  return `${setGroup('Mes données', ...rows,
+    `<label class="switch-row"><span><b>${tr('Santé sur ce téléphone')}</b><small>${tr(bl ? 'Poids, mensurations et repas ne partent plus en ligne : seul un fichier exporté les garde.' : 'Allumé, ton poids, tes mensurations et tes repas ne quittent plus ce téléphone.')}</small></span><input type="checkbox" class="switch" data-action="body-local" ${bl ? 'checked' : ''}></label>`,
+    `<details class="dt-where"${tint('train')}><summary>${ic('lock')}<span class="grow"><b>${tr('Où sont mes données ?')}</b></span>${ic('chevR', 'chev')}</summary><div class="data-where"><b>${tr('Sur ton compte')}</b>${li(online)}<b>${tr('Seulement sur ce téléphone')}</b>${li(here)}</div></details>`)}${files}${inAccount ? '' : wipe}`;
+}
+/** v0.10.408 · Exporter, importer, effacer : ce que chaque choix fait, dans une feuille. */
+export function openData(k: 'out' | 'in' | 'wipe') {
+  const it = (a: string, t: string, s: string, red = false) => ({ action: 'dt-go', data: { a }, html: `<b${red ? ' class="danger-text"' : ''}>${tr(t)}</b><small>${tr(s)}</small>` });
+  if (k === 'out') return openChoices(tr('Exporter'), [it('export', 'Copie complète', 'tout, photos comprises : pour retrouver tes données ailleurs'), it('export-csv', 'Tableau (CSV)', 'séances, repas et pesées')]);
+  if (k === 'in') return openChoices(tr('Importer'), [it('import', 'Une copie de Stedy', cloudUser() ? 'remplace tes données, ici et en ligne' : 'remplace tes données'), it('imp-pick', 'Importer depuis Strong ou Hevy', 's\'ajoute, sans rien remplacer')]);
+  openChoices(tr('Effacer ou supprimer'), [it('reset', 'Effacer mes données', 'séances, repas, mesures et photos ; ton compte reste', true), it('acc-del', 'Supprimer mon compte', 'tout est effacé, compte et amis compris', true)]);
 }
 
 /** Réglage des rappels, à modifier. v0.10.282 : plus de jours d'office (« lundi, mercredi, vendredi » s'allumaient ici, et rien dans « Mes jours »). */
@@ -346,7 +359,7 @@ function stageHTML() {
    Quelques réponses, puis « Nous écrire » (la page des conditions d'utilisation, où se trouve le contact) et « Signaler un problème » :
    depuis la 0.10.407, un message écrit ici même et envoyé par l'app, sans nom ni donnée (errors.ts › sendBugNote). */
 export const FAQ: [string, string][] = [
-  ['Comment sont calculées mes calories ?', 'Stedy estime ce que tu dépenses : ton corps au repos, ta journée et tes séances. Puis elle ajoute un peu pour prendre du muscle, ou retire un peu pour perdre du gras. Le détail est dans Profil › Objectif.'],
+  ['Comment sont calculées mes calories ?', 'Stedy estime ce que tu dépenses : ton corps au repos, ta journée et tes séances. Puis elle ajoute un peu pour prendre du muscle, ou retire un peu pour perdre du gras. Le détail est dans Profil › Mon objectif.'],
   ['Mes calories changent-elles toutes seules ?', 'Non, rien ne change sans ton appui. Si tu manges trop peu ou si tu perds trop vite, Stedy te prévient. Avec Stedy+, le coach te propose aussi un nouvel objectif d\'après ta balance.'],
   ['Pourquoi la charge proposée a-t-elle changé ?', 'Si c\'est trop dur, elle reste ou baisse. Après une coupure de 10 jours ou plus, tu reprends un peu plus léger, puis tu remontes (ça se coupe dans Réglages, « Pendant la séance »). Quand tu réussis tout, le coach de Stedy+ la monte pour toi. Sans Stedy+, c\'est toi qui la montes : touche-la pendant la séance.'],
   ['Je ne suis pas à la salle aujourd\'hui', 'Avec Stedy+ : Accueil › « Autre séance » › « Chez moi, en voyage ». Dis ce que tu as sous la main, l\'app remplace ce qui n\'est pas faisable. Sans Stedy+ : les circuits guidés gratuits se font partout, sans matériel.'],
@@ -358,7 +371,7 @@ export const FAQ: [string, string][] = [
   ['Je n\'ai pas le matériel pour un exercice', 'Pendant la séance, « Machine prise ? » ou « Remplacer », sous l\'exercice, propose un exercice qui travaille les mêmes muscles. Pour tout le programme, change ton matériel dans Entraînement › Mon matériel.'],
   ['Où sont mes données ?', 'Sur ton téléphone. Avec un compte, une copie est aussi sauvegardée en ligne. Le cycle n\'y va qu\'avec ton accord ; blessures et maladie restent sur le téléphone. Tes amis ne voient jamais tes charges, ton poids, tes repas ni ton cycle.'],
   ['Mon niveau de force a baissé', 'Il se calcule sur tes 3 derniers mois, il peut donc baisser après une coupure. Blessure, maladie ou vacances : mets ta série en pause depuis « Pas au top, ou pas le temps ? ».'],
-  ['Je viens de Strong ou Hevy', 'Exporte ton historique en CSV depuis l\'autre appli, puis dans Profil › Réglages › Données (ou Compte et données) : « Importer depuis Strong ou Hevy ». Tout se passe sur ton téléphone, rien n\'est envoyé.'],
+  ['Je viens de Strong ou Hevy', 'Exporte ton historique en CSV depuis l\'autre appli, puis dans Profil › Réglages › Compte et données : « Importer », « Importer depuis Strong ou Hevy ». Tout se passe sur ton téléphone, rien n\'est envoyé.'],
   ['Partager mon programme avec un ami', 'Dans Entraînement › Programme : « Partager mon programme », ou « Partager » en ouvrant une de tes séances. Le lien contient les exercices, séries, reps et repos, jamais tes charges ni ton historique. Ton ami choisit d\'en faire son programme ou de juste ajouter les séances.'],
   ['Passer Stedy en anglais', 'Profil › Réglages › Affichage et unités › Langue. Tes propres noms de séances et tes notes restent comme tu les as écrits.'],
   ['Installer Stedy sur mon téléphone', 'Dans le menu du navigateur : « Ajouter à l\'écran d\'accueil » (Safari : bouton Partager). Stedy s\'ouvre alors comme une app, même hors ligne. Sur iPhone, l\'app installée repart de zéro : crée ton compte ou exporte un fichier avant, pour y retrouver tes données.'],

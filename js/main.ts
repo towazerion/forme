@@ -84,9 +84,9 @@ import { ACTIONS_PROFILE, onAvFile, watchAvatars } from './profile.ts';
 import { weekSheet, PDB, PTABS, historyListHTML, PHOTOS, compressPhoto, isPhoto, loadPhotos, openStatList, openExPeek, openExSheet, openMeasures, openSession, saveMeasures, setPhotos, switchRecap } from './progress.ts';
 import { ACTIONS_PUBLIC } from './public.ts';
 import { pauseOn, pauseSet } from './rank.ts';
-import { canRerender, countUp, fitTitle, landOn, render, repaintColors, switchPart, subNow, PAGES, SCROLL } from './render.ts';
+import { canRerender, countUp, fitTitle, landOn, render, repaintColors, switchPart, subNow, pageKey, PAGES, SCROLL } from './render.ts';
 import { stepW, tplLoad, loadTxt, TECH_PLUS, CELEB, begun, chainOf, closeCeleb, finishSession, levelAfter, logOutcome, openMemo, openSetEdit, roundTo, sessionEnough, sessionItem, setEditHTML, setWeight, startFree, startSession, streak, streakAfter, takeSuggested, uniOf, upLoad, downLoad, freeVariant, partOf, startNow, settleItems, liveW, sugFor, deloadOn, dropNow, dropLine, addedNew, czKeep, failSays } from './session.ts';
-import { downloadReminders, openBug, xSummary, undoable } from './settings.ts';
+import { downloadReminders, openBug, openData, xSummary, undoable } from './settings.ts';
 import { shareSend, shareSession } from './share.ts';
 import { ACTIONS_SOCIAL, handleIncoming, incomingFromUrl, social } from './social.ts';
 import { csvExport, openMuscle } from './stats.ts';
@@ -472,10 +472,14 @@ function edBack() {
 /** Ouvre une page derrière son onglet (consts.ts › SUBS), d'où que l'on vienne. */
 export function subOpen(k: string) {
   const s = SUBS[k]; if (!s || inSess()) return; if (!$('#sheet').hidden) closeSheet();
+  // v0.10.408 : une page ouverte depuis une autre (Réglages › Affichage) : « Retour » remonte d'une page
+  const up = subNow()?.[0] === s[0] ? [...(UI.subUp || []), UI.sub!] : [], seen = up.indexOf(k); UI.subUp = seen < 0 ? up : up.slice(0, seen);
   if (subNow()?.[0] !== s[0]) UI.subFrom = UI.tab === s[0] ? '' : UI.tab;   // ouverte d'ailleurs (loupe, Entraînement…) : « Retour » y ramène
   UI.editTpl = null; UI.edFrom = ''; UI.rank = false; UI.tab = s[0]; UI.sub = k; delete PAGES[`${s[0]}/${k}`]; delete (SCROLL as any)[`${s[0]}/${k}`]; render(true, 'fwd');
 }
-export function subBack() { UI.sub = ''; if (UI.subFrom) { UI.tab = UI.subFrom; delete PAGES[UI.tab]; UI.subFrom = ''; } render(true, 'back'); }
+export function subBack() {
+  const up = UI.subUp?.pop(); if (up && subNow()) { UI.sub = up; delete PAGES[pageKey()!]; return render(true, 'back'); }
+  UI.sub = ''; if (UI.subFrom) { UI.tab = UI.subFrom; delete PAGES[UI.tab]; UI.subFrom = ''; } render(true, 'back'); }
 export function goTo(tab, anim = null) { delete PAGES[tab]; if (tab === UI.tab && UI.sub) UI.sub = ''; if (tab === UI.tab && !UI.editTpl && !UI.rank) { render(true, anim); window.scrollTo({ top: 0 }); } else go(tab); }
 export function go(tab) {
   // toucher l'onglet où l'on est déjà : retour en haut de l'écran
@@ -607,7 +611,7 @@ function restNext() {
 }
 export const ACTIONS = {
   goto: (el) => { if (el.closest?.('#sheet')) closeSheet(); if (el.dataset.p) { UI.pTab = el.dataset.p === 'muscles' ? 'body' : el.dataset.p; goTo(el.dataset.tab); if (el.dataset.p === 'muscles') setTimeout(() => window.scrollTo({ top: 0 }), 160); if (el.dataset.p === 'body') setTimeout(() => document.querySelector('#view .recovery + .w-card')?.scrollIntoView({ behavior: smooth(), block: 'center' }), 160); } else go(el.dataset.tab); },
-  'badges-go': () => { closeSheet(); UI.badgesAll = true; UI.sTab = 'me'; UI.editTpl = null; goTo('settings'); setTimeout(() => (document.querySelector('.badges')?.closest('.card') || document.querySelector('[data-k="badgesAll"]'))?.scrollIntoView({ behavior: smooth(), block: 'start' }), 160); },
+  'badges-go': () => { closeSheet(); UI.badgesAll = true; UI.editTpl = null; goTo('settings'); setTimeout(() => (document.querySelector('.badges')?.closest('.card') || document.querySelector('[data-k="badgesAll"]'))?.scrollIntoView({ behavior: smooth(), block: 'start' }), 160); },
   // v0.10.266 : âge et taille, sans refaire tout le parcours (« Indique ta taille dans les réglages » n'avait pas de réglage)
   'pf-edit': () => {
     const p = profileOf(), t = p.height ? Math.round(p.height / 2.54) : null, num0 = (id, v, lab, min, max, ph = '') => `<input id="${id}" type="number" inputmode="numeric" min="${min}" max="${max}" placeholder="${ph}" aria-label="${lab}" value="${v ?? ''}">`;
@@ -629,7 +633,7 @@ export const ACTIONS = {
   'prog-go': () => openTrain(0),   // v0.10.342 : le programme vit dans Entraînement
   'plan-go': (el) => {   // v0.10.262 : « Mon plan » ouvert, d'où qu'on vienne (h : la partie « Régler à la main »)
     closeSheet(); if (el.dataset.h) return subOpen('set-hand');
-    UI.sTab = 'goal'; UI.editTpl = null; delete (SCROLL as any).settings; goTo('settings');
+    subOpen('set-goal');
   },
   'act-other': () => { UI.foodDay = null; openActivity(null, true); },
   'act-past': () => openActivity(null, true, addDays(dk(), -1), true),   // v0.10.288 : un sport d'un jour passé
@@ -791,8 +795,8 @@ export const ACTIONS = {
   theme: (b) => {
     if (S.settings.theme === b.dataset.t) return;
     S.settings.theme = b.dataset.t; save(); applyTheme(true); buzz(8);
-    (b.closest('.seg') as HTMLElement)?.querySelectorAll('[data-action="theme"]').forEach((x) => x.classList.toggle('on', x === b));
-    const sm = b.closest('.theme-row')?.querySelector('small'); if (sm) sm.textContent = themeTxt(b.dataset.t);
+    (b.closest('.seg') as HTMLElement)?.querySelectorAll('[data-action="theme"]').forEach((x) => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', String(x === b)); });
+    const sm = b.closest('.set-seg')?.querySelector('small'); if (sm) { sm.textContent = themeTxt(b.dataset.t); sm.hidden = b.dataset.t !== 'auto'; }
     if (document.querySelector('canvas.chart')) render(); else { repaintColors(); ambient(); }   // les courbes se redessinent ; sinon seulement les couleurs de la page
   },
   'remind-ics': () => downloadReminders(),
@@ -989,7 +993,6 @@ export const ACTIONS = {
   ptab: (el) => { buzz(6); switchPart(PTABS.some(([k]) => k === UI.pTab) ? UI.pTab : 'activity', el.dataset.t, () => { UI.pTab = el.dataset.t; }); },
   'stat-list': () => openStatList(),
   'stat-pick': (el) => { closeSheet(); if (el.dataset.name === UI.statEx) return; UI.statEx = el.dataset.name; buzz(6); render(); },
-  'me-part': (el) => { const v = el.dataset.t; buzz(6); switchPart(UI.sTab || 'me', v, () => { UI.sTab = v; }); },
   'my-ex': (el) => { UI.myEx = el.dataset.k; buzz(6); render(); },
   // bilan : semaine ou mois (v0.9.58) ; v0.9.78 : changé sur place, sans redessiner la page
   recap: (el) => { if (UI.recap === el.dataset.k || (!UI.recap && el.dataset.k === 'week')) return; UI.recap = el.dataset.k; buzz(6); if (!switchRecap(el, el.dataset.k)) render(); },
@@ -1005,7 +1008,7 @@ export const ACTIONS = {
   'act-int': (el) => { UI.act.int = el.dataset.v; buzz(8); refreshActivity(); },
   'act-ok': () => saveActivity(),
   'act-del': () => { const id = UI.act?.id, k = UI.act?.day || fday(), was = actsOf(k), gone = was.find((a) => a.id === id), at = was.indexOf(gone); closeSheet(); S.activities[k] = actsOf(k).filter((a) => a.id !== id); save(); render(); toast(tr('Activité supprimée'), () => { const cur = actsOf(k).slice(); if (gone && !cur.some((a) => a.id === id)) cur.splice(Math.min(at, cur.length), 0, gone); S.activities[k] = cur; save(); render(); if (cloudUser()) { cloudPushSummary(); cloudPushScores(); } }); if (cloudUser()) { cloudPushSummary(); cloudPushScores(); } },
-  // calories conseillées recalculées (Profil › Objectif et nutrition)
+  // calories conseillées recalculées (Profil › Mon objectif et nutrition)
   'kcal-advised': () => {
     const n = advisedNutrition(); if (!n) { toast(tr('Pèse-toi d\'abord : le calcul part de ton poids')); return; }
     setKcal(n.kcal); S.settings.protein = n.protein; save(); buzz(8); render();
@@ -1573,6 +1576,8 @@ export const ACTIONS = {
       toast(tr('Tableau exporté'));
     } catch (e) { if (e?.name !== 'AbortError') toast(tr('Fichier impossible à créer : vérifie la place libre, puis réessaie')); }
   },
+  'dt-out': () => { buzz(6); openData('out'); }, 'dt-in': () => { buzz(6); openData('in'); }, 'dt-wipe': () => { buzz(6); openData('wipe'); },
+  'dt-go': (el) => { closeSheet(); return ACTIONS[el.dataset.a]?.(el); },   // la feuille se ferme, puis le geste choisi
   import: () => $('#import-file').click(),
   // v0.10.82 · revenir aux données d'avant un import (v0.10.274 : avec un compte aussi ; ce qui a été noté depuis reste, voir undoImport dans sync.ts)
   'undo-import': () => {
@@ -1826,7 +1831,7 @@ export function boot() {
     if (t.dataset.card) return cardChange(t);   // feuille de partage des cartes (js/cards.ts)
     if (t.dataset.cloud) return accountChange(t);   // compte en ligne (js/friends.ts)
     if (t.dataset.mama) return mamaChange(t);   // grossesse, post-partum (js/mama.ts)
-    if (t.dataset.cycle) {   // réglages du cycle (Profil › Réglages › Cycle)
+    if (t.dataset.cycle) {   // réglages du cycle (Profil › Cycle et grossesse)
       const c = cyc(), k = t.dataset.cycle;
       if (k === 'on' && !t.checked && mamaSoft() && !confirm(tr('Moins de 12 semaines : reprendre tout de suite, sans étapes ? Seulement si ta sage-femme ou ton médecin est d\'accord, ou si la date notée est fausse.'))) { t.checked = true; return; }   // v0.10.275 : couper le suivi retire aussi la reprise prudente
       if (k === 'on') { if (c.on && !t.checked) mamaLeave(c.mode); c.on = t.checked; c.asked = true; UI.cyModes = c.on; if (c.on) mamaEnter(c.mode); save(); return render(); }   // v0.10.302 : le choix s'ouvre au premier réglage, puis se replie

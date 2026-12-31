@@ -74,7 +74,7 @@ export interface UiState {
   xW?: { id: string; w: number } | null;   // charge de départ de l'exercice qu'on règle (« Aussi dans Push ? »)
   exEq?: boolean;   // liste des exercices : le choix du matériel est ouvert
   xMore?: boolean;   // v0.10.343 : « Plus de réglages » d'un exercice du programme
-  sTab?: string;   // v0.10.342 : partie du Profil (me, goal, set)
+  subUp?: string[];   // v0.10.408 : les pages d'où l'on vient (Réglages › Affichage), la dernière en bout
   subFrom?: string;   // la page a été ouverte depuis un autre onglet : « Retour » y ramène
   sub?: string;   // v0.10.341 : page ouverte derrière l'onglet (consts.ts › SUBS)
   edFrom?: string;   // v0.10.336 : « train » : l'éditeur de séance a été ouvert depuis Entraînement, « Retour » y ramène

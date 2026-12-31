@@ -3,7 +3,7 @@
    et une feuille ne se fermait qu'en visant sa petite poignée. Maintenant l'écran et la feuille suivent le doigt, et reviennent si on renonce. */
 import { TAB_ORDER } from './consts.ts';
 import { $, S, UI } from './core.ts';
-import { go } from './main.ts';
+import { go, subBack } from './main.ts';
 import { inSess } from './pace.ts';
 import { releasePress, subNow } from './render.ts';
 import { buzz, closeSheetByHand } from './ui.ts';
@@ -133,6 +133,7 @@ if (typeof document !== 'undefined' && document.addEventListener) {
     if (was) letGo(!stop); if (!stop) return;
     releasePress(true); buzz(6);
     if (stop.part != null) parts()[stop.part].click();
+    else if (subNow() && UI.subUp?.length) subBack();   // v0.10.408 : d'un réglage à la page Réglages, comme « Retour »
     else { go(stop.tab); globalThis.dispatchEvent?.(new Event('forme:nav')); }
   }, { passive: true });
   document.addEventListener('touchcancel', () => { if (SW.on) letGo(true); SW.ok = SW.on = false; if (D && !D.head) endPull(); }, { passive: true });

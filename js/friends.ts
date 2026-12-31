@@ -26,7 +26,8 @@ import { pushHTML, pushSync, pushToggle } from './push.ts';
 import { PAGES, canRerender, render } from './render.ts';
 import { CH_TYPES, activeDuel, addChallenge, appUrl, chGoal, chName, chPeriodTxt, chVal, challengeState, cleanStr, isDay, myName, openShareLink, parseChallenge, parseTemplate, readLink, social, myShown, duelStart, deadDuel, deadTxt, spanTxt, duelOn, duelGone, settleChallenges } from './social.ts';
 import { BACKUP_MAX, backupNow, backupShare, backupSoon, clearBase, forgetVault, hasSecret, healthOk, healthToAsk, moTxt, onlyHere, phoneHasMore, phoneIsEmpty, photoSync, restoreBackup, setOnSynced, slimMeals, syncAfterSignIn, unlockVault, photoKnown } from './sync.ts';
-import { buzz, closeSheet, ic, openChoices, showSheet, toast, setModal } from './ui.ts';
+import { buzz, closeSheet, ic, openChoices, rowLine, showSheet, toast, setModal } from './ui.ts';
+import { setGroup } from './settings.ts';
 
 /* Stedy · friends.ts : le social en ligne (compte facultatif).
    · Connexion par code e-mail, pseudo, sauvegarde automatique (sync.ts).
@@ -583,7 +584,7 @@ export function syncLine() {
   const o = cloudState(), at = o.syncAt || o.backupAt;
   // v0.10.2 · la place en ligne (3 Mo au plus) : la place restante s'affiche dès 80 % ; de quoi alléger dès 90 % ou si c'est refusé
   const sh = backupShare(), big = o.backupErr === 'too_big' || sh >= 0.9, left = Math.max(0, BACKUP_MAX - (o.backupSize || 0));
-  return `<div class="acc-line" style="margin-top:8px"><span class="grow"><b>${tr('Synchronisation')}</b><small class="muted">${at ? agoTxt(at) : tr('pas encore faite')}${o.backupErr ? ` · ${esc(cloudMsg({ code: o.backupErr }))}` : ''}</small></span><button class="tinted mini" data-action="acc-backup">${tr('Synchroniser')}</button></div>
+  return `${rowLine('acc-backup', 'swap', 'Synchroniser', `${at ? agoTxt(at) : tr('pas encore faite')}${o.backupErr ? ` · ${esc(cloudMsg({ code: o.backupErr }))}` : ''}`, ' style="--c:#34c759"')}
     ${sh >= 0.8 || big ? `<div class="bk-size ${big ? 'warn' : ''}"><div class="row between small"><span>${tr('Place restante en ligne')}</span><b>${left < 50_000 ? tr('presque plus') : tr('{a} sur {b}', { a: moTxt(left), b: moTxt(BACKUP_MAX) })}</b></div>
       <div class="bar thin"><i style="width:${Math.max(2, Math.round((1 - Math.min(1, sh)) * 100))}%"></i></div>
       ${big ? `<button class="tinted block mini" data-action="acc-slim" style="margin-top:8px">${tr('Alléger les repas de plus d\'un an')}</button>` : ''}</div>` : ''}`;
@@ -604,21 +605,17 @@ export function othersHTML() {
     <p class="small muted" style="margin-top:12px">${tr('Jamais montrés à personne : tes charges, ton poids, tes repas et ton cycle.')}</p>`;
 }
 export function accountHTML(extra = '') {
-  if (!cloudUser()) return `<p class="small muted" style="margin-bottom:10px">${tr('Un compte sauvegarde tes données et te permet de t\'entraîner avec tes amis.')}</p>
+  if (!cloudUser()) return `<div class="card set-page"><p class="small muted" style="margin-bottom:10px">${tr('Un compte sauvegarde tes données et te permet de t\'entraîner avec tes amis.')}</p>
     <button class="primary block" data-action="fr-signin">${tr(S.owner ? 'Me reconnecter' : 'Créer mon compte ou me connecter')}</button>
-    <span class="small acc-privacy"><a href="confidentialite.html" target="_blank" rel="noopener">${tr('Confidentialité')}</a> · <a href="conditions.html" target="_blank" rel="noopener">${tr('Conditions d\'utilisation')}</a></span>`;
+    <span class="small acc-privacy"><a href="confidentialite.html" target="_blank" rel="noopener">${tr('Confidentialité')}</a> · <a href="conditions.html" target="_blank" rel="noopener">${tr('Conditions d\'utilisation')}</a></span></div>`;
   const o = cloudState(), p = o.profile || {};
-  return `<div class="acc-line"><span class="small muted">${tr('E-mail')}</span><b>${esc(cloudUser().email || '')}</b></div>
-    <div class="acc-line"><span class="small muted">${tr('Code ami')}</span><b class="mono">${esc(p.code || '…')}</b></div>
-    ${syncLine()}
-    <p class="small muted">${tr('Tes données vivent sur ton compte (serveur en Europe), photos comprises : chaque appareil connecté voit les mêmes.')}</p>
-    ${hasSecret() || healthOk() !== null ? `<label class="switch-row" style="margin-top:8px"><span><b>${tr('Sauvegarder mon cycle')}</b><small>${tr('Données de santé : jamais montrées à tes amis.')}</small></span><input type="checkbox" class="switch" data-cloud="health" ${healthOk() ? 'checked' : ''}></label>` : ''}
-    ${o.vaultLocked ? `<button class="tinted block" data-action="rc-enter" style="margin-top:8px">${tr('Entrer mon ancien code de récupération')}</button>` : ''}
+  const legal = `<p class="small acc-privacy"><a href="confidentialite.html" target="_blank" rel="noopener">${tr('Confidentialité')}</a> · <a href="conditions.html" target="_blank" rel="noopener">${tr('Conditions d\'utilisation')}</a></p>`;
+  return `${setGroup('Mon compte', `<div class="acc-line"><span class="small muted">${tr('E-mail')}</span><b>${esc(cloudUser().email || '')}</b></div>`, `<div class="acc-line"><span class="small muted">${tr('Code ami')}</span><b class="mono">${esc(p.code || '…')}</b></div>`, syncLine(),
+    hasSecret() || healthOk() !== null ? `<label class="switch-row"><span><b>${tr('Sauvegarder mon cycle')}</b><small>${tr('Données de santé : jamais montrées à tes amis.')}</small></span><input type="checkbox" class="switch" data-cloud="health" ${healthOk() ? 'checked' : ''}></label>` : '',
+    o.vaultLocked ? `<button class="tinted block" data-action="rc-enter" style="margin:8px 0">${tr('Entrer mon ancien code de récupération')}</button>` : '')}
+    <p class="small muted set-n">${tr('Tes données vivent sur ton compte (serveur en Europe), photos comprises : chaque appareil connecté voit les mêmes.')}</p>
     ${extra}
-    <span class="small acc-privacy"><a href="confidentialite.html" target="_blank" rel="noopener">${tr('Confidentialité')}</a> · <a href="conditions.html" target="_blank" rel="noopener">${tr('Conditions d\'utilisation')}</a></span>
-    <div class="dt-end"><button class="plain block" data-action="acc-out">${tr('Me déconnecter')}</button>
-    <button class="plain block danger-text" data-action="reset">${tr('Effacer mes données')}</button>
-    <button class="plain block danger-text" data-action="acc-del">${tr('Supprimer mon compte')}</button></div>`;
+    ${setGroup('Quitter', rowLine('acc-out', 'skip', 'Me déconnecter', '', ' style="--c:#9aa3b2"'), rowLine('dt-wipe', 'trash', 'Effacer ou supprimer', tr('mes données, mon compte'), ' style="--c:#ff5d73"'))}${legal}`;
 }
 /** Champ ou interrupteur du groupe Compte (main.ts renvoie ici les « change » avec data-cloud). */
 export async function accountChange(t) {

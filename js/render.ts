@@ -194,7 +194,11 @@ function syncMe() {
   b.setAttribute('aria-label', tr('Mon profil et mes réglages'));   // v0.10.45 : dans la langue choisie
   const off = inSess() || !!UI.summary || !!UI.rank || UI.tab === 'settings';
   b.hidden = off; b.classList.toggle('has-news', newsNew());   // v0.10.214 : pastille des nouveautés
-  $('#topbar').classList.toggle('has-me', !off);
+  // v0.10.408 · la roue du Profil, à la place de l'avatar : tout ce qui règle l'app
+  const gear = UI.tab === 'settings' && !inSess() && !UI.summary && !UI.rank && !subNow();
+  let g = $('#gear-btn'); if (!g) { $('#topbar').insertAdjacentHTML('beforeend', `<button id="gear-btn" class="notif-bell gear-btn" data-action="sub-open" data-s="set-all" hidden>${ic('settings')}</button>`); g = $('#gear-btn'); }
+  g.hidden = !gear; g.setAttribute('aria-label', tr('Réglages'));
+  $('#topbar').classList.toggle('has-me', !off || gear);
   // v0.10.247 · loupe : sur chaque onglet. v0.10.262 : toujours là, c'est le titre qui rétrécit (avant, elle disparaissait de l'accueil dès un prénom de 4 lettres)
   let f = $('#find-btn'); if (!f) { $('#topbar').insertAdjacentHTML('beforeend', `<button id="find-btn" class="notif-bell find-btn" data-action="find-open" hidden>${ic('search')}</button>`); f = $('#find-btn'); }
   f.setAttribute('aria-label', tr('Chercher dans Stedy'));
@@ -319,7 +323,7 @@ function renderN(scrollTop = false, anim = null) {
     else if (UI.tab === 'settings') $('#subtitle').innerHTML = backLink('profile-back', 'Retour');
     else if (UI.tab === 'train') $('#subtitle').innerHTML = backLink('goto', 'Accueil', ' data-tab="home"');
     else if (UI.tab === 'friends' && UI.club) $('#subtitle').innerHTML = backLink('club-back', 'Clubs');
-    const sub = subNow(); if (sub) { $('#subtitle').innerHTML = backLink('sub-back', TITLES[UI.subFrom || UI.tab] === 'Salut' ? 'Accueil' : TITLES[UI.subFrom || UI.tab]); $('#title').textContent = tr(sub[1]); }
+    const sub = subNow(); if (sub) { $('#subtitle').innerHTML = backLink('sub-back', UI.subUp?.length ? SUBS[UI.subUp.at(-1)!][1] : TITLES[UI.subFrom || UI.tab] === 'Salut' ? 'Accueil' : TITLES[UI.subFrom || UI.tab]); $('#title').textContent = tr(sub[1]); }
     if (T) $('#title').textContent = tr(T.name);
     if (leaving && pageValid(key)) { v.replaceChildren(...PAGES[key].nodes); reused = true; }
     else v.innerHTML = safeView(sub ? sub[2] : () => VIEWS[UI.tab]());

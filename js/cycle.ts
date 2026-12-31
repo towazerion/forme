@@ -576,7 +576,7 @@ export const CY_LEARN = [
   ['Contraception hormonale', 'Pilule, implant ou stérilet hormonal remplacent le cycle naturel : les phases ne s\'appliquent pas, et les saignements sous pilule ne sont pas de vraies règles. L\'effet sur la performance est minime, semaine de pause comprise.'],
   ['Ménopause', 'C\'est le moment où la muscu compte le plus : charges lourdes et sauts entretiennent os et muscles (dans l\'essai LIFTMOR, la densité osseuse du dos a gagné 2,9 % en 8 mois). Protéines : au moins 1,2 g par kilo. Calcium et vitamine D : à voir avec ton médecin.'],
   ['Idées reçues', '« Cycle syncing » (caler sport et repas sur sa phase) et « seed cycling » (manger des graines selon la phase) : aucune étude sérieuse ne les soutient.'],
-  ['Tes données', 'Ton cycle est une donnée de santé. Il n\'apparaît jamais dans les liens, les images partagées, ton résumé, ni chez tes amis. Il n\'est sauvegardé sur ton compte qu\'avec ton accord (Profil › Réglages › Compte) ; sinon il reste sur ce téléphone. Tu peux tout effacer dans Profil › Réglages › Cycle.'],
+  ['Tes données', 'Ton cycle est une donnée de santé. Il n\'apparaît jamais dans les liens, les images partagées, ton résumé, ni chez tes amis. Il n\'est sauvegardé sur ton compte qu\'avec ton accord (Profil › Réglages › Compte) ; sinon il reste sur ce téléphone. Tu peux tout effacer dans Profil › Cycle et grossesse.'],
 ];
 export const CY_SOURCES = [
   'McNulty et al. 2020, Sports Medicine : phase du cycle et performance (méta-analyse, 78 études)',

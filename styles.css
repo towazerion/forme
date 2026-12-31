@@ -2742,7 +2742,7 @@ button.hero-feel { padding: 3px 4px; min-height: 32px; }
 /* v0.9.31 : Profil ouvert par l'avatar en haut à droite (4 onglets), « Mon plan » replié */
 .me-btn { position: absolute; right: 16px; bottom: 16px; width: 46px; height: 46px; min-height: 0; padding: 0; border-radius: 50%; background: none; }
 .me-btn .am-av { width: 46px; height: 46px; font-size: 1.125rem; box-shadow: 0 8px 20px -8px rgba(232, 69, 111, .6), inset 0 1px 0 rgba(255, 255, 255, .35); }
-.topbar.has-me .notif-bell { right: 72px; }
+.topbar.has-me .notif-bell:not(.gear-btn) { right: 72px; }
 .tabs.no-tab .tab-ind { opacity: 0; }
 .back-link { display: inline-flex; align-items: center; gap: 2px; min-height: 0; padding: 4px 6px 4px 0; background: none; border: 0; box-shadow: none; font: inherit; color: inherit; letter-spacing: inherit; text-transform: inherit; }
 .back-link .ic { width: 15px; height: 15px; margin: 0 0 0 -3px; }
@@ -5393,3 +5393,15 @@ html #gate .ob-card.gate-card { position: relative; background: none; box-shadow
 .cl-pb { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 8px; } .cl-pb button { margin: 0; } .cl-pn { margin: 8px 4px 12px; }
 .mod-prof .cl-em.gl-em { margin: 0; }
 .crop-box ~ .p-edit { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; } .crop-box ~ .p-edit button { margin: 0; }
+/* Profil et réglages (v0.10.408) : groupes titrés, un carré de couleur par famille */
+.set-t { margin: 20px 6px 8px; font-size: 0.9375rem; font-weight: 700; letter-spacing: -.01em; } #view > .set-t:first-child { margin-top: 2px; }
+.set-l .tr-line > .ic:first-child, .goal-card .gc-h > .ic:first-child, .set-l .dt-where > summary > .ic:first-child { flex: none; box-sizing: border-box; width: 34px; height: 34px; margin: 0; padding: 7.5px; border-radius: 11px; background: color-mix(in srgb, var(--c, #9aa3b2) 20%, transparent); color: color-mix(in srgb, var(--c, #9aa3b2) 58%, #000); }
+html.dark .set-l .tr-line > .ic:first-child, html.dark .goal-card .gc-h > .ic:first-child, html.dark .set-l .dt-where > summary > .ic:first-child { background: color-mix(in srgb, var(--c, #9aa3b2) 24%, transparent); color: color-mix(in srgb, var(--c, #9aa3b2) 62%, #fff); }
+.set-l [data-action="sp-open"] { --c: #ff9f0a; }
+.set-l > .switch-row { min-height: 58px; padding: 10px 0; } .set-l .switch-row small { margin-top: 2px; line-height: 1.35; } .set-l .unit-seg button { min-height: 42px; }
+.set-l > .acc-line { min-height: 52px; } .set-l > .bk-size { padding: 10px 0; }
+.set-seg { padding: 12px 0; } .set-seg > b { display: block; margin-bottom: 8px; font-size: 0.9375rem; font-weight: 650; } .set-seg > small { display: block; margin: 0 0 8px; font-size: 0.7812rem; color: var(--muted); } .set-seg > .seg + small { margin: 8px 2px 0; }
+.set-seg .seg.portion-mode { display: grid; grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); width: 100%; margin: 0; } .set-seg .seg button { min-height: 42px; }
+p.set-n { margin: 8px 8px 0; line-height: 1.4; } .card + p.set-n { margin-top: -4px; }
+.set-l .dt-where { margin: 0; } .set-l .dt-where > summary { display: flex; align-items: center; gap: 12px; min-height: 58px; padding: 8px 0; background: none; list-style: none; cursor: pointer; } .set-l .dt-where > summary b { font-weight: 650; } .set-l .dt-where > summary > .chev { width: 16px; height: 16px; margin: 0; color: var(--muted); } .set-l .dt-where[open] .data-where { margin: 0 0 12px; }
+button.goal-card { display: block; width: 100%; padding: 14px 16px 16px; text-align: left; color: var(--text); } .goal-card .gc-h { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; } .goal-card .gc-h small { display: block; font-size: 0.8125rem; font-weight: 560; color: var(--muted); } .goal-card .gc-h small.rec-warn { color: var(--orange-ink); } .goal-card .gc-h b { display: block; font-size: 1.0625rem; font-weight: 700; } .goal-card .gc-h > .chev { width: 16px; height: 16px; margin: 0; color: var(--muted); }
