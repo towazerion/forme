@@ -10028,7 +10028,7 @@ test('recherche d\'aliment (v0.10.289) : la grande liste pas encore arrivée n\'
 test('deux fenêtres (v0.10.289) : après la mise à jour, le même onglet, et un mot si un geste s\'est perdu', () => {
   const ss = new Map(), was = ctx.sessionStorage; ctx.sessionStorage = { getItem: (k) => ss.get(k) ?? null, setItem: (k, v) => ss.set(k, v), removeItem: (k) => ss.delete(k) };
   try { ss.set('forme.again', '{"tab":"food","tap":true}'); expect([T.againFrom(), T.againFrom()], [{ tab: 'food', tap: true }, null], 'une seule fois :'); ss.set('forme.again', '{"tab":5}'); expect(T.againFrom(), null); } finally { ctx.sessionStorage = was; }
-  const co = fs.readFileSync(path.join(root, 'js/core.ts'), 'utf8'), mn = fs.readFileSync(path.join(root, 'js/main.ts'), 'utf8'); expect([/const refresh = \(e\) => \{ if \(!OUTDATED\) return; try \{ sessionStorage\.setItem\(AGAIN, JSON\.stringify\(\{ tab: UI\.tab, tap: !!e \}\)\)/.test(co), /const again = againFrom\(\);[^\n]*UI\.tab = again\.tab;\r?\n\s*render\(false, 'zoom'\)/.test(mn)], [true, true]);
+  const co = fs.readFileSync(path.join(root, 'js/core.ts'), 'utf8'), mn = fs.readFileSync(path.join(root, 'js/main.ts'), 'utf8'); expect([/const refresh = \(e\) => \{ if \(!OUTDATED\) return; try \{ sessionStorage\.setItem\(AGAIN, JSON\.stringify\(\{ tab: UI\.tab, tap: !!e \}\)\)/.test(co), /const again = againFrom\(\);[^\n]*UI\.tab = again\.tab;\r?\n[^\n]*\n\s*render\(\);/.test(mn)], [true, true]);
 });
 
 atest('photos (v0.10.289, relecture) : base vidée par le téléphone, app ouverte : les photos encore à l\'écran y retournent, et une photo ajoutée n\'efface pas les autres du compte', async () => {
@@ -14604,6 +14604,14 @@ atest('club (v0.10.401) : une photo refusée par le serveur ne laisse aucun fich
     expect([code, calls.length, calls[0], calls[2].startsWith('DELETE')], ['photo_off', 3, `POST /storage/v1/object/clubs/${id}/X.jpg`, true]);
     refuse = false; calls.length = 0; const p = await T.saveLook(id, look, 'aaaaaaaaaaaa'); expect([/^[a-z0-9]{12}$/.test(p), calls.map((x) => x.split(' ')[0]).join()], [true, 'POST,POST,DELETE']);
   } finally { globalThis.fetch = f0; cloudReset(); }
+});
+
+test('rechargement (v0.10.404) : le fond seul, puis l\'écran d\'un coup : ni titre provisoire, ni halos d\'une autre couleur, ni bouton qui apparaît après', () => {
+  const rd = (f) => fs.readFileSync(path.join(root, f), 'utf8'), h = rd('index.html'), css = rd('styles.css'), fx = rd('js/fx.ts'), mn = rd('js/main.ts');
+  expect([/html:not\(\.pret\) :is\(\.topbar, \.tabs\) \{ visibility: hidden; \}/.test(h), /html:not\(\.pret\) \.backdrop \{ display: none; \}/.test(h), /classList\?\.add\('pret'\)[^\n]*\n\s*render\(\);/.test(mn)], [true, true, true]);
+  expect([/toggle\('fx-wait', on && !AMB\.bg\?\.ready && !FX_NO\)/.test(fx), /body\.fx-wait \.backdrop i \{ display: none; \}/.test(css), /^\.(me-btn|notif-bell) \{[^}]*animation/m.test(css)], [true, true, false]);
+  const src = [...h.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]).find((x) => x.includes('forme.fond')), go = (theme, fond) => { const cl = [], meta = { content: '' }, st = {}; new Function('localStorage', 'matchMedia', 'document', src)({ getItem: (k) => ({ 'forme.theme': theme, 'forme.fond': fond }[k] ?? null) }, () => ({ matches: false }), { querySelector: () => meta, documentElement: { classList: { add: (c) => cl.push(c), contains: (c) => cl.includes(c) }, style: { setProperty: (k, v) => { st[k] = v; } } } }); return [st['--bg'] || '', meta.content]; };
+  expect([go('dark', '#aabbcc,#112233'), go('light', '#aabbcc,#112233'), go('dark', null), go('dark', 'red;x,url(x)')], [['#112233', '#112233'], ['#aabbcc', '#aabbcc'], ['', '#050506'], ['', '#050506']]);
 });
 
 (async () => {

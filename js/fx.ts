@@ -678,7 +678,7 @@ export function mountGlass(root, cols, dark, shape) {
     slot.closest('.hero')?.classList.add('has-obj');
   });
 }
-let FX_GO = false, FX_WAIT = false, ROOT_K = '';
+let FX_GO = false, FX_WAIT = false, FX_NO = false, ROOT_K = '';
 /** null : les couleurs écrites dans styles.css. */
 export function rootColors(cols) { const k = cols ? cols.join() : ''; if (k === ROOT_K) return; ROOT_K = k; const root = document.documentElement.style; if (!cols) { ['--a1', '--a2', '--a3'].forEach((v) => root.removeProperty(v)); return; } root.setProperty('--a1', cols[0]); root.setProperty('--a2', cols[1]); root.setProperty('--a3', cols[2]); }
 /** Appelée après chaque affichage (render) et à chaque changement de thème ou de minuteur. */
@@ -686,6 +686,7 @@ export function ambient() {
   if (!FX.ok || typeof document === 'undefined' || !document.body) return;
   const on = fxOn();
   document.body.classList.toggle('fx-on', on && !!AMB.bg?.ready);
+  document.body.classList.toggle('fx-wait', on && !AMB.bg?.ready && !FX_NO);   // v0.10.404 : le fond animé se prépare : un fond uni, pas les halos de secours (d'autres couleurs, remplacées une demi-seconde après)
   if (!on) { if (AMB.bg) AMB.bg.energy = 0; return; }
   const dark = document.documentElement.classList.contains('dark');
   const { cols, focus, energy, groups } = ambientFor(document.body.dataset.screen || 'home', dark);
@@ -695,9 +696,9 @@ export function ambient() {
   watchFps();
   if (!AMB.bg) {
     const c = document.getElementById('fx-bg');
-    AMB.bg = c ? FX.aurora(c, { host: window, colors: cols, dark, focus, energy, tint: skinCols() ? 1 : 0, scale: 0.5, onready: () => document.body.classList.add('fx-on') }) : null;
-    if (!AMB.bg) return;
-    c.addEventListener('fx-lost', () => { AMB.bg = null; document.body.classList.remove('fx-on'); }, { once: true });
+    AMB.bg = c ? FX.aurora(c, { host: window, colors: cols, dark, focus, energy, tint: skinCols() ? 1 : 0, scale: 0.5, seed: 12, onready: () => { document.body.classList.add('fx-on'); document.body.classList.remove('fx-wait'); } }) : null;   // seed : la même lumière à chaque ouverture
+    if (!AMB.bg) { FX_NO = true; document.body.classList.remove('fx-wait'); return; }
+    c.addEventListener('fx-lost', () => { AMB.bg = null; document.body.classList.remove('fx-on', 'fx-wait'); }, { once: true });
   }
   const key = cols.join() + dark;
   if (key !== AMB.key) { AMB.bg.colors = cols; AMB.key = key; }

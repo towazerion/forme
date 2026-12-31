@@ -1962,7 +1962,8 @@ export function boot() {
   applyTheme();
   watchHeadings();
   const again = againFrom(); if (again && S.onboarded && [...TAB_ORDER, 'train'].includes(again.tab)) UI.tab = again.tab;
-  render(false, 'zoom');
+  document.documentElement?.classList?.add('pret');   // v0.10.404 : l'écran arrive d'un coup, à sa place et à ses couleurs (index.html)
+  render();
   renderOnboard();
   $('#boot')?.remove();   // v0.10.290 : Lumi laisse la place
   if (again?.tap) toast(tr('À jour avec ton autre fenêtre : refais ton geste'));

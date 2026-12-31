@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#f4f3f7">
   <!-- Thème choisi dans Réglages (ou celui du téléphone), appliqué avant l'affichage pour éviter un flash -->
-  <script>try { var t = localStorage.getItem('forme.theme') || 'auto'; if (t === 'dark' || (t === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches)) { document.documentElement.classList.add('dark'); document.querySelector('meta[name=theme-color]').content = '#050506'; } } catch (e) {}</script>
+  <script>try { var t = localStorage.getItem('forme.theme') || 'auto'; if (t === 'dark' || (t === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches)) { document.documentElement.classList.add('dark'); document.querySelector('meta[name=theme-color]').content = '#050506'; } var f = (localStorage.getItem('forme.fond') || '').split(',')[document.documentElement.classList.contains('dark') ? 1 : 0]; if (/^#[0-9a-f]{6}$/.test(f || '')) { document.documentElement.style.setProperty('--bg', f); document.querySelector('meta[name=theme-color]').content = f; } } catch (e) {}</script>
   <!-- v0.10.289 · le réseau coupe avant la fin du chargement : un message et « Réessayer » (avant : une page vide, sans un mot), et ça repart tout seul quand il revient. La feuille de style, elle, se redemande. Rien ne change tant que ça charge. -->
   <script>(function () {
     var told = 0, css = 0;
@@ -43,7 +43,9 @@
   <meta name="apple-mobile-web-app-title" content="Stedy">
   <link rel="preload" href="/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
   <style>
-    html { background: #f4f3f7; } html.dark { background: #050506; }
+    html { background: var(--bg, #f4f3f7); } html.dark { background: var(--bg, #050506); }
+    /* v0.10.404 · tant que l'app n'a pas dessiné son écran : le fond seul. Avant, on voyait un titre « Stedy », une barre vide et des halos d'une autre couleur, remplacés aussitôt */
+    html:not(.pret) :is(.topbar, .tabs) { visibility: hidden; } html:not(.pret) .backdrop { display: none; }
     .boot { position: fixed; inset: 0; z-index: 1; display: grid; place-content: center; justify-items: center; gap: 10px; padding: 24px; text-align: center; pointer-events: none; opacity: 0; animation: boot-in .3s ease .6s forwards; font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #16161a; }
     html.dark .boot { color: #fff; }
     .boot b { font-size: 1.25rem; letter-spacing: -.01em; } .boot small { font-size: .875rem; opacity: .7; } .boot .lm-arm { fill: #ff8f70; }

@@ -33,7 +33,8 @@ export const O3: { st: 'off' | 'wait' | 'on' | 'no'; tries: number; slow: boolea
 export const obj3 = (k: string, cls = '') => `<span class="o3 ${cls}${O3.st === 'no' ? ' flat' : ''}" data-o3="${k}" aria-hidden="true">${O3.st === 'no' ? ic(OBJETS[k] || 'dumbbell') : ''}</span>`;
 let A: any = null, live: HTMLCanvasElement | null = null, raf = 0, last = 0, t = 0, turn = 0, enter = 0, key = '', seen = true, wait = 0, io: IntersectionObserver | null = null;
 let pas = 14;
-const IMG = new Map<string, string>(), DT: number[] = [];
+let first = true;
+const IMG = new Map<string, string>(), NEUF = new Set<string>(), DT: number[] = [];
 const dark = () => document.documentElement.classList.contains('dark');
 /** Couleur vive de l'objet : celle de l'écran. */
 const tint = (el: Element) => { const c = getComputedStyle(el).getPropertyValue('--a1').trim(), m = /^rgba?\((\d+)[, ]+(\d+)[, ]+(\d+)/.exec(c); return m ? '#' + [1, 2, 3].map((i) => (+m[i]!).toString(16).padStart(2, '0')).join('') : /^#[0-9a-f]{6}$/i.test(c) ? c : '#2f6bff'; };   // « --a1 » est une couleur déclarée : le navigateur la rend en rgb()
@@ -70,7 +71,7 @@ function next() {
   for (const [s, k] of W) {
     if (s.dataset.done === k) continue;
     const u = IMG.get(k); if (!u) { if (!oBusy.has(k)) todo = true; continue; }
-    s.dataset.done = k; s.classList.remove('flat'); s.innerHTML = `<img src="${u}" alt="">`;
+    s.dataset.done = k; s.classList.remove('flat'); s.innerHTML = `<img src="${u}" alt=""${NEUF.delete(k) ? ' class="in"' : ''}>`;
   }
   if (todo && !wait) { wait = 1; whenCalm(() => { wait = 0; drawOne(); next(); }); }
 }
@@ -80,7 +81,7 @@ function drawOne() {
     if (s.classList.contains('live') || !s.clientWidth) continue;
     const k = imgKey(s); if (IMG.has(k) || oBusy.has(k)) continue;
     const c = document.createElement('canvas'), r = Math.min(2.5, devicePixelRatio || 1); c.width = Math.round(s.clientWidth * r); c.height = Math.round(s.clientHeight * r); draw(c, s, 0, 0);
-    oBusy.add(k); picOf(c, 0.92, (u) => { oBusy.delete(k); IMG.set(k, u); next(); }); return;
+    oBusy.add(k); picOf(c, 0.92, (u) => { oBusy.delete(k); IMG.set(k, u); NEUF.add(k); next(); }); return;
   }
 }
 function draw(c: HTMLCanvasElement, s: HTMLElement, at: number, r: number) { A.S.dark = dark(); A.S.color = tint(s); A.dessine(c, s.dataset.o3, at, r); }
@@ -101,8 +102,8 @@ function placeLive(s: HTMLElement) {
     if (typeof IntersectionObserver === 'function') { io = new IntersectionObserver((E) => { seen = E.at(-1)!.isIntersecting; if (seen) go(); }, { rootMargin: '40px' }); io.observe(c); }
   }
   s.classList.remove('flat');
-  if (live.parentElement !== s) { s.replaceChildren(live); s.classList.add('on'); }
-  if (key !== s.dataset.o3) { key = s.dataset.o3!; turn = 0; enter = still() ? 0 : 1; t = 0; pas = 14; DT.length = 0; live.classList.remove('in'); if (enter) { void live.offsetWidth; live.classList.add('in'); } }
+  if (live.parentElement !== s) { live.classList.remove('in'); s.replaceChildren(live); s.classList.add('on'); }
+  if (key !== s.dataset.o3) { key = s.dataset.o3!; turn = 0; enter = still() || first ? 0 : 1; const fondu = !still(); first = false; t = 0; pas = 14; DT.length = 0; live.classList.remove('in'); if (fondu) { void live.offsetWidth; live.classList.add('in'); } }
   paint(); go();
 }
 function paint() {

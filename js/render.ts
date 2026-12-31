@@ -419,6 +419,7 @@ export function repaintColors() {
     if (bg) root.setProperty('--bg', bg); else root.removeProperty('--bg');
     document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]').forEach((m) => { m.content = bg || (dark ? '#050506' : '#f4f3f7'); });
   }
+  try { if (skinCols()) localStorage.setItem('forme.fond', `${skinBg(cols, false)},${skinBg(cols, true)}`); else localStorage.removeItem('forme.fond'); } catch (e) { /* ignoré */ }   // v0.10.404 : index.html pose ce fond avant le premier affichage
   skinned = !!skinCols();   // avant de remplir l'écran : changer une couleur de la racine recalcule tout ce qu'il y a dessous
   [$('#view'), $('#topbar')].forEach((el) => pageColors(el, cols));
 }

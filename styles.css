@@ -1549,8 +1549,9 @@ html.dark {
 /* Fond : l'aurore (canvas) remplace les halos CSS quand WebGL est là */
 .fx-bg { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: -2; display: none; pointer-events: none; }
 @supports (height: 100lvh) { .fx-bg { height: 100lvh; } }
-body.fx-on .fx-bg { display: block; }
-body.fx-on .backdrop { display: none; }
+body.fx-wait .fx-bg { display: block; opacity: 0; }
+body.fx-on .fx-bg { display: block; opacity: 1; transition: opacity .6s ease; }   /* v0.10.404 : la lumière monte doucement sur le fond uni */
+body.fx-on .backdrop i, body.fx-wait .backdrop i { display: none; } body.fx-on .backdrop { display: none; }
 .backdrop, html.dark .backdrop { background: var(--bg); }
 .backdrop .b1, body[data-screen] .backdrop .b1 { background: radial-gradient(circle, var(--a1) 0%, transparent 65%); opacity: .5; }
 .backdrop .b2, body[data-screen] .backdrop .b2 { background: radial-gradient(circle, var(--a2) 0%, transparent 65%); opacity: .45; }
@@ -2601,7 +2602,7 @@ button.card.duel { display: block; width: 100%; text-align: center; padding: 16p
    ========================================================= */
 /* Cloche en haut de l'accueil et d'Amis */
 .notif-bell { position: absolute; right: 16px; bottom: 16px; width: 46px; height: 46px; min-height: 0; padding: 0; border-radius: 50%; display: grid; place-items: center;
-  background: var(--glass-strong); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); box-shadow: var(--glass-hi), var(--shadow); animation: pop-in .5s var(--spring) both .1s; }
+  background: var(--glass-strong); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); box-shadow: var(--glass-hi), var(--shadow); }
 .notif-bell .ic { width: 21px; height: 21px; margin: 0; }
 .notif-bell .bell-n { position: absolute; top: -2px; right: -3px; min-width: 19px; height: 19px; padding: 0 5px; border-radius: 99px; background: linear-gradient(135deg, #ff6b6b, #e8456f);
   color: #fff; font-size: 0.6875rem; font-weight: 800; display: grid; place-items: center; box-shadow: 0 0 0 2px var(--bg, #000); }
@@ -2738,7 +2739,7 @@ button.hero-feel { padding: 3px 4px; min-height: 32px; }
 .feel-rest { margin: 0 0 10px; text-align: center; }
 
 /* v0.9.31 : Profil ouvert par l'avatar en haut à droite (4 onglets), « Mon plan » replié */
-.me-btn { position: absolute; right: 16px; bottom: 16px; width: 46px; height: 46px; min-height: 0; padding: 0; border-radius: 50%; background: none; animation: pop-in .5s var(--spring) both .1s; }
+.me-btn { position: absolute; right: 16px; bottom: 16px; width: 46px; height: 46px; min-height: 0; padding: 0; border-radius: 50%; background: none; }
 .me-btn .am-av { width: 46px; height: 46px; font-size: 1.125rem; box-shadow: 0 8px 20px -8px rgba(232, 69, 111, .6), inset 0 1px 0 rgba(255, 255, 255, .35); }
 .topbar.has-me .notif-bell { right: 72px; }
 .tabs.no-tab .tab-ind { opacity: 0; }
@@ -4947,7 +4948,7 @@ button.card.s3-next { display: flex; align-items: center; gap: 12px; width: 100%
 /* v0.10.336 · les objets 3D des séances (objets.ts) */
 .o3 { display: grid; place-items: center; flex: none; width: 64px; height: 50px; } .o3 img { display: block; width: 100%; height: 100%; object-fit: contain; }
 .o3.flat .ic { width: 26px; height: 26px; margin: 0; color: var(--a1); } .o3.live.flat .ic { width: 64px; height: 64px; opacity: .8; }
-.o3.live > canvas { display: block; width: 100%; height: 100%; touch-action: pan-y pinch-zoom; cursor: grab; } .o3.live > canvas.in { animation: o3-in .6s var(--ease) both; }
+.o3.live > canvas { display: block; width: 100%; height: 100%; touch-action: pan-y pinch-zoom; cursor: grab; } .o3 img.in { animation: fade .3s var(--ease) both; } .o3.live > canvas.in { animation: o3-in .6s var(--ease) both; }
 @keyframes o3-in { from { opacity: 0; transform: translateY(8px) scale(.94); } }
 /* la séance du jour (0.10.337) : l'objet en grand, les textes par-dessus, titre en haut à gauche, information à droite ; si les deux ne tiennent pas, l'information passe au-dessus (wrap-reverse) */
 .card.hero.jour { display: grid; grid-template-columns: minmax(0, 1fr); }
@@ -4989,7 +4990,7 @@ button.card.tile { display: grid; justify-items: center; align-content: start; g
 .tr-find { display: flex; align-items: center; gap: 10px; min-height: 50px; margin: 0 0 4px; padding: 0 16px; border-radius: 25px; background: var(--glass); box-shadow: 0 0 0 1px var(--hair); } .tr-find .ic { flex: none; width: 19px; height: 19px; margin: 0; color: var(--muted); } .tr-find input { flex: 1; min-width: 0; min-height: 48px; padding: 0; border: 0; background: none; box-shadow: none; }
 .tr-chips { margin: 10px -4px 12px; }
 @media (max-width: 18em) { .tiles { grid-template-columns: minmax(0, 1fr); } .racc b { font-size: 0.75rem; } }
-@media (prefers-reduced-motion: reduce) { .o3.live > canvas.in { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .o3.live > canvas.in, .o3 img.in { animation: none; } }
 /* qui a dit bravo */
 button.am-who { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 42px; margin: 8px 0 -4px; padding: 4px 0; border: 0; border-radius: 0; background: none; box-shadow: none; color: var(--muted); font-size: 0.875rem; font-weight: 560; line-height: 1.3; text-align: left; }
 .am-who .grow { min-width: 0; overflow-wrap: anywhere; } .am-who .chev { flex: none; width: 15px; height: 15px; margin: 0; } p.am-said { margin: 12px 0 0; font-size: 0.875rem; line-height: 1.3; } .pd-bravo > .am-who { flex: 1; width: auto; min-width: 0; margin: 0; }
