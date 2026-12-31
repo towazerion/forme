@@ -1,3 +1,4 @@
+import { aimable } from './aim.ts';
 import { plusTag } from './plusui.ts';
 import { neckShut } from './care.ts';
 import { weekBoard } from './amis.ts';
@@ -50,6 +51,7 @@ export const SPOTS: Go[] = [
   ['drop', 'Cycle, grossesse et ménopause', 'Profil', 'find-set', { k: 'cycle' }, 'regles enceinte accouchement post partum allaitement allaiter cesarienne perinee fuites urinaires diastasis bebe maman naissance fausse crampes spm endometriose bouffees chaleur osteoporose contraception pilule period pregnancy pregnant postpartum baby menopause breastfeeding c section pelvic leaks leaking miscarriage cramps endometriosis hot flashes osteoporosis birth control'],
   ['info', 'Aide et contact', 'Profil › Réglages', 'find-set', { k: 'help' }, 'question bug probleme ecrire faq support help contact'],
   ['target', 'Mon objectif et mes calories', 'Profil › Mon objectif', 'plan-go', {}, 'maigrir mincir grossir regime age taille sexe niveau objectif poids perdre perte prendre muscle seche proteines goal calories protein weight lose gain plan materiel regime vegetarien vegan allergie'],
+  ['target', 'Mon poids visé', 'Profil › Mon objectif', 'aim-open', {}, 'poids vise date fin objectif kg goal weight target'],
   ['sliders', 'Régler mon objectif à la main', 'Profil › Mon objectif', 'plan-go', { h: '1' }, 'date poids vise calories proteines manuel manual goal'],
   ['bulb', 'Les mots de la salle', 'Comprendre', 'learn', { id: 'mots' }, 'vocabulaire lexique glossaire definition rep serie repetition vocabulary glossary terms jargon'],
   ['food', 'Ajouter un repas', 'Nutrition', 'meal-add', {}, 'manger aliment calories noter food meal log'],
@@ -99,7 +101,7 @@ export const SPOTS: Go[] = [
   ['camera', 'Avant / après', 'Progrès › Corps', 'pc-open', {}, 'photo photos comparer comparaison curseur transformation progres before after compare slider'],
 ];
 /** Ce qui n'existe pas pour cette personne ne se propose pas. */
-const shown = (p: Go) => (p[3] === 'fr-signin' ? !cloudUser() && cloudOn() : p[4].k === 'others' || p[3] === 'am-tab' ? !!cloudUser() : p[3] === 'am-board' ? weekBoard().length > 1 : p[3] === 'period-open' ? !!S.settings.advanced : p[3] === 'away-open' ? S.templates.some((t) => !isCardio(t) && !t.emergency) : true);
+const shown = (p: Go) => (p[3] === 'fr-signin' ? !cloudUser() && cloudOn() : p[4].k === 'others' || p[3] === 'am-tab' ? !!cloudUser() : p[3] === 'am-board' ? weekBoard().length > 1 : p[3] === 'aim-open' ? aimable() : p[3] === 'period-open' ? !!S.settings.advanced : p[3] === 'away-open' ? S.templates.some((t) => !isCardio(t) && !t.emergency) : true);
 const LINK = /^(?:changer|modifier|se|combien|faire|voir|comment|je|j|veux|a|au|aux|la|le|les|l|de|du|des|d|un|une|mon|ma|mes|en|et|ou|sur|pour|the|my|to|an|of|for|in|on|with|and)$/;
 const words = (q: string) => { const W = fold(q).split(/[^a-z0-9]+/).filter(Boolean), K = W.filter((w) => !LINK.test(w)); return K.length ? K : W; };
 /** Note d'un texte pour ces mots : tous doivent y être, au début d'un mot. mid : le milieu d'un mot compte aussi (noms d'exercices ; ailleurs, « couché » trouvait l'accouchement et « pause » la ménopause). 0 : non. */

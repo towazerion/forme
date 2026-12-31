@@ -9,7 +9,8 @@ import { SUBS, VIEWS } from './consts.ts';
 import { avatar } from './amis.ts';
 import { restT, CARDIO, editCardioView, tplDuration } from './cardio.ts';
 import { cloudOn, cloudState, cloudUser } from './cloud.ts';
-import { APP_VERSION, BU, $, bwv, beforeAt, bwN, dk, equipPickHTML, esc, fmtDate, heightT, kg, S, U, UI, z2, PLACES, placeOf, haveOf, haveChips, save, glue } from './core.ts';
+import { aimable } from './aim.ts';
+import { APP_VERSION, BU, $, bwv, beforeAt, bwN, dk, equipPickHTML, esc, fmtDate, heightT, kg, S, U, UI, z2, PLACES, placeOf, haveOf, haveChips, save, glue, round1, weightStatus } from './core.ts';
 import { csvPick } from './importcsv.ts';
 import { AVOID, DIETS } from './home.ts';
 import { cycleSettingsHTML, cycleSummary, cycleOn } from './cycle.ts';
@@ -44,12 +45,13 @@ function planNow() {
   const unsafe = adv && adv.dir !== 0 && (st.kcal < adv.lo || (adv.hi != null && st.kcal > adv.hi));
   return { st, pf, G, mk, preg, adv, end, kcalShown, tuned, off, unsafe };
 }
-const planNums = ({ st, preg, end, kcalShown, unsafe }: ReturnType<typeof planNow>) => `<div class="plan-tiles">
+/** tap (v0.10.409) : la case du poids visé ouvre sa feuille (aim.ts) ; pas sur la carte du Profil, déjà un bouton. */
+const planNums = ({ st, preg, end, kcalShown, unsafe }: ReturnType<typeof planNow>, tap = false) => `<div class="plan-tiles">
       <div class="ob-kcal ${unsafe ? 'max' : ''}"><b>${unsafe ? ic('lock') : ''}${nf(kcalShown)}</b><small>${tr('kcal / jour')}</small></div>
       <div><b>${st.protein} g</b><small>${tr('protéines')}</small></div>
-      <div><b>${end ? `${bwN(end.kg)}<i>${BU()}</i>` : '–'}</b><small>${end ? tr('vers le {d}', { d: fmtDate(end.date, { day: 'numeric', month: 'short' }) }) : tr(preg ? 'poids visé' : 'objectif')}</small></div>
+      ${tap ? `<button class="pt-tap" data-action="aim-open" aria-label="${esc(`${bwN(end.kg)} ${BU()}, ${tr('vers le {d}', { d: fmtDate(end.date, { day: 'numeric', month: 'long' }) })}. ${tr('Changer le poids visé et la date')}`)}">` : '<div>'}<b>${end ? `${bwN(end.kg)}<i>${BU()}</i>` : '–'}</b><small>${end ? tr('vers le {d}', { d: fmtDate(end.date, { day: 'numeric', month: 'short' }) }) : tr(preg ? 'poids visé' : 'objectif')}</small>${tap ? `${ic('chevR', 'chev')}</button>` : '</div>'}
     </div>`;
-const planTiles = (P: ReturnType<typeof planNow>) => { const { st, adv, unsafe } = P; return `${planNums(P)}
+const planTiles = (P: ReturnType<typeof planNow>) => { const { st, adv, unsafe } = P; return `${planNums(P, !!P.end && aimable())}
     ${unsafe ? `<p class="ob-limit max">${ic('info')}<span><b>${tr('Au-delà de la limite de Stedy.')}</b> ${adv.minor ? tr('Avant 18 ans, Stedy reste dans la zone conseillée : ton corps grandit encore.') + ' ' : ''}${st.kcal < adv.lo ? tr('Sous {k} kcal par jour, tu perdrais surtout du muscle et de l\'énergie.', { k: nf(adv.lo) }) : tr('Au-delà de {k} kcal par jour, c\'est surtout du gras.', { k: nf(adv.hi) })} ${tr('Pour un objectif aussi poussé, parles-en à un professionnel de santé.')}</span></p>` : ''}`; };
 /** v0.10.408 · Couleur du carré d'une ligne, une par famille : entraînement bleu, corps orange, app turquoise, compte vert. */
 const TINT: Record<string, string> = { goal: '#34c759', train: '#3b9cff', body: '#ff9f0a', cycle: '#ff5d73', app: '#2fc4c9', acc: '#34c759', learn: '#ffcc33', calm: '#9aa3b2' };
@@ -168,9 +170,12 @@ function allHTML() {
 }
 function goalHTML() {
   const P = planNow(), { st, pf, G, mk, preg, adv, tuned, off } = P, vs = adv ? spendVs() : '';   // v0.10.311 : la dépense mesurée contredit la formule
+  const L = [...st.plan].sort((x, y) => x.date.localeCompare(y.date)), z = L[L.length - 1], up = L.length > 1 ? Math.sign(round1(z.kg - L[0].kg)) : 9, now = weightStatus().now;
+  // v0.10.409 : objectif en cours, le retoucher ne change rien ; atteint, ou quand la santé demande autre chose, il se recalcule
+  const inPlan = L.length > 1 && z.date > dk() && !adv?.under && !adv?.red && (G.dir && !adv?.recomp ? up === G.dir && (now == null || (z.kg - now) * G.dir > 0.2) : !up && (now == null || Math.abs(z.kg - now) < 1.5))
   // ce qui demande une décision (calcul qui a changé, grossesse) reste écrit ; l'explication ordinaire s'ouvre d'un geste
   return `<div class="card plan-card"><h2>${tr(preg ? 'Grossesse' : 'Je veux')}</h2>
-    ${preg ? '' : `<div class="goal-four" role="group" aria-label="${tr('Mon objectif')}">${Object.entries<any>(GOALS).map(([k, g]) => `<button class="chip ${pf.goal === k ? 'on' : ''}" aria-pressed="${pf.goal === k}" data-action="goal-set" data-g="${k}">${tr(g.name)}</button>`).join('')}</div>`}
+    ${preg ? '' : `<div class="goal-four" role="group" aria-label="${tr('Mon objectif')}">${Object.entries<any>(GOALS).map(([k, g]) => `<button class="chip ${pf.goal === k ? 'on' : ''}" aria-pressed="${pf.goal === k}" data-action="goal-set" data-g="${k}"${pf.goal === k && inPlan ? ' data-keep="1"' : ''}>${tr(g.name)}</button>`).join('')}</div>`}
     ${planTiles(P)}
     ${mk != null ? `<div class="note info plan-why">${preg ? tr('Grossesse : ce que tu dépenses, plus le supplément de ton trimestre. Pas de perte de poids ni de poids visé : ton objectif reprendra ensuite.') : postInfo()?.breast ? (postInfo().stage === 'done' || (postInfo().wk >= 8 && postInfo().ok)) ? tr(G.dir < 0 ? 'Allaitement : ce que tu dépenses, plus l\'énergie du lait, moins un peu pour une perte de poids lente.' : 'Allaitement : ce que tu dépenses, plus l\'énergie du lait.') : tr('Allaitement : ce que tu dépenses, plus l\'énergie du lait. Une perte de poids lente sera possible après 8 semaines et le feu vert postnatal.') : tr((postInfo() as any)?.loss ? 'Pour l\'instant, tu manges de quoi garder ton poids : la récupération d\'abord.' : 'Après l\'accouchement : tu manges de quoi garder ton poids. La perte de poids attend 8 semaines et le feu vert postnatal.')}</div>` : ''}
     ${recompChoiceHTML(adv, 'plan-bulk')}

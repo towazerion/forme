@@ -234,7 +234,7 @@ export function coachDid(from: string, to = dk(), on = (_d: string) => true) {
   // le départ est la plus lourde charge déjà réussie avant : retrouver sa charge après une pause n'est pas un kilo gagné
   const ex = quiet ? [] : [...M.values()].map((x) => ({ name: x.n, bw: !!catalogOf(x.n)?.bw, a: x.was || x.first, b: x.b })).filter((x) => x.b > x.a + 0.001).sort((a, b) => +neckEx(a.name) - +neckEx(b.name) || b.b / b.a - a.b / a.a);   // le cou en dernier : on n'en montre que trois
   const meals = Object.entries(S.meals || {}).filter(([d]) => d >= from && d <= to).reduce((t, [, L]) => t + new Set((Array.isArray(L) ? L : []).map((m) => m?.slot || '')).size, 0);
-  const st = S.settings, kcal = !isMinor(profileOf()) && st.kcalBy != null && st.kcalBy === st.kcal && st.kcalSince >= from && st.kcalSince <= to;
+  const st = S.settings, kcal = !isMinor(profileOf()) && st.kcalBy != null && st.kcalBy === st.kcal && st.kcalOwn !== st.kcalSince && st.kcalSince >= from && st.kcalSince <= to;
   return { load, reps, ups: load + reps, ex, meals, kcal, sessions: n, runs: cardioIn(from, to).n };
 }
 

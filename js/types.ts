@@ -229,6 +229,7 @@ export interface Settings {
   sound: boolean;
   voice: boolean;
   away?: any;   // v0.10.241 : dernier matériel choisi pour une séance faite ailleurs
+  kcalOwn?: string;   // v0.10.409 : jour où la personne a changé elle-même son poids visé ou son objectif : ce changement de calories n'est pas compté au coach
   kcalBy?: number;   // v0.10.245 : objectif de calories choisi d'après la balance (conseil de Nutrition)
   gymVoice?: boolean;   // v0.10.239 : la voix dit la série à venir à la fin du repos
   notif: boolean;

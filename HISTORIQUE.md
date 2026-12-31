@@ -2,6 +2,7 @@
 
 La plus récente en haut. Le fonctionnement de l'app est décrit dans le [README](README.md).
 
+- **Ton objectif de départ revient (v0.10.409)** : Essayer un autre objectif puis revenir au tien rend tes dates, ton poids visé et tes calories. Le poids visé et la date se changent en touchant leur case.
 - **Profil plus clair (v0.10.408)** : Le Profil tient sur une page : ta carte, ton objectif, ton programme, ton corps. Tout ce qui règle l'app passe derrière la roue, en groupes titrés. Exporter, importer et effacer s'ouvrent chacun d'un appui.
 - **Synchro plus sûre, et un problème se signale dans l'app (v0.10.407)** : Synchro entre deux appareils : ce que tu as supprimé ou corrigé ne revient plus quand le réseau coupe au mauvais moment. « Signaler un problème » ouvre un message à écrire et envoyer directement dans l'app.
 - **Sombre plus profond, thème Aurore (v0.10.406)** : le fond sombre est plus profond ; le fond à plusieurs couleurs revient comme thème « Aurore », avec Stedy+ ; plus aucune barre de défilement ; dans « Refaire mon programme », une étape à qui il manque quelques pixels se serre au lieu de défiler, et la page cachée derrière ne bouge plus.

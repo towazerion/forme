@@ -14096,6 +14096,53 @@ test('Profil (v0.10.408, relecture) : après une naissance, la carte ne promet p
   expect(T.SPOTS.filter((s) => ['Comprendre', 'Quoi de neuf', 'Aide et contact'].includes(s[1])).map((s) => s[2]), ['Profil › Réglages', 'Profil › Réglages', 'Profil › Réglages']); expect(T.findAll('eau')[0]?.hits.some((h) => h.t === 'Régime, allergies, eau'), true);
 });
 
+test('Objectif (v0.10.409) : essayer un autre objectif puis revenir rend le plan de départ, sans « Annuler »', () => {
+  const keep = JSON.stringify(T.S), set = (g) => T.ACTIONS['goal-set']({ dataset: { g } }), st = () => T.S.settings;
+  const vu = () => JSON.stringify([st().goal, st().profile.goal, st().plan.map((x) => [x.date, x.kg]), st().kcal, st().protein, st().kcalSince]);
+  const base = (goal = 'muscle', extra = {}) => { T.S.cycle = { on: false }; T.S.weights = [{ date: day(0), kg: 76 }]; Object.assign(st(), { goal, kcal: goal === 'fat' ? 2100 : 2830, protein: 151, kcalSince: day(30), kcalLog: [], profile: { goal, sex: 'm', age: 29, height: 180, level: 'mid', daily: 'sit', ...extra }, plan: [{ date: day(30), kg: 75 }, { date: day(-20), kg: goal === 'fat' ? 74 : 77 }, { date: day(-111), kg: goal === 'fat' ? 72 : 80 }] }); return vu(); };
+  try {
+    const a = base(); set('fat'); expect(st().plan.at(-1).kg < 76, true); set('muscle'); expect(vu(), a, 'aller-retour');
+    set('fat'); set('strength'); set('fit'); set('fat'); set('muscle'); expect(vu(), a, 'plusieurs essais'); { const m = /data-g="muscle" data-keep="(1)"/.exec(profil('goal')); T.ACTIONS['goal-set']({ dataset: { g: 'muscle', keep: m?.[1] } }); } expect(vu(), a, 'déjà choisi : rien ne bouge');
+    // gardé avec le plan (règles de confidentialité), relu tel quel, et trois objectifs au plus de côté
+    set('fat'); T.S.settings = T.sanitize({ ...T.defaults(), ...JSON.parse(JSON.stringify(T.S)) }).settings; set('muscle'); expect(vu(), a, 'après rechargement'); expect(Object.keys(st().plan[0].was).length <= 3 && !JSON.stringify(st().plan[0].was).includes('"was"'), true);
+    // trop vieux, ou plan fini : recalculé
+    base(); set('fat'); st().plan[0].was.muscle.at = day(20); set('muscle'); expect(st().plan[0].date, day(0)); base(); st().plan[2].date = day(-1); st().plan[1].date = day(2); set('fat'); st().plan[0].was.muscle.plan[2].date = day(0); set('muscle'); expect(st().plan[0].date, day(0));
+    // santé : un déficit gardé ne revient pas quand le poids ne le permet plus
+    base('fat'); set('fit'); T.S.weights = [{ date: day(0), kg: 58 }]; set('fat'); expect(st().plan.at(-1).kg >= 58, true); expect(st().kcal > 2100 || st().kcal >= T.advisedNutrition().kcal - 50, true);
+    const w = (kg) => { T.S.weights = [{ date: day(0), kg }]; }, retour = (goal, avant, apres) => { base(goal); w(avant); set('fit'); w(apres); set(goal); return st().plan[0].date === day(30); }, garde = () => /data-keep="1"/.test(profil('goal'));
+    base('fat'); st().plan[2].kg = 60; w(61); expect(garde(), true); set('fit'); w(59.5); set('fat'); expect(st().plan[0].date, day(0), 'sous-poids : pas de déficit rendu'); expect(st().kcal >= T.advisedNutrition().tdee - 50, true);
+    expect([retour('fat', 74, 73), retour('fat', 73, 72), retour('muscle', 78.5, 79), retour('muscle', 79, 80)], [true, false, true, false], 'objectif atteint : nouveau plan');
+    base('fat'); w(72); expect(garde(), false); base('muscle'); w(80); expect(garde(), false); base('muscle'); expect(garde(), true);
+    base('muscle'); st().plan[2].kg = 104; st().plan[1].kg = 100; w(96.5); set('fit'); w(98.5); set('muscle'); expect(st().plan[0].date, day(0), 'recomposition');
+    // essai de plusieurs jours : même date et même poids visé, la courbe repart d'aujourd'hui ; l'ajustement par la balance revient aussi
+    base(); st().kcalBy = 2830; set('fat'); st().plan[0].was.muscle.at = day(8); st().kcalBy = st().kcal; w(75); set('muscle'); expect([st().plan.map((x) => [x.date, x.kg]), st().kcal, st().kcalBy], [[[day(0), 75], [day(-111), 80]], 2830, 2830]);
+    for (const [k, v] of [['kcal', 1e9], ['kg', '75'], ['protein', '150'], ['plan', [{ date: '2027-99-99', kg: 75 }, { date: '2099-99-99', kg: 80 }]]]) { base(); set('fat'); st().plan[0].was.muscle[k] = v; set('muscle'); expect(st().plan[0].date, day(0), k); }
+    // une sauvegarde abîmée ne casse rien
+    base(); set('fat'); st().plan[0].was = { muscle: { at: day(0), plan: 'x' }, fit: 3 }; set('muscle'); expect(st().plan.length, 2);
+  } finally { T.setS(JSON.parse(keep)); }
+});
+
+test('Poids visé d\'un appui (v0.10.409) : la case s\'ouvre, les calories suivent le rythme, jamais hors des limites', () => {
+  const keep = JSON.stringify(T.S), st = () => T.S.settings;
+  const base = (goal, kg, end, extra = {}) => { T.S.cycle = { on: false }; T.S.weights = [{ date: day(0), kg }]; Object.assign(st(), { goal, kcal: 2800, protein: 150, kcalSince: day(30), kcalLog: [], unit: 'kg', profile: { goal, sex: 'm', age: 29, height: 180, level: 'mid', daily: 'sit', ...extra }, plan: [{ date: day(30), kg, aims: { fat: 70 } }, { date: day(-170), kg: end }] }); delete st().kcalBy; };
+  const put = (id, value) => T.aimTyped({ id, value }), save = () => T.ACTIONS['aim-save']();
+  try {
+    base('muscle', 76, 80); expect([/data-action="aim-open"/.test(profil('goal')), /data-action="aim-open"/.test(profil('me'))], [true, false]);
+    T.ACTIONS['aim-open'](); put('aim-kg', '78,5'); put('aim-date', day(-240)); save(); expect([st().plan.length, st().plan[1], st().plan[0].kg, st().plan[0].aims], [2, { date: day(-240), kg: 78.5 }, 76, { fat: 70 }]); expect(Math.abs(T.advisedNutrition().kcal - st().kcal) <= 50, true); const doux = st().kcal;
+    T.ACTIONS['aim-open'](); put('aim-date', day(-60)); save(); expect(st().kcal > doux && st().kcal <= T.advisedNutrition().hi, true, 'plus vite, dans la limite');
+    // refusé : mauvais sens, date trop proche, champ vide, poids fou
+    const gel = JSON.stringify(st()); for (const [k, v] of [['aim-kg', '70'], ['aim-kg', ''], ['aim-kg', '900'], ['aim-date', day(-20)], ['aim-date', '']]) { T.ACTIONS['aim-open'](); put(k, v); save(); expect(JSON.stringify(st()), gel, `${k} ${v}`); }
+    // perte : jamais sous la zone santé, calories jamais sous le plancher
+    base('fat', 80, 74); T.ACTIONS['aim-open'](); put('aim-kg', '55'); const g2 = JSON.stringify(st()); save(); expect(JSON.stringify(st()), g2); T.ACTIONS['aim-open'](); put('aim-kg', '65'); put('aim-date', day(-35)); save(); expect(st().kcal >= T.advisedNutrition().lo, true);
+    // ajusté d'après la balance : l'ajustement reste
+    base('muscle', 76, 80); { const a = T.advisedNutrition(); st().kcal = a.kcal + 100; st().kcalBy = st().kcal; T.ACTIONS['aim-open'](); put('aim-kg', '80'); put('aim-date', day(-180)); save(); expect([Math.abs(st().kcal - a.kcal - 100) <= 50, st().kcalBy === st().kcal, T.coachDid(day(3), day(0)).kcal], [true, true, false]); }
+    // rien changé : les étapes et les chiffres réglés à la main restent ; les protéines ne bougent jamais
+    base('muscle', 76, 80); st().plan.splice(1, 0, { date: day(-60), kg: 77 }); st().kcal = 2600; st().protein = 180; { const g = JSON.stringify(st()); T.ACTIONS['aim-open'](); save(); expect(JSON.stringify(st()), g); T.ACTIONS['aim-open'](); put('aim-kg', '79'); save(); expect([st().plan.length, st().protein], [2, 180]); }
+    // pas de case à toucher : maintien, grossesse, poids déjà bas
+    base('fit', 76, 76); expect(T.aimable(), false); base('fat', 57, 56); expect(T.aimable(), false); base('fat', 70, 65, { sex: 'f', height: 168 }); T.S.cycle = { on: true, mode: 'post', post: { birth: day(20) } }; expect(T.aimable(), false);
+  } finally { T.setS(JSON.parse(keep)); }
+});
+
 // v0.10.186 : un test asynchrone qui ne finit jamais (minuteur bloqué) faisait sortir Node en silence avec le code 0, sans résumé : la publication passait quand même
 let ended = false, running = '';
 process.on('exit', (code) => { if (!ended && code === 0) { console.log(`\n  ✗ tests interrompus : « ${running} » n'a jamais fini\n`); process.exitCode = 1; } });

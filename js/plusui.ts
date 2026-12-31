@@ -123,7 +123,7 @@ const row = (m: Move, why = m.why) => `<div class="fc-row"><span class="grow"><b
 const rowsOf = (L: Move[]) => L.map((m, i) => row(m, L[i - 1]?.why === m.why && (i < 2 || L[i - 2].why !== m.why || i % 2) ? m.alt : m.why)).join('');
 /** Les calories changées d'après la balance ces sept derniers jours : une décision du coach, elle aussi. */
 function kcalMove() {
-  const st = S.settings, L = st.kcalLog || [], old = L[L.length - 1]; if (isMinor(profileOf()) || !st.kcalSince || st.kcalBy !== st.kcal || daysBetween(st.kcalSince, dk()) > 6) return '';
+  const st = S.settings, L = st.kcalLog || [], old = L[L.length - 1]; if (isMinor(profileOf()) || !st.kcalSince || st.kcalBy !== st.kcal || st.kcalOwn === st.kcalSince || daysBetween(st.kcalSince, dk()) > 6) return '';
   const d = old && old.until === addDays(st.kcalSince, -1) ? st.kcal - old.kcal : 0;
   return `<div class="fc-row"><span class="grow"><b>${tr('Calories par jour')}</b><small>${tr('Ajustées à ta balance.')}</small></span><span class="fc-v"><b>${nf(st.kcal)}</b>${d ? `<i>${d > 0 ? '+' : '−'}${nf(Math.abs(d))}</i>` : ''}</span></div>`;
 }
@@ -222,7 +222,7 @@ export function coachStart(): (msg: string) => void {
 export function coachDone(today = dk()) {
   const p: any = S.settings.plus || {}, on = (d: string) => (paid() && !!p.since && d >= p.since) || (!!p.trial && d >= p.trial && d < addDays(p.trial, TRIAL_DAYS) && d <= today), from = [p.trial, paid() ? p.since : ''].filter(Boolean).sort()[0] || '';
   const st = S.settings, d = coachDid(from, today, on);   // un seul compte, le même que sur la page de l'offre
-  const L = (st.kcalLog || []).filter((e) => e.by && on(addDays(e.until, 1))), cur = st.kcalBy != null && st.kcalBy === st.kcal && on(st.kcalSince || '') && !L.some((e) => addDays(e.until, 1) === st.kcalSince);
+  const L = (st.kcalLog || []).filter((e) => e.by && on(addDays(e.until, 1))), cur = st.kcalBy != null && st.kcalBy === st.kcal && st.kcalOwn !== st.kcalSince && on(st.kcalSince || '') && !L.some((e) => addDays(e.until, 1) === st.kcalSince);
   return { from, up: d.load, reps: d.reps, kcal: isMinor(profileOf()) ? 0 : L.length + (cur ? 1 : 0) };
 }
 const doneTiles = (d = coachDone()) => [[d.up, N(d.up, 'charge montée', 'charges montées')], [d.reps, N(d.reps, 'objectif de reps relevé', 'objectifs de reps relevés')], [d.kcal, N(d.kcal, 'réglage de calories', 'réglages de calories')]].filter(([n]) => n) as [number, string][];

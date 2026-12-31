@@ -31,7 +31,7 @@ import { buyOf } from './aisle.ts';
 
 export const KEY = 'forme.v3';
 /** Version de l'app, affichée en bas du Profil : majeure.mineure.correctif (à monter à chaque mise en ligne ; la construction en tire la VERSION du service worker). */
-export const APP_VERSION = '0.10.408';
+export const APP_VERSION = '0.10.409';
 export const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 
 /** Premier élément qui correspond (typé comme un champ : value, checked, dataset… sont disponibles). */
@@ -978,6 +978,7 @@ export function sanitize(d) {
   if (obj(out.settings)) {
     const st = { ...out.settings };
     for (const k of ['perWeek', 'kcal', 'protein']) if (st[k] != null && !Number.isFinite(+st[k])) delete st[k]; else if (st[k] != null) st[k] = +st[k];
+    if (st.kcalOwn !== undefined && !/^\d{4}-\d\d-\d\d$/.test(String(st.kcalOwn))) delete st.kcalOwn;
     if (st.plan !== undefined && !Array.isArray(st.plan)) delete st.plan;   // v0.10.128 : null aussi
     // v0.10.166 : prénom, langue, thème, unité… qui ne sont pas du texte → valeur par défaut (un prénom abîmé bloquait tous les onglets)
     for (const k of ['name', 'lang', 'theme', 'unit', 'goal', 'kcalSince', 'seasonStart']) if (st[k] != null && typeof st[k] !== 'string') delete st[k];

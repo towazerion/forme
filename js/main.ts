@@ -73,6 +73,7 @@ import { TRIAL_DAYS, ACTIONS_PLUS, roomFor, plusAsk, plusHello, plusNudge, plusO
 import { ACTIONS_MENU } from './menu.ts';
 import { ACTIONS_DISHES, pkInput } from './dishes.ts';
 import { ACTIONS_SPEND } from './spend.ts';
+import { ACTIONS_AIM, aimTyped } from './aim.ts';
 import { ACTIONS_REVIEW } from './review.ts';
 import { ACTIONS_COMPARE } from './compare.ts';
 import { ACTIONS_FOCUS, ACTIONS_MVPRIO, focusOb } from './focusview.ts';
@@ -359,13 +360,39 @@ function obDumbbells(d) {
   const G = dbGear(), cur = d.dbAsked ? d.db : G?.max ?? null, one = d.dbOne ?? onePair();
   return `<div class="eq-pick"><div class="eq-lab">${tr('Tes haltères vont jusqu\'à')}</div><div class="eq-have">${[...new Set([...(U() === 'lb' ? [5, 10, 15, 25, 50, 75, 100] : [3, 5, 6, 8, 10, 12, 20, 30, 40]), ...(cur ? [cur] : [])])].sort((x, y) => x - y).map((v) => `<button class="chip ${cur === v ? 'on' : ''}" aria-pressed="${cur === v}" data-action="ob-db" data-v="${v}">${v} ${U()}</button>`).join('')}<button class="chip ${d.dbAsked && !d.db ? 'on' : ''}" data-action="ob-db" data-v="0">${tr('Je ne sais pas')}</button>${cur ? `<button class="chip db-one ${one ? 'on' : ''}" aria-pressed="${one}" data-action="ob-db-one">${one ? ic('check') : ''}${tr('C\'est ma seule paire')}</button>` : ''}</div></div>`;
 }
+/** v0.10.409 · L'objectif qu'on quitte est gardé 14 jours en entier (dates, poids visé, calories, protéines), rangé dans le plan comme `aims` :
+    essayer « Perdre du gras » puis revenir changeait la date de fin, et « Annuler » ne remonte que d'un choix. */
+const KEPT = 14, planSign = (P) => (P.length > 1 ? Math.sign(round1(P[P.length - 1].kg - P[0].kg)) : 0);
+const goalWho = (p) => [p.sex, p.age, p.height, p.level, p.daily, p.bulk ? 1 : 0].join();   // la personne a changé ses réponses : les chiffres gardés ne valent plus
+function goalKeep() {
+  const st = S.settings, P: any[] = st.plan || [], g = st.goal, s = planSign(P);
+  if (P.length < 2 || (s && s !== (GOALS[g] || GOALS.muscle).dir)) return;
+  const { aims, was, ...p0 } = P[0];
+  P[0].was = { ...goalKept(was), [g]: { at: dk(), plan: [p0, ...P.slice(1)], kcal: st.kcal, protein: st.protein, since: st.kcalSince, by: st.kcalBy, who: goalWho(profileOf()), kg: weightStatus().now } };
+}
+const goalKept = (was) => Object.fromEntries(Object.entries<any>(was && typeof was === 'object' ? was : {}).filter(([, w]) => { const n = daysBetween(w?.at || '2000-01-01', dk()); return n >= 0 && n <= KEPT; }));
+/** Remet l'objectif gardé ; faux s'il ne convient plus (trop vieux, fini, abîmé, ou une santé qui ne permet plus de déficit) : il se recalcule. */
+function goalBack(p, kg) {
+  const st: any = S.settings, P: any[] = st.plan || [], { aims, was } = P[0] || {}, w = goalKept(was)[p.goal] as any, d = (GOALS[p.goal] || GOALS.muscle).dir;
+  const real = (x) => typeof x === 'string' && /^\d{4}-\d\d-\d\d$/.test(x) && addDays(x, 0) === x, nb = (x, a, b) => typeof x === 'number' && x >= a && x <= b;
+  if (!Array.isArray(w?.plan) || w.plan.length < 2 || !w.plan.every((x) => real(x?.date) && nb(x.kg, 25, 300)) || !nb(w.kcal, 800, 7000) || !nb(w.protein, 20, 500) || !nb(w.kg, 25, 300) || w.who !== goalWho(p) || Math.abs(w.kg - kg) > 2.5) return false;
+  const L = [...w.plan].sort((a, b) => a.date.localeCompare(b.date)), end = L[L.length - 1], n: any = nutritionFor(p, kg, null, S.templates);
+  if (end.date <= dk() || (d && (end.kg - kg) * d <= 0.2) || n.recomp) return false;   // fini, atteint (un déficit terminé revenait), ou recomposition
+  if (d < 0 && (n.red || n.under || mamaNoGoal() || end.kg < (minHealthyKg(p) || 0) - 0.05)) return false;
+  const rest = goalKept(was); delete rest[p.goal];
+  const far = daysBetween(w.at, dk()) > 2, N = far ? [{ date: dk(), kg: round1(kg) }, end] : L;   // un vrai essai de plusieurs jours : même poids visé, même date, mais la courbe repart du poids d'aujourd'hui
+  st.plan = N.map((x, i) => ({ date: x.date, kg: x.kg, ...(!i && aims ? { aims } : {}), ...(!i && Object.keys(rest).length ? { was: rest } : {}) }));
+  setKcal(w.kcal); st.protein = w.protein; if (w.at === dk() && real(w.since)) st.kcalSince = w.since; else st.kcalOwn = dk();
+  if (w.by === w.kcal) st.kcalBy = w.kcal;
+  return true;
+}
 /** v0.10.231 · nouvel objectif depuis le Profil : le poids visé d'abord, puis les calories au rythme de ce poids
     (calculées sans rythme, elles différaient aussitôt du « calcul conseillé »). */
 export function goalApply(p, kg) {
   // v0.10.255 · le poids visé avant, pour le même objectif, revient (72 kg devenait 68,9 après un aller-retour par « Stedy ») ; jamais plus vite que le rythme conseillé
-  const wg = weightGoalFor(p, kg, 6), d = (GOALS[p.goal] || GOALS.muscle).dir, aims: any = (S.settings.plan as any)?.[0]?.aims, a = d ? aims?.[p.goal] : null, keep = a > 0 && wg.rate && (a - kg) * d > 0.5 && (d > 0 || a >= (minHealthyKg(p) || 0)) && Math.abs(a - kg) / Math.abs(wg.rate) <= 24;
+  const wg = weightGoalFor(p, kg, 6), d = (GOALS[p.goal] || GOALS.muscle).dir, aims: any = (S.settings.plan as any)?.[0]?.aims, was = goalKept((S.settings.plan as any)?.[0]?.was), a = d ? aims?.[p.goal] : null, keep = a > 0 && wg.rate && (a - kg) * d > 0.5 && (d > 0 || a >= (minHealthyKg(p) || 0)) && Math.abs(a - kg) / Math.abs(wg.rate) <= 24;
   const aim = keep ? a : wg.kg, months = keep ? Math.max(6, Math.abs(a - kg) / Math.abs(wg.rate)) : 6, rate = keep ? round1((a - kg) / months) : wg.rate;
-  S.settings.plan = [{ date: dk(), kg: round1(kg), ...(aims ? { aims } : {}) }, { date: addDays(dk(), Math.round(months * 30.5)), kg: aim }] as any;
+  S.settings.plan = [{ date: dk(), kg: round1(kg), ...(aims ? { aims } : {}), ...(Object.keys(was).length ? { was } : {}) }, { date: addDays(dk(), Math.round(months * 30.5)), kg: aim }] as any;
   const n = advisedNutrition(p) || nutritionFor(p, kg, rate, S.templates);
   setKcal(n.kcal); S.settings.protein = n.protein;
 }
@@ -503,7 +530,7 @@ export function itemAgain(i) { const id = S.active.id, n = norm(S.active.items[i
 function kcalGo(k: string) {
   const a: any = nutritionAdvice(); if (a?.lock) return plusAsk('kcal', () => goTo('food'));   // essai fini, page pas encore redessinée
   if (a?.action !== k || !(a.kcal > 0)) return render();
-  setKcal(a.kcal); S.settings.kcalBy = S.settings.kcal; const e = S.settings.kcalLog?.at(-1); if (e?.until === addDays(dk(), -1)) e.by = 1; save(); render(); toast(tr('Nouvel objectif : {k} kcal', { k: nf(S.settings.kcal) }));
+  setKcal(a.kcal); delete S.settings.kcalOwn; S.settings.kcalBy = S.settings.kcal; const e = S.settings.kcalLog?.at(-1); if (e?.until === addDays(dk(), -1)) e.by = 1; save(); render(); toast(tr('Nouvel objectif : {k} kcal', { k: nf(S.settings.kcal) }));
 }
 /** v0.10.315 · Sans Stedy+, charge montée soi-même avant la 1re série : l'objectif repart du bas de la fourchette, comme quand le coach monte (52,5 kg visés à 10 reps étaient ratés d'avance). Redescendue : l'objectif d'avant revient. Rend l'objectif s'il a changé. */
 function ownUp(it, old) {
@@ -824,11 +851,13 @@ export const ACTIONS = {
     save(); buzz(8); render(); toast(tr(p.bulk ? 'Prise de poids · {k} kcal' : 'Recomposition · {k} kcal', { k: nf(S.settings.kcal) }));
   },
   'goal-set': (b) => {
-    const KEYS = ['goal', 'plan', 'kcal', 'kcalSince', 'kcalLog', 'protein'], St: any = S.settings, was = JSON.stringify(KEYS.map((k) => St[k])), pg = S.settings.profile?.goal, P0: any[] = S.settings.plan || [], d0 = P0.length > 1 ? Math.sign(round1(P0[P0.length - 1].kg - P0[0].kg)) : 0;
+    const KEYS = ['goal', 'plan', 'kcal', 'kcalSince', 'kcalLog', 'kcalBy', 'kcalOwn', 'protein'], St: any = S.settings, was = JSON.stringify(KEYS.map((k) => St[k])), pg = S.settings.profile?.goal, P0: any[] = S.settings.plan || [], d0 = planSign(P0), W = weightStatus();
+    if (b.dataset.keep) return;   // v0.10.409 · l'objectif déjà choisi, plan en cours (settings.ts) : le toucher ne refait ni les dates ni les calories
     if (d0 && d0 === (GOALS[S.settings.goal] || GOALS.muscle).dir) P0[0].aims = { ...(P0[0].aims || {}), [S.settings.goal]: P0[P0.length - 1].kg };   // dans le plan : il suit ses règles de confidentialité
+    if (b.dataset.g !== St.goal) goalKeep();
     S.settings.goal = b.dataset.g; S.settings.profile = { ...(S.settings.profile || {}), goal: b.dataset.g };
-    const W = weightStatus(), p = profileOf();
-    if (W.now) goalApply(p, W.now);
+    const p = profileOf();
+    if (W.now && !goalBack(p, W.now)) { const old = (St.plan?.[0] as any)?.was; if (old) delete old[p.goal]; goalApply(p, W.now); }
     save(); buzz(8); render(); toast(`${tr('Objectif : {x}', { x: tr(GOALS[b.dataset.g].name).toLowerCase() })}${W.now ? ` · ${nf(S.settings.kcal)} kcal` : ''}${W.now && nutritionFor(p, W.now).recomp ? ` (${tr('recomposition')})` : ''}`, () => { const V = JSON.parse(was), X: any = S.settings; KEYS.forEach((k, i) => { if (V[i] == null) delete X[k]; else X[k] = V[i]; }); if (X.profile) X.profile = { ...X.profile, goal: pg }; save(); render(); });
   },
 
@@ -1718,7 +1747,7 @@ export function boot() {
   oldRankBadge();
   mamaBoot();   // v0.10.231 : supplément d'allaitement après un an (js/mama.ts)
   // défis, liens (social.ts) ; amis en ligne, compte (friends.ts) ; onglet Amis (amis.ts)
-  Object.assign(ACTIONS, ACTIONS_COMPOSE, ACTIONS_DISHES, ACTIONS_WARM, ACTIONS_FIND, ACTIONS_XSWAP, ACTIONS_TRAIN, ACTIONS_COMEBACK, ACTIONS_OFF, ACTIONS_RHYTHM, ACTIONS_PLUS, ACTIONS_THEME, ACTIONS_MADE, ACTIONS_MOVES, ACTIONS_MEET, ACTIONS_AWAY, ACTIONS_PACE, ACTIONS_REST, ACTIONS_3D, ACTIONS_SHEET, ACTIONS_STEPS, ACTIONS_CYCLE, ACTIONS_MAMA, ACTIONS_OBPLAN, ACTIONS_FLOW, ACTIONS_BACK, ACTIONS_MOB, ACTIONS_PROG, ACTIONS_HIST, ACTIONS_REC, ACTIONS_WATER, ACTIONS_FOODDAY, ACTIONS_QTY, ACTIONS_TOOLS, ACTIONS_LEARN, ACTIONS_CIRC, ACTIONS_SKILL, ACTIONS_LIFTS, ACTIONS_OUT, ACTIONS_NEWS, ACTIONS_MT, ACTIONS_DAY, ACTIONS_FOODLOG, ACTIONS_MENU, ACTIONS_SPEND, ACTIONS_REVIEW, ACTIONS_COMPARE, ACTIONS_PLUSUI, ACTIONS_FOCUS, ACTIONS_MVPRIO, ACTIONS_NECK);
+  Object.assign(ACTIONS, ACTIONS_AIM, ACTIONS_COMPOSE, ACTIONS_DISHES, ACTIONS_WARM, ACTIONS_FIND, ACTIONS_XSWAP, ACTIONS_TRAIN, ACTIONS_COMEBACK, ACTIONS_OFF, ACTIONS_RHYTHM, ACTIONS_PLUS, ACTIONS_THEME, ACTIONS_MADE, ACTIONS_MOVES, ACTIONS_MEET, ACTIONS_AWAY, ACTIONS_PACE, ACTIONS_REST, ACTIONS_3D, ACTIONS_SHEET, ACTIONS_STEPS, ACTIONS_CYCLE, ACTIONS_MAMA, ACTIONS_OBPLAN, ACTIONS_FLOW, ACTIONS_BACK, ACTIONS_MOB, ACTIONS_PROG, ACTIONS_HIST, ACTIONS_REC, ACTIONS_WATER, ACTIONS_FOODDAY, ACTIONS_QTY, ACTIONS_TOOLS, ACTIONS_LEARN, ACTIONS_CIRC, ACTIONS_SKILL, ACTIONS_LIFTS, ACTIONS_OUT, ACTIONS_NEWS, ACTIONS_MT, ACTIONS_DAY, ACTIONS_FOODLOG, ACTIONS_MENU, ACTIONS_SPEND, ACTIONS_REVIEW, ACTIONS_COMPARE, ACTIONS_PLUSUI, ACTIONS_FOCUS, ACTIONS_MVPRIO, ACTIONS_NECK);
   ACTIONS['scan-refresh'] = () => { const c = UI.portion?.code; if (c) lookupBarcode(c, true); };
   const CSV_MAX = 20e6, BACKUP_MAX = 100e6;   // historique CSV : 20 Mo ; sauvegarde (photos comprises, une par mois pendant des années) : 100 Mo
   const ONCE = new Set(['ob-end', 'ob-skip', 'set-done', 'celeb-close', 'finish', 'meal-copy', 'day-copy', 'meal-custom', 'act-add', 'x-pick', 'x-del', 'portion-ok', 'sheet-ok', 'amrap-ok', 'meal-add', 'mt-add', 'mt-one', 'finish-light', 'share-send', 'food', 'cd-skip', 'cd-pause', 'plus-start', 'plus-stop-ok', 'ob-next', 'ob-back', 'set-undo', 'meal-quick', 'set-add', 'sx-del', 'lf-add', 'lf-tray', 'wm-add', 'wm-tray', 'wm-shop', 'wm-new', 'off-save', 'back-keep', 'back-ease', 'plus-no', 'fo-go', 'fo-add', 'cp-add', 'meal-pick', 'cp-again', 'dish-del', 'q-del', 'cp-fat-ok', 'wm-now', 'rc-eat', 'pk-go', 'wm-fill', 'wm-none']);   // v0.10.109 : finish-light aussi (double toucher)
@@ -1746,6 +1775,7 @@ export function boot() {
   // Recherche en direct (repas, exercices)
   document.addEventListener('input', (ev: Ev) => runAction(() => {   // v0.10.81 : même filet que les boutons (v0.10.80)
     if (ev.target.id === 'q-in') return typeQty(ev.target);
+    if (ev.target.id === 'aim-kg' || ev.target.id === 'aim-date') return aimTyped(ev.target);
     if (ev.target.id === 'bug-txt') { UI.bugTxt = ev.target.value; return; }
     if (ev.target.id === 'meal-q' && !ev.target.value && UI.tray?.home && hereAny()) return openMealSheet();   // cherché depuis le choix, puis effacé : l'assiette
     if (ev.target.id === 'meal-q') { $('#meal-list').innerHTML = mealListHTML(ev.target.value); placeObjets(); clearTimeout(foundT); if (ev.target.value.trim()) foundT = setTimeout(() => srSay(foundTxt($('#meal-list').innerHTML)), 700); }
@@ -1771,6 +1801,7 @@ export function boot() {
     // v0.10.201 : poids visé tapé dans le plan : calories et rythme recalculés (un peu après, pour ne pas avaler l'appui qui a fermé le clavier)
     if (t.id === 'ob-target' && UI.obP && obSteps(UI.obP)[UI.ob || 0] === 'plan') { setTimeout(() => { if (UI.obP && document.activeElement?.id !== 'ob-target' && $('#ob-target')) { obRead(UI.obP); renderOnboard(true); } }, 250); return; }
     if (t.id === 'ob-age' && UI.obP) { document.querySelectorAll<HTMLElement>('#onboard [data-k="cycle"]').forEach((b) => { b.hidden = cyHide(b.dataset.v, { age: t.value, cycle: UI.obP.cycle }); }); return; }
+    if (t.id === 'aim-kg' || t.id === 'aim-date') return aimTyped(t);
     if (t.dataset.off !== undefined) return offTyped(t);   // v0.10.318 : « Séances sans l'app »
     if (t.id === 'off-date' && UI.off) { offDate(t); return; }
     if (t.id === 'act-day' && UI.act) { const v = t.value; if (/^\d{4}-\d\d-\d\d$/.test(v) && v >= '2000-01-01' && v <= dk()) { UI.act.day = v; refreshActDay(); } return; }
