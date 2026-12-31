@@ -53,6 +53,15 @@ export function reportError(err) {
   } catch (e) { return false; }
 }
 
+/** v0.10.407 · Message écrit dans « Signaler un problème » : la même route que les rapports d'erreur (écran « message »), avec ou sans compte, sans rien qui dise de qui il vient.
+    Une panne de réseau remonte à l'écran : le texte reste, on réessaie. En développement, rien ne part (le journal est celui de la vraie app). */
+export const NOTE_LEN = 480;
+export async function sendBugNote(txt: string) {
+  const p = errorPayload({ message: '' }, 'message'), clean = String(txt).trim().replace(/[^\s@]+@[^\s@]+\.[^\s@]+/g, '[e-mail]').slice(0, NOTE_LEN);
+  if (import.meta.env?.DEV) return;
+  await cloudFetch('/rest/v1/rpc/log_error', { method: 'POST', body: { ...p, p_msg: clean, p_stack: '' }, auth: false });
+}
+
 /** v0.10.1 · même chose, sous un nom à nous (reportError existe aussi dans le navigateur : on pourrait appeler le sien sans le voir). */
 export const logAppError = (err) => reportError(err);
 /** Au démarrage : écoute les erreurs non prévues. */

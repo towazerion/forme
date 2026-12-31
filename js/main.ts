@@ -38,7 +38,7 @@ import { ACTIONS_RECAP } from './clubrecap.ts';
 import { ACTIONS_GUEST, pairChange } from './guest.ts';
 import { timed, $, PLACES, actsOf, addDays, APP_VERSION, avg7, BU, bwk, bwN, bwT, bwv, capacityOf, CATALOG, convertLoads, daysBetween, defaults, distK, dk, DU, equipPickHTML, esc, equipSet, exerciseSetup, exFiltersHTML, exListHTML, fits, equipTxt, fday, fmtDate, foodStatus, forgetLocal, gear, groupOf, haveToggle, kg, LEN, mealsOf, MODELS, muscleBadge, newExercise, nextTemplate, norm, pickWho, num, nutritionAdvice, phoneImperial, setUnits, openCustomEx, openExPicker, openGear, openPlates, placeDefaults, placeOf, PLATES, PLATES_LB, platesList, RESTORED, round1, round2, S, save, saveCustomEx, setKcal, setPerWeek, setS, smooth, SWAP_RESET, tplById, U, UI, uid, weightStatus, summarySession, dbGear, catalogOf, onePair, addToRotation, moveRotation, setRotation, pickedTxt, againFrom, neckEx } from './core.ts';
 import { ACTIONS_CYCLE, CY, cyPeriods, cyc, periodStart } from './cycle.ts';
-import { errorsBoot, logAppError } from './errors.ts';
+import { errorsBoot, logAppError, sendBugNote } from './errors.ts';
 import { ACTIONS_FEEDLIFE, findPost, refreshPost, setPostPhoto } from './feedlife.ts';
 import { ACTIONS_FEEL } from './feel.ts';
 import { ACTIONS_FRIENDS, accountChange, gateNeeded, onlineBoot, renderGate, unpostSession } from './friends.ts';
@@ -86,7 +86,7 @@ import { ACTIONS_PUBLIC } from './public.ts';
 import { pauseOn, pauseSet } from './rank.ts';
 import { canRerender, countUp, fitTitle, landOn, render, repaintColors, switchPart, subNow, PAGES, SCROLL } from './render.ts';
 import { stepW, tplLoad, loadTxt, TECH_PLUS, CELEB, begun, chainOf, closeCeleb, finishSession, levelAfter, logOutcome, openMemo, openSetEdit, roundTo, sessionEnough, sessionItem, setEditHTML, setWeight, startFree, startSession, streak, streakAfter, takeSuggested, uniOf, upLoad, downLoad, freeVariant, partOf, startNow, settleItems, liveW, sugFor, deloadOn, dropNow, dropLine, addedNew, czKeep, failSays } from './session.ts';
-import { bugInfo, downloadReminders, xSummary, undoable } from './settings.ts';
+import { downloadReminders, openBug, xSummary, undoable } from './settings.ts';
 import { shareSend, shareSession } from './share.ts';
 import { ACTIONS_SOCIAL, handleIncoming, incomingFromUrl, social } from './social.ts';
 import { csvExport, openMuscle } from './stats.ts';
@@ -804,9 +804,13 @@ export const ACTIONS = {
   'plan-equip-ok': (b) => { closeSheet(); equipChanged(setEquip(JSON.parse(b.dataset.next))); },
   'ob-replay': () => { UI.obOpen = true; UI.ob = 1; UI.obP = obDraft(); renderOnboard(); },
   // changer d'objectif depuis Profil : calories et protéines recalculées pour le poids actuel, le programme reste
-  'help-contact': async (b) => {   // v0.10.9 · le contact est dans les conditions d'utilisation
-    if (b.dataset.k === 'bug') { try { await navigator.clipboard.writeText(`${bugInfo()}\n\n${tr('Ce qui s\'est passé : ')}`); toast(tr('Version et appareil copiés : colle-les dans ton e-mail')); } catch { /* presse-papiers refusé : on ouvre quand même */ } }
-    window.open('conditions.html', '_blank', 'noopener');
+  'help-contact': () => { window.open('conditions.html', '_blank', 'noopener'); },   // v0.10.9 · le contact est dans les conditions d'utilisation
+  'bug-open': () => openBug(),
+  'bug-send': async (b) => {
+    const f = $('#bug-txt') as HTMLTextAreaElement, t = f.value.trim(); if (t.length < 4) { toast(tr('Écris d\'abord ce qui s\'est passé')); f.focus(); return; }
+    b.disabled = true;
+    try { await sendBugNote(t); UI.bugTxt = ''; if (document.contains(f)) closeSheet(); toast(tr('Merci, ton message est envoyé')); }
+    catch (e) { b.disabled = false; toast(cloudMsg(e)); }
   },
   'ob-bulk': (b) => { const d = UI.obP; obRead(d); d.bulk = b.dataset.v === '1'; goalReset(d); buzz(6); renderOnboard(true); },
   'plan-bulk': (b) => {   // v0.10.9 · Profil › Mon plan : recomposition conseillée ou prise de poids quand même
@@ -1737,6 +1741,7 @@ export function boot() {
   // Recherche en direct (repas, exercices)
   document.addEventListener('input', (ev: Ev) => runAction(() => {   // v0.10.81 : même filet que les boutons (v0.10.80)
     if (ev.target.id === 'q-in') return typeQty(ev.target);
+    if (ev.target.id === 'bug-txt') { UI.bugTxt = ev.target.value; return; }
     if (ev.target.id === 'meal-q' && !ev.target.value && UI.tray?.home && hereAny()) return openMealSheet();   // cherché depuis le choix, puis effacé : l'assiette
     if (ev.target.id === 'meal-q') { $('#meal-list').innerHTML = mealListHTML(ev.target.value); placeObjets(); clearTimeout(foundT); if (ev.target.value.trim()) foundT = setTimeout(() => srSay(foundTxt($('#meal-list').innerHTML)), 700); }
     if (ev.target.dataset?.rc != null || ev.target.id === 'rc-q' || ev.target.id === 'rc-iq') recInput(ev.target);

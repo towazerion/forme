@@ -31,7 +31,7 @@ import { buyOf } from './aisle.ts';
 
 export const KEY = 'forme.v3';
 /** Version de l'app, affichée en bas du Profil : majeure.mineure.correctif (à monter à chaque mise en ligne ; la construction en tire la VERSION du service worker). */
-export const APP_VERSION = '0.10.406';
+export const APP_VERSION = '0.10.407';
 export const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 
 /** Premier élément qui correspond (typé comme un champ : value, checked, dataset… sont disponibles). */
@@ -1081,7 +1081,7 @@ export function hydrate(d) {
 /** Avant d'effacer : la donnée principale et toutes ses copies partent (sinon save() recopierait l'ancienne en secours). */
 export function forgetLocal() {
   natWipe();   // v0.10.383 : app installée, les fichiers déjà exportés s'effacent aussi
-  try { for (const k of [KEY, BAK, BAK_DAY, KEY + '.avant', KEY + '.avant.at', KEY + '.avant.why', KEY + '.corrupt', KEY + '.flow', LAST_UNIT]) localStorage.removeItem(k); } catch (e) { /* rien */ }
+  try { for (const k of [KEY, BAK, BAK_DAY, KEY + '.avant', KEY + '.avant.at', KEY + '.avant.why', KEY + '.corrupt', KEY + '.flow', KEY + '.envoi', KEY + '.tel', LAST_UNIT]) localStorage.removeItem(k); } catch (e) { /* rien */ }
   spareDrop(true);
 }
 /** v0.9.69 · la copie d'avant une reprise de sauvegarde ne reste que 14 jours : chaque copie complète prend de la place sur le téléphone. */
@@ -1151,7 +1151,7 @@ const STORE_WARN = 3.5e6;
    périmée : elle n'écrit plus, et se recharge avec les données à jour dès qu'on y revient ou qu'on la touche
    (le geste est alors à refaire, sur des données justes). */
 /** v0.10.233 · base de synchro gardée en mémoire quand elle ne tient plus dans le téléphone (js/sync.ts) : sans elle, chaque synchro défaisait les réglages d'ici. */
-export const MEM: { base: string | null } = { base: null };
+export const MEM: { base: string | null, sent?: string | null, tel?: string } = { base: null };
 /* v0.10.309 · mémoire pleine : la donnée entière est gardée à part, dans IndexedDB (bien plus grand que localStorage), et reprise à
    l'ouverture suivante. Avant, une séance commencée avec la mémoire pleine perdait ses séries dès que le téléphone fermait l'app.
    La clé SPARE dit que la copie à part est la plus récente : elle part à la première écriture qui passe de nouveau ici. */
@@ -1237,7 +1237,7 @@ function writeNow() {
     // v0.10.184 : la donnée abîmée n'est pas effacée tant qu'elle n'a pas été récupérée (LOAD_FAILED : c'est peut-être la seule copie des derniers jours)
     // v0.10.249 : une copie à la fois, la base de synchro en dernier (après 2 ou 3 ans de repas, retirer la copie de secours suffit ; avant, tout partait d'un coup)
     catch (e) {
-      const extra = [LAST_UNIT, KEY + '.avant', ...(LOAD_FAILED ? [] : [KEY + '.corrupt']), BAK, KEY + '.base'].filter((k) => localStorage.getItem(k) != null); let done = false;
+      const extra = [LAST_UNIT, KEY + '.envoi', KEY + '.avant', ...(LOAD_FAILED ? [] : [KEY + '.corrupt']), BAK, KEY + '.base'].filter((k) => localStorage.getItem(k) != null); let done = false;
       for (const k of extra) { if (k === KEY + '.base') MEM.base = localStorage.getItem(k) || MEM.base; localStorage.removeItem(k); try { localStorage.setItem(KEY, json); done = true; break; } catch (e2) { /* encore pleine : la suivante */ } }
       if (!done) throw e;
     }

@@ -43,6 +43,7 @@ export interface UiState {
   off?: any;   // v0.10.318 : feuille « Séances sans l'app » en cours (js/offapp.ts)
   setEd?: any;
   memoFor?: string;
+  bugTxt?: string;   // « Signaler un problème » : le texte pas encore envoyé
   mvOpen?: string;
   gearI?: number | null;
   care?: { z: string | null; len: number };   // v0.9.44 : feuille « Ménager une zone »   // v0.9.43 : exercice dont la feuille Disques est ouverte (null : depuis les réglages)   // v0.9.42 : muscle dont l'objectif est ouvert

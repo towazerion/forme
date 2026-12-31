@@ -6,7 +6,7 @@ import { CloudError, cloudFetch, cloudGet, cloudPut, cloudRpc, cloudState, cloud
 import { APP_VERSION, BAK, DATA_V, KEY, S, convertData, defaults, hydrate, daysBetween, isOutdated, keepBefore, MEM, save, setS, activeFor, UI, beforeAt, dropBefore, importWhy, addDays, dk } from './core.ts';
 import { syncDuos } from './duo.ts';
 import { logAppError } from './errors.ts';
-import { contentSig, merge3, plusOf, popOf, same, withIds } from './merge.ts';
+import { contentSig, merge3, pack, plusOf, popOf, same, unpack, withIds } from './merge.ts';
 import { trialStart } from './plus.ts';
 import { PDB, PHOTOS, loadPhotos } from './progress.ts';
 import { LOC, tr } from './i18n.ts';
@@ -126,12 +126,12 @@ export const baseKey = () => KEY + '.base';
 export function readBase(uid) {
   try { const b = JSON.parse(localStorage.getItem(baseKey()) || MEM.base || 'null'); return b && b.uid === uid && b.data ? b : null; } catch (e) { return null; }
 }
-export function writeBase(uid, at, data) {
-  const json = JSON.stringify({ uid, at, data });
+export function writeBase(uid, at, data, more = {}) {
+  const json = JSON.stringify({ uid, at, data, ...more });
   // v0.10.106 · mémoire pleine : sans base, chaque synchro donnait raison au compte (programme, réglages, progression de
   // ce téléphone défaits à chaque fois). On libère d'abord les copies de confort (copie d'avant un import ou une
   // connexion, puis la copie du jour), qui comptent moins que la base ; on ne renonce à la base qu'en dernier.
-  const drop = [[KEY + '.avant', KEY + '.avant.at', KEY + '.avant.why'], [BAK]];
+  const drop = [[KEY + '.envoi'], [KEY + '.avant', KEY + '.avant.at', KEY + '.avant.why'], [BAK]];
   for (let i = 0; i <= drop.length; i++) {
     try { localStorage.setItem(baseKey(), json); MEM.base = null; return true; }
     catch (e) { if (i < drop.length) for (const k of drop[i]) { try { localStorage.removeItem(k); } catch (e2) { /* rien */ } } }
@@ -143,12 +143,62 @@ export function writeBase(uid, at, data) {
 /** v0.10.233 · ce téléphone n'a plus rien de commun avec le compte (effacé ou remplacé en étant déconnecté) : on oublie le dernier état commun et les
     photos connues. Sinon, à la reconnexion, tout ce qui manque ici passait pour supprimé, et le compte se vidait sur tous les téléphones. */
 export function forgetSync() { clearBase(); const o = cloudState(); if (o.photoKnown) { delete o.photoKnown; cloudPut(o); } }
-export function clearBase() { MEM.base = null; try { localStorage.removeItem(baseKey()); } catch (e) { /* rien */ } const o = cloudState(); if (o.sent) { delete o.sent; cloudPut(o); } }
+export function clearBase() { MEM.base = null; try { localStorage.removeItem(baseKey()); } catch (e) { /* rien */ } const o = cloudState(); if (o.sent) { delete o.sent; cloudPut(o); } sentDrop(); }
+
+/* ---------- v0.10.407 · Qui a reçu quoi ----------
+   Le compte porte une petite étiquette technique, `sy`, à côté des données (jamais dans S, jamais une donnée de la personne) :
+   · d : pour chaque téléphone (numéro tiré au hasard), le dernier envoi que ce contenu comprend. Réponse perdue, puis l'autre appareil écrit par-dessus :
+     mon numéro d'envoi est là, donc mon envoi avait été reçu, et c'est lui le dernier état commun (sinon un élément supprimé depuis revenait) ;
+   · z : pareil pour les deux blocs qu'on peut garder sur le téléphone (body : poids, mensurations, repas ; cycle). Le compte connaît tout ce que ce téléphone
+     avait en commun avec lui : la fusion à trois se fait. Sinon, rien ne passe pour supprimé, on réunit ;
+   · h : empreinte du contenu. Une version plus ancienne de l'app recopie l'étiquette sans la tenir à jour : l'empreinte ne colle plus, `z` ne se croit pas. */
+type Vec = Record<string, number>;
+type Zone = 'body' | 'cycle';
+interface Tag { d: Vec, z: Partial<Record<Zone, Vec>>, h: string }
+/** v : ce que ce téléphone comprend de ce bloc ; k : le dernier état commun du bloc, gardé pendant qu'il n'est plus en ligne. */
+type Zones = Record<Zone, { v: Vec, k?: any }>;
+const ZONES: Zone[] = ['body', 'cycle'];
+const SENT_MAX = 4;
+const vec = (v): Vec => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries<any>(v).filter(([, n]) => Number.isFinite(n)).sort((a, b) => b[1] - a[1]).slice(0, 60)) : {});
+const vMax = (a: Vec, b: Vec): Vec => { const o = { ...a }; for (const k in b) if (!(o[k] >= b[k])) o[k] = b[k]; return o; };
+/** a comprend tout ce que b comprend. « ~ » (écrit sans étiquette) : la même écriture, pas une plus récente, car le bloc a pu quitter le compte entre les deux. */
+const vGe = (a: Vec, b: Vec) => Object.keys(b).every((k) => (k === '~' ? a[k] === b[k] : a[k] >= b[k]));
+/** Numéro de ce téléphone : au hasard, sans lien avec l'appareil. */
+function telId() {
+  try { const t = localStorage.getItem(KEY + '.tel'); if (t) return t; } catch (e) { /* rien */ }
+  const t = MEM.tel ||= bytesB64u(crypto.getRandomValues(new Uint8Array(6)));
+  try { localStorage.setItem(KEY + '.tel', t); } catch (e) { /* le temps de cette ouverture */ }
+  return t;
+}
+const sentKey = () => KEY + '.envoi';
+/** Envois partis sans réponse : { n, d } (numéro, écart avec la base « at », qui ne change pas tant qu'on attend). */
+function sentList(uid, at): { n: number, d: any }[] { try { const o = JSON.parse(localStorage.getItem(sentKey()) || MEM.sent || 'null'); return o?.uid === uid && o.at === at && Array.isArray(o.l) ? o.l : []; } catch (e) { return []; } }
+function sentAdd(uid, at, n, d) {
+  const json = JSON.stringify({ uid, at, l: [...sentList(uid, at), { n, d }].slice(-SENT_MAX) }); MEM.sent = json;
+  try { localStorage.setItem(sentKey(), json); } catch (e) { try { localStorage.removeItem(sentKey()); } catch (e2) { /* rien */ } }   // pas de place : gardé jusqu'à la fermeture
+}
+function sentDrop() { MEM.sent = null; try { localStorage.removeItem(sentKey()); } catch (e) { /* rien */ } }
+const zoneOn = (d, z: Zone) => (z === 'body' ? d?.settings?.bodyLocal !== true : d?.settings?.healthCloud === true);
+const zoneOf = (d, z: Zone) => (z === 'cycle' ? { cycle: d?.cycle } : { ...Object.fromEntries(BODY_KEYS.map((k) => [k, d?.[k]])), plan: d?.settings?.plan });
+/** d avec ce bloc-là à la place du sien. */
+function withZone(d, z: Zone, k) {
+  const o: any = { ...d }; for (const f of z === 'body' ? BODY_KEYS : ['cycle']) if (k?.[f] === undefined) delete o[f]; else o[f] = k[f];
+  if (z === 'body') { o.settings = noPlan({ ...o.settings }); if (k?.plan !== undefined) o.settings.plan = k.plan; }
+  return o;
+}
+/** Contenu écrit sans étiquette (ancienne version de l'app) : son heure lui sert de numéro, sous un seul nom (« ~ ») : une entrée par envoi remplissait la liste. */
+const zonesOf = (base): Zones => Object.fromEntries(ZONES.map((z) => [z, base?.z?.[z] ? { ...base.z[z] } : { v: base ? { '~': Date.parse(base.at) || 1 } : {} }])) as Zones;
+/** L'étiquette du compte, et si elle dit vrai pour ce contenu. */
+function tagOf(b, data): { d: Vec, z: Partial<Record<Zone, Vec>>, ok: boolean } {
+  const t: any = b?.data?.sy; if (!t || typeof t !== 'object') return { d: {}, z: {}, ok: false };
+  const ok = t.h === contentSig(data);
+  return { d: vec(t.d), z: ok ? Object.fromEntries(ZONES.filter((z) => t.z?.[z]).map((z) => [z, vec(t.z[z])])) : {}, ok };
+}
 
 /** Ce qui se synchronise : tout, sauf ce qui n'a de sens que sur ce téléphone. */
 export function syncable(d) {
   const o: any = {};
-  for (const [k, v] of Object.entries<any>(d || {})) if (!LOCAL_ONLY.includes(k) && v !== undefined) o[k] = v;
+  for (const [k, v] of Object.entries<any>(d || {})) if (!LOCAL_ONLY.includes(k) && k !== 'sy' && v !== undefined) o[k] = v;
   return o;
 }
 /** Ce qui part en ligne : le cycle seulement avec l'accord (donnée de santé). */
@@ -221,11 +271,13 @@ export function words3(base, l, r) {
   const B = new Set(base || []), L = new Set(l || []), R = new Set(r || []);
   return [...new Set([...(l || []), ...(r || [])])].filter((x) => (L.has(x) && R.has(x)) || !B.has(x));
 }
-function applyMerged(m) {
-  let cycle = m.settings?.healthCloud === true ? (m.cycle || { on: false }) : S.cycle;
+/** last : bloc qu'on vient de garder ici, réuni une dernière fois avec le compte avant d'en partir (syncOnce). */
+function applyMerged(m, last: Partial<Record<Zone, boolean>> = {}) {
+  const cy = m.settings?.healthCloud === true || last.cycle;
+  let cycle = cy ? (m.cycle || { on: false }) : S.cycle;
   // v0.10.233 : mêmes règles notées à un jour près sur deux téléphones : une seule. Sur une copie : l'objet peut être celui du compte, comparé ensuite
-  if (m.settings?.healthCloud === true && Array.isArray(cycle?.periods)) cycle = { ...cycle, periods: joinPeriods(cycle.periods) };
-  if (m.settings?.bodyLocal === true) m = { ...m, settings: { ...m.settings, plan: S.settings.plan }, weights: S.weights, measures: S.measures, meals: S.meals, water: S.water, scans: S.scans, mealSets: S.mealSets, menu: S.menu };   // v0.9.73 : jamais remplacés par le compte
+  if (cy && Array.isArray(cycle?.periods)) cycle = { ...cycle, periods: joinPeriods(cycle.periods) };
+  if (m.settings?.bodyLocal === true && !last.body) m = { ...m, settings: { ...m.settings, plan: S.settings.plan }, weights: S.weights, measures: S.measures, meals: S.meals, water: S.water, scans: S.scans, mealSets: S.mealSets, menu: S.menu };   // v0.9.73 : jamais remplacés par le compte
   setS(hydrate({ ...m, cycle, active: activeFor(m), owner: S.owner, lastBackup: S.lastBackup, care: S.care, outing: S.outing }));
   lossBefore(); save();
   onSynced?.();
@@ -303,15 +355,22 @@ async function syncOnce() {
   if (base && phoneIsEmpty() && !thin(base.data) && !cloudState().undone) base = null;
   // v0.10.169 : copies figées (une séance terminée pendant l'aller-retour ne doit pas entrer dans la base sans être partie)
   const local = JSON.parse(JSON.stringify(syncable(S)));
-  let merged = local, online = base ? base.data : null;
-  if (head && head.updated_at !== base?.at) {
+  let merged = local, online = base ? base.data : null, zs = zonesOf(base), known: Vec = vec(base?.d);
+  // un bloc gardé ici puis remis en ligne, alors que le compte en contient un que ce téléphone n'a jamais réuni : à relire même si le compte n'a pas bougé
+  const unread = !!base && ZONES.some((z) => zs[z].k && zoneOn(local, z) && zoneOn(base.data, z));
+  if (head && (head.updated_at !== base?.at || unread)) {
     // le compte a changé depuis la dernière fois (autre appareil) : on le relit et on réunit
     const b = await cloudBackup();
     online = syncable(b?.data || {});
     // la réponse du dernier envoi s'était perdue (réseau coupé) alors que le compte l'avait reçu : ce qu'il contient vient d'ici, c'est le dernier état
     // commun. Sinon, un repas ajouté puis supprimé, ou corrigé deux fois, revenait du compte (sauf téléphone vidé, ou sans base parce qu'il a repris une vieille copie : il réunit tout)
     const sent = cloudState().sent;
-    if (base && sent?.uid === uid && b && sent.h === contentSig(online) && !(phoneIsEmpty() && !thin(online) && !cloudState().undone)) base = { uid, at: b.updated_at, data: online };
+    if (base && sent?.uid === uid && b && sent.h === contentSig(online) && !(phoneIsEmpty() && !thin(online) && !cloudState().undone)) base = { ...base, uid, at: b.updated_at, data: online };
+    // v0.10.407 : ou l'autre appareil a écrit depuis, par-dessus mon envoi : mon numéro y est, l'état commun est ce que j'avais envoyé
+    const tag = tagOf(b, online), own = base && base.at === b?.updated_at && base.data === online, mine = base && !own && !same(base.data, online) ? sentList(uid, base.at).find((s) => s.n === tag.d[telId()]) : null, data = mine && unpack(base.data, mine.d);
+    if (mine && !(phoneIsEmpty() && !thin(data) && !cloudState().undone)) { base = { ...base, data }; for (const z of ZONES) if (zoneOn(data, z)) zs[z] = { v: { ...zs[z].v, [telId()]: mine.n } }; }
+    if (own) for (const z of ZONES) if (zoneOn(online, z)) zs[z] = { v: vMax(zs[z].v, tag.z[z] || {}) };
+    known = tag.d;
     if (isOutdated()) return false;   // v0.10.233 : une autre fenêtre a enregistré pendant la lecture : la base écrite ici aurait menti sur ce que contient le téléphone
     const seen = b?.updated_at || head.updated_at;
     // sans accord pour le cycle, ni ici ni sur le compte : il reste hors de la fusion (et sur ce téléphone)
@@ -320,7 +379,10 @@ async function syncOnce() {
     // v0.10.169 : le réglage lui-même est réuni d'abord (décoché sur un appareil, il ne fait plus effacer les pesées de l'autre)
     // jamais de départ en ligne par défaut : seul un « décoché » explicite ailleurs depuis la base commune l'emporte
     const bodyLocal = local.settings?.bodyLocal === true && !(base && merge3(base.data?.settings?.bodyLocal, true, online.settings?.bodyLocal, 'local') === false);
-    const noCy = (d) => { if (!d || (consent && !bodyLocal)) return d; const c = { ...d }; if (!consent) delete c.cycle; if (bodyLocal) { for (const k of BODY_KEYS) delete c[k]; c.settings = noPlan(c.settings); } return c; };
+    // v0.10.407 : « garder ici » vient d'être coché (ou l'accord retiré) sur ce téléphone : une dernière réunion avant que le bloc quitte le compte. Sinon ce que
+    // l'autre appareil avait envoyé entre-temps n'était plus nulle part en commun, et d'anciennes valeurs revenaient au retour en ligne
+    const quit = (z: Zone) => !!base && zoneOn(online, z) && !zoneOn(local, z), last = { body: bodyLocal && quit('body'), cycle: quit('cycle') }, strip = bodyLocal && !last.body;
+    const noCy = (d) => { if (!d || (consent && !strip)) return d; const c = { ...d }; if (!consent) delete c.cycle; if (strip) { for (const k of BODY_KEYS) delete c[k]; c.settings = noPlan(c.settings); } return c; };
     // v0.9.70 : les trois versions dans la même unité avant de les réunir (sinon des kg et des lb se mélangent)
     const uOf = (d) => (d?.settings?.unit === 'lb' ? 'lb' : 'kg');
     const unit = merge3(base ? uOf(base.data) : undefined, uOf(local), uOf(online), base ? 'local' : 'remote');
@@ -330,8 +392,20 @@ async function syncOnce() {
     // n'a pas été supprimé (les repas notés ici, que l'autre n'avait pas encore reçus, partaient des deux appareils)
     const l3 = withIds(noCy(inUnit(local))), r3 = withIds(noCy(inUnit(online))); let b3 = withIds(noCy(inUnit(base?.data)));
     const cut = (f) => !!b3 && (online.settings?.[f] || 0) > (base.data?.settings?.[f] || 0);   // plus grand, pas différent : « Repartir de zéro » remet à 0, et là tout doit partir
-    if (cut('bodyN')) b3 = { ...b3, ...Object.fromEntries(BODY_KEYS.filter((k) => b3[k]).map((k) => [k, stillThere(b3[k], r3[k])])) };
-    if (cut('healthN') && b3.cycle) b3 = { ...b3, cycle: { ...b3.cycle, ...Object.fromEntries(['periods', 'log'].filter((k) => b3.cycle[k]).map((k) => [k, stillThere(b3.cycle[k], r3.cycle?.[k])])) } };   // accord pour le cycle retiré puis redonné : pareil
+    // v0.10.407 : chacun des deux blocs, d'après ce que le compte dit comprendre (zv : la fusion à trois de ce bloc est sûre). Base d'une ancienne version : comme avant
+    const zv: Partial<Record<Zone, boolean>> = {}, before: Partial<Zones> = {};
+    for (const z of ZONES) {
+      const m = zs[z], v = tag.z[z], had = m.k ?? (base && zoneOn(base.data, z) ? zoneOf(base.data, z) : null);
+      if (!(z === 'body' ? !strip : consent) || !zoneOn(online, z)) { zs[z] = { v: m.v, k: had ?? {} }; continue; }   // pas en ligne, ou pas réuni ici : on retient ce qu'on avait en commun
+      // seulement au retour d'un bloc gardé ici (m.k) : ailleurs, le compte vient de ce que j'ai lu, la fusion à trois ordinaire vaut. Sinon un appareil tout juste
+      // mis à jour, dont l'étiquette ne nomme pas encore les autres, voyait ses corrections annulées
+      if (b3 && base.z && v && (m.k || vGe(v, m.v))) { zv[z] = vGe(v, m.v); b3 = withIds(withZone(b3, z, zv[z] ? had : {})); }   // le compte ne connaît pas tout ce que j'avais : rien ne passe pour supprimé
+      else if (b3 && m.k) b3 = withZone(b3, z, {});
+      before[z] = { v: m.v, k: had ?? {} };
+      zs[z] = { v: vMax(m.v, v || { '~': Date.parse(seen) || 1 }) };
+    }
+    if (cut('bodyN') && !zv.body) b3 = { ...b3, ...Object.fromEntries(BODY_KEYS.filter((k) => b3[k]).map((k) => [k, stillThere(b3[k], r3[k])])) };
+    if (cut('healthN') && b3.cycle && !zv.cycle) b3 = { ...b3, cycle: { ...b3.cycle, ...Object.fromEntries(['periods', 'log'].filter((k) => b3.cycle[k]).map((k) => [k, stillThere(b3.cycle[k], r3.cycle?.[k])])) } };   // accord pour le cycle retiré puis redonné : pareil
     // une copie : la fusion rend parfois l'objet du compte lui-même, et les retouches qui suivent faisaient croire qu'elles y étaient déjà
     merged = { ...keepPlus(b3, l3, r3, oneProgram(b3, l3, r3, merge3(b3, l3, r3, base ? 'local' : 'remote'))) };
     // seulement si les mots changent : l'ordre seul (décoché puis recoché) faisait se renvoyer la liste sans fin entre deux téléphones
@@ -339,7 +413,7 @@ async function syncOnce() {
     if (avoid && merged.settings && !same(set(avoid), set(merged.settings.avoid))) merged.settings = { ...merged.settings, avoid };
     // « garder ici » vient d'être décoché : un téléphone sans courbe de poids (il n'en a jamais reçu) n'efface pas celle de l'autre ; la plus récente l'emporte
     const planOf = (d) => (d?.settings?.plan?.length ? d.settings.plan : null), was = base?.data?.settings?.bodyLocal === true;
-    if (!bodyLocal && merged.settings && (was || online.settings?.bodyLocal === true || cut('bodyN'))) {
+    if (!bodyLocal && merged.settings && !(zv.body && b3?.settings?.plan?.length) && (was || online.settings?.bodyLocal === true || cut('bodyN'))) {
       const a = planOf(l3), b = planOf(r3), w = a && b ? (was ? (String(b[0].date) >= String(a[0].date) ? b : a) : null) : a || b;
       if (w) merged.settings = { ...merged.settings, plan: w };
     }
@@ -349,14 +423,16 @@ async function syncOnce() {
     if (!bodyLocal && online.settings?.bodyLocal === true) for (const k of BODY_KEYS) if (online[k] === undefined && local[k] !== undefined) merged[k] = local[k];
     if (refused && merged.settings) merged.settings = { ...merged.settings, healthCloud: false };
     if (!consent && local.cycle !== undefined) merged.cycle = local.cycle;
-    if (bodyLocal) { for (const k of BODY_KEYS) if (local[k] !== undefined) merged[k] = local[k]; if (local.settings?.plan !== undefined) merged.settings = { ...merged.settings, plan: local.settings.plan }; }
+    if (strip) { for (const k of BODY_KEYS) if (local[k] !== undefined) merged[k] = local[k]; if (local.settings?.plan !== undefined) merged.settings = { ...merged.settings, plan: local.settings.plan }; }
+    for (const z of ZONES) if (before[z] && !zoneOn(merged, z) && !last[z]) zs[z] = before[z];   // l'accord s'arrête avec cette fusion : applyMerged garde le bloc d'ici, rien n'a été réuni
     if (!same(merged, local)) {
       if (DATA_V !== v0) { backupSoon(1500); return false; }   // modifié pendant l'échange : on recommence dans un instant
-      applyMerged(merged);
+      applyMerged(merged, last);
       merged = syncable(S);
     }
     // ce téléphone contient maintenant tout ce que le compte avait : le dernier état commun, c'est cette version du compte
-    writeBase(uid, seen, online);
+    writeBase(uid, seen, online, { d: known, z: zs }); sentDrop();   // relu : les envois en attente ont dit ce qu'ils avaient à dire
+    base = { uid, at: seen, data: online };
     head.updated_at = seen;
   }
   const out = JSON.parse(JSON.stringify(sendable(merged)));
@@ -370,12 +446,18 @@ async function syncOnce() {
     // ancien bloc chiffré en ligne : remplacé par le cycle en clair (accord), effacé (refus), laissé tel quel tant que
     // la question n'a pas été posée, ni si ce téléphone n'a pas pu l'ouvrir (on perdrait l'ancien suivi)
     const vault = ok === null || (ok && o.vaultLocked) ? null : '';
-    { const s1 = cloudState(); s1.sent = { uid, h: contentSig(out) }; cloudPut(s1); }   // retenu jusqu'à la réponse
-    const r = await putBackup({ p_data: out, p_vault: vault, p_app: APP_VERSION }, head ? head.updated_at : null);
+    const h = contentSig(out), me = telId(), n = Math.max(Date.now(), (known[me] || 0) + 1, (sentList(uid, base?.at).at(-1)?.n || 0) + 1);
+    { const s1 = cloudState(); s1.sent = { uid, h }; cloudPut(s1); }   // retenu jusqu'à la réponse
+    if (base) sentAdd(uid, base.at, n, pack(base.data, out));
+    known = { ...known, [me]: n }; for (const z of ZONES) if (zoneOn(out, z)) zs[z] = { v: { ...zs[z].v, [me]: n } };
+    const sy: Tag = { d: vec(known), z: Object.fromEntries(ZONES.filter((z) => zoneOn(out, z)).map((z) => [z, vec(zs[z].v)])), h };
+    const r = await putBackup({ p_data: { ...out, sy }, p_vault: vault, p_app: APP_VERSION }, head ? head.updated_at : null);
     at = typeof r === 'string' ? r : new Date().toISOString();
   }
   if (isOutdated()) return false;
-  writeBase(uid, at, out);
+  // un bloc retiré du compte : ce qu'on avait en commun reste ici, pour le jour où il y retourne
+  for (const z of ZONES) if (zoneOn(out, z)) zs[z] = { v: zs[z].v }; else if (!zs[z].k) zs[z] = { v: zs[z].v, k: online && zoneOn(online, z) ? zoneOf(online, z) : {} };
+  writeBase(uid, at, out, { d: known, z: zs }); sentDrop();
   const n = cloudState(); n.backupAt = at || new Date().toISOString(); n.syncAt = new Date().toISOString(); n.backupErr = ''; delete n.undone; delete n.sent; cloudPut(n);
   return true;
 }
@@ -394,6 +476,7 @@ export const backupCount = (d) => (Array.isArray(d?.sessions) ? d.sessions.lengt
 /** Remplace les données du téléphone par la sauvegarde en ligne. Une copie de l'état d'avant reste à part. */
 export async function restoreBackup(b, code = cloudState().rc) {
   const o = cloudState();
+  const on = JSON.parse(JSON.stringify(syncable(b.data || {}))), tag = tagOf(b, on), z0 = zonesOf({ at: b.updated_at });   // avant hydrate, qui peut retoucher l'objet
   keepBefore('sync');   // copie de sécurité (v0.10.105 : marquée « synchro », elle ne se propose pas comme annulation d'import)
   let cycle = b.data?.cycle || null, locked = false;
   if (!cycle && b.vault) {
@@ -414,7 +497,7 @@ export async function restoreBackup(b, code = cloudState().rc) {
   o.backupAt = b.updated_at; cloudPut(o);
   lossBefore(); save();
   const id = cloudUser()?.id;
-  if (id) writeBase(id, b.updated_at, syncable(b.data || {}));   // le téléphone et le compte sont maintenant pareils
+  if (id) writeBase(id, b.updated_at, on, { d: tag.d, z: Object.fromEntries(ZONES.map((z) => [z, zoneOn(on, z) ? { v: tag.z[z] || z0[z].v } : { v: {}, k: {} }])) });   // le téléphone et le compte sont maintenant pareils
   return { locked };
 }
 /** Code de récupération tapé sur un nouveau téléphone : ouvre le bloc chiffré et rend le suivi du cycle. */

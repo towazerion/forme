@@ -9,7 +9,7 @@ import { SUBS, VIEWS } from './consts.ts';
 import { avatar } from './amis.ts';
 import { restT, CARDIO, editCardioView, tplDuration } from './cardio.ts';
 import { cloudOn, cloudState, cloudUser } from './cloud.ts';
-import { APP_VERSION, BU, bwv, beforeAt, bwN, dk, equipPickHTML, esc, fmtDate, heightT, kg, S, U, UI, z2, PLACES, placeOf, haveOf, haveChips, save, glue } from './core.ts';
+import { APP_VERSION, BU, $, bwv, beforeAt, bwN, dk, equipPickHTML, esc, fmtDate, heightT, kg, S, U, UI, z2, PLACES, placeOf, haveOf, haveChips, save, glue } from './core.ts';
 import { csvPick } from './importcsv.ts';
 import { AVOID, DIETS } from './home.ts';
 import { cycleSettingsHTML, cycleSummary, cycleOn } from './cycle.ts';
@@ -27,7 +27,8 @@ import { BADGES, badgeDone, badgesCard } from './stats.ts';
 import { hasSecret } from './sync.ts';
 import { thumb3d } from './demo3d.ts';
 import { skinName } from './theme.ts';
-import { ic, rowLine, themeTxt, toast } from './ui.ts';
+import { ic, rowLine, showSheet, themeTxt, toast } from './ui.ts';
+import { NOTE_LEN } from './errors.ts';
 
 /* Stedy · settings.ts : Réglages.
    Module ES : il importe ce qu'il utilise des autres fichiers de js/ (point d'entrée : js/app.ts). */
@@ -342,9 +343,8 @@ function stageHTML() {
 }
 
 /* ---------- v0.10.9 · Aide et contact ----------
-   Quelques réponses, puis « Nous écrire » et « Signaler un problème » : ils ouvrent la page des conditions
-   d'utilisation, où se trouve le contact. Pour un problème, la version et l'appareil sont copiés d'abord
-   (jamais de données de santé, de poids ni de charges). */
+   Quelques réponses, puis « Nous écrire » (la page des conditions d'utilisation, où se trouve le contact) et « Signaler un problème » :
+   depuis la 0.10.407, un message écrit ici même et envoyé par l'app, sans nom ni donnée (errors.ts › sendBugNote). */
 export const FAQ: [string, string][] = [
   ['Comment sont calculées mes calories ?', 'Stedy estime ce que tu dépenses : ton corps au repos, ta journée et tes séances. Puis elle ajoute un peu pour prendre du muscle, ou retire un peu pour perdre du gras. Le détail est dans Profil › Objectif.'],
   ['Mes calories changent-elles toutes seules ?', 'Non, rien ne change sans ton appui. Si tu manges trop peu ou si tu perds trop vite, Stedy te prévient. Avec Stedy+, le coach te propose aussi un nouvel objectif d\'après ta balance.'],
@@ -363,10 +363,16 @@ export const FAQ: [string, string][] = [
   ['Passer Stedy en anglais', 'Profil › Réglages › Affichage et unités › Langue. Tes propres noms de séances et tes notes restent comme tu les as écrits.'],
   ['Installer Stedy sur mon téléphone', 'Dans le menu du navigateur : « Ajouter à l\'écran d\'accueil » (Safari : bouton Partager). Stedy s\'ouvre alors comme une app, même hors ligne. Sur iPhone, l\'app installée repart de zéro : crée ton compte ou exporte un fichier avant, pour y retrouver tes données.'],
 ];
-/** Infos utiles pour un signalement : version et appareil, rien de personnel. */
-export const bugInfo = () => `Stedy v${APP_VERSION} · ${typeof navigator !== 'undefined' ? navigator.userAgent : ''}`;
+/** Le message d'un problème. Le texte reste si on ferme la feuille ou si l'envoi échoue. */
+export function openBug() {
+  $('#sheet-title').textContent = tr('Signaler un problème');
+  $('#sheet-body').innerHTML = `<label class="field"><span>${tr('Que s\'est-il passé ?')}</span><textarea id="bug-txt" data-focus rows="5" maxlength="${NOTE_LEN}" placeholder="${tr('Ex. pendant la séance, le bouton « Série terminée » ne répond plus')}">${esc(UI.bugTxt || '')}</textarea></label>
+    <p class="small muted" style="margin:10px 0 0">${tr('Avec ton message partent la version de Stedy et le type de téléphone. Ni ton nom, ni tes données. Pour avoir une réponse, utilise « Nous écrire ».')}</p>
+    <button class="primary block" data-action="bug-send" style="margin-top:14px">${tr('Envoyer')}</button>`;
+  showSheet();
+}
 export function helpHTML() {
   return `<div class="faq">${FAQ.map(([q, a]) => `<details><summary><span class="grow">${esc(tr(q))}</span>${ic('chevR', 'chev')}</summary><p>${esc(tr(a))}</p></details>`).join('')}</div>
-    <div class="help-acts"><button class="tinted block" data-action="help-contact" data-k="write">${ic('chat')}${tr('Nous écrire')}</button><button class="tinted block" data-action="help-contact" data-k="bug">${ic('flag')}${tr('Signaler un problème')}</button></div>
+    <div class="help-acts"><button class="tinted block" data-action="help-contact">${ic('chat')}${tr('Nous écrire')}</button><button class="tinted block" data-action="bug-open">${ic('flag')}${tr('Signaler un problème')}</button></div>
     <p class="small muted help-legal"><a href="conditions.html" target="_blank" rel="noopener">${tr('Conditions d\'utilisation')}</a> · <a href="confidentialite.html" target="_blank" rel="noopener">${tr('Confidentialité')}</a></p>`;
 }

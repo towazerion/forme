@@ -10844,9 +10844,9 @@ atest('synchro : « garder ici » (ou l\'accord pour le cycle) coupé puis remis
   useDevice(pc); T.S.meals[today].push(meal('b')); T.S.weights.push({ date: today, kg: 79 }); T.S.cycle.log[today] = { flow: 2 }; T.save(); expect(await T.backupNow(), true); const pc2 = deviceOf();
   // le téléphone, qui ne les a pas encore reçus, coche, retire son accord, puis revient sur les deux
   useDevice(tel); T.ACTIONS['body-local'](); T.setHealth(false); await T.backupNow(); expect(['weights', 'meals', 'cycle'].some((k) => k in srv.row.data), false, 'le compte est vidé de ces listes :');
-  T.ACTIONS['body-local'](); T.setHealth(true); await T.backupNow(); T.S.meals[today] = [meal('a')]; T.save(); await T.backupNow(); expect(ids(), [['a'], [80], 1]); const tel2 = deviceOf();
-  useDevice(pc2); expect(await T.backupNow(), true); expect(ids(), [['a', 'z', 'b'], [80, 79], 2], 'ordinateur (z, supprimé pendant ce temps, revient : dans le doute, rien ne part) :');
-  useDevice(tel2); await T.backupNow(); expect([ids()[1], ids()[2], ids()[0].includes('b')], [[80, 79], 2, true], 'téléphone :');
+  T.ACTIONS['body-local'](); T.setHealth(true); await T.backupNow(); T.S.meals[today] = [meal('a')]; T.save(); await T.backupNow(); expect(ids(), [['a'], [80, 79], 2], 'v0.10.407 : avant de quitter le compte, le téléphone reprend une dernière fois ce que l\'ordinateur avait noté ;'); const tel2 = deviceOf();
+  useDevice(pc2); expect(await T.backupNow(), true); expect(ids(), [['a'], [80, 79], 2], 'ordinateur (z et b, supprimés sur le téléphone qui les avait bien reçus, partent aussi) :');
+  useDevice(tel2); await T.backupNow(); expect(ids(), [['a'], [80, 79], 2], 'téléphone :');
   // supprimée ensuite, sans rien couper : elle part des deux
   const pc3 = pc2; pc3.S = JSON.parse(JSON.stringify(T.S)); pc3.store = new Map(store); T.S.weights = T.S.weights.filter((w) => w.kg !== 79); T.save(); await T.backupNow(); useDevice(pc3); await T.backupNow(); expect(T.S.weights.map((w) => w.kg), [80]);
 });
@@ -14628,6 +14628,74 @@ test('thème Aurore (v0.10.406) : le fond à plusieurs couleurs demande Stedy+, 
   smGym({ plus: LOCK() }, {}); T.ACTIONS_THEME['skin-set']({ dataset: { v: 'aurore' } }); expect(T.S.settings.skin || '', '', 'sans Stedy+ :');
   expect([/if \(uMulti > \.5\) return paint\(glow\(p\)\)/.test(rd('js/fx.ts')), /^\* \{[^}]*scrollbar-width: none; \} ::-webkit-scrollbar \{ display: none; \}/m.test(rd('styles.css'))], [true, true]);
 }));
+
+atest('synchro (v0.10.407) : réponse perdue, puis l\'autre appareil écrit par-dessus : ce qui a été supprimé ou corrigé depuis ne revient pas ; l\'étiquette ne touche ni S ni les données', async () => {
+  cloudConf(); store.clear(); signedIn(); const srv = backupServer(), meal = (id, kcal = 100) => ({ id, name: id, kcal, p: 5, q: 1 });
+  Object.assign(T.S, { owner: 'me', sessions: [sess('s1')], weights: [{ date: day(3), kg: 80 }], meals: { [today]: [meal('a')] } }); T.save(); await T.backupNow();
+  const pc = { store: new Map([...store].filter(([k]) => !/\.tel$/.test(k))), S: JSON.parse(JSON.stringify(T.S)) }; T.MEM.tel = undefined;
+  // le téléphone envoie un repas et une pesée ; le compte les reçoit, la réponse se perd
+  T.S.meals[today].push(meal('b'), meal('c')); T.S.weights.push({ date: today, kg: 79 }); T.save(); const f0 = ctx.fetch; ctx.fetch = async (u, o) => { const r = await f0(u, o); if (String(u).includes('put_backup')) throw new Error('réponse perdue'); return r; };
+  expect(await T.backupNow(), false); ctx.fetch = f0; expect(srv.row.data.meals[today].length, 3); const tel = deviceOf();
+  // l'ordinateur les reçoit, ajoute les siens, et écrit
+  T.MEM.tel = undefined; useDevice(pc); T.S.meals[today].push(meal('d')); T.save(); expect(await T.backupNow(), true); const pc2 = deviceOf(); expect(srv.row.data.meals[today].length, 4); expect([Object.keys(srv.row.data.sy.d).length, 'sy' in T.S], [2, false]);
+  // entre-temps le téléphone a supprimé b et la pesée, et corrigé c
+  useDevice(tel); T.S.meals[today] = [meal('a'), meal('c', 250)]; T.S.weights = [{ date: day(3), kg: 80 }]; T.save(); expect(await T.backupNow(), true);
+  const see = () => [T.S.meals[today].map((m) => `${m.id}${m.kcal}`).sort(), T.S.weights.map((w) => w.kg)], ok = [['a100', 'c250', 'd100'], [80]]; expect(see(), ok, 'téléphone :'); expect(store.has('forme.v3.envoi'), false);
+  useDevice(pc2); await T.backupNow(); expect(see(), ok, 'ordinateur :'); expect('sy' in T.S, false);
+});
+atest('synchro (v0.10.407) : « garder ici » coupé puis remis : la correction et la suppression faites pendant ce temps restent ; un compte réécrit par une ancienne version ne fait rien supprimer', async () => {
+  cloudConf(); store.clear(); signedIn(); T.MEM.tel = undefined; const srv = backupServer();
+  Object.assign(T.S, { owner: 'me', sessions: [sess('s1')], weights: [{ date: day(5), kg: 80 }, { date: day(3), kg: 81 }], meals: {} }); T.save(); await T.backupNow(); T.S.weights[0].kg = 80.5; T.save(); await T.backupNow(); const tel = deviceOf();
+  T.MEM.tel = undefined; store.clear(); signedIn(); T.S = T.defaults(); await T.syncAfterSignIn(); await T.backupNow(); const pc = deviceOf(); expect(T.S.weights.length, 2);
+  useDevice(tel); await T.backupNow(); T.ACTIONS['body-local'](); await T.backupNow(); expect(srv.row.data.weights, undefined); T.S.weights = [{ date: day(5), kg: 79 }]; T.save(); const tel2 = deviceOf();
+  useDevice(pc); await T.backupNow(); expect([T.S.settings.bodyLocal, T.S.weights.length], [true, 2]); const pc2 = deviceOf();
+  useDevice(tel2); await T.backupNow(); T.ACTIONS['body-local'](); await T.backupNow(); const tel3 = deviceOf();
+  // une ancienne version recopie l'étiquette sans la tenir à jour, et a perdu la pesée : le doute profite à la donnée
+  const good = JSON.parse(JSON.stringify(srv.row)), kgs = () => T.S.weights.map((w) => w.kg);
+  srv.row = { ...good, data: { ...good.data, weights: [] }, updated_at: '2026-12-13T11:00:00Z' }; useDevice({ store: new Map(pc2.store), S: JSON.parse(JSON.stringify(pc2.S)) }); await T.backupNow(); expect(kgs(), [80.5, 81], 'étiquette qui ne correspond plus :');
+  srv.row = good; useDevice(pc2); await T.backupNow(); expect(kgs(), [79], 'ordinateur :'); useDevice(tel3); await T.backupNow(); expect(kgs(), [79], 'téléphone :');
+});
+test('synchro (v0.10.407) : l\'écart entre deux versions se rejoue sans perte', () => {
+  let a = 7; const r = (n) => { a = (a * 1103515245 + 12345) % 2147483648; return a % n; }, val = (d) => { const k = r(d > 0 ? 7 : 5); return k === 0 ? r(4) : k === 1 ? 'x' + r(3) : k === 2 ? null : k === 3 ? !!r(2) : k === 4 ? r(3) / 2 : k === 5 ? Array.from({ length: r(4) }, () => val(d - 1)) : Object.fromEntries(Array.from({ length: r(4) }, () => ['abvxo='[r(6)], val(d - 1)])); };
+  for (let i = 0; i < 3000; i++) { const b = val(4), v = r(3) ? val(4) : b && typeof b === 'object' && !Array.isArray(b) ? { ...b, a: val(3) } : b, d = JSON.parse(JSON.stringify(T.pack(b, v))); if (!T.same(T.unpack(b, d), v)) throw new Error(JSON.stringify([b, v, d])); }
+  const S = Array.from({ length: 400 }, (_, i) => ({ id: 's' + i, results: [{ name: 'Leg curl', w: i }] })); expect(JSON.stringify(T.pack({ sessions: S }, { sessions: [...S, { id: 'n' }] })).length < 2500, true, 'une séance de plus ne recopie pas les autres :');
+});
+atest('signaler un problème (v0.10.407) : le message part avec la version et l\'appareil, sans compte ni e-mail ; sans réseau, le texte reste', async () => {
+  cloudConf(); signedIn(); const log = fakeServer({ '/rest/v1/rpc/log_error': () => [204, null] }); await T.sendBugNote('  Le bouton est bloqué, moi@x.fr ' + 'a'.repeat(900));
+  expect([log.length, log[0].body.p_msg.startsWith('Le bouton est bloqué, [e-mail]'), log[0].body.p_msg.length, log[0].body.p_screen, log[0].body.p_app, log[0].h.Authorization.includes(T.CLOUD.key), Object.keys(log[0].body).sort()], [1, true, T.NOTE_LEN, 'message', T.APP_VERSION, true, ['p_app', 'p_device', 'p_msg', 'p_screen', 'p_stack']]);
+  ctx.fetch = () => Promise.reject(new TypeError('Failed to fetch')); let err = null; try { await T.sendBugNote('abcd'); } catch (e) { err = T.cloudMsg(e); } expect(err, 'Pas de réseau. Réessaie dans un moment.'); expect([/data-action="bug-open"/.test(T.helpHTML()), typeof T.ACTIONS['bug-send']], [true, 'function']);
+});
+
+atest('synchro (v0.10.407, relecture) : un appareil tout juste mis à jour corrige et supprime : l\'autre ne ramène pas l\'ancien ; « Repartir de zéro » tient ; un téléphone vidé reprend tout', async () => {
+  cloudConf(); store.clear(); signedIn(); T.MEM.tel = undefined; const srv = backupServer(), kgs = () => T.S.weights.map((w) => w.kg), fork = () => { const d = { store: new Map([...store].filter(([k]) => !/\.tel$/.test(k))), S: JSON.parse(JSON.stringify(T.S)) }; return d; };
+  // ce qu'une ancienne version laisse : ni étiquette juste sur le compte, ni d ni z dans la base
+  const old = () => { delete srv.row.data.sy; const b = JSON.parse(store.get('forme.v3.base')); delete b.d; delete b.z; store.set('forme.v3.base', JSON.stringify(b)); };
+  const start = async () => { srv.row = null; store.clear(); signedIn(); T.MEM.tel = undefined; T.MEM.base = null; T.S = T.defaults(); Object.assign(T.S, { onboarded: true, owner: 'me', sessions: [sess('s1')], weights: [{ date: day(5), kg: 80 }, { date: day(3), kg: 81 }] }); T.save(); await T.backupNow(); };
+  await start(); const pc = fork(); T.S.weights.push({ date: day(2), kg: 78 }); T.save(); await T.backupNow(); const tel = deviceOf();
+  T.MEM.tel = undefined; useDevice(pc); await T.backupNow(); T.S.settings.kcal = 2222; T.save(); await T.backupNow(); old();
+  T.S.weights = [{ date: day(5), kg: 70 }, { date: day(2), kg: 78 }]; T.save(); await T.backupNow(); const pc2 = deviceOf(); expect(!!srv.row.data.sy, true);
+  T.MEM.tel = undefined; useDevice(tel); await T.backupNow(); expect(kgs(), [70, 78], 'téléphone :'); T.MEM.tel = undefined; useDevice(pc2); await T.backupNow(); expect(kgs(), [70, 78], 'ordinateur :');
+  // beaucoup d'envois d'une ancienne version : la liste ne grossit pas
+  for (let i = 0; i < 5; i++) { delete srv.row.data.sy; srv.row.data.settings.kcal = 2300 + i; srv.row.updated_at = `2026-12-14T10:00:0${i}Z`; await T.backupNow(); } expect(Object.keys(T.readBase('me').z.body.v).filter((k) => k[0] === '~').length, 1);
+  // « Repartir de zéro » sur l'un, une pesée, puis l'autre s'ouvre
+  await start(); const b2 = fork(); T.MEM.tel = undefined; useDevice(b2); T.S.weights.push({ date: day(2), kg: 78 }); T.save(); await T.backupNow(); const b3 = deviceOf(); T.MEM.tel = undefined; store.clear(); signedIn(); T.S = T.defaults(); Object.assign(T.S, { onboarded: true, owner: 'me' });
+  srv.row = { data: JSON.parse(JSON.stringify(T.sendable(T.syncable(T.defaults())))), vault: null, updated_at: '2026-12-15T10:00:00Z' }; T.writeBase('me', srv.row.updated_at, srv.row.data); T.S.weights = [{ date: today, kg: 60 }]; T.save(); await T.backupNow(); T.MEM.tel = undefined; useDevice(b3); await T.backupNow(); expect([kgs(), srv.row.data.weights.length], [[60], 1], 'effacé partout :');
+  // compte presque vide, premier envoi reçu sans réponse, l'autre écrit par-dessus, puis le téléphone perd tout
+  srv.row = null; store.clear(); signedIn(); T.MEM.tel = undefined; T.S = T.defaults(); Object.assign(T.S, { onboarded: true, owner: 'me' }); T.save(); await T.backupNow(); const c = fork(); T.S.sessions = [sess('s1')]; T.S.weights = [{ date: day(5), kg: 80 }]; T.save();
+  const f0 = ctx.fetch; ctx.fetch = async (u, o) => { const r = await f0(u, o); if (String(u).includes('put_backup')) throw new Error('réponse perdue'); return r; }; await T.backupNow(); ctx.fetch = f0; const a = deviceOf();
+  T.MEM.tel = undefined; useDevice(c); T.S.settings.kcal = 2222; T.save(); await T.backupNow(); T.MEM.tel = undefined; useDevice(a); T.S = T.defaults(); Object.assign(T.S, { onboarded: true, owner: 'me' }); T.save(); await T.backupNow(); expect([T.S.sessions.length, kgs(), srv.row.data.sessions.length], [1, [80], 1], 'téléphone vidé :');
+});
+
+atest('synchro (v0.10.407, 2e relecture) : « garder ici » coché ici, décoché par un appareil resté à l\'ancienne version qui n\'avait pas reçu ma pesée : elle n\'est pas effacée quand il se met à jour', async () => {
+  cloudConf(); store.clear(); signedIn(); T.MEM.tel = undefined; T.MEM.base = null; const srv = backupServer(), J = (x) => JSON.parse(JSON.stringify(x)), old = () => { const b = JSON.parse(store.get('forme.v3.base')); delete b.d; delete b.z; store.set('forme.v3.base', JSON.stringify(b)); };
+  Object.assign(T.S, { onboarded: true, owner: 'me', sessions: [sess('s1')], weights: [{ date: day(5), kg: 80 }] }); T.save(); await T.backupNow(); const D = J(T.S);
+  T.S.weights.push({ date: day(2), kg: 77 }); T.save(); await T.backupNow(); delete srv.row.data.sy; old();
+  T.ACTIONS['body-local'](); await T.backupNow(); expect([srv.row.data.weights, T.S.weights.length], [undefined, 2]); const n = srv.row.data.settings.bodyN, pc = deviceOf();
+  // l'autre, en ancienne version : il a gardé son bloc, le remet en ligne, puis se met à jour et écrit
+  T.MEM.tel = undefined; store.clear(); signedIn(); T.S = T.hydrate(D); T.S.settings.bodyLocal = false; T.S.settings.bodyN = n; srv.row = { ...srv.row, data: J(T.sendable(T.syncable(T.S))), updated_at: '2026-12-14T10:00:00Z' }; T.writeBase('me', srv.row.updated_at, srv.row.data); T.save();
+  T.S.settings.kcal = 2222; T.save(); await T.backupNow(); expect([!!srv.row.data.sy, srv.row.data.weights.length], [true, 1]);
+  T.MEM.tel = undefined; useDevice(pc); await T.backupNow(); expect([T.S.weights.map((w) => w.kg), T.S.settings.bodyLocal, srv.row.data.weights.length], [[80, 77], false, 2]);
+});
 
 (async () => {
   for (const [name, fn] of PART === PARTS - 1 ? atests : []) {

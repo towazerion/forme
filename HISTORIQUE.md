@@ -2,6 +2,7 @@
 
 La plus récente en haut. Le fonctionnement de l'app est décrit dans le [README](README.md).
 
+- **Synchro plus sûre, et un problème se signale dans l'app (v0.10.407)** : Synchro entre deux appareils : ce que tu as supprimé ou corrigé ne revient plus quand le réseau coupe au mauvais moment. « Signaler un problème » ouvre un message à écrire et envoyer directement dans l'app.
 - **Sombre plus profond, thème Aurore (v0.10.406)** : le fond sombre est plus profond ; le fond à plusieurs couleurs revient comme thème « Aurore », avec Stedy+ ; plus aucune barre de défilement ; dans « Refaire mon programme », une étape à qui il manque quelques pixels se serre au lieu de défiler, et la page cachée derrière ne bouge plus.
 - **Un seul fond, des nuages gris (v0.10.405)** : le même fond sur tous les écrans, séance comprise : des nuages lents, gris en sombre, à peine bleus en clair ; il est là dès la première image, et la barre du téléphone prend sa teinte. Les boutons et les thèmes de couleurs ne changent pas.
 - **Un rechargement sans saut (v0.10.404)** : au rechargement, le fond reste uni puis l'écran arrive d'un coup, à sa place et à ses couleurs : plus de titre « Stedy » provisoire, plus de halos rouges ou verts remplacés aussitôt, plus de page qui glisse ni de boutons qui apparaissent après ; la lumière du fond monte doucement, l'objet 3D ne repart plus de travers ; un thème de couleurs est posé dès la première image.

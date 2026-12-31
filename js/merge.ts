@@ -61,6 +61,20 @@ function dedupe(l) {
 }
 /** Empreinte d'un contenu : la même quel que soit l'ordre des clés (la base de données les range à sa façon). */
 export const contentSig = (v) => hashId(stable(v));
+/* v0.10.407 · Écart entre deux versions, sans perte : unpack(base, pack(base, x)) redonne x. Un envoi en attente de réponse se garde ainsi en quelques Ko au lieu
+   d'une troisième copie entière. Valeurs JSON seulement. « = » : pareil ; { v } : remplacé ; { o, x } : objet, champs changés et retirés ; { a } : liste, un numéro = l'élément de la base. */
+export function pack(b: any, v: any): any {
+  if (same(b, v)) return '=';
+  if (isObj(b) && isObj(v)) { const o = {}; for (const k of Object.keys(v)) if (v[k] !== undefined && !(Object.hasOwn(b, k) && same(b[k], v[k]))) o[k] = Object.hasOwn(b, k) ? pack(b[k], v[k]) : { v: v[k] }; return { o, x: Object.keys(b).filter((k) => b[k] !== undefined && v[k] === undefined) }; }
+  if (Array.isArray(b) && Array.isArray(v)) { const at = new Map(b.map((x, i) => [stable(x), i])); return { a: v.map((x) => at.get(stable(x)) ?? [x]) }; }
+  return { v };
+}
+export function unpack(b: any, d: any): any {
+  if (d === '=') return b;
+  if ('v' in d) return d.v;
+  if (d.a) return d.a.map((x) => (Array.isArray(x) ? x[0] : b[x]));
+  const out = { ...b }; for (const k of d.x) delete out[k]; for (const [k, y] of Object.entries(d.o)) out[k] = unpack(b[k], y); return out;
+}
 /** Copie où séances, repas et exercices du programme ont tous un id (voir plus haut). Rend d tel quel s'il n'y a rien à faire. */
 export function withIds(d) {
   if (!isObj(d)) return d;
