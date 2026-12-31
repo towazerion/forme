@@ -160,7 +160,7 @@ export function obStepHTML(step, d) {
   // v0.10.389 : deux portes d'entrée ; le coach d'abord, en grand
   if (step === 'hello') return `<div class="ob-doors">
       <button class="primary ob-door" data-action="ob-coach"><span class="ob-door-ic">${ic('zap')}</span><span class="grow"><b>${tr('Créer mon programme')}</b><small>${tr('Avec Lumi : 6 questions, et tout est prêt.')}</small></span>${ic('chevR', 'chev')}</button>
-      <button class="card ob-door" data-action="ob-own"><span class="ob-door-ic">${ic('copy')}</span><span class="grow"><b>${tr('J\'ai déjà mon programme')}</b><small>${tr('Colle-le ou choisis tes exercices : je m\'occupe du suivi.')}</small></span>${ic('chevR', 'chev')}</button></div>`;
+      <button class="card ob-door ob-door2" data-action="ob-own"><span class="ob-door-ic">${ic('copy')}</span><span class="grow"><b>${tr('J\'ai déjà mon programme')}</b></span>${ic('chevR', 'chev')}</button></div>`;
   if (step === 'goal') return `<div class="ob-grid">${Object.entries<any>(GOALS).map(([k, g]) => obChoice('goal', k, d.goal, `${obj3(OB_OBJ[k], 'ob-o3')}<b>${tr(g.name)}</b>`)).join('')}</div>
     <p class="ob-note">${esc(tr(GOALS[d.goal].desc))}</p>`;
   if (step === 'you') return `<div class="ob-form">

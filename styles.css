@@ -5339,6 +5339,8 @@ html .onboard.gate, html.dark .onboard.gate { background: var(--bg); -webkit-bac
 .ob-door .grow { min-width: 0; } .ob-door b { display: block; font-size: 1.125rem; font-weight: 720; letter-spacing: -.02em; line-height: 1.2; } .ob-door small { display: block; margin-top: 3px; font-size: 0.875rem; font-weight: 520; line-height: 1.3; } .ob-door.card small { color: var(--muted); } .ob-door.primary small { opacity: .92; }
 .ob-door-ic { flex: none; width: 44px; height: 44px; border-radius: 15px; display: grid; place-items: center; background: color-mix(in srgb, var(--a1) 16%, transparent); } .ob-door-ic .ic { width: 21px; height: 21px; margin: 0; } .ob-door.primary .ob-door-ic { background: rgba(255, 255, 255, .22); } .ob-door .chev, .ob-paste .chev { flex: none; width: 18px; height: 18px; margin: 0; opacity: .6; }
 button.ob-door.primary { min-height: 96px; }
+/* v0.10.400 · le programme du coach d'abord ; le sien sur une ligne, plus basse et plus calme */
+button.ob-door.ob-door2 { min-height: 56px; padding-block: 8px; border-radius: 20px; } .ob-door2 b { font-size: 1rem; font-weight: 620; letter-spacing: -.01em; } .ob-door2 .ob-door-ic { width: 34px; height: 34px; margin-inline: 5px; border-radius: 11px; background: var(--fill); color: var(--muted); } .ob-door2 .ob-door-ic .ic { width: 17px; height: 17px; }
 /* les réponses : de vraies cartes */
 .ob-page .ob-choice, .ob-page .eq-place { background: var(--glass-strong); box-shadow: var(--glass-hi), var(--shadow); } .ob-page .ob-choice.on, .ob-page .eq-place.on { background: var(--card-hi); box-shadow: inset 0 0 0 2px var(--text), var(--shadow); }
 .ob-page .ob-grid { gap: 12px; margin-top: 18px; } .ob-page .ob-list { gap: 10px; margin-top: 18px; } .ob-page .ob-form .ob-list { margin-top: 0; } .ob-page .ob-list .ob-choice { min-height: 68px; padding: 14px 44px 14px 18px; border-radius: 22px; } .ob-page .ob-list .ob-choice .ob-tick { top: 50%; margin-top: -11px; right: 16px; }
@@ -5358,7 +5360,7 @@ button.ob-door.primary { min-height: 96px; }
 @media (max-width: 22.49em) { .ob-page .ob-title { font-size: 1.875rem; } .ob-page .ob-grid .ob-choice { min-height: 142px; } .ob-head .lumi { width: 52px; height: 52px; } }
 @media (prefers-reduced-motion: reduce) { .ob-page .ob-slide, .ob-page .ob-plan > *, .ob-bar i { animation: none !important; } }
 .ob-mine { grid-template-columns: minmax(0, 1fr); } .mine-t { min-width: 0; }
-@media (max-height: 700px) { .ob-step-hello .ob-hello { min-height: 128px; } .ob-step-hello [data-lumi] { width: 23vh; height: 23vh; } .ob-step-hello .ob-head { padding: 4px 0 14px; } .ob-page.ob-step-hello .ob-title { font-size: 1.75rem; } button.ob-door, button.ob-door.primary { min-height: 78px; padding-block: 10px; } }
+@media (max-height: 700px) { .ob-step-hello .ob-hello { min-height: 128px; } .ob-step-hello [data-lumi] { width: 23vh; height: 23vh; } .ob-step-hello .ob-head { padding: 4px 0 14px; } .ob-page.ob-step-hello .ob-title { font-size: 1.75rem; } button.ob-door:not(.ob-door2), button.ob-door.primary { min-height: 78px; padding-block: 10px; } }
 
 .mine-chk { color: var(--orange-ink); font-weight: 600; }
 html #gate .ob-card.gate-card { position: relative; background: none; box-shadow: none; border: 0; -webkit-backdrop-filter: none; backdrop-filter: none; } #gate .ob-card.gate-card::before, #gate .ob-card.gate-card::after { display: none; }

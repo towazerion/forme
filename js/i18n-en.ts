@@ -1669,7 +1669,6 @@ export default {
   'On prépare ton programme ?': 'Let\'s build your program',
   'Moi c\'est Lumi, ton coach. Choisis ton point de départ, tout se change ensuite.': 'I\'m Lumi, your coach. Pick a starting point. You can change everything later.',
   'Avec Lumi : 6 questions, et tout est prêt.': 'With Lumi: 6 questions and you\'re set.',
-  'Colle-le ou choisis tes exercices : je m\'occupe du suivi.': 'Paste it or pick your exercises. I\'ll handle the tracking.',
   'Garde tes exercices et ton ordre. Moi, je retiens tes charges et tes repos.': 'Keep your exercises and your order. I\'ll remember your weights and rest times.',
   'Ton programme est noté. Ton objectif sert maintenant à calculer tes calories.': 'Your program is saved. Your goal now sets your calories.',
   'Coller mon programme': 'Paste my program',
